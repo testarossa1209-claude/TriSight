@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """TriTalk.html のEnglish（2026-11-28・宏史さんの指示）。中継（返答・声）は試験の側で答える。
 ① Englishで英語を送ると、秘書の英語の下に和訳、自分の英語の下に「和訳」「通常はこのように言います」「ひとこと」が出る
-② Englishで日本語を打ち込むと、あずさが英語の手本を出して声で言い、リピーティングを求める。次に話した英語の指導に手本が渡る
+② Englishで日本語を打ち込むと、あずさが英語の手本を出してリピーティングを求める。手本は自動では声にせず、「🔊 お手本を聞く」を押したときだけ声で言う（2026-11-29）。次に話した英語の指導に手本が渡る
 ③ 画面の中で誤りが起きない"""
 import sys, os, json, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
@@ -47,7 +47,10 @@ async def test(p):
         await pg.fill('#txt', '京都に行きたい'); await pg.press('#txt', 'Enter'); await pg.wait_for_timeout(2000)
         t = await pg.inner_text('#log')
         assert 'I want to go to Kyoto.' in t and 'リピーティング' in t, 'リピーティングの手本が出ません：' + t
-        assert tts and 'Kyoto' in tts[-1].get('text', ''), '手本の英語を声で言っていません'
+        assert not any('Kyoto' in x.get('text', '') for x in tts), '手本の英語を押す前に声にしています'
+        assert await pg.is_visible('#log button.mdl'), '「🔊 お手本を聞く」が出ません'
+        await pg.click('#log button.mdl'); await pg.wait_for_timeout(1500)
+        assert tts and 'Kyoto' in tts[-1].get('text', ''), '「🔊 お手本を聞く」を押しても手本の英語を声で言っていません'
         await pg.evaluate("TriTalk._handle('I want to go to Kyoto')"); await pg.wait_for_timeout(2500)
         coach = [c for c in calls if '英会話の先生' in json.dumps(c, ensure_ascii=False) and '話した英語' in json.dumps(c, ensure_ascii=False)]
         assert '手本（言ってほしかった英語）：I want to go to Kyoto.' in json.dumps(coach[-1], ensure_ascii=False), 'リピーティングの指導に手本が渡っていません'

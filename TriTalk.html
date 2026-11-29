@@ -38,6 +38,10 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㉒ 2026-11-30-02（宏史さんの決定）：合言葉「トライトーク、起動」で聞き取りを始める（ボタンを押さずに話せる）。
+            上の帯の「ほかの秘書も意見を出す」の左に「「トライトーク、起動」で聞き取りを始める」の印（最初は入っている）。
+            聞き取りが止まっている間だけ、Chromeの聞き取りで合言葉を待つ（音声はGoogleで文字にされる。宏史さんが了解）。
+            聞こえたら、あずさが「はい、起動しました。あずさです。どうぞお話しください。」と返事をして聞き取りを始める
          ㉑ 2026-11-30-01（宏史さんの指摘「12/2全タク役員会で音声入力が上手く動くか心配」）：声の会話を会議室向けの聞き取りにした（TriVoiceEngine v2.6 の room）
             ・聞き取りが始まった直後（押した直後・秘書が答え終わって自動で戻った直後）にすぐ話しても、声として拾う
             ・空調や他の方の声が続く部屋でも、話している本人の声を基準に区切りを見つけて送る。一回の聞き取りは最長30秒
@@ -284,7 +288,8 @@ function tsGoBack(){
   <button type="button" id="newConv">＋ 新しい会話</button>
   <!-- 2026-11-28（宏史さんの指示）：英語で会話する切り替え。英語のときは秘書が英語の声で答え、和訳を画面にだけ出す -->
   <span class="langSw" id="langSw" style="display:none" title="秘書と話す言葉を切り替えます。Englishのときは、秘書の英語の下に和訳を小さく出します（和訳は声にしません）"><button type="button" data-l="ja" class="on">日本語</button><button type="button" data-l="en">English</button></span>
-  <label title="指名した秘書が答えたあと、残りの2人もあなたに向けて、それぞれ別の提案を出します（付け加えることが無い秘書は飛ばします）" style="margin-left:auto"><input type="checkbox" id="chimeOn">ほかの秘書も意見を出す</label>
+  <label id="wakeLbl" title="入れておくと、「トライトーク、起動」と話しかけるだけで、「🎙 話しかける」を押したのと同じように聞き取りを始めます。待っている間の聞き取りには、Chromeの聞き取りの仕組みを使います（音声はGoogleで文字にされます）" style="margin-left:auto;display:none"><input type="checkbox" id="wakeOn">「トライトーク、起動」で聞き取りを始める</label>
+  <label title="指名した秘書が答えたあと、残りの2人もあなたに向けて、それぞれ別の提案を出します（付け加えることが無い秘書は飛ばします）"><input type="checkbox" id="chimeOn">ほかの秘書も意見を出す</label>
   <!-- 2026-11-28（宏史さんの決定）：同時通訳はどの端末でも、このチェック欄で出し入れする（最初は外しておく） -->
   <label title="入れると、右のつまみの列のいちばん下に「同時通訳」が出ます。入れたかどうかはこの端末のブラウザが覚えます" style="margin-left:10px"><input type="checkbox" id="itUse">同時通訳を使う</label>
 </div>
@@ -300,7 +305,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-01</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-02</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -983,6 +988,48 @@ function tsGoBack(){
     if(!busy) status('');
   }
   $('talk').addEventListener('click', function(){ talking ? stop() : start(); });
+  /* 2026-11-29（宏史さんの決定）：合言葉「トライトーク、起動」で聞き取りを始める。
+     聞き取りが止まっている間だけ、Chromeの聞き取りの仕組み（音声はGoogleで文字にされる。宏史さんが了解）で合言葉だけを待つ。
+     聞こえたら、あずさが「はい、起動しました。…」と返事をして、「🎙 話しかける」を押したのと同じ状態になる。
+     会話中・答えている間・発掘中は待たない（マイクを二重に使わない）。入れたかどうかはその端末が覚える（最初は入っている） */
+  var WAKE = /(トライ|とらい|ドライ|トラ)\s*(トーク|とーく|ト－ク|トク|トーグ|とおく)[、。,.\s　]*(起動|きどう|機動|軌道|起道|キドウ)|try\s*talk/i;
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, wakeRec = null, wakeRun = false, wakeDead = false;
+  function wakeWanted(){ return !!SR && !wakeDead && $('wakeOn').checked && !talking && !busy && !isEn() && document.visibilityState === 'visible'; }
+  function wakeStop(){ if(wakeRec && wakeRun){ try{ wakeRec.abort(); }catch(_){} } wakeRun = false; }
+  async function wakeGo(){
+    wakeStop();
+    if(talking || busy) return;
+    pick('azusa');
+    talking = true; $('talk').classList.add('on'); $('talk').textContent = '■ 会話を終える';
+    busy = true; $('send').disabled = true;
+    var hai = 'はい、起動しました。あずさです。どうぞお話しください。', wsg = stopGen;
+    record('azusa', hai); bubble('azusa', hai);
+    try{ await play(hai, 'azusa'); }catch(_){}
+    if(wsg !== stopGen) return;
+    busy = false; $('send').disabled = false;
+    next();
+  }
+  function wakeStart(){
+    if(wakeRun) return;
+    try{
+      wakeRec = new SR(); wakeRec.lang = 'ja-JP'; wakeRec.continuous = true; wakeRec.interimResults = true;
+      wakeRec.onresult = function(e){
+        var t = ''; for(var i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript;
+        if(WAKE.test(t)) wakeGo();
+      };
+      wakeRec.onerror = function(e){ if(e && (e.error === 'not-allowed' || e.error === 'service-not-allowed')){ wakeDead = true; status('マイクの許可がないため、合言葉では始められません。「🎙 話しかける」を押してください。', true); } };
+      wakeRec.onend = function(){ wakeRun = false; };
+      wakeRec.start(); wakeRun = true;
+    }catch(_){ wakeRun = false; }
+  }
+  if(SR){
+    $('wakeLbl').style.display = '';
+    try{ $('wakeOn').checked = localStorage.getItem('tritalk_wake') !== '0'; }catch(_){ $('wakeOn').checked = true; }
+    $('wakeOn').addEventListener('change', function(){ try{ localStorage.setItem('tritalk_wake', $('wakeOn').checked ? '1' : '0'); }catch(_){} if(!$('wakeOn').checked) wakeStop(); });
+    setInterval(function(){ if(wakeWanted()) wakeStart(); else if(wakeRun && !(!!SR && $('wakeOn').checked && !talking && !busy)) wakeStop(); }, 1500);
+  }
+  var wakeTest = function(t){ return WAKE.test(t); };
+  var wakeState = function(){ return { talking: talking, busy: busy, en: isEn(), dead: wakeDead, run: wakeRun }; };
   $('hush').addEventListener('click', hush);
   /* 2026-11-29（直し7・宏史さんの指示）：応答ストップ。読み上げ・聞き取り・作っている途中の答えを、すぐに止める。
      会話の記録と、発掘の一覧（トライゲイトの画面）は消さない。「🎙 話しかける」を押せば、ふつうに再開できる */
@@ -1229,7 +1276,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-01' };
+  window.TriTalk = { _handle: handle, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-02' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

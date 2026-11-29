@@ -1,5 +1,5 @@
 /*! ===========================================================================
- *  TriVoiceEngine.js  —  TriSight® 横串・共通音声エンジン（正）  v2.5（2026-11-26：声の保存用 synth／声の会話 listen・speak／2026-11-15：録音の取り消し・元に戻す・今入れた分を取り消す／2026-10-28：欄ごとの「話して入力」fieldMics／2026-10-15：小さいマイク small）
+ *  TriVoiceEngine.js  —  TriSight® 横串・共通音声エンジン（正）  v2.6（2026-11-30：会議室向けの聞き取り room／2026-11-26：声の保存用 synth／声の会話 listen・speak／2026-11-15：録音の取り消し・元に戻す・今入れた分を取り消す／2026-10-28：欄ごとの「話して入力」fieldMics／2026-10-15：小さいマイク small）
  *  ---------------------------------------------------------------------------
  *  役割：録音 → リレー → 文字起こし(Whisper) → ［任意］AI構造化(Claude) → 落とし込み
  *  構成：iPad Safari でも確実に動く MediaRecorder 方式。
@@ -200,13 +200,14 @@
     fetch(c.relay + c.sttPath, { method:'POST', headers:{ 'x-trisight-code': tsCode() }, body:fd })
       .then(function(resp){ return resp.json().then(function(d){ return { ok:resp.ok, status:resp.status, d:d }; }); })
       .then(function(r){
-        if(tsAuthFail(r.status)){ say('認証コード不一致。再読み込みして入力し直してください。'); return; }
-        if(!r.ok || r.d.error){ say('文字起こし失敗：' + (r.d.error || ('HTTP ' + r.status))); return; }
+        if(tsAuthFail(r.status)){ say('認証コード不一致。再読み込みして入力し直してください。'); if(owner.onFail) owner.onFail('error'); return; }
+        if(!r.ok || r.d.error){ say('文字起こし失敗：' + (r.d.error || ('HTTP ' + r.status))); if(owner.onFail) owner.onFail('error'); return; }
         var txt = (r.d.text || '').trim();
-        if(!txt){ say('音声を認識できませんでした。もう一度お試しください。'); return; }
+        if(!txt){ say('音声を認識できませんでした。もう一度お試しください。'); if(owner.onFail) owner.onFail('empty'); return; }
         owner.onText(txt);
       })
-      .catch(function(e){ say('通信エラー：' + e.message); });
+      .catch(function(e){ say('通信エラー：' + e.message); if(owner.onFail) owner.onFail('error'); });
+    /* 2026-11-30：onFail は会議室向けの聞き取り（room）だけが渡す。渡さない画面の動きは従来どおり */
   }
 
   /* =====================================================================
@@ -651,6 +652,18 @@
     if(s.length >= 6 && p.indexOf(s) >= 0) return true;
     return /あずさ[、,\s　]*なぎさ[、,\s　]*つかさ/.test(String(t || '')) && /トライトークの会話/.test(String(t || ''));
   }
+  /* 2026-11-30（会議室向けのみ）：同じ短い言い回しが3回以上くり返される文は、雑音を文字にしたときの崩れ方なので捨てる。
+     決まり文句を一つずつ登録する方式だけに頼らないための網 */
+  function isRepeatText(t){
+    var s = String(t || '').replace(/[\s　。、．，！？!?…・「」]/g, '');
+    if(s.length < 6) return false;
+    for(var n = 1; n <= Math.floor(s.length / 3); n++){
+      var u = s.slice(0, n), k = 0, i = 0;
+      while(s.slice(i, i + n) === u){ k++; i += n; }
+      if(k >= 3 && i >= s.length - n) return true;
+    }
+    return false;
+  }
   var lis = null;   // 会話の聞き取り（同時に1つだけ）
   function stopListen(silent){
     if(!lis) return;
@@ -681,11 +694,49 @@
       var L = { mr: mr, stream: stream, ctx: ctx, raf: 0, discard: false };
       lis = L;
       var t0 = Date.now(), floor = 0, nFloor = 0, thr = 0.02, spoke = false, loudSince = 0, quietSince = 0;
+      /* 2026-11-30：会議室向け（opts.room）。12/2全タク役員会で、空調・他の方の声がある部屋でも区切りが来るようにする。
+         room を渡さない画面（トライトーク・本体）は従来どおり（下の else 側）で、動きは変わらない。
+         ①周りの音は「最初の0.5秒の平均」ではなく、聞いている間ずっと静かな側へ追いかけて測る（押してすぐ話しても基準が上がらない）
+         ②区切りは、話している本人の声の大きさを基準にする（本人の声の35%より小さい音は「黙った」と見なす＝離れた所の声・空調は区切りを邪魔しない）
+         ③声が合計0.3秒に満たない録音（咳・相づち・物音）は文字にせず捨てる（無音を文字にすると決まり文句が出る、の元を断つ）
+         ④一回の聞き取りは最長 room.maxMs（既定30秒）。区切りが来なくても30秒で送る */
+      var room = opts.room ? (typeof opts.room === 'object' ? opts.room : {}) : null;
+      if(room){ maxMs = room.maxMs || 30000; }
+      var rFloor = -1, rFrames = [], peak = 0, loudMs = 0, lastNow = t0, onsetMs = room ? 250 : 180;
       function level(){ an.getFloatTimeDomainData(buf); var s = 0; for(var i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); }
       function tick(){
         if(lis !== L) return;
-        var v = level(), now = Date.now(), el = now - t0;
-        if(el < 500){ floor += v; nFloor++; thr = Math.max(0.015, (floor / nFloor) * 2.5); }   // 最初の0.5秒で周りの音の大きさを測る
+        var v = level(), now = Date.now(), el = now - t0, dt = Math.min(100, now - lastNow); lastNow = now;
+        if(room){
+          if(el < 500){ if(v > 1e-4) rFrames.push(v); }   // マイクが温まる前の「完全な無音（0）」は周りの音に数えない
+          else {
+            if(rFloor < 0){   // 最初の0.5秒の静かな側（下から1割）＝言葉の切れ目を基準にする
+              var srt = rFrames.slice().sort(function(a, b){ return a - b; });
+              rFloor = srt.length ? srt[Math.floor(srt.length * 0.1)] : 0.006;
+            }
+            if(v > 1e-4){   // 静かな側へは速く追い、うるさい側へはゆっくり追う（話している最中は、黙った瞬間だけ追う）
+              if(v < rFloor) rFloor = rFloor * 0.7 + v * 0.3;
+              else if(!spoke) rFloor = rFloor * 0.99 + v * 0.01;
+              else if(!loudSince) rFloor = rFloor * 0.998 + v * 0.002;
+            }
+            thr = Math.max(0.015, rFloor * 2.5);
+            /* 押してすぐ話し続けた場合：基準が後から下がったときに、最初の0.5秒が声だったと分かれば、話し始めとして数え直す */
+            if(!spoke && rFrames.length){
+              var per = 500 / rFrames.length, hit = 0;
+              for(var j = 0; j < rFrames.length; j++){ if(rFrames[j] > thr) hit += per; }
+              if(hit > onsetMs){ spoke = true; loudMs += hit; peak = Math.max(peak, Math.max.apply(null, rFrames)); rFrames = []; }
+            }
+            var qThr = spoke ? Math.max(thr, peak * 0.35) : thr;
+            if(v > qThr){
+              if(!loudSince) loudSince = now;
+              if(!spoke && now - loudSince > onsetMs){ spoke = true; loudMs += now - loudSince; }   // 話し始めの分も声の長さに数える
+              else if(spoke){ loudMs += dt; }
+              if(spoke){ peak = Math.max(peak * 0.995, v); }
+              quietSince = 0;
+            } else { loudSince = 0; if(!quietSince) quietSince = now; }
+          }
+        }
+        else if(el < 500){ floor += v; nFloor++; thr = Math.max(0.015, (floor / nFloor) * 2.5); }   // 最初の0.5秒で周りの音の大きさを測る
         else if(v > thr){ if(!loudSince) loudSince = now; if(now - loudSince > 180) spoke = true; quietSince = 0; }
         else { loudSince = 0; if(!quietSince) quietSince = now; }
         if(opts.onLevel) opts.onLevel(v, thr, spoke);
@@ -697,10 +748,16 @@
       mr.ondataavailable = function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
       mr.onstop = function(){
         if(L.discard){ return; }
+        if(room && loudMs < (room.minSpeechMs || 300)){ say(''); if(opts.onEnd) opts.onEnd('noise'); return; }   // ③ 声が短すぎる録音は送らない
         var usedMime = mr.mimeType || mime || 'audio/mp4';
         var blob = new Blob(chunks, { type: usedMime });
-        transcribe(blob, usedMime, { conf: c, status: say, onText: function(txt){
-          if(isNoiseText(txt) || isPromptEcho(txt, c.sttPrompt)){ say(''); if(opts.onEnd) opts.onEnd('noise'); return; }
+        transcribe(blob, usedMime, { conf: c, status: say,
+          /* 2026-11-30（room のみ）：文字起こしが失敗・空のとき、会話が黙って止まったままにならないよう画面へ知らせる */
+          onFail: room ? function(kind){ if(opts.onEnd) opts.onEnd(kind === 'empty' ? 'unheard' : 'error'); } : null,
+          onText: function(txt){
+          /* 2026-11-30（room のみ）：声はあったのに意味のある文にならなかったときは 'unheard'（聞き取れなかった）として知らせる。
+             咳などの短い音は 'noise' のまま（画面はそのまま聞き取りを続ける） */
+          if(isNoiseText(txt) || isPromptEcho(txt, c.sttPrompt) || (room && isRepeatText(txt))){ say(''); if(opts.onEnd) opts.onEnd(room ? 'unheard' : 'noise'); return; }
           if(opts.onText) opts.onText(txt);
         }});
       };

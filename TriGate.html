@@ -3693,6 +3693,15 @@ window.tsSyncBanner = function(msg){
       if(citySel) citySel.value = "";
       tsRenderPrefSel();
       tsRenderCitySel();
+      /* 2026-11-30（宏史さんの指摘「声の頼みと実際の発掘の地域が食い違う」）：声の頼みで開いた画面では、
+         会社を読み込み直しても、話した地域（と「② 指定した地域」の印）を企業基礎情報の所在地で上書きしない */
+      const ta = window.__tsTalkArea;
+      if(ta && ta.pref && prefSel){
+        prefSel.value = ta.pref; tsRenderCitySel();
+        if(citySel && !citySel.disabled) citySel.value = ta.city || "";
+        const shx = document.getElementById("digShinchi");
+        if(shx && !shx.checked){ shx.checked = true; try{ shx.dispatchEvent(new Event("change")); }catch(_){} }
+      }
       const p = prefSel ? prefSel.value : "";
       const c = (citySel && !citySel.disabled) ? citySel.value : "";
       return p ? (p + c) : "全国（所在地が登録されていません）";
@@ -4944,11 +4953,16 @@ window.tsSyncBanner = function(msg){
       const __tlOnly = !!(__tl.length && window.TriGateList.only());
       /* まとめて探すとき、同じ地域を直前に検索した会社があれば、二社目からは台帳の分を使う（検索し直さない） */
       const __tsSkip = !!(window.__tsSkipWeb && window.__tsSkipWeb === ((prefSel ? prefSel.value : "") + ((citySel && !citySel.disabled) ? citySel.value : "")));
+      /* 2026-11-30（宏史さんの指摘「話した条件で探すこと」）：声で「国交省」と頼まれたときは、
+         国土交通省の制度だけを取りに行く（Jグランツ・厚生労働省・自治体のウェブ検索はしない） */
+      const __tsMlitOnly = window.__tsTalkSrc === "mlit";
       try{
         let list = [];
         let mlNote = "";
         if(!__tlOnly){
-        const res = await fetch(JG_RELAY, {
+        let res = null, data = { result: [] };
+        if(!__tsMlitOnly){
+        res = await fetch(JG_RELAY, {
           method:"POST",
           headers:{"Content-Type":"application/json","x-trisight-code":code},
           body: JSON.stringify({ action:"list", params:{ keyword: kw } })
@@ -4959,13 +4973,15 @@ window.tsSyncBanner = function(msg){
           try{ detail = (await res.json()).error || ""; }catch(_){}
           throw new Error("取得エラー（"+res.status+"）"+(detail ? "："+detail : ""));
         }
-        const data = await res.json();
+        data = await res.json();
         list = Array.isArray(data.result) ? data.result : [];
         srcTally.push({ label: "Jグランツ", n: list.length, ok: true });
+        }
         /* 国土交通省の制度を合流させる（2026-08-22）。
            キーワードでは絞らない。業種による絞り込みは機械足切りの役目であり、
            運送3業種以外の会社では業種照合で自動的に落ちるため。 */
         for(const src of TS_EXTRA_SOURCES){
+          if(__tsMlitOnly && src.label !== "国土交通省") continue;
           try{
             const mres = await fetch(src.url, {
               method:"POST",
@@ -5013,7 +5029,7 @@ window.tsSyncBanner = function(msg){
         let webNote = "";
         let webEntries = [];
         let ledgerNote = "";
-        if(selPref && !__tlOnly){
+        if(selPref && !__tlOnly && !__tsMlitOnly){
           /* 台帳（年度×都道府県）を保管庫から取る。取れなければ端末の写しで進める */
           const ld = await tsLedgerLoad(selPref);
           if(!ld.ok){
@@ -5094,6 +5110,7 @@ window.tsSyncBanner = function(msg){
         /* 2026-09-16：利用者が「一覧から外す」を押した案件は、一覧を組む前に除く。
            これまでは表を組んだ後に除いていたため、外した案件が表に出ていた。 */
         list = list.filter(it => !(it && it.id && tsIsHidden(it.id)));
+        if(__tsMlitOnly) list = list.filter(it => String((it && it.id) || "").indexOf("mlit-") === 0);
         /* 2026-09-29：新しく申請する制度ではない「採択済みの事業者が行う後続の手続き」
            （事業再構築補助金の交付申請等・共同申請、仕入控除税額報告、事業化状況報告、事業完了後の申請）が
            制度として並んでいた。一覧から外し、外した件数を帯に出す。
@@ -8422,7 +8439,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-11-29-02';   /* 2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-11-30-01';   /* 2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;
@@ -8711,6 +8728,8 @@ window.tsSyncBanner = function(msg){
   if(!kw) return;
   var ch = null; try{ ch = new BroadcastChannel("tritalk_dig"); }catch(_){ ch = null; }
   function send(o){ o.id = tid; o.kw = kw; try{ if(ch) ch.postMessage(o); }catch(_){} }
+  /* 2026-11-30：開いた時点でトライトークへ知らせる（25秒たっても届かなければ、トライトークが開き直す） */
+  send({ stage: "open" });
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
   function stText(){ var e = document.getElementById("digStatus"); return e ? String(e.textContent || "").trim() : ""; }
   function saved(){ try{ return JSON.parse(localStorage.getItem("trisight_dig_saved") || "null"); }catch(_){ return null; } }
@@ -8747,6 +8766,8 @@ window.tsSyncBanner = function(msg){
       }
     }
     var areaTxt = "";
+    /* 2026-11-30：話した地域は、欄に入れる前から守る（入れる途中で会社の読み込み直しが来ても所在地に戻さない） */
+    if(tpref && ps && Array.prototype.some.call(ps.options, function(o){ return o.value === tpref; })) window.__tsTalkArea = { pref: tpref, city: "" };
     if(tpref && ps && Array.prototype.some.call(ps.options, function(o){ return o.value === tpref; })){
       ps.value = tpref; try{ ps.dispatchEvent(new Event("change")); }catch(_){}
       await sleep(300);
@@ -8756,20 +8777,39 @@ window.tsSyncBanner = function(msg){
       var sh = document.getElementById("digShinchi");
       if(sh && !sh.checked){ sh.checked = true; try{ sh.dispatchEvent(new Event("change")); }catch(_){} }
       areaTxt = tpref + (cv || "");
+      window.__tsTalkArea = { pref: tpref, city: cv };
     }
     window.__tsTalkInd = tind || "";
+    window.__tsTalkSrc = tsrc || "";
     /* 話した言葉にない業種は、企業基礎情報の業種で補う（表示にも出す） */
     var indShown = tind;
     if(!indShown){
       try{ var cp = JSON.parse(localStorage.getItem("trisight_dig_company") || "null") || {}; var ci = String(((cp["機械足切り条件"] || {})["業種"]) || "");
         indShown = /(タクシー|一般乗用)/.test(ci) ? "タクシー" : ci; }catch(_){ indShown = ""; }
     }
-    var shown = [areaTxt || "企業基礎情報の所在地", tsrc === "mlit" ? "国土交通省" : "", indShown ? indShown + (tind ? "" : "（企業基礎情報から）") : ""].filter(Boolean).join("・");
+    /* 2026-11-30（宏史さんの指摘）：ボタンが押せるようになるまで待つ間に、会社の読み込み直しで地域の欄が
+       企業基礎情報の所在地へ戻ることがあった。押す直前に話した地域を入れ直し、
+       帯には「実際に欄に入っている条件」をそのまま出す（話した言葉で作った文は出さない） */
+    var ta = window.__tsTalkArea;
+    if(ta && ta.pref && ps){
+      if(ps.value !== ta.pref){ ps.value = ta.pref; try{ ps.dispatchEvent(new Event("change")); }catch(_){} await sleep(300); }
+      if(cs && !cs.disabled && cs.value !== (ta.city || "")){ cs.value = ta.city || ""; try{ cs.dispatchEvent(new Event("change")); }catch(_){} }
+      var sh2 = document.getElementById("digShinchi");
+      if(sh2 && !sh2.checked){ sh2.checked = true; try{ sh2.dispatchEvent(new Event("change")); }catch(_){} }
+    }
+    var actPref = ps ? String(ps.value || "") : "", actCity = (cs && !cs.disabled) ? String(cs.value || "") : "";
+    if(ta && ta.pref && (actPref !== ta.pref || actCity !== (ta.city || ""))){
+      send({ ok:false, why:"話した地域（" + ta.pref + (ta.city || "") + "）を発掘の欄に入れられませんでした。発掘は始めていません。" }); return;
+    }
+    areaTxt = actPref ? actPref + actCity : "全国";
+    var shown = "地域＝" + areaTxt + (ta && ta.pref ? "" : "（企業基礎情報の所在地）")
+      + "／発出元＝" + (tsrc === "mlit" ? "国土交通省の制度だけ" : "すべて（Jグランツ・国土交通省・厚生労働省・自治体）")
+      + "／業種＝" + (indShown ? indShown + (tind ? "" : "（企業基礎情報から）") : "指定なし");
     var cst = document.getElementById("digCompanyStatus");
     if(cst){
       var tag = document.getElementById("digTalkTag");
       if(!tag){ tag = document.createElement("div"); tag.id = "digTalkTag"; tag.style.cssText = "margin-top:6px;padding:6px 10px;background:#eef3ff;border:1px solid #2c4a8a;border-radius:6px;font-size:13px;color:#16213a;font-weight:700"; cst.parentNode.insertBefore(tag, cst.nextSibling); }
-      tag.textContent = "声の頼みで探しています：" + shown + "（話した言葉を、企業基礎情報より優先しています）";
+      tag.textContent = "声の頼みで探しています：" + shown;
     }
     var before = ((saved() || {}).savedAt) || "";
     btn.click();

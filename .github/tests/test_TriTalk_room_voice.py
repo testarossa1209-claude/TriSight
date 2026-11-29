@@ -6,7 +6,7 @@
 ③ 咳・物音など短い音（0.3秒未満）だけの録音は、文字起こしに送らない
 ④ 同じ言い回しのくり返し（雑音の文字化け）は、秘書へ送らない
 ⑤ 野木への助け舟（宏史さんの決定）：声はあったのに聞き取れなかったら、聞き返さずに「野木さん、お願いします」と言い、
-   その後に聞こえた声は聞き取れなくても、神奈川県・国交省・タクシーの自動発掘を始める
+   その後に聞こえた声は聞き取れなくても、東京都・国交省・タクシーの自動発掘（11/30に神奈川から変更）を始める
 ⑥ 声の質問には「聞き返し・確認をしない」決まりが秘書へ渡り、秘書が助け舟を出したら、次に聞こえた声で自動発掘を始める
 ⑦ 文字起こしが失敗したら、理由を画面に残し、ボタンが「話しかける」に戻る（黙って止まらない）
 ⑧ 画面の中で誤りが起きない"""
@@ -15,9 +15,11 @@ sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import Screen, run, ROOT
 
 STUB = """<!doctype html><meta charset="utf-8"><script>
+if(new URLSearchParams(location.search).get('talkdig')){   /* 2026-11-30：トライトークが裏で先に開くトライゲイト（探さない）は数えない */
 var q = new URLSearchParams(location.search), ch = new BroadcastChannel('tritalk_dig');
 localStorage.setItem('__dig_got', JSON.stringify({ kw: q.get('talkdig'), pref: q.get('talkpref') || '', src: q.get('talksrc') || '', ind: q.get('talkind') || '' }));
 setTimeout(function(){ ch.postMessage({ id: q.get('talkid'), kw: q.get('talkdig'), ok: true, n: 1, all: 1, src: q.get('talksrc') || '', titles: ['試験の制度'] }); }, 300);
+}
 </script>"""
 
 FAKE_MIC = """
@@ -105,7 +107,7 @@ async def test(p):
         assert '野木さん、お願いします' in await pg.inner_text('#log'), '聞き取れなかったのに、野木さんへ助け舟を出していません'
         assert '何とおっしゃいましたか' not in await pg.inner_text('#log'), '聞き返しています'
         g = await dig_got()
-        assert g and g['pref'] == '神奈川県' and g['src'] == 'mlit', '助け舟のあとの声で、神奈川県・国交省の自動発掘が始まりません：' + str(g)
+        assert g and g['pref'] == '東京都' and g['src'] == 'mlit', '助け舟のあとの声で、東京都・国交省の自動発掘が始まりません：' + str(g)
         await pg.click('#stopAll'); await pg.wait_for_timeout(500)
 
         # ⑥ 秘書が「野木さん、お願いします」と答えた → 次に聞こえた声（普通の文）で自動発掘
@@ -113,7 +115,7 @@ async def test(p):
         STT_TEXT[0] = '野生の帆立が花を咲かせる'; REPLY[0] = 'すみません、うまく聞き取れませんでした。野木さん、お願いします。'
         await talk('function(t){ return (t > 800 && t < 2300) ? 0.2 : 0.005; }', 9500)
         g = await dig_got()
-        assert g and g['pref'] == '神奈川県' and g['src'] == 'mlit', '秘書が助け舟を出したあとの声で、自動発掘が始まりません：' + str(g)
+        assert g and g['pref'] == '東京都' and g['src'] == 'mlit', '秘書が助け舟を出したあとの声で、自動発掘が始まりません：' + str(g)
         await pg.click('#stopAll'); await pg.wait_for_timeout(500)
         REPLY[0] = '試験の答えです'
 

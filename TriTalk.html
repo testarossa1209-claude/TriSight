@@ -38,6 +38,11 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㉓ 2026-11-30-03（宏史さんの決定・指摘）：
+            ・12/2の実演は東京で掘る。合言葉「野木です。自動発掘開始」・助け舟・Ctrl＋Shift＋G の固定先を「東京都・国土交通省発出・タクシー事業者向け」に変えた。
+              当日のセリフ「東京の国交省発出補助金を発掘して」で、東京都・国土交通省の制度・タクシー（話した言葉に業種が無いときは端末の会社の業種）で掘る
+            ・「どうぞお話しください」が2回出る件：返事の直後に拾った自分の声（返事の言葉）は捨てて聞き続ける。同じ秘書が直前に返事をしていれば二度目は言わない
+            ・トライゲイトが1回で開かない件：開いたかをトライトークが見張り、25秒たっても開かない・発掘を始められなかったときは、自分で開き直す（2回まで）
          ㉒ 2026-11-30-02（宏史さんの決定）：合言葉「トライトーク、起動」で聞き取りを始める（ボタンを押さずに話せる）。
             上の帯の「ほかの秘書も意見を出す」の左に「「トライトーク、起動」で聞き取りを始める」の印（最初は入っている）。
             聞き取りが止まっている間だけ、Chromeの聞き取りで合言葉を待つ（音声はGoogleで文字にされる。宏史さんが了解）。
@@ -305,7 +310,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-02</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-03</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -767,13 +772,15 @@ function tsGoBack(){
      ④ 声を使わない最後の手段＝キーボードの Ctrl＋Shift＋G で③と同じ発掘（画面には出さない） */
   /* 2026-11-29（宏史さんのラップトップの聞き取りの実例）：「神奈川」が「花川」、「助成金」が「女性菌」と文字にされ、
      地域が抜けた・発掘の頼みと分からなかった。①文字にする前に語のヒントを渡す ②よくある聞き違いを直してから見分ける */
-  var STT_PROMPT = 'トライトークの会話です。AI秘書のあずさ、なぎさ、つかさ。神奈川県、相模原市の国交省（国土交通省）発出の補助金・助成金を発掘して。タクシー事業者。野木です。自動発掘開始。';
+  var STT_PROMPT = 'トライトークの会話です。AI秘書のあずさ、なぎさ、つかさ。東京の国交省発出補助金を発掘して。東京都、大田区、神奈川県の国交省（国土交通省）発出の補助金・助成金。タクシー事業者。野木です。自動発掘開始。';
   var HEAR_FIX = [
     [/(花川|華川|金川|香奈川|神名川|かながわ|カナガワ|かな川|叶川)(県)?/g, '神奈川$2'],
     [/(女性菌|女性金|助成菌|除籍金|じょせいきん|女性禁)/g, '助成金'],
     [/(補助菌|補助キン|ほじょきん)/g, '補助金'],
     [/(国考証|告交渉|国交渉|国高省|こっこうしょう|コッコウショウ|国庫省)/g, '国交省'],
     [/(発屈|発掘士|はっくつ)/g, '発掘'],
+    [/(国交省)\s*(初出|発出し|はっしゅつ|発室|発出・)/g, '$1発出'],
+    [/(とうきょう|トウキョウ|東今日|東経)(の|都)/g, '東京$2'],
     [/(さがみはら|相模はら)/g, '相模原'],
     [/(乃木|のぎ|ノギ|能木)(です|でーす)/g, '野木$2']
   ];
@@ -805,9 +812,15 @@ function tsGoBack(){
     if(/(介護|看護|福祉)/.test(t)) return RegExp.$1;
     return '';
   }
+  /* 2026-11-30：話した言葉に業種が無いときは、この端末の会社（企業基礎情報）の業種で探す（例＝見本交通はタクシー） */
+  function compInd(){
+    try{ var c = JSON.parse(localStorage.getItem('trisight_dig_company') || 'null') || {}; var i = String(((c['機械足切り条件'] || {})['業種']) || '');
+      return /(タクシー|一般乗用|ハイヤー)/.test(i) ? 'タクシー' : /バス/.test(i) ? 'バス' : /(トラック|貨物)/.test(i) ? 'トラック運送' : ''; }catch(_){ return ''; }
+  }
   function digSrcOf(t){ return /(国交省|国土交通省|こっこうしょう|こくどこうつうしょう)/.test(String(t)) ? 'mlit' : ''; }
   var AUTO_DIG = /(自動|じどう)\s*(発掘|はっくつ|発屈|はっくつう)|(野木|のぎ|乃木|ノギ|能木)\s*(です|でーす|ですが)?[、。,.\s　]*.{0,6}(発掘|はっくつ|開始|かいし)/;
-  var AUTO_DIG_OPT = { kw: 'タクシー', pref: '神奈川県', src: 'mlit', ind: 'タクシー', label: '神奈川県・国土交通省発出・タクシー事業者向けの補助金' };
+  /* 2026-11-30（宏史さんの決定・12/2の実演は会場の東京で掘る）：合言葉・助け舟・キーボードの最後の手段の固定先を、神奈川から東京へ */
+  var AUTO_DIG_OPT = { kw: 'タクシー', pref: '東京都', src: 'mlit', ind: 'タクシー', label: '東京都・国土交通省発出・タクシー事業者向けの補助金' };
   function digKw(t){
     var s = String(t).replace(/トライゲイト(で|を使って|に)?/g, ' ')
       .replace(/(国交省|国土交通省|こっこうしょう|こくどこうつうしょう)(から|が|の)?(発出|発行|出した|出している)?(の)?/g, ' ')
@@ -834,7 +847,11 @@ function tsGoBack(){
       + 'これはトライゲイトが実際に探した結果であり、あずさが声でお伝えした内容も事実です。この結果を疑ったり、取り消したり、「確認できていない」「誤った案内」と言ったりしないでください。結果について聞かれたら、この材料をもとに答えてください。';
   }
   try{ digCh = new BroadcastChannel('tritalk_dig'); }catch(e){ digCh = null; }
-  if(digCh) digCh.onmessage = function(ev){ var d = ev && ev.data; if(d && digWait && d.id === digWait.id){ var w = digWait; digWait = null; w.done(d); } };
+  /* 2026-11-30：トライゲイトは開いた時点で「開きました（stage:'open'）」を知らせる。結果のときだけ待ちを終える。
+     done が false を返したとき（開き直して待ち続けるとき）は待ちを残す */
+  if(digCh) digCh.onmessage = function(ev){ var d = ev && ev.data; if(!(d && digWait && d.id === digWait.id)) return;
+    if(d.stage){ if(d.stage === 'open') digWait.opened = true; return; }
+    var w = digWait; if(w.done(d) !== false && digWait === w) digWait = null; };
   function digSay(d){
     if(!d.ok) return 'トライゲイトで探せませんでした。' + (d.why ? '画面には「' + String(d.why).slice(0, 80) + '」と出ています。' : '');
     var what = d.label ? d.label : '「' + d.kw + '」';
@@ -854,7 +871,7 @@ function tsGoBack(){
     stopTalkOnly();
     busy = true; hushed = false; $('send').disabled = true;
     record('me', text); bubble('me', text);
-    var kw = opt.kw || digKw(text), city = opt.city || (opt.pref ? '' : digCityOf(text)), pref = opt.pref || digPrefOf(text) || CITY_PREF[String(city).replace(/市$/, '')] || '', src = opt.src || digSrcOf(text), ind = opt.ind || digIndOf(text), id = String(Date.now());
+    var kw = opt.kw || digKw(text), city = opt.city || (opt.pref ? '' : digCityOf(text)), pref = opt.pref || digPrefOf(text) || CITY_PREF[String(city).replace(/市$/, '')] || '', src = opt.src || digSrcOf(text), ind = opt.ind || digIndOf(text) || compInd(), id = String(Date.now());
     if(city && kw.indexOf(city.replace(/[市区町村]$/, '')) >= 0) kw = '事業';
     if(ind && kw !== '事業' && kw.indexOf(ind) >= 0) kw = ind;
     var what = opt.label || ((pref ? pref + (city ? city.replace(/[市区町村]$/, '') + (/[市区町村]$/.test(city) ? city.slice(-1) : '市') : '') + 'の' : '') + (src === 'mlit' ? '国土交通省発出の' : '') + (ind ? ind + '事業者向けの' : '') + (kw === '事業' || kw === ind ? '' : '「' + kw + '」の'));
@@ -862,13 +879,31 @@ function tsGoBack(){
     var a1 = 'トライゲイトで' + what + (opt.label ? '' : '補助金・助成金') + 'を探します。見つかるまで2分半ほどかかります（探す件数により前後します）。その間は質問受付時間です。前半の内容について、ご質問をお受けください。';
     record('azusa', a1); bubble('azusa', a1);
     $('digPaneTitle').textContent = 'トライゲイトで' + what + (opt.label ? '' : '制度') + 'を発掘しています';
-    $('digFrame').src = 'TriGate.html?talkdig=' + encodeURIComponent(kw) + '&talkid=' + id + (pref ? '&talkpref=' + encodeURIComponent(pref) : '') + (src ? '&talksrc=' + src : '') + (city ? '&talkcity=' + encodeURIComponent(city) : '') + (ind ? '&talkind=' + encodeURIComponent(ind) : '');
+    var gateUrl = 'TriGate.html?talkdig=' + encodeURIComponent(kw) + '&talkid=' + id + (pref ? '&talkpref=' + encodeURIComponent(pref) : '') + (src ? '&talksrc=' + src : '') + (city ? '&talkcity=' + encodeURIComponent(city) : '') + (ind ? '&talkind=' + encodeURIComponent(ind) : '');
     $('digPane').classList.add('on');
     status('トライゲイトが探しています…');
     var said = play(a1, 'azusa').catch(function(){});
+    /* 2026-11-30（宏史さんの指摘「トライゲイトが1回で開かない（5回目で開いた）」）：人が何度も頼み直さなくてよいように、
+       ①25秒たってもトライゲイトから「開きました」が来なければ、トライトークが自分で開き直す
+       ②開いたが、認証コード・会社の取り込みの途中などで発掘を始められなかったときも、自分で開き直す
+       開き直しは2回まで（最初と合わせて3回）。それでもだめなら理由をお伝えする */
+    var tries = 0, RETRY_WHY = /(認証コード|基礎情報|ボタンが見つかりません|始まりませんでした)/;
+    function openGate(){
+      tries++;
+      if(digWait) digWait.opened = false;
+      $('digFrame').src = gateUrl + (tries > 1 ? '&retry=' + tries : '');
+      var t = tries;
+      setTimeout(function(){
+        if(digWait && digWait.id === id && !digWait.opened && tries === t && tries < 3){ status('トライゲイトが開かないため、開き直しています（' + (tries + 1) + '回目）…'); openGate(); }
+      }, 25000);
+    }
     var d = await new Promise(function(res){
-      digWait = { id: id, done: res };
+      digWait = { id: id, opened: false, done: function(r){
+        if(r && !r.ok && !r.stopped && tries < 3 && RETRY_WHY.test(String(r.why || ''))){ status('トライゲイトを開き直しています（' + (tries + 1) + '回目）…'); openGate(); return false; }
+        res(r);
+      } };
       if(!digCh){ digWait = null; res({ ok: false, kw: kw, why: 'このブラウザでは、トライゲイトの結果を受け取れません（文字で一覧をご覧ください）' }); return; }
+      openGate();
       setTimeout(function(){ if(digWait && digWait.id === id){ digWait = null; res({ ok: false, kw: kw, why: '20分たっても発掘が終わりませんでした' }); } }, 20 * 60000);
     });
     await said;
@@ -914,10 +949,24 @@ function tsGoBack(){
   });
   /* 「みんな、〜」で3人に聞く。後ろに助詞が続くとき（「みんなに聞きたい」）は指名だけして文は残す。「皆様」等は呼びかけにしない */
   var ALL_CALL = /^(?:みんな|皆さん|みなさん|全員)(?:さん)?(?![様])[、,，。\s　]*/, ALL_PART = /^(?:みんな|皆さん|みなさん|全員)(?=[にはがのもをとへやっ])/;
+  /* 2026-11-30（宏史さんの指摘「『どうぞお話しください』が2回出て聞き取れない」）：
+     あずさが「はい、起動しました。あずさです。どうぞお話しください。」と言った直後に聞き取りを再開するため、
+     スピーカーから出た自分の声（「…あずさです」「どうぞお話しください」）を拾い、名前だけ呼ばれたと取って二度目の返事をしていた。
+     返事の直後（12秒以内）に聞こえた、返事の言葉の拾い直しと分かる文は捨てて、そのまま聞き続ける */
+  var greet = { t: '', at: 0, who: '' };
+  function greetSaid(t, who){ greet = { t: t, at: Date.now(), who: who }; }
+  function isGreetEcho(raw){
+    if(Date.now() - greet.at > 12000 || !greet.t) return false;
+    var n = String(raw).replace(/[、。,.!?！？\s　「」]/g, ''), g = greet.t.replace(/[、。,.!?！？\s　「」]/g, '');
+    if(!n) return true;
+    if(/(お話し?ください|おはなしください|起動しました|三人でお聞きします)/.test(n)) return true;
+    return n.length <= g.length && g.indexOf(n) >= 0;
+  }
   async function handle(raw, fromVoice){
     /* 2026-11-28：答えている途中に届いた文字は受けない（一つの問いに返答が二重に走らないように） */
     if(busy) return;
     raw = String(raw || '').trim(); if(!raw) return next();
+    if(fromVoice && isGreetEcho(raw)) return next();
     if(!isEn()) raw = fixHear(raw);
     if(AUTO_DIG.test(raw)){ pick('azusa'); return digFlow(raw, AUTO_DIG_OPT); }
     var ld = raw.match(T.LEAD), body = ld ? raw.slice(ld[0].length) : raw;
@@ -929,9 +978,11 @@ function tsGoBack(){
     if(!text){
       var who = cur === 'all' ? 'azusa' : cur;
       var hai = cur === 'all' ? 'はい、三人でお聞きします。どうぞお話しください。' : 'はい、' + SEC[cur].name + 'です。どうぞお話しください。';
+      /* 同じ秘書が直前に「どうぞお話しください」と言ったばかりなら、もう一度は言わずに聞き続ける */
+      if(fromVoice && who === greet.who && Date.now() - greet.at < 12000) return next();
       busy = true; $('send').disabled = true;
       var nsg = stopGen;
-      record(who, hai); bubble(who, hai);
+      record(who, hai); bubble(who, hai); greetSaid(hai, who);
       try{ await play(hai, who); }catch(_){}
       if(nsg !== stopGen) return;
       busy = false; $('send').disabled = false;
@@ -1003,7 +1054,7 @@ function tsGoBack(){
     talking = true; $('talk').classList.add('on'); $('talk').textContent = '■ 会話を終える';
     busy = true; $('send').disabled = true;
     var hai = 'はい、起動しました。あずさです。どうぞお話しください。', wsg = stopGen;
-    record('azusa', hai); bubble('azusa', hai);
+    record('azusa', hai); bubble('azusa', hai); greetSaid(hai, 'azusa');
     try{ await play(hai, 'azusa'); }catch(_){}
     if(wsg !== stopGen) return;
     busy = false; $('send').disabled = false;
@@ -1276,7 +1327,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-02' };
+  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-03' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

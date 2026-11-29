@@ -8,7 +8,7 @@
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TriTalk（トライトーク）　秘書と自由に話す｜TriSight®</title>
+<title>TriTalk（トライトーク）　AI秘書と自由に話す｜TriSight®</title>
 <link rel="icon" href="favicon-32.png">
 <!-- ============================================================
      TriTalk（トライトーク）＝ 秘書（あずさ・なぎさ・つかさ）と自由に話す画面の製品版（2026-11-26 宏史さんの決定）
@@ -38,6 +38,10 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ⑲ 2026-11-29-04（宏史さんの指摘）：
+            ・開いたときに選ばれている秘書を、なぎさからあずさに変えた（毎回あずさに聞くため）
+            ・呼び名を「AI秘書」にそろえた（表題・見出し）
+            ・名前で呼んでもその秘書にならない件：声を文字にしたときの揺れ（実例「あざっさ」）も名前として受ける（TriSecretaries.js 1.5）。聞き取りの語のヒントに3人の名前を足した
          ⑱ 2026-11-29-03（宏史さんのラップトップの聞き取りの実例「花川のタクシー会社が使える国交省の補助金を探して」「神奈川の女性菌を探して」）：
             ・声を文字にするときに、神奈川・相模原・国交省・補助金・助成金・発掘・タクシー・野木などの語のヒントを渡す（ヒントの文がそのまま返ったときは捨てる）
             ・よくある聞き違い（花川→神奈川、女性菌→助成金、のぎです→野木です 等）を直してから、発掘の頼みかどうか・地域・業種を見分ける
@@ -259,7 +263,7 @@ function tsGoBack(){
 
 <div class="lh">
   <div class="logo"><img src="TriSight_icon_512.png" alt="TriSight®"><span>合同会社トライサイト</span></div>
-  <h1>TriTalk（トライトーク）<small>秘書と自由に話す　声でも、文字でも</small></h1>
+  <h1>TriTalk（トライトーク）<small>AI秘書と自由に話す　声でも、文字でも</small></h1>
 </div>
 <div class="rule"></div>
 
@@ -285,7 +289,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-29-03</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-29-04</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -376,7 +380,7 @@ function tsGoBack(){
   var T = window.TriSecretaries, SEC = T.SEC, ORDER = T.ORDER;
   var KEY = 'tritalk_convs_v1', MAX_CONVS = 30;
   var ALL = { name:'みんな', role:'三方向', tag:'一つの問いに、あずさ→なぎさ→つかさの順で答えます' };
-  var cur = 'nagisa', talking = false, busy = false, audio = null, hushed = false, stopGen = 0;
+  var cur = 'azusa', talking = false, busy = false, audio = null, hushed = false, stopGen = 0;
   var store = load(), conv = null;
   var $ = function(id){ return document.getElementById(id); };
   /* 2026-11-28：二重に話す不具合の止め。
@@ -727,7 +731,7 @@ function tsGoBack(){
      ④ 声を使わない最後の手段＝キーボードの Ctrl＋Shift＋G で③と同じ発掘（画面には出さない） */
   /* 2026-11-29（宏史さんのラップトップの聞き取りの実例）：「神奈川」が「花川」、「助成金」が「女性菌」と文字にされ、
      地域が抜けた・発掘の頼みと分からなかった。①文字にする前に語のヒントを渡す ②よくある聞き違いを直してから見分ける */
-  var STT_PROMPT = 'トライトークの会話です。神奈川県、相模原市の国交省（国土交通省）発出の補助金・助成金を発掘して。タクシー事業者。野木です。自動発掘開始。';
+  var STT_PROMPT = 'トライトークの会話です。AI秘書のあずさ、なぎさ、つかさ。神奈川県、相模原市の国交省（国土交通省）発出の補助金・助成金を発掘して。タクシー事業者。野木です。自動発掘開始。';
   var HEAR_FIX = [
     [/(花川|華川|金川|香奈川|神名川|かながわ|カナガワ|かな川|叶川)(県)?/g, '神奈川$2'],
     [/(女性菌|女性金|助成菌|除籍金|じょせいきん|女性禁)/g, '助成金'],
@@ -1173,7 +1177,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-29-03' };
+  window.TriTalk = { _handle: handle, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-29-04' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

@@ -52,13 +52,20 @@
   var SEP = '[、,，。！!？?\\s　]';
   var LEAD = new RegExp('^(?:(?:ねえ|ねぇ|ねー|じゃあ|じゃ|それでは|では|ちょっと|あのう|あの|おい)' + SEP + '*|ね' + SEP + '+)');
   function callRe(kana, kanji){ return new RegExp('^(?:(?:' + kana + ')' + HON + SEP + '*|(?:' + kanji + ')' + HON + SEP + '+|(?:' + kanji + ')(?:さん|ちゃん|くん|様|さま)' + SEP + '*)'); }
+  /* 2026-11-29（宏史さんの指摘「名前を呼んでもその秘書にならない」）：声を文字にしたときの揺れ（実例「あざっさ」）も名前として受ける */
+  var KANA = {
+    azusa:   'あずさ|アズサ|あずっさ|あざっさ|あざさ|アザッサ|アザサ|あづさ|アヅサ|あずさあ',
+    nagisa:  'なぎさ|ナギサ|なぎっさ|なきさ|ナキサ|なぎ沙',
+    tsukasa: 'つかさ|ツカサ|つかっさ|ツカッサ|塚さ|津嘉さ'
+  };
+  var KANJI = { azusa: '梓|あず紗|亜津沙', nagisa: '渚|凪沙|凪紗|渚沙', tsukasa: '司|束沙' };
   var CALL = [
-    ['azusa',   callRe('あずさ|アズサ', '梓')],
-    ['nagisa',  callRe('なぎさ|ナギサ', '渚')],
-    ['tsukasa', callRe('つかさ|ツカサ', '司')]
+    ['azusa',   callRe(KANA.azusa, KANJI.azusa)],
+    ['nagisa',  callRe(KANA.nagisa, KANJI.nagisa)],
+    ['tsukasa', callRe(KANA.tsukasa, KANJI.tsukasa)]
   ];
   /* 名前のすぐ後に助詞が続くとき（「なぎさはどう思う？」「あずさに聞きます」）は、呼びかけではなく文の一部なので、指名だけして文はそのまま残す */
-  var PARTICLE = new RegExp('^(?:あずさ|アズサ|なぎさ|ナギサ|つかさ|ツカサ|梓|渚|司)' + HON + '(?=[にはがのもをとへやっ])');
+  var PARTICLE = new RegExp('^(?:' + [KANA.azusa, KANA.nagisa, KANA.tsukasa, KANJI.azusa, KANJI.nagisa, KANJI.tsukasa].join('|') + ')' + HON + '(?=[にはがのもをとへやっ])');
   /* 返り値 { who: 指名された秘書（無ければ null）, text: 名前（と頭の呼びかけ）を除いた残り } */
   function takeName(t){
     t = String(t || '').trim();
@@ -148,5 +155,5 @@
     }
     throw lastErr;
   }
-  global.TriSecretaries = { SEC: SEC, ROLE_TEXT: ROLE_TEXT, sysPrompt: sysPrompt, takeName: takeName, LEAD: LEAD, ask: ask, ORDER: ['azusa','nagisa','tsukasa'], version: '1.4' };
+  global.TriSecretaries = { SEC: SEC, ROLE_TEXT: ROLE_TEXT, sysPrompt: sysPrompt, takeName: takeName, LEAD: LEAD, ask: ask, ORDER: ['azusa','nagisa','tsukasa'], version: '1.5' };
 })(typeof window !== 'undefined' ? window : this);

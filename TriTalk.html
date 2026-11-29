@@ -38,6 +38,15 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㉑ 2026-11-30-01（宏史さんの指摘「12/2全タク役員会で音声入力が上手く動くか心配」）：声の会話を会議室向けの聞き取りにした（TriVoiceEngine v2.6 の room）
+            ・聞き取りが始まった直後（押した直後・秘書が答え終わって自動で戻った直後）にすぐ話しても、声として拾う
+            ・空調や他の方の声が続く部屋でも、話している本人の声を基準に区切りを見つけて送る。一回の聞き取りは最長30秒
+            ・咳・物音などの短い音（0.3秒未満）は文字起こしに送らない。同じ言い回しのくり返し（雑音の文字化け）は秘書へ送らない
+            ・文字起こしの失敗・通信エラー・マイクが使えないときは、理由を画面に残す（これまでは理由が消えていた）
+            ・英語の練習（同時通訳の引き出し）の聞き取りは変えていない
+            ・野木への助け舟（宏史さんの決定「野木に助け舟＝自動発掘開始」）：声の質問を一回で拾えなかったとき、秘書は聞き返しも
+              「〜とおっしゃったのですね」の確認もせず、あずさが「すみません、うまく聞き取れませんでした。野木さん、お願いします。」と言う。
+              その後に聞こえた声は、聞き取れても聞き取れなくても、神奈川県・国土交通省発出・タクシー事業者向けの自動発掘を始める（日本語の会話のときだけ）
          ⑳ 2026-11-29-05（宏史さんの指摘「なぎさもつかさも呼んでも無反応」）：名前だけ呼ばれたとき、これまでは選ぶ秘書を替えて黙っていた。
             呼ばれたAI秘書が「はい、なぎさです。どうぞお話しください。」と声で返事をしてから、続きを聞く
          ⑲ 2026-11-29-04（宏史さんの指摘）：
@@ -291,7 +300,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-29-05</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-01</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -697,6 +706,25 @@ function tsGoBack(){
   }
 
   /* ---- 一人の秘書に答えてもらう ---- */
+  var lastReply = '';   /* 2026-11-30：直前の秘書の答え（野木への助け舟を出したかを見る） */
+  /* 2026-11-30（宏史さんの決定「野木に助け舟＝自動発掘開始」）：声の質問を一回で拾えなかったら、聞き返さずに野木さんへ助けを求める。
+     助けを求めた後に聞こえた声は、聞き取れても聞き取れなくても、合言葉と同じ自動発掘を始める */
+  var helpMode = false;
+  var HELP_SAY = 'すみません、うまく聞き取れませんでした。野木さん、お願いします。';
+  var NOGI_HELP = /野木さん[、,，\s　]*お願いします/;
+  var EXTRA_VOICE = '\n\n【声で受けた質問です】聞き返し（「何とおっしゃいましたか」「もう一度お願いします」）や、「〜とおっしゃったのですね」「〜ということですね」の確認はしないでください。声を文字にしたときの崩れで意味が取れないときだけ、ほかのことは言わずに「' + HELP_SAY + '」とだけ答えてください。';
+  async function askHelp(){
+    busy = true; hushed = false; $('send').disabled = true; pick('azusa');
+    var hg = stopGen;
+    record('azusa', HELP_SAY); bubble('azusa', HELP_SAY);
+    try{ await play(HELP_SAY, 'azusa'); }catch(_){}
+    if(hg !== stopGen || !talking){ busy = false; $('send').disabled = false; return; }
+    busy = false; $('send').disabled = false; helpMode = true; next();
+  }
+  function helpGo(){
+    helpMode = false; lisGen++;
+    pick('azusa'); digFlow('（野木さんの助け舟）自動発掘開始', AUTO_DIG_OPT);
+  }
   async function one(k, extra, allowPass){
     $('sec_' + k).classList.add('talk'); status(SEC[k].name + 'が考えています…');
     var reply, sg = stopGen;
@@ -705,6 +733,7 @@ function tsGoBack(){
     /* 2026-11-29（直し7）：応答ストップが押されていたら、作り終えた答えも出さない */
     if(sg !== stopGen){ $('sec_' + k).classList.remove('talk'); return false; }
     if(allowPass && (PASS.test(reply) || PASS_EN.test(reply))){ $('sec_' + k).classList.remove('talk'); status(SEC[k].name + 'は付け加えることがありません。'); return true; }
+    lastReply = reply;
     var it = record(k, reply), bd = bubble(k, reply);
     /* 2026-11-28（宏史さんの指示）：英語で話しているときは、秘書の英語の意味を画面にだけ和訳で出す（声にしない・リピーティングもしない）。
        訳は声と並行して作り、できた所で吹き出しの下に足す */
@@ -812,7 +841,7 @@ function tsGoBack(){
   /* 2026-11-29（直し5）：発掘の頼みを受けたら聞き取りを止める。発掘中・あずさが答えている間・答え終わった後も、
      人が「🎙 話しかける」を押し直すまで聞かない（無音や雑音から作られた文で会話が勝手に進まないように） */
   function stopTalkOnly(){
-    talking = false; lisGen++; try{ TriVoice.stopListen(); }catch(_){}
+    helpMode = false; talking = false; lisGen++; try{ TriVoice.stopListen(); }catch(_){}
     $('talk').classList.remove('on'); $('talk').textContent = '🎙 話しかける';
   }
   async function digFlow(text, opt){
@@ -880,7 +909,7 @@ function tsGoBack(){
   });
   /* 「みんな、〜」で3人に聞く。後ろに助詞が続くとき（「みんなに聞きたい」）は指名だけして文は残す。「皆様」等は呼びかけにしない */
   var ALL_CALL = /^(?:みんな|皆さん|みなさん|全員)(?:さん)?(?![様])[、,，。\s　]*/, ALL_PART = /^(?:みんな|皆さん|みなさん|全員)(?=[にはがのもをとへやっ])/;
-  async function handle(raw){
+  async function handle(raw, fromVoice){
     /* 2026-11-28：答えている途中に届いた文字は受けない（一つの問いに返答が二重に走らないように） */
     if(busy) return;
     raw = String(raw || '').trim(); if(!raw) return next();
@@ -913,16 +942,19 @@ function tsGoBack(){
     var kn = ''; try{ kn = await knowledgeFor(text); }catch(e){ kn = ''; }
     if(kn) kn = '\n\n' + kn;
     kn = digFacts() + kn;
+    if(fromVoice && !isEn()) kn += EXTRA_VOICE;   /* 2026-11-30：声の質問は聞き返さない。崩れていたら野木さんへ助け舟 */
+    lastReply = '';
     if(hsg !== stopGen) return;
     if(cur === 'all'){
       for(var i = 0; i < ORDER.length && hsg === stopGen; i++) await one(ORDER[i], EXTRA_BASE + EXTRA_ALL + kn + EXTRA_EN());   /* 一人が答えられなくても、残りの人は答える */
     } else {
       var first = cur, ok = await one(first, EXTRA_BASE + kn + EXTRA_EN());
-      if(ok && $('chimeOn').checked){
+      if(ok && $('chimeOn').checked && !(fromVoice && NOGI_HELP.test(lastReply))){
         for(var j = 0; j < ORDER.length && hsg === stopGen; j++){ if(ORDER[j] !== first) await one(ORDER[j], EXTRA_BASE + EXTRA_CHIME(first, ORDER[j]) + kn + EXTRA_EN(ORDER[j]), true); }
       }
     }
     if(hsg !== stopGen) return;   /* 応答ストップで止めたときは、ここで終える（聞き取りも再開しない） */
+    if(fromVoice && !isEn() && talking && NOGI_HELP.test(lastReply)) helpMode = true;   /* 秘書が助け舟を出したら、次に聞こえた声で自動発掘 */
     busy = false; $('send').disabled = false; next();
   }
 
@@ -930,17 +962,23 @@ function tsGoBack(){
   function next(){
     if(!talking || busy) return;
     var g = ++lisGen;
-    TriVoice.listen({ language: isEn() ? 'en' : 'ja', endSilenceMs: 1000, sttPrompt: isEn() ? '' : STT_PROMPT, status: function(t){ if(t && g === lisGen) status(t); },
-      listeningMessage: (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています' + (isEn() ? '（English）' : '') + '。話し終えると自動で送ります。',
-      onText: function(t){ if(g !== lisGen || !talking) return; lisGen++; handle(t); },   /* 古い聞き取り・止めた後の文字は捨てる */
-      onEnd: function(why){ if(g !== lisGen) return; if(why === 'nospeech' || why === 'noise'){ if(talking) next(); return; } stop(); } });
+    TriVoice.listen({ room: true, language: isEn() ? 'en' : 'ja', endSilenceMs: 1000,   /* 2026-11-30：会議室向けの聞き取り */ sttPrompt: isEn() ? '' : STT_PROMPT, status: function(t){ if(t && g === lisGen) status(t); },
+      listeningMessage: helpMode ? '野木さんのお声を待っています。話すと自動発掘を始めます。' : (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています' + (isEn() ? '（English）' : '') + '。話し終えると自動で送ります。',
+      onText: function(t){ if(g !== lisGen || !talking) return; lisGen++; if(helpMode) return helpGo(); handle(t, true); },   /* 古い聞き取り・止めた後の文字は捨てる */
+      onEnd: function(why){ if(g !== lisGen) return;
+        /* 2026-11-30：野木さんへ助け舟を出した後は、聞き取れなくても（雑音・崩れた文でも）声がしたら自動発掘を始める */
+        if(helpMode && (why === 'noise' || why === 'unheard')){ lisGen++; return helpGo(); }
+        if(why === 'unheard' && !isEn() && talking){ return askHelp(); }   /* 一回で拾えなかった：聞き返さずに野木さんへ */
+        if(why === 'nospeech' || why === 'noise' || why === 'unheard'){ if(talking) next(); return; }
+        /* 2026-11-30：止まった理由（文字起こし失敗・通信エラー・マイク不可）を消さずに残す */
+        var m = $('st').textContent; stop(); if((why === 'error' || why === 'unsupported') && m) status(m + '　もう一度「🎙 話しかける」を押してください。', true); } });
   }
   function start(){
     if(typeof TriVoice === 'undefined' || !TriVoice.listen){ status('音声エンジンが読み込めません（文字で入力してください）。', true); return; }
     talking = true; $('talk').classList.add('on'); $('talk').textContent = '■ 会話を終える'; next();
   }
   function stop(){
-    talking = false; lisGen++; $('talk').classList.remove('on'); $('talk').textContent = '🎙 話しかける';
+    helpMode = false; talking = false; lisGen++; $('talk').classList.remove('on'); $('talk').textContent = '🎙 話しかける';
     try{ TriVoice.stopListen(); }catch(e){} hush();
     if(!busy) status('');
   }
@@ -1191,7 +1229,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-29-05' };
+  window.TriTalk = { _handle: handle, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-01' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

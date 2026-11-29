@@ -38,6 +38,8 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ⑳ 2026-11-29-05（宏史さんの指摘「なぎさもつかさも呼んでも無反応」）：名前だけ呼ばれたとき、これまでは選ぶ秘書を替えて黙っていた。
+            呼ばれたAI秘書が「はい、なぎさです。どうぞお話しください。」と声で返事をしてから、続きを聞く
          ⑲ 2026-11-29-04（宏史さんの指摘）：
             ・開いたときに選ばれている秘書を、なぎさからあずさに変えた（毎回あずさに聞くため）
             ・呼び名を「AI秘書」にそろえた（表題・見出し）
@@ -289,7 +291,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-29-04</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-29-05</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -888,7 +890,19 @@ function tsGoBack(){
     var m = body.match(ALL_CALL), text = raw, tn = null;
     if(m){ pick('all'); text = ALL_PART.test(body) ? body : body.slice(m[0].length).trim(); }
     else { tn = T.takeName(raw); if(tn.who) pick(tn.who); text = tn.text; }
-    if(!text){ status((cur === 'all' ? ALL.name : SEC[cur].name) + 'に替えました。続けてどうぞ。'); return next(); }
+    /* 2026-11-29（宏史さんの指摘「なぎさもつかさも呼んでも無反応」）：名前だけ呼ばれたときは、黙って替えるだけでなく、
+       呼ばれたAI秘書が声で返事をする（秘書として、呼ばれたら必ず応える） */
+    if(!text){
+      var who = cur === 'all' ? 'azusa' : cur;
+      var hai = cur === 'all' ? 'はい、三人でお聞きします。どうぞお話しください。' : 'はい、' + SEC[cur].name + 'です。どうぞお話しください。';
+      busy = true; $('send').disabled = true;
+      var nsg = stopGen;
+      record(who, hai); bubble(who, hai);
+      try{ await play(hai, who); }catch(_){}
+      if(nsg !== stopGen) return;
+      busy = false; $('send').disabled = false;
+      return next();
+    }
     if(isEn() && looksJa(text)) return repeatFlow(text);
     if(!isEn() && DIG_ASK.test(text)){ if(!(tn && tn.who)) pick('azusa'); return digFlow(text); }
     busy = true; hushed = false; $('send').disabled = true;
@@ -1177,7 +1191,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-29-04' };
+  window.TriTalk = { _handle: handle, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-29-05' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

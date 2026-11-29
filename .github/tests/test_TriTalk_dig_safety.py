@@ -13,7 +13,7 @@ from tt_helper import Screen, run, ROOT
 
 STUB = """<!doctype html><meta charset="utf-8"><script>
 var q = new URLSearchParams(location.search), ch = new BroadcastChannel('tritalk_dig');
-var got = { kw: q.get('talkdig'), pref: q.get('talkpref') || '', src: q.get('talksrc') || '' };
+var got = { kw: q.get('talkdig'), pref: q.get('talkpref') || '', src: q.get('talksrc') || '', city: q.get('talkcity') || '', ind: q.get('talkind') || '' };
 localStorage.setItem('__dig_got', JSON.stringify(got));
 var rows = [{ id: 'jg-1', title: 'Jグランツの制度A' }, { id: 'mlit-r8-jiko-kyoiku', title: '事故防止対策支援推進事業（社内安全教育）' }, { id: 'mlit-r8-asv', title: '先進安全自動車の導入支援' }];
 if (got.src === 'mlit') rows = rows.filter(function(r){ return r.id.indexOf('mlit-') === 0; });
@@ -60,11 +60,17 @@ async def test(p):
             await pg.evaluate("TriTalk._handle(%s)" % json.dumps(w, ensure_ascii=False)); await wait_done()
             g = await got(); assert g and g['src'] == 'mlit', '②発掘が始まりません：' + w
             await pg.click('#digPaneClose')
+        # ②の2 話した市・業種（相模原・タクシー）が渡る
+        await pg.evaluate("localStorage.removeItem('__dig_got')")
+        await pg.evaluate("TriTalk._handle('相模原市のタクシー会社が使える国交省の補助金を調べて')"); await wait_done()
+        g = await got()
+        assert g and g['pref'] == '神奈川県' and g['city'] == '相模原市' and g['ind'] == 'タクシー' and g['src'] == 'mlit', '②の2 話した市・業種が渡りません：' + str(g)
+        await pg.click('#digPaneClose')
         # ③
         await pg.evaluate("localStorage.removeItem('__dig_got')")
         await pg.evaluate("TriTalk._handle('のぎです、自動発掘開始')"); await wait_done()
         g = await got(); a = await last_azusa()
-        assert g and g['kw'] == 'タクシー' and g['pref'] == '神奈川県' and g['src'] == 'mlit', '③合言葉で発掘が始まりません：' + str(g)
+        assert g and g['kw'] == 'タクシー' and g['pref'] == '神奈川県' and g['src'] == 'mlit' and g['ind'] == 'タクシー', '③合言葉で発掘が始まりません：' + str(g)
         assert '神奈川県・国土交通省発出・タクシー事業者向けの補助金' in a, '③あずさの答えが違います：' + a
         await pg.click('#digPaneClose')
         # ④

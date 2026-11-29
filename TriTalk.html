@@ -43,6 +43,7 @@
             ・話した文の都道府県名（例「神奈川」）で地域を決め、「国交省」があれば国土交通省の制度だけで件数と上の3件を答える
             ・安全装置①：合言葉「野木です。自動発掘開始」（崩れた聞き取りも受ける）で、神奈川県・国土交通省発出・タクシー事業者向けの発掘を始める
             ・安全装置②：キーボードの Ctrl＋Shift＋G でも同じ発掘を始める（画面には出さない）
+            ・話した地域（県・市。例「神奈川」「相模原」）と業種（例「タクシー」）を、端末の企業基礎情報の所在地・業種より優先して掘る。地域を話さないときだけ所在地で掘る
          ⑯ 2026-11-29-01（宏史さんの指示「お手本を聞きたい時だけボタンを押して見本を話す形に」）：
             ・Englishのときに日本語を打ち込んで作るお手本の英語は、自動では読み上げない。吹き出しの下の「🔊 お手本を聞く」を押したときだけ、あずさが英語の声で読む（何度でも押せる）
             ・押したときは聞き取りをいったん止めてから読み、読み終わったらまた聞き始める（あずさの声を宏史さんの声として拾わないため）
@@ -719,9 +720,27 @@ function tsGoBack(){
     if(hit === '京都' && t.indexOf('東京都') >= 0 && t.indexOf('東京都') + 1 === at) hit = '東京';
     return hit ? prefFull(hit) : '';
   }
+  /* 市区町村名（「〇〇市」「〇〇区」「〇〇町」「〇〇村」、または神奈川の主な市を市なしで）。地域が県名だけのときは空 */
+  var CITY_BARE = ['相模原','横浜','川崎','横須賀','藤沢','平塚','厚木','大和','小田原','茅ヶ崎','鎌倉','秦野','海老名','座間','伊勢原','綾瀬'];
+  function digCityOf(t){
+    t = String(t);
+    var m = t.match(/([一-龥ぁ-んァ-ヶー]{1,5}?[市区町村])(の|で|に|にある|内)?/);
+    if(m && !/^(都|道|府|県)/.test(m[1]) && !/(地区|区分|町内)$/.test(m[1])) return m[1].replace(/^(神奈川県|東京都|.{2,3}[県府])/, '');
+    for(var i = 0; i < CITY_BARE.length; i++) if(t.indexOf(CITY_BARE[i]) >= 0) return CITY_BARE[i];
+    return '';
+  }
+  var CITY_PREF = { '相模原':'神奈川県','横浜':'神奈川県','川崎':'神奈川県','横須賀':'神奈川県','藤沢':'神奈川県','平塚':'神奈川県','厚木':'神奈川県','大和':'神奈川県','小田原':'神奈川県','茅ヶ崎':'神奈川県','鎌倉':'神奈川県','秦野':'神奈川県','海老名':'神奈川県','座間':'神奈川県','伊勢原':'神奈川県','綾瀬':'神奈川県' };
+  function digIndOf(t){
+    t = String(t);
+    if(/(タクシー|ハイヤー)/.test(t)) return 'タクシー';
+    if(/バス/.test(t)) return 'バス';
+    if(/(トラック|運送|物流)/.test(t)) return 'トラック運送';
+    if(/(介護|看護|福祉)/.test(t)) return RegExp.$1;
+    return '';
+  }
   function digSrcOf(t){ return /(国交省|国土交通省|こっこうしょう|こくどこうつうしょう)/.test(String(t)) ? 'mlit' : ''; }
   var AUTO_DIG = /(自動|じどう)\s*(発掘|はっくつ|発屈|はっくつう)|(野木|のぎ|乃木|ノギ|能木)\s*(です|でーす|ですが)?[、。,.\s　]*.{0,6}(発掘|はっくつ|開始|かいし)/;
-  var AUTO_DIG_OPT = { kw: 'タクシー', pref: '神奈川県', src: 'mlit', label: '神奈川県・国土交通省発出・タクシー事業者向けの補助金' };
+  var AUTO_DIG_OPT = { kw: 'タクシー', pref: '神奈川県', src: 'mlit', ind: 'タクシー', label: '神奈川県・国土交通省発出・タクシー事業者向けの補助金' };
   function digKw(t){
     var s = String(t).replace(/トライゲイト(で|を使って|に)?/g, ' ')
       .replace(/(国交省|国土交通省|こっこうしょう|こくどこうつうしょう)(から|が|の)?(発出|発行|出した|出している)?(の)?/g, ' ')
@@ -750,12 +769,14 @@ function tsGoBack(){
     opt = opt || {};
     busy = true; hushed = false; $('send').disabled = true;
     record('me', text); bubble('me', text);
-    var kw = opt.kw || digKw(text), pref = opt.pref || digPrefOf(text), src = opt.src || digSrcOf(text), id = String(Date.now());
-    var what = opt.label || ((pref ? pref + 'の' : '') + (src === 'mlit' ? '国土交通省発出の' : '') + (src === 'mlit' && kw === '事業' ? '' : '「' + kw + '」の'));
+    var kw = opt.kw || digKw(text), city = opt.city || (opt.pref ? '' : digCityOf(text)), pref = opt.pref || digPrefOf(text) || CITY_PREF[String(city).replace(/市$/, '')] || '', src = opt.src || digSrcOf(text), ind = opt.ind || digIndOf(text), id = String(Date.now());
+    if(city && kw.indexOf(city.replace(/[市区町村]$/, '')) >= 0) kw = '事業';
+    if(ind && kw !== '事業' && kw.indexOf(ind) >= 0) kw = ind;
+    var what = opt.label || ((pref ? pref + (city ? city.replace(/[市区町村]$/, '') + (/[市区町村]$/.test(city) ? city.slice(-1) : '市') : '') + 'の' : '') + (src === 'mlit' ? '国土交通省発出の' : '') + (ind ? ind + '事業者向けの' : '') + (kw === '事業' || kw === ind ? '' : '「' + kw + '」の'));
     var a1 = 'トライゲイトで' + what + (opt.label ? '' : '補助金・助成金') + 'を探します。見つかるまで数分かかりますので、画面でご覧ください。';
     record('azusa', a1); bubble('azusa', a1);
     $('digPaneTitle').textContent = 'トライゲイトで' + what + (opt.label ? '' : '制度') + 'を発掘しています';
-    $('digFrame').src = 'TriGate.html?talkdig=' + encodeURIComponent(kw) + '&talkid=' + id + (pref ? '&talkpref=' + encodeURIComponent(pref) : '') + (src ? '&talksrc=' + src : '');
+    $('digFrame').src = 'TriGate.html?talkdig=' + encodeURIComponent(kw) + '&talkid=' + id + (pref ? '&talkpref=' + encodeURIComponent(pref) : '') + (src ? '&talksrc=' + src : '') + (city ? '&talkcity=' + encodeURIComponent(city) : '') + (ind ? '&talkind=' + encodeURIComponent(ind) : '');
     $('digPane').classList.add('on');
     status('トライゲイトが探しています…');
     var said = play(a1, 'azusa').catch(function(){});

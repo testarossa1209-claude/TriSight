@@ -38,6 +38,9 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ⑱ 2026-11-29-03（宏史さんのラップトップの聞き取りの実例「花川のタクシー会社が使える国交省の補助金を探して」「神奈川の女性菌を探して」）：
+            ・声を文字にするときに、神奈川・相模原・国交省・補助金・助成金・発掘・タクシー・野木などの語のヒントを渡す（ヒントの文がそのまま返ったときは捨てる）
+            ・よくある聞き違い（花川→神奈川、女性菌→助成金、のぎです→野木です 等）を直してから、発掘の頼みかどうか・地域・業種を見分ける
          ⑰ 2026-11-29-02（12/2全タク役員会の実演・宏史さんの指示）：
             ・「発掘して」「掘って」「調べて」、「国交省」「国交省発出」でも声の発掘が始まる。指名なしでも、発掘はあずさが答える
             ・話した文の都道府県名（例「神奈川」）で地域を決め、「国交省」があれば国土交通省の制度だけで件数と上の3件を答える
@@ -282,7 +285,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-29-02</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-29-03</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -722,6 +725,19 @@ function tsGoBack(){
      ③ 安全装置の合言葉「野木です。自動発掘開始」＝神奈川県・国土交通省発出・タクシー事業者向けの発掘をそのまま始める。
         聞き取りが崩れても（「のぎです」「自動発掘」だけ等）受ける
      ④ 声を使わない最後の手段＝キーボードの Ctrl＋Shift＋G で③と同じ発掘（画面には出さない） */
+  /* 2026-11-29（宏史さんのラップトップの聞き取りの実例）：「神奈川」が「花川」、「助成金」が「女性菌」と文字にされ、
+     地域が抜けた・発掘の頼みと分からなかった。①文字にする前に語のヒントを渡す ②よくある聞き違いを直してから見分ける */
+  var STT_PROMPT = 'トライトークの会話です。神奈川県、相模原市の国交省（国土交通省）発出の補助金・助成金を発掘して。タクシー事業者。野木です。自動発掘開始。';
+  var HEAR_FIX = [
+    [/(花川|華川|金川|香奈川|神名川|かながわ|カナガワ|かな川|叶川)(県)?/g, '神奈川$2'],
+    [/(女性菌|女性金|助成菌|除籍金|じょせいきん|女性禁)/g, '助成金'],
+    [/(補助菌|補助キン|ほじょきん)/g, '補助金'],
+    [/(国考証|告交渉|国交渉|国高省|こっこうしょう|コッコウショウ|国庫省)/g, '国交省'],
+    [/(発屈|発掘士|はっくつ)/g, '発掘'],
+    [/(さがみはら|相模はら)/g, '相模原'],
+    [/(乃木|のぎ|ノギ|能木)(です|でーす)/g, '野木$2']
+  ];
+  function fixHear(t){ t = String(t || ''); HEAR_FIX.forEach(function(f){ t = t.replace(f[0], f[1]); }); return t; }
   var PREF_LIST = ['北海道','青森','岩手','宮城','秋田','山形','福島','茨城','栃木','群馬','埼玉','千葉','東京','神奈川','新潟','富山','石川','福井','山梨','長野','岐阜','静岡','愛知','三重','滋賀','京都','大阪','兵庫','奈良','和歌山','鳥取','島根','岡山','広島','山口','徳島','香川','愛媛','高知','福岡','佐賀','長崎','熊本','大分','宮崎','鹿児島','沖縄'];
   function prefFull(p){ return p === '北海道' ? p : p === '東京' ? '東京都' : (p === '京都' || p === '大阪') ? p + '府' : p + '県'; }
   function digPrefOf(t){
@@ -862,6 +878,7 @@ function tsGoBack(){
     /* 2026-11-28：答えている途中に届いた文字は受けない（一つの問いに返答が二重に走らないように） */
     if(busy) return;
     raw = String(raw || '').trim(); if(!raw) return next();
+    if(!isEn()) raw = fixHear(raw);
     if(AUTO_DIG.test(raw)){ pick('azusa'); return digFlow(raw, AUTO_DIG_OPT); }
     var ld = raw.match(T.LEAD), body = ld ? raw.slice(ld[0].length) : raw;
     var m = body.match(ALL_CALL), text = raw, tn = null;
@@ -895,7 +912,7 @@ function tsGoBack(){
   function next(){
     if(!talking || busy) return;
     var g = ++lisGen;
-    TriVoice.listen({ language: isEn() ? 'en' : 'ja', endSilenceMs: 1000, status: function(t){ if(t && g === lisGen) status(t); },
+    TriVoice.listen({ language: isEn() ? 'en' : 'ja', endSilenceMs: 1000, sttPrompt: isEn() ? '' : STT_PROMPT, status: function(t){ if(t && g === lisGen) status(t); },
       listeningMessage: (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています' + (isEn() ? '（English）' : '') + '。話し終えると自動で送ります。',
       onText: function(t){ if(g !== lisGen || !talking) return; lisGen++; handle(t); },   /* 古い聞き取り・止めた後の文字は捨てる */
       onEnd: function(why){ if(g !== lisGen) return; if(why === 'nospeech' || why === 'noise'){ if(talking) next(); return; } stop(); } });
@@ -1156,7 +1173,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-29-02' };
+  window.TriTalk = { _handle: handle, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-29-03' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

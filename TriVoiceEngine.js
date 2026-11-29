@@ -193,6 +193,9 @@
     fd.append('model', c.sttModel);
     fd.append('language', c.language);
     fd.append('response_format', 'json');
+    /* 2026-11-29：聞き取りに使う語のヒント（画面側が sttPrompt で渡す）。「神奈川」が「花川」、「助成金」が「女性菌」と
+       文字にされた（宏史さんのラップトップ）ため、よく使う固有の語を先に知らせる */
+    if(c.sttPrompt) fd.append('prompt', String(c.sttPrompt).slice(0, 400));
     say('送信中… 文字起こしを待っています。');
     fetch(c.relay + c.sttPath, { method:'POST', headers:{ 'x-trisight-code': tsCode() }, body:fd })
       .then(function(resp){ return resp.json().then(function(d){ return { ok:resp.ok, status:resp.status, d:d }; }); })
@@ -641,6 +644,13 @@
     if(/ご覧いただき(ありがとう|まして)|次の動画|動画でお会い|またお会いしましょう|それではまた|最後までご覧|ご覧くださいましてありがとう|いいね|動画をご覧|お楽しみに/.test(s)) return true;
     return false;
   }
+  /* 語のヒントを渡すと、無音や雑音のときにヒントの文そのものが返ることがある。それは人が言った文ではないので捨てる */
+  function isPromptEcho(t, pr){
+    if(!pr) return false;
+    var s = String(t || '').replace(/[\s　。、．，！？!?…・「」]/g, ''), p = String(pr).replace(/[\s　。、．，！？!?…・「」]/g, '');
+    if(s.length >= 6 && p.indexOf(s) >= 0) return true;
+    return /あずさ[、,\s　]*なぎさ[、,\s　]*つかさ/.test(String(t || '')) && /トライトークの会話/.test(String(t || ''));
+  }
   var lis = null;   // 会話の聞き取り（同時に1つだけ）
   function stopListen(silent){
     if(!lis) return;
@@ -690,7 +700,7 @@
         var usedMime = mr.mimeType || mime || 'audio/mp4';
         var blob = new Blob(chunks, { type: usedMime });
         transcribe(blob, usedMime, { conf: c, status: say, onText: function(txt){
-          if(isNoiseText(txt)){ say(''); if(opts.onEnd) opts.onEnd('noise'); return; }
+          if(isNoiseText(txt) || isPromptEcho(txt, c.sttPrompt)){ say(''); if(opts.onEnd) opts.onEnd('noise'); return; }
           if(opts.onText) opts.onText(txt);
         }});
       };
@@ -746,7 +756,7 @@
     speak:     speak,       // ⑥ 声の会話：返答を声で読み上げる（リレーの /api/tts）
     synth:     synth,       // ⑥ 声を作るだけ（保存用）。{ blob, route } を返す（2026-11-26）
     stopSpeak: stopSpeak,
-    version:   '2.6'
+    version:   '2.7'
   };
 
 })(window);

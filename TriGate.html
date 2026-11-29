@@ -8758,7 +8758,13 @@ window.tsSyncBanner = function(msg){
       areaTxt = tpref + (cv || "");
     }
     window.__tsTalkInd = tind || "";
-    var shown = [areaTxt || "企業基礎情報の所在地", tsrc === "mlit" ? "国土交通省" : "", tind || ""].filter(Boolean).join("・");
+    /* 話した言葉にない業種は、企業基礎情報の業種で補う（表示にも出す） */
+    var indShown = tind;
+    if(!indShown){
+      try{ var cp = JSON.parse(localStorage.getItem("trisight_dig_company") || "null") || {}; var ci = String(((cp["機械足切り条件"] || {})["業種"]) || "");
+        indShown = /(タクシー|一般乗用)/.test(ci) ? "タクシー" : ci; }catch(_){ indShown = ""; }
+    }
+    var shown = [areaTxt || "企業基礎情報の所在地", tsrc === "mlit" ? "国土交通省" : "", indShown ? indShown + (tind ? "" : "（企業基礎情報から）") : ""].filter(Boolean).join("・");
     var cst = document.getElementById("digCompanyStatus");
     if(cst){
       var tag = document.getElementById("digTalkTag");
@@ -8775,7 +8781,7 @@ window.tsSyncBanner = function(msg){
         var rows = sv.rows.filter(function(r){ return r && !r.__offBiz; }), all = rows.length;
         /* 2026-11-29：「国交省」と頼まれたときは、件数と上の3件を国土交通省の制度だけで答える（一覧には全部出る） */
         if(tsrc === "mlit") rows = rows.filter(function(r){ return String(r.id || "").indexOf("mlit-") === 0; });
-        send({ ok:true, n: rows.length, all: all, src: tsrc, area: areaTxt, titles: rows.slice(0, 3).map(function(r){ return String(r.title || ""); }), status: String(sv.status || "") });
+        send({ ok:true, n: rows.length, all: all, src: tsrc, area: areaTxt, ind: indShown, titles: rows.slice(0, 3).map(function(r){ return String(r.title || ""); }), titlesAll: rows.slice(0, 20).map(function(r){ return String(r.title || ""); }), status: String(sv.status || "") });
         return;
       }
       if(btn.disabled){ started = true; continue; }

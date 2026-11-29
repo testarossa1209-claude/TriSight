@@ -533,8 +533,8 @@ function tsPortalAsk(){
           <a href="#drop" style="display:inline-block;margin-top:8px;padding:5px 16px;background:#c9772a;color:#fff;border-radius:4px;text-decoration:none;font-size:13px;font-weight:bold">▼ PDFの入力欄へ進む</a>
         </div>
       <button id="digBtn" class="rbtn">新着探索</button>
-      <button type="button" class="rc-toggle" id="digAutoReg" onclick="window.open('TriNight.html', '_blank')" title="決まった時刻に自動で発掘する会社を登録します">自動発掘の登録</button>
-      <span id="digAutoRegState" style="font-size:12.5px;margin-left:6px"></span>
+      <!-- 2026-11-30（宏史さんの発案）：自動発掘の登録ボタンと登録会社の表示は、右の引き出し「自動発掘登録会社一覧」へ移した
+           （選んでいる会社と別の会社名がメイン画面に並び、混乱のもとになっていたため） -->
     </div>
     <div class="digrow" style="margin-top:8px">
       <label class="digfile">企業基礎情報を追加：<input type="file" id="digCompanyFile" accept=".json,application/json"></label>
@@ -3678,6 +3678,19 @@ window.tsSyncBanner = function(msg){
        （都道府県・市区町村）に入れ直す。所在地が入っていない会社は「全国」に戻す。
        発掘の目的の印（①②③）も外す。 */
     window.tsDigResetForCompany = function(){
+      /* 2026-11-30（宏史さんの指摘「声の頼みと実際の発掘の地域が食い違う」）：声の頼みで開いた画面では、
+         会社を読み込み直しても、話した地域・「② 指定した地域」の印・検索する語を、企業基礎情報で上書きしない。
+         発掘の途中に呼ばれても、発掘の進み具合の表示を書き換えない */
+      const ta = window.__tsTalkArea;
+      if(ta && ta.pref && prefSel){
+        const stK = document.getElementById("digStatus"), stKText = stK ? stK.textContent : "";
+        if(prefSel.value !== ta.pref){ prefSel.value = ta.pref; tsRenderCitySel(); }
+        if(citySel && !citySel.disabled && citySel.value !== (ta.city || "")) citySel.value = ta.city || "";
+        const shx = document.getElementById("digShinchi");
+        if(shx && !shx.checked){ shx.checked = true; try{ shx.dispatchEvent(new Event("change")); }catch(_){} }
+        if(stK) stK.textContent = stKText;
+        return ta.pref + ((citySel && !citySel.disabled) ? citySel.value : "");
+      }
       const kw = document.getElementById("digKeyword");
       if(kw) kw.value = "";
       /* 発掘の目的の印（①②③）も前の会社のものなので外す。注記の出し入れは各印の処理に任せ、
@@ -3693,15 +3706,6 @@ window.tsSyncBanner = function(msg){
       if(citySel) citySel.value = "";
       tsRenderPrefSel();
       tsRenderCitySel();
-      /* 2026-11-30（宏史さんの指摘「声の頼みと実際の発掘の地域が食い違う」）：声の頼みで開いた画面では、
-         会社を読み込み直しても、話した地域（と「② 指定した地域」の印）を企業基礎情報の所在地で上書きしない */
-      const ta = window.__tsTalkArea;
-      if(ta && ta.pref && prefSel){
-        prefSel.value = ta.pref; tsRenderCitySel();
-        if(citySel && !citySel.disabled) citySel.value = ta.city || "";
-        const shx = document.getElementById("digShinchi");
-        if(shx && !shx.checked){ shx.checked = true; try{ shx.dispatchEvent(new Event("change")); }catch(_){} }
-      }
       const p = prefSel ? prefSel.value : "";
       const c = (citySel && !citySel.disabled) ? citySel.value : "";
       return p ? (p + c) : "全国（所在地が登録されていません）";
@@ -8439,7 +8443,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-11-30-01';   /* 2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-11-30-02';   /* 2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;
@@ -8577,7 +8581,7 @@ window.tsSyncBanner = function(msg){
     if(!(hours <= 30)){
       paint(b, "ng");
       b.innerHTML = "<b>自動発掘がしばらく動いていません。</b>最後に動いたのは " + esc(fmt(sv.nightAt))
-        + " です。いま出ている一覧はそれより前の結果です。「自動発掘の登録」の画面で、会社が載っているかをお確かめください。";
+        + " です。いま出ている一覧はそれより前の結果です。右の引き出し「自動発掘登録会社一覧」で、会社が載っているかをお確かめください。";
       return;
     }
     var rows = Array.isArray(sv.rows) ? sv.rows : [];
@@ -9671,6 +9675,81 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
   setInterval(function(){ if(pn.classList.contains('open') && curCo() !== lastCo) render(); }, 1000);
   document.getElementById('tgSchClose').addEventListener('click', function(){ pn.classList.remove('open'); tab.style.display = ''; });
   window.addEventListener('storage', function(e){ if(pn.classList.contains('open') && /^(tritask_inbox|tritask_grants|tritime_mgmt|tg_kettei|tg_kessai|trisight_dig_company)$/.test(e.key || '')) render(); });
+})();
+</script>
+<!-- 2026-11-30（宏史さんの発案）：自動発掘登録会社一覧の引き出し
+     ・メイン画面に「自動発掘：「〇〇」が登録されています（いま選んでいる会社とは別）」と出て、選んでいる会社と別の名前が並び混乱のもとになっていた。
+       登録会社の表示・登録・解除を、この右の引き出しへ移す（登録・解除は、これまでの「自動発掘の登録」の画面をこの中に開く）
+     ・夜の自動発掘はプロ仕様（コンサル向け）の機能。引き出しは、中継が「プロ版」と答える認証コードの端末でだけ出す
+       （中継の lib/plan.js の isPro＝AIの組み合わせを登録したコード・TRISIGHT_PRO_CODES に書いたコード・管理用コード。
+        夜の自動発掘を月の発掘回数に数えない区分と同じ判定）。
+       あわせて、すでに自動発掘に登録がある端末には出す（解除の口を失わないため）
+     ・トライトークから開いた発掘の画面（?talkdig=）には出さない
+     ・夜に掘る処理そのものは変えていない -->
+<style>
+  #tgNightTab{position:fixed;right:0;top:66%;z-index:9997;writing-mode:vertical-rl;background:#5a3e8a;color:#fff;border:none;border-radius:10px 0 0 10px;padding:14px 8px;font:inherit;font-size:13px;letter-spacing:.1em;cursor:pointer;box-shadow:var(--shadow)}
+  #tgNight{position:fixed;top:0;right:0;bottom:0;width:min(620px,96vw);background:var(--surface,#fff);z-index:10001;box-shadow:-6px 0 24px rgba(22,33,58,.18);transform:translateX(105%);transition:transform .2s;display:flex;flex-direction:column}
+  #tgNight.open{transform:none}
+  #tgNight header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+  #tgNight header b{font-size:15px;color:var(--ink)}
+  #tgNight header button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 14px;cursor:pointer}
+  #tgNightBody{overflow:auto;padding:12px 16px;font-size:13px;color:var(--ink);flex:1;display:flex;flex-direction:column;gap:10px}
+  #tgNightBody table{border-collapse:collapse;width:100%}
+  #tgNightBody th,#tgNightBody td{border:1px solid var(--line);padding:6px 8px;text-align:left;font-size:13px}
+  #tgNightBody th{background:#f4f1fa}
+  #tgNightFrame{width:100%;flex:1;min-height:420px;border:1px solid var(--line);border-radius:8px}
+</style>
+<button type="button" id="tgNightTab" aria-controls="tgNight" hidden>自動発掘登録会社一覧</button>
+<aside id="tgNight" aria-label="自動発掘登録会社一覧">
+  <header><b>自動発掘登録会社一覧</b><button type="button" id="tgNightClose">閉じる</button></header>
+  <div id="tgNightBody">
+    <div style="color:var(--muted,#5f6b7a)">夜の自動発掘（プロ仕様）に載っている会社です。いま「診断する会社」で選んでいる会社とは別の会社のことがあります。</div>
+    <div id="tgNightList"></div>
+    <div><b>登録・解除</b>（下の画面で行います。登録・解除の後は、引き出しを閉じて開き直すと一覧が新しくなります）</div>
+    <iframe id="tgNightFrame" title="自動発掘の登録"></iframe>
+  </div>
+</aside>
+<script>
+(function(){
+  var tab = document.getElementById('tgNightTab'), pn = document.getElementById('tgNight'), fr = document.getElementById('tgNightFrame');
+  var q = new URLSearchParams(location.search);
+  if(q.get('talkdig') || q.get('talkwarm') || q.get('night')) return;   /* トライトークの発掘の画面・夜の自動発掘では出さない */
+  function esc(x){ return String(x == null ? '' : x).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+  function code(){ try{ return (typeof tsCode === 'function') ? tsCode() : (localStorage.getItem('trisight_access_code') || ''); }catch(_){ return ''; } }
+  function render(){
+    var r = window.__tsAutoReg, el = document.getElementById('tgNightList');
+    if(!r || !r.name){ el.innerHTML = '<div>まだ登録されている会社はありません。</div>'; return; }
+    var when = '';
+    if(r.at){ var d = new Date(r.at); if(!isNaN(d)) when = (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+    el.innerHTML = '<table><tr><th>会社名</th><th>毎日の時刻</th><th>登録した日時</th></tr><tr><td>' + esc(r.name) + '</td><td>' + esc((r.hour != null ? r.hour : 3) + '時ごろ') + '</td><td>' + esc(when || '—') + '</td></tr></table>';
+  }
+  function open(){
+    render();
+    if(!fr.getAttribute('src')) fr.src = 'TriNight.html';
+    pn.classList.add('open'); tab.style.display = 'none';
+  }
+  /* 引き出しの中では「戻る」の帯は要らないので隠す */
+  fr.addEventListener('load', function(){ try{ var b = fr.contentDocument && fr.contentDocument.getElementById('tsBackBar'); if(b) b.style.display = 'none'; }catch(_){} });
+  tab.addEventListener('click', open);
+  document.getElementById('tgNightClose').addEventListener('click', function(){ pn.classList.remove('open'); tab.style.display = ''; });
+  /* 出すかどうか：中継に「プロ版か」を聞く（聞けなければ出さない）。登録がある端末は出す */
+  async function isPro(){
+    var c = code(); if(!c) return false;
+    try{
+      var r = await fetch('https://trisight-relay.vercel.app/api/gemini', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': c }, body: JSON.stringify({ op: 'plan' }) });
+      if(!r.ok) return false;
+      var j = await r.json(); return !!(j && j.pro);
+    }catch(_){ return false; }
+  }
+  async function decide(){
+    try{ if(window.tsBoxReady && typeof window.tsBoxReady.then === 'function') await window.tsBoxReady; }catch(_){}
+    var reg = !!(window.__tsAutoReg && window.__tsAutoReg.name);
+    var show = reg || await isPro();
+    window.__tgNightShown = show;
+    if(show) tab.hidden = false;
+  }
+  window.tgNightOpen = open;
+  decide();
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

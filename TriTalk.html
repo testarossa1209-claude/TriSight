@@ -38,6 +38,11 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㉔ 2026-11-30-04（宏史さんの至急の指摘「発掘が終わっても、あずさが結果を読み上げない」）：
+            ・11/29の「ボタンを押したら読む」をやめ、発掘が終わったら、あずさが件数と上の3件を自動で読み上げる
+            ・声が出せなかったとき（ブラウザに再生を止められた・声を作れなかった）は、件数と上の3件を発掘の画面の上に大きく文字で出す。
+              これまでは再生を止められても黙って終わっていた
+            ・読み上げた後は「🔊 もう一度読み上げる」（または Ctrl＋Shift＋Y）で読み直せる
          ㉓ 2026-11-30-03（宏史さんの決定・指摘）：
             ・12/2の実演は東京で掘る。合言葉「野木です。自動発掘開始」・助け舟・Ctrl＋Shift＋G の固定先を「東京都・国土交通省発出・タクシー事業者向け」に変えた。
               当日のセリフ「東京の国交省発出補助金を発掘して」で、東京都・国土交通省の制度・タクシー（話した言葉に業種が無いときは端末の会社の業種）で掘る
@@ -252,6 +257,13 @@
   #digPane iframe{flex:1;border:0;width:100%}
   #digPaneHead #digRead{display:none;margin-left:auto;background:#f5b800;color:#16213a}
   #digPaneHead #digRead.on{display:inline-block}
+  #digBig{display:none;padding:14px 20px;background:#fff8d6;border-bottom:3px solid #f5b800;color:#16213a}
+  #digBig.on{display:block}
+  #digBig .bigN{font-size:30px;font-weight:800;line-height:1.4}
+  #digBig .bigN b{font-size:40px;color:#b42318}
+  #digBig ol{margin:6px 0 0 1.4em;padding:0;font-size:24px;font-weight:700;line-height:1.5}
+  #digBig .bigW{font-size:20px;margin-top:4px}
+  #digBig .bigWhy{font-size:13px;color:#5f6b7a;margin-top:6px}
   @media print{#digPane{display:none !important}}
 </style>
 </head>
@@ -301,7 +313,7 @@ function tsGoBack(){
 
 <div id="log"></div>
 <div id="st"></div>
-<div id="digPane"><div id="digPaneHead"><span id="digPaneTitle">トライゲイトで発掘しています</span><button type="button" id="digRead">🔊 結果を読み上げる</button><button type="button" id="digPaneClose">閉じる</button></div><iframe id="digFrame" title="トライゲイト"></iframe></div>
+<div id="digPane"><div id="digPaneHead"><span id="digPaneTitle">トライゲイトで発掘しています</span><button type="button" id="digRead">🔊 結果を読み上げる</button><button type="button" id="digPaneClose">閉じる</button></div><div id="digBig" aria-live="polite"></div><iframe id="digFrame" title="トライゲイト"></iframe></div>
 <div class="caution">ご注意：声の会話は、文字で打つより多くのトークン（AIの利用料）を使います。質問は短めにお願いします。</div>
 <div class="bottom">
   <textarea id="txt" placeholder="文字で話すときはここに入力（Enterで送る・Shift＋Enterで改行）"></textarea>
@@ -310,7 +322,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-03</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-04</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -583,13 +595,18 @@ function tsGoBack(){
       if(hushed || (g !== undefined && g !== playGen)) return res();
       cutAudio();   /* 2026-11-28：前の声が残っていたら止めてから鳴らす（二つの声を重ねない） */
       var url = URL.createObjectURL(b), me = new Audio(url); audio = me; me._done = res; $('hush').classList.add('show');
-      me.onended = me.onerror = function(){ URL.revokeObjectURL(url); if(audio === me){ audio = null; $('hush').classList.remove('show'); } res(); };
-      me.play().catch(function(){ if(audio === me){ audio = null; $('hush').classList.remove('show'); } res(); });
+      me.onended = function(){ URL.revokeObjectURL(url); if(audio === me){ audio = null; $('hush').classList.remove('show'); } res(); };
+      /* 2026-11-30：再生できなかったとき（ブラウザに止められた・音が壊れている）は、黙って終わらず印を残す */
+      me.onerror = function(){ audioFail = true; URL.revokeObjectURL(url); if(audio === me){ audio = null; $('hush').classList.remove('show'); } res(); };
+      me.play().catch(function(e){ audioFail = true; audioFailWhy = (e && e.name) || ''; if(audio === me){ audio = null; $('hush').classList.remove('show'); } res(); });
     });
   }
   /* 全部の文の声を一度に頼み、できた順ではなく文の順に鳴らす（最初の一文ができた所で話し始める） */
+  /* 2026-11-30：play は、声を最後まで出せたら true、出せなかったら false を返す（呼ぶ側で文字に切り替えられるように） */
+  var audioFail = false, audioFailWhy = '';
   async function play(text, k){
-    if(hushed || typeof TriVoice === 'undefined' || !TriVoice.synth) return;
+    if(hushed || typeof TriVoice === 'undefined' || !TriVoice.synth) return false;
+    audioFail = false; audioFailWhy = '';
     var g = newVoice();
     /* 2026-11-28：英語で話しているときは、同じ秘書の声のまま話し方だけ英語向けにする */
     var v = SEC[k].voice;
@@ -602,7 +619,9 @@ function tsGoBack(){
       if(g !== playGen) return;
       if(v.vendor === 'google' && o.route !== 'vertex') status('ご注意：' + SEC[k].name + 'の声は評価用の経路で作られています（公開の場では Vertex AI の設定が必要です）。', true);
       await playBlob(o.blob, g);
+      if(audioFail) return false;
     }
+    return !hushed && g === playGen && !audioFail;
   }
   function hush(){
     hushed = true; playGen++;
@@ -835,7 +854,13 @@ function tsGoBack(){
     return w || '事業';
   }
   var digCh = null, digWait = null, lastDig = null, digReadWait = null;
-  function digReadGo(){ if(digReadWait){ var f = digReadWait; digReadWait = null; f(true); } }
+  function digReadGo(){
+    if(digReadWait){ var f = digReadWait; digReadWait = null; f(true); return; }
+    /* 2026-11-30：読み上げた後は「もう一度読み上げる」。声が出なければ大きな文字で出す */
+    if(!lastDigSay || busy) return;
+    hushed = false; status('あずさが結果を読み上げます。');
+    play(lastDigSay, 'azusa').then(function(ok){ if(ok){ status(''); } else { showDigBig(lastDigData, audioFailWhy); status('声を出せませんでした。結果を大きく出しています。', true); } }, function(e){ showDigBig(lastDigData, e && e.message); });
+  }
   try{ lastDig = JSON.parse(localStorage.getItem('tritalk_last_dig') || 'null'); }catch(_){ lastDig = null; }
   /* 2026-11-29（直し6）：トライゲイトが実際に出した発掘の結果を、その後の会話で秘書に渡す材料にする */
   function digFacts(){
@@ -879,6 +904,7 @@ function tsGoBack(){
     var a1 = 'トライゲイトで' + what + (opt.label ? '' : '補助金・助成金') + 'を探します。見つかるまで2分半ほどかかります（探す件数により前後します）。その間は質問受付時間です。前半の内容について、ご質問をお受けください。';
     record('azusa', a1); bubble('azusa', a1);
     $('digPaneTitle').textContent = 'トライゲイトで' + what + (opt.label ? '' : '制度') + 'を発掘しています';
+    $('digBig').classList.remove('on'); $('digBig').innerHTML = ''; $('digRead').classList.remove('on'); $('digRead').textContent = '🔊 結果を読み上げる'; lastDigSay = ''; lastDigData = null;
     var gateUrl = 'TriGate.html?talkdig=' + encodeURIComponent(kw) + '&talkid=' + id + (pref ? '&talkpref=' + encodeURIComponent(pref) : '') + (src ? '&talksrc=' + src : '') + (city ? '&talkcity=' + encodeURIComponent(city) : '') + (ind ? '&talkind=' + encodeURIComponent(ind) : '');
     $('digPane').classList.add('on');
     status('トライゲイトが探しています…');
@@ -914,24 +940,37 @@ function tsGoBack(){
       lastDig = { at: new Date().toLocaleString('ja-JP'), what: (d.label || what), area: d.area || pref || '', src: d.src === 'mlit' ? '国土交通省' : '', ind: ind || d.ind || '', kw: d.kw || kw, n: d.n || 0, all: d.all || d.n || 0, titles: (d.titlesAll && d.titlesAll.length ? d.titlesAll : d.titles || []).slice(0, 20) };
       try{ localStorage.setItem('tritalk_last_dig', JSON.stringify(lastDig)); }catch(_){}
     }
-    /* 2026-11-29（宏史さんの決定）：質問の途中で結果を読み上げて話をさえぎらないよう、結果が出たら知らせるだけにして、
-       「🔊 結果を読み上げる」ボタン（発掘の画面の上の帯）か、キーボードの Ctrl＋Shift＋Y を押したら読み上げる */
-    status('発掘の結果が出ました。読み上げるときは「🔊 結果を読み上げる」（または Ctrl＋Shift＋Y）を押してください。');
-    $('digRead').classList.add('on');
-    var go = await new Promise(function(res){ digReadWait = res; });
-    digReadWait = null; $('digRead').classList.remove('on');
-    if(!go) return;   /* 応答ストップで止めた */
+    /* 2026-11-30（宏史さんの至急の指示）：発掘が終わったら、ボタンを押さなくても、あずさが件数と上の3件を自動で読み上げる
+       （11/29の「ボタンを押したら読む」をやめた）。声が出せなかったときは、件数と上の3件を発掘の画面の上に大きく文字で出す。
+       「🔊 もう一度読み上げる」（または Ctrl＋Shift＋Y）で、何度でも読み直せる */
+    lastDigSay = a2; lastDigData = d;
     record('azusa', a2); bubble('azusa', a2);
-    status('');
-    var dsg = stopGen;
-    try{ await play(a2, 'azusa'); }catch(e){ status('声にできませんでした（文字で返答しています）：' + e.message, true); }
+    status('発掘が終わりました。あずさが結果を読み上げます。');
+    var dsg = stopGen, spoke = false, why = '';
+    hushed = false;   /* 発掘の前に「🔇」で声を止めていても、結果は読み上げる */
+    try{ spoke = await play(a2, 'azusa'); }catch(e){ spoke = false; why = e && e.message ? e.message : ''; }
     if(dsg !== stopGen) return;
+    if(!spoke) showDigBig(d, why || audioFailWhy);
+    $('digRead').textContent = '🔊 もう一度読み上げる'; $('digRead').classList.add('on');
     busy = false; $('send').disabled = false;
-    status('発掘の結果をお伝えしました。続けて話すときは「🎙 話しかける」を押してください。');
+    status(spoke ? '発掘の結果をお伝えしました。続けて話すときは「🎙 話しかける」を押してください。'
+                 : '声を出せませんでした。結果を発掘の画面の上に大きく出しています。「🔊 もう一度読み上げる」で読み直せます。', !spoke);
+  }
+  var lastDigSay = '', lastDigData = null;
+  /* 2026-11-30：声が出せなかったときに、件数と上の3件を大きく出す（無音で終わらない） */
+  function showDigBig(d, why){
+    var b = $('digBig'); if(!b) return;
+    var h;
+    if(!d || !d.ok) h = '<div class="bigN">探せませんでした</div><div class="bigW">' + esc(String((d && d.why) || '').slice(0, 120)) + '</div>';
+    else if(!d.n) h = '<div class="bigN">条件に合う制度は見つかりませんでした</div>';
+    else h = '<div class="bigN">' + esc(d.src === 'mlit' ? '国土交通省の制度で ' : '') + '<b>' + d.n + '件</b> 見つかりました</div><ol>'
+      + (d.titles || []).filter(Boolean).slice(0, 3).map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>';
+    b.innerHTML = h + '<div class="bigWhy">（声を出せなかったため文字でお伝えしています' + (why ? '：' + esc(String(why).slice(0, 60)) : '') + '）</div>';
+    b.classList.add('on');
   }
   window.addEventListener('keydown', function(e){
     if(!(e.ctrlKey && e.shiftKey && !e.altKey && (e.key === 'Y' || e.key === 'y' || e.code === 'KeyY'))) return;
-    if(!digReadWait) return;
+    if(!digReadWait && !(lastDigSay && $('digRead').classList.contains('on'))) return;
     e.preventDefault(); e.stopPropagation(); if(!e.repeat) digReadGo();
   }, true);
   /* 声を使わない最後の手段（画面には出さない）：Ctrl＋Shift＋G で合言葉と同じ発掘を始める */
@@ -1327,7 +1366,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-03' };
+  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-04' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

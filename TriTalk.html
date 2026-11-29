@@ -38,6 +38,11 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ⑰ 2026-11-29-02（12/2全タク役員会の実演・宏史さんの指示）：
+            ・「発掘して」「掘って」「調べて」、「国交省」「国交省発出」でも声の発掘が始まる。指名なしでも、発掘はあずさが答える
+            ・話した文の都道府県名（例「神奈川」）で地域を決め、「国交省」があれば国土交通省の制度だけで件数と上の3件を答える
+            ・安全装置①：合言葉「野木です。自動発掘開始」（崩れた聞き取りも受ける）で、神奈川県・国土交通省発出・タクシー事業者向けの発掘を始める
+            ・安全装置②：キーボードの Ctrl＋Shift＋G でも同じ発掘を始める（画面には出さない）
          ⑯ 2026-11-29-01（宏史さんの指示「お手本を聞きたい時だけボタンを押して見本を話す形に」）：
             ・Englishのときに日本語を打ち込んで作るお手本の英語は、自動では読み上げない。吹き出しの下の「🔊 お手本を聞く」を押したときだけ、あずさが英語の声で読む（何度でも押せる）
             ・押したときは聞き取りをいったん止めてから読み、読み終わったらまた聞き始める（あずさの声を宏史さんの声として拾わないため）
@@ -267,7 +272,7 @@ function tsGoBack(){
   <button class="btn" id="hush" type="button">■ 読み上げを止める</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-29-01</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-29-02</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -698,9 +703,29 @@ function tsGoBack(){
      一覧が出たら、件数と上の3件の制度名を、あずさが声で読み上げる。英語で話しているときは使わない。 */
   /* 2026-11-28-05：声では「補助金」が「補助キー」「補助機」などに聞き取られることがある（宏史さんのラップトップで発生）。
      「補助」「助成」などの頭の2文字があれば、発掘の依頼として受ける */
-  var DIG_ASK = /(補助|助成|支援金|給付金|制度).*(探して|さがして|探す|掘って|ほって|発掘|見つけて|調べて|しらべて)|発掘して|トライゲイトで.*(探|掘|調)/;
+  var DIG_ASK = /(補助|助成|支援金|給付金|制度).*(探して|さがして|探す|掘って|ほって|発掘|見つけて|調べて|しらべて)|発掘して|トライゲイトで.*(探|掘|調)|(国交省|国土交通省|こっこうしょう|こくどこうつうしょう).*(探|さが|掘|ほっ|発掘|はっくつ|調|しら|見つけ)/;
+  /* 2026-11-29（12/2全タク役員会の実演・宏史さんの指示）：
+     ① 話した文に都道府県名があれば、その地域で掘る（会社の所在地より優先）
+     ② 「国交省」「国土交通省」があれば、件数と上の3件は国土交通省の制度だけで答える（一覧には全部出る）
+     ③ 安全装置の合言葉「野木です。自動発掘開始」＝神奈川県・国土交通省発出・タクシー事業者向けの発掘をそのまま始める。
+        聞き取りが崩れても（「のぎです」「自動発掘」だけ等）受ける
+     ④ 声を使わない最後の手段＝キーボードの Ctrl＋Shift＋G で③と同じ発掘（画面には出さない） */
+  var PREF_LIST = ['北海道','青森','岩手','宮城','秋田','山形','福島','茨城','栃木','群馬','埼玉','千葉','東京','神奈川','新潟','富山','石川','福井','山梨','長野','岐阜','静岡','愛知','三重','滋賀','京都','大阪','兵庫','奈良','和歌山','鳥取','島根','岡山','広島','山口','徳島','香川','愛媛','高知','福岡','佐賀','長崎','熊本','大分','宮崎','鹿児島','沖縄'];
+  function prefFull(p){ return p === '北海道' ? p : p === '東京' ? '東京都' : (p === '京都' || p === '大阪') ? p + '府' : p + '県'; }
+  function digPrefOf(t){
+    t = String(t);
+    var hit = '', at = 1e9;
+    PREF_LIST.forEach(function(p){ var i = t.indexOf(p); if(i >= 0 && (i < at || (i === at && p.length > hit.length))){ hit = p; at = i; } });
+    if(hit === '京都' && t.indexOf('東京都') >= 0 && t.indexOf('東京都') + 1 === at) hit = '東京';
+    return hit ? prefFull(hit) : '';
+  }
+  function digSrcOf(t){ return /(国交省|国土交通省|こっこうしょう|こくどこうつうしょう)/.test(String(t)) ? 'mlit' : ''; }
+  var AUTO_DIG = /(自動|じどう)\s*(発掘|はっくつ|発屈|はっくつう)|(野木|のぎ|乃木|ノギ|能木)\s*(です|でーす|ですが)?[、。,.\s　]*.{0,6}(発掘|はっくつ|開始|かいし)/;
+  var AUTO_DIG_OPT = { kw: 'タクシー', pref: '神奈川県', src: 'mlit', label: '神奈川県・国土交通省発出・タクシー事業者向けの補助金' };
   function digKw(t){
     var s = String(t).replace(/トライゲイト(で|を使って|に)?/g, ' ')
+      .replace(/(国交省|国土交通省|こっこうしょう|こくどこうつうしょう)(から|が|の)?(発出|発行|出した|出している)?(の)?/g, ' ')
+      .replace(new RegExp('(' + PREF_LIST.join('|') + ')(都|道|府|県)?(の|で|に|にある)?', 'g'), ' ')
       .replace(/(探して|さがして|探す|掘って|ほって|発掘して|発掘|見つけて|調べて|しらべて).*$/, '')
       .replace(/(を|の|で)?(補助金|補助キー|補助機|補助|助成金|助成|支援金|給付金|制度)(を|が|は|で)?/g, ' ')
       .replace(/(うちの会社|うち|当社|弊社|御社)(で|に|の|が)?/g, ' ')
@@ -715,18 +740,22 @@ function tsGoBack(){
   if(digCh) digCh.onmessage = function(ev){ var d = ev && ev.data; if(d && digWait && d.id === digWait.id){ var w = digWait; digWait = null; w.done(d); } };
   function digSay(d){
     if(!d.ok) return 'トライゲイトで探せませんでした。' + (d.why ? '画面には「' + String(d.why).slice(0, 80) + '」と出ています。' : '');
-    if(!d.n) return '「' + d.kw + '」で探しましたが、この会社の条件に合う制度は見つかりませんでした。言葉を変えて、もう一度探すこともできます。';
+    var what = d.label ? d.label : '「' + d.kw + '」';
+    var mlit = d.src === 'mlit';
+    if(!d.n) return what + 'で探しましたが、' + (mlit && d.all ? '国土交通省の制度で、' : '') + 'この会社の条件に合う制度は見つかりませんでした。' + (mlit && d.all ? 'ほかの出所の制度は' + d.all + '件出ていますので、画面の一覧をご覧ください。' : '言葉を変えて、もう一度探すこともできます。');
     var t = (d.titles || []).filter(Boolean).slice(0, 3).map(function(x, i){ return (i + 1) + 'つ目、' + x; }).join('。');
-    return '見つかりました。「' + d.kw + '」で探して、この会社に合いそうな制度が' + d.n + '件出ました。' + (t ? '上から、' + t + '。' : '') + '詳しくは画面の一覧をご覧ください。';
+    return '見つかりました。' + what + 'で探して、' + (mlit ? '国土交通省の制度で、' : '') + 'この会社に合いそうな制度が' + d.n + '件出ました。' + (t ? '上から、' + t + '。' : '') + '詳しくは画面の一覧をご覧ください。';
   }
-  async function digFlow(text){
+  async function digFlow(text, opt){
+    opt = opt || {};
     busy = true; hushed = false; $('send').disabled = true;
     record('me', text); bubble('me', text);
-    var kw = digKw(text), id = String(Date.now());
-    var a1 = 'トライゲイトで「' + kw + '」の補助金・助成金を探します。見つかるまで数分かかりますので、画面でご覧ください。';
+    var kw = opt.kw || digKw(text), pref = opt.pref || digPrefOf(text), src = opt.src || digSrcOf(text), id = String(Date.now());
+    var what = opt.label || ((pref ? pref + 'の' : '') + (src === 'mlit' ? '国土交通省発出の' : '') + (src === 'mlit' && kw === '事業' ? '' : '「' + kw + '」の'));
+    var a1 = 'トライゲイトで' + what + (opt.label ? '' : '補助金・助成金') + 'を探します。見つかるまで数分かかりますので、画面でご覧ください。';
     record('azusa', a1); bubble('azusa', a1);
-    $('digPaneTitle').textContent = 'トライゲイトで「' + kw + '」を発掘しています';
-    $('digFrame').src = 'TriGate.html?talkdig=' + encodeURIComponent(kw) + '&talkid=' + id;
+    $('digPaneTitle').textContent = 'トライゲイトで' + what + (opt.label ? '' : '制度') + 'を発掘しています';
+    $('digFrame').src = 'TriGate.html?talkdig=' + encodeURIComponent(kw) + '&talkid=' + id + (pref ? '&talkpref=' + encodeURIComponent(pref) : '') + (src ? '&talksrc=' + src : '');
     $('digPane').classList.add('on');
     status('トライゲイトが探しています…');
     var said = play(a1, 'azusa').catch(function(){});
@@ -736,12 +765,21 @@ function tsGoBack(){
       setTimeout(function(){ if(digWait && digWait.id === id){ digWait = null; res({ ok: false, kw: kw, why: '20分たっても発掘が終わりませんでした' }); } }, 20 * 60000);
     });
     await said;
+    d.label = opt.label || ''; d.src = d.src || src;
     var a2 = digSay(d);
     record('azusa', a2); bubble('azusa', a2);
     status('');
     try{ await play(a2, 'azusa'); }catch(e){ status('声にできませんでした（文字で返答しています）：' + e.message, true); }
     busy = false; $('send').disabled = false; next();
   }
+  /* 声を使わない最後の手段（画面には出さない）：Ctrl＋Shift＋G で合言葉と同じ発掘を始める */
+  window.addEventListener('keydown', function(e){
+    if(!(e.ctrlKey && e.shiftKey && !e.altKey && (e.key === 'G' || e.key === 'g' || e.code === 'KeyG'))) return;
+    e.preventDefault(); e.stopPropagation();
+    if(e.repeat || busy) return;
+    if(talking){ lisGen++; try{ TriVoice.stopListen(); }catch(_){} }
+    pick('azusa'); digFlow('（キーボードから）自動発掘開始', AUTO_DIG_OPT);
+  }, true);
   $('digPaneClose').addEventListener('click', function(){
     $('digPane').classList.remove('on'); $('digFrame').src = 'about:blank';
     if(digWait){ var w = digWait; digWait = null; w.done({ ok: false, kw: '', why: '発掘の画面を閉じました' }); }
@@ -752,13 +790,14 @@ function tsGoBack(){
     /* 2026-11-28：答えている途中に届いた文字は受けない（一つの問いに返答が二重に走らないように） */
     if(busy) return;
     raw = String(raw || '').trim(); if(!raw) return next();
+    if(AUTO_DIG.test(raw)){ pick('azusa'); return digFlow(raw, AUTO_DIG_OPT); }
     var ld = raw.match(T.LEAD), body = ld ? raw.slice(ld[0].length) : raw;
-    var m = body.match(ALL_CALL), text = raw;
+    var m = body.match(ALL_CALL), text = raw, tn = null;
     if(m){ pick('all'); text = ALL_PART.test(body) ? body : body.slice(m[0].length).trim(); }
-    else { var tn = T.takeName(raw); if(tn.who) pick(tn.who); text = tn.text; }
+    else { tn = T.takeName(raw); if(tn.who) pick(tn.who); text = tn.text; }
     if(!text){ status((cur === 'all' ? ALL.name : SEC[cur].name) + 'に替えました。続けてどうぞ。'); return next(); }
     if(isEn() && looksJa(text)) return repeatFlow(text);
-    if(!isEn() && DIG_ASK.test(text)) return digFlow(text);
+    if(!isEn() && DIG_ASK.test(text)){ if(!(tn && tn.who)) pick('azusa'); return digFlow(text); }
     busy = true; hushed = false; $('send').disabled = true;
     var mi = record('me', text), md = bubble('me', text);
     /* 2026-11-28（宏史さんの指示）：英語で話したときは、自分の英語の下に和訳と「通常はこのように言います」の指導を出す。秘書の答えと並行して作る */
@@ -1029,7 +1068,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-29-01' };
+  window.TriTalk = { _handle: handle, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-29-02' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

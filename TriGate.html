@@ -8402,7 +8402,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-11-28-02';   /* 2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-11-29-01';   /* 2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;
@@ -8686,8 +8686,8 @@ window.tsSyncBanner = function(msg){
    この端末に入っている会社で、「検索する語」にキーワードを入れて「新着探索」を自動で押す。
    一覧が出たところで、件数と上の3件の制度名をトライトークへ知らせる（見込み額の判定は待たない）。 */
 (function(){
-  var kw = "", tid = "";
-  try{ var q = new URLSearchParams(location.search); kw = String(q.get("talkdig") || "").trim(); tid = String(q.get("talkid") || ""); }catch(_){}
+  var kw = "", tid = "", tpref = "", tsrc = "";
+  try{ var q = new URLSearchParams(location.search); kw = String(q.get("talkdig") || "").trim(); tid = String(q.get("talkid") || ""); tpref = String(q.get("talkpref") || "").trim(); tsrc = String(q.get("talksrc") || "").trim(); }catch(_){}
   if(!kw) return;
   var ch = null; try{ ch = new BroadcastChannel("tritalk_dig"); }catch(_){ ch = null; }
   function send(o){ o.id = tid; o.kw = kw; try{ if(ch) ch.postMessage(o); }catch(_){} }
@@ -8714,6 +8714,15 @@ window.tsSyncBanner = function(msg){
     var t0 = Date.now();
     while(btn.disabled && Date.now() - t0 < 120000) await sleep(1000);
     inp.value = kw.length >= 2 ? kw : "事業";
+    /* 2026-11-29（12/2の実演）：話した文に都道府県名があれば、その地域で掘る（市区町村は外し、県で掘る） */
+    if(tpref){
+      var ps = document.getElementById("digPref");
+      if(ps && Array.prototype.some.call(ps.options, function(o){ return o.value === tpref; })){
+        ps.value = tpref; try{ ps.dispatchEvent(new Event("change")); }catch(_){}
+        await sleep(300);
+        var cs = document.getElementById("digCity"); if(cs && !cs.disabled){ cs.value = ""; try{ cs.dispatchEvent(new Event("change")); }catch(_){} }
+      }
+    }
     var before = ((saved() || {}).savedAt) || "";
     btn.click();
     var started = false, t1 = Date.now();
@@ -8721,8 +8730,10 @@ window.tsSyncBanner = function(msg){
       await sleep(2000);
       var sv = saved();
       if(sv && sv.savedAt && sv.savedAt !== before && Array.isArray(sv.rows)){
-        var rows = sv.rows.filter(function(r){ return r && !r.__offBiz; });
-        send({ ok:true, n: rows.length, titles: rows.slice(0, 3).map(function(r){ return String(r.title || ""); }), status: String(sv.status || "") });
+        var rows = sv.rows.filter(function(r){ return r && !r.__offBiz; }), all = rows.length;
+        /* 2026-11-29：「国交省」と頼まれたときは、件数と上の3件を国土交通省の制度だけで答える（一覧には全部出る） */
+        if(tsrc === "mlit") rows = rows.filter(function(r){ return String(r.id || "").indexOf("mlit-") === 0; });
+        send({ ok:true, n: rows.length, all: all, src: tsrc, titles: rows.slice(0, 3).map(function(r){ return String(r.title || ""); }), status: String(sv.status || "") });
         return;
       }
       if(btn.disabled){ started = true; continue; }

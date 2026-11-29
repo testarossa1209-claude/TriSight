@@ -52,17 +52,16 @@ async def test(p):
     async def last_azusa():
         return await pg.evaluate("(function(){ var a = document.querySelectorAll('#log .ai'); return a.length ? a[a.length-1].innerText : ''; })()")
     async def wait_done(key=False):
-        # 結果が出たら「🔊 結果を読み上げる」（質問受付時間のあと、押したら読む）。key=True のときはキーボードの Ctrl＋Shift＋Y
-        for _ in range(40):
+        # 2026-11-30：発掘が終わったら、ボタンを押さなくても、あずさが自動で結果を読み上げる。
+        # key=True のときは、読み上げた後に Ctrl＋Shift＋Y（もう一度読み上げる）も押して、誤りが出ないことを見る
+        for _ in range(60):
             await pg.wait_for_timeout(250)
-            if await pg.evaluate("document.getElementById('digRead').classList.contains('on')"):
-                assert '見つかりました' not in await last_azusa(), '押す前に結果を読み上げています'
-                if key: await pg.keyboard.press('Control+Shift+Y')
-                else: await pg.click('#digRead')
-                break
+            la = await last_azusa()
+            if '見つかりました' in la or '見つかりませんでした' in la or '探せませんでした' in la: break
         for _ in range(20):
             await pg.wait_for_timeout(250)
-            if '見つかりました' in await last_azusa() or '見つかりませんでした' in await last_azusa(): return
+            if await pg.evaluate("document.getElementById('digRead').classList.contains('on')"): break
+        if key: await pg.keyboard.press('Control+Shift+Y'); await pg.wait_for_timeout(500)
     try:
         await pg.uncheck('#chimeOn')
         # ①（指名なし。いま選ばれている秘書をつかさにしておく）

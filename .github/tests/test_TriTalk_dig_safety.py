@@ -3,7 +3,7 @@
 トライゲイトは試験の側で差し替え（受け取った語・地域・出所を記録し、国交省1件を含む結果を返す）。
 ① 「神奈川の国交省発出補助金を発掘して」（指名なし）で発掘が始まり、地域＝神奈川県・出所＝国交省で開き、あずさが件数と上の3件を答える
 ② 「掘って」「調べて」でも始まる
-③ 合言葉「のぎです、自動発掘開始」（崩れた聞き取り）で、神奈川県・国交省・タクシーの発掘が始まる
+③ 合言葉「のぎです、自動発掘開始」（崩れた聞き取り）で、東京都（11/30に神奈川から変更）・国交省・タクシーの発掘が始まる
 ④ キーボードの Ctrl＋Shift＋G で③と同じ発掘が始まる（画面に案内は出ない）
 ⑤ 発掘の頼みでない文は発掘しない
 ⑥ 応答ストップ：発掘の最中・答えを作っている最中・読み上げの最中に押すと止まり、答えを出さない。会話の記録と発掘の画面は残る
@@ -14,12 +14,14 @@ sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import Screen, run, ROOT
 
 STUB = """<!doctype html><meta charset="utf-8"><script>
+if(new URLSearchParams(location.search).get('talkdig')){   /* 2026-11-30：トライトークが裏で先に開くトライゲイト（探さない）は数えない */
 var q = new URLSearchParams(location.search), ch = new BroadcastChannel('tritalk_dig');
 var got = { kw: q.get('talkdig'), pref: q.get('talkpref') || '', src: q.get('talksrc') || '', city: q.get('talkcity') || '', ind: q.get('talkind') || '' };
 localStorage.setItem('__dig_got', JSON.stringify(got));
 var rows = [{ id: 'jg-1', title: 'Jグランツの制度A' }, { id: 'mlit-r8-jiko-kyoiku', title: '事故防止対策支援推進事業（社内安全教育）' }, { id: 'mlit-r8-asv', title: '先進安全自動車の導入支援' }];
 if (got.src === 'mlit') rows = rows.filter(function(r){ return r.id.indexOf('mlit-') === 0; });
 setTimeout(function(){ ch.postMessage({ id: q.get('talkid'), kw: got.kw, ok: true, n: rows.length, all: 3, src: got.src, titles: rows.map(function(r){ return r.title; }) }); }, +(localStorage.getItem('__dig_delay') || 300));
+}
 </script>"""
 
 async def test(p):
@@ -72,6 +74,14 @@ async def test(p):
         assert '質問受付時間' in await pg.inner_text('#log'), '①始めに質問受付時間と言っていません'
         assert 'あずさ' in a and '国土交通省の制度で' in a and '2件' in a and '社内安全教育' in a, '①あずさの答えが違います：' + a
         await pg.click('#digPaneClose')
+        # ①の2（2026-11-30・12/2当日のセリフ）「東京の国交省発出補助金を発掘して」＝東京都・国土交通省・タクシー（業種は端末の会社から）
+        await pg.evaluate("""localStorage.setItem('trisight_dig_company', JSON.stringify({'会社': {'名称': '見本交通株式会社', '本店所在地_都道府県': '東京都', '本店所在地_市区町村': '大田区'}, '機械足切り条件': {'業種': '一般乗用旅客自動車運送事業（タクシー）'}}))""")
+        await pg.evaluate("localStorage.removeItem('__dig_got')")
+        await pg.evaluate("void TriTalk._handle('東京の国交省発出補助金を発掘して', true)"); await wait_done()
+        g = await got(); lg = await pg.inner_text('#log')
+        assert g and g['pref'] == '東京都' and g['src'] == 'mlit' and g['ind'] == 'タクシー' and g['city'] == '', '①の2 当日のセリフで東京都・国交省・タクシーになりません：' + str(g)
+        assert '東京都の国土交通省発出のタクシー事業者向けの' in lg, '①の2 あずさの始めの言葉に条件が出ません'
+        await pg.click('#digPaneClose')
         # ②
         for w in ('神奈川の国交省発出補助金を掘って', '神奈川の国交省の補助金を調べて'):
             await pg.evaluate("localStorage.removeItem('__dig_got')")
@@ -88,8 +98,8 @@ async def test(p):
         await pg.evaluate("localStorage.removeItem('__dig_got')")
         await pg.evaluate("void TriTalk._handle('のぎです、自動発掘開始')"); await wait_done()
         g = await got(); a = await last_azusa()
-        assert g and g['kw'] == 'タクシー' and g['pref'] == '神奈川県' and g['src'] == 'mlit' and g['ind'] == 'タクシー', '③合言葉で発掘が始まりません：' + str(g)
-        assert '神奈川県・国土交通省発出・タクシー事業者向けの補助金' in a, '③あずさの答えが違います：' + a
+        assert g and g['kw'] == 'タクシー' and g['pref'] == '東京都' and g['src'] == 'mlit' and g['ind'] == 'タクシー', '③合言葉で発掘が始まりません：' + str(g)
+        assert '東京都・国土交通省発出・タクシー事業者向けの補助金' in a, '③あずさの答えが違います：' + a
         await pg.click('#digPaneClose')
         # ④
         await pg.evaluate("localStorage.removeItem('__dig_got')")

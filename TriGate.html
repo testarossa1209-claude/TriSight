@@ -8439,7 +8439,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-11-30-01';   /* 2026-11-30-01：声の発掘で、待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-11-30-01';   /* 2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;
@@ -8728,6 +8728,8 @@ window.tsSyncBanner = function(msg){
   if(!kw) return;
   var ch = null; try{ ch = new BroadcastChannel("tritalk_dig"); }catch(_){ ch = null; }
   function send(o){ o.id = tid; o.kw = kw; try{ if(ch) ch.postMessage(o); }catch(_){} }
+  /* 2026-11-30：開いた時点でトライトークへ知らせる（25秒たっても届かなければ、トライトークが開き直す） */
+  send({ stage: "open" });
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
   function stText(){ var e = document.getElementById("digStatus"); return e ? String(e.textContent || "").trim() : ""; }
   function saved(){ try{ return JSON.parse(localStorage.getItem("trisight_dig_saved") || "null"); }catch(_){ return null; } }

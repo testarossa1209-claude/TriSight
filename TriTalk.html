@@ -44,6 +44,8 @@
             ・安全装置①：合言葉「野木です。自動発掘開始」（崩れた聞き取りも受ける）で、神奈川県・国土交通省発出・タクシー事業者向けの発掘を始める
             ・安全装置②：キーボードの Ctrl＋Shift＋G でも同じ発掘を始める（画面には出さない）
             ・人が言っていない決まり文句（「ご覧いただきありがとうございます」「次の動画でお会いしましょう」等）は捨てる。発掘の頼みを受けたら聞き取りを止め、「🎙 話しかける」を押し直すまで聞かない
+            ・発掘の待ち時間は「質問受付時間」（宏史さんの決定）：あずさが始めに「その間は質問受付時間です」と言う。結果が出ても自動では読まず、
+              発掘の画面の上の帯の「🔊 結果を読み上げる」（黄色）か、キーボードの Ctrl＋Shift＋Y を押したら読み上げる
             ・「⏹ 応答ストップ」ボタン（「🎙 話しかける」の左）：読み上げ・聞き取り・作っている途中の答えをすぐ止める。会話の記録と発掘の一覧は残す
             ・トライゲイトが実際に出した発掘の結果（条件・件数・制度名）を、その後の会話の材料として秘書に渡す。秘書が自分の結果を取り消さないようにする
             ・話した地域（県・市。例「神奈川」「相模原」）と業種（例「タクシー」）を、端末の企業基礎情報の所在地・業種より優先して掘る。地域を話さないときだけ所在地で掘る
@@ -221,6 +223,8 @@
   #digPaneHead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:#0f1d3a;color:#fff;font-weight:700}
   #digPaneHead button{font-size:15px;padding:5px 16px;border-radius:6px;border:0;background:#fff;color:#0f1d3a;font-weight:700;cursor:pointer}
   #digPane iframe{flex:1;border:0;width:100%}
+  #digPaneHead #digRead{display:none;margin-left:auto;background:#f5b800;color:#16213a}
+  #digPaneHead #digRead.on{display:inline-block}
   @media print{#digPane{display:none !important}}
 </style>
 </head>
@@ -269,7 +273,7 @@ function tsGoBack(){
 
 <div id="log"></div>
 <div id="st"></div>
-<div id="digPane"><div id="digPaneHead"><span id="digPaneTitle">トライゲイトで発掘しています</span><button type="button" id="digPaneClose">閉じる</button></div><iframe id="digFrame" title="トライゲイト"></iframe></div>
+<div id="digPane"><div id="digPaneHead"><span id="digPaneTitle">トライゲイトで発掘しています</span><button type="button" id="digRead">🔊 結果を読み上げる</button><button type="button" id="digPaneClose">閉じる</button></div><iframe id="digFrame" title="トライゲイト"></iframe></div>
 <div class="caution">ご注意：声の会話は、文字で打つより多くのトークン（AIの利用料）を使います。質問は短めにお願いします。</div>
 <div class="bottom">
   <textarea id="txt" placeholder="文字で話すときはここに入力（Enterで送る・Shift＋Enterで改行）"></textarea>
@@ -761,7 +765,8 @@ function tsGoBack(){
     var w = s.split(' ').map(function(x){ return x.replace(/(で|に|の|を|が)$/, ''); }).filter(function(x){ return x.length >= 2; })[0] || '';
     return w || '事業';
   }
-  var digCh = null, digWait = null, lastDig = null;
+  var digCh = null, digWait = null, lastDig = null, digReadWait = null;
+  function digReadGo(){ if(digReadWait){ var f = digReadWait; digReadWait = null; f(true); } }
   try{ lastDig = JSON.parse(localStorage.getItem('tritalk_last_dig') || 'null'); }catch(_){ lastDig = null; }
   /* 2026-11-29（直し6）：トライゲイトが実際に出した発掘の結果を、その後の会話で秘書に渡す材料にする */
   function digFacts(){
@@ -797,7 +802,8 @@ function tsGoBack(){
     if(city && kw.indexOf(city.replace(/[市区町村]$/, '')) >= 0) kw = '事業';
     if(ind && kw !== '事業' && kw.indexOf(ind) >= 0) kw = ind;
     var what = opt.label || ((pref ? pref + (city ? city.replace(/[市区町村]$/, '') + (/[市区町村]$/.test(city) ? city.slice(-1) : '市') : '') + 'の' : '') + (src === 'mlit' ? '国土交通省発出の' : '') + (ind ? ind + '事業者向けの' : '') + (kw === '事業' || kw === ind ? '' : '「' + kw + '」の'));
-    var a1 = 'トライゲイトで' + what + (opt.label ? '' : '補助金・助成金') + 'を探します。見つかるまで数分かかりますので、画面でご覧ください。';
+    /* 2026-11-29（宏史さんの決定）：発掘の待ち時間は前半の「質問受付時間」にする。所要時間はトライゲイトの画面の案内（150秒ほど・前後する）に合わせる */
+    var a1 = 'トライゲイトで' + what + (opt.label ? '' : '補助金・助成金') + 'を探します。見つかるまで2分半ほどかかります（探す件数により前後します）。その間は質問受付時間です。前半の内容について、ご質問をお受けください。';
     record('azusa', a1); bubble('azusa', a1);
     $('digPaneTitle').textContent = 'トライゲイトで' + what + (opt.label ? '' : '制度') + 'を発掘しています';
     $('digFrame').src = 'TriGate.html?talkdig=' + encodeURIComponent(kw) + '&talkid=' + id + (pref ? '&talkpref=' + encodeURIComponent(pref) : '') + (src ? '&talksrc=' + src : '') + (city ? '&talkcity=' + encodeURIComponent(city) : '') + (ind ? '&talkind=' + encodeURIComponent(ind) : '');
@@ -817,6 +823,13 @@ function tsGoBack(){
       lastDig = { at: new Date().toLocaleString('ja-JP'), what: (d.label || what), area: d.area || pref || '', src: d.src === 'mlit' ? '国土交通省' : '', ind: ind || d.ind || '', kw: d.kw || kw, n: d.n || 0, all: d.all || d.n || 0, titles: (d.titlesAll && d.titlesAll.length ? d.titlesAll : d.titles || []).slice(0, 20) };
       try{ localStorage.setItem('tritalk_last_dig', JSON.stringify(lastDig)); }catch(_){}
     }
+    /* 2026-11-29（宏史さんの決定）：質問の途中で結果を読み上げて話をさえぎらないよう、結果が出たら知らせるだけにして、
+       「🔊 結果を読み上げる」ボタン（発掘の画面の上の帯）か、キーボードの Ctrl＋Shift＋Y を押したら読み上げる */
+    status('発掘の結果が出ました。読み上げるときは「🔊 結果を読み上げる」（または Ctrl＋Shift＋Y）を押してください。');
+    $('digRead').classList.add('on');
+    var go = await new Promise(function(res){ digReadWait = res; });
+    digReadWait = null; $('digRead').classList.remove('on');
+    if(!go) return;   /* 応答ストップで止めた */
     record('azusa', a2); bubble('azusa', a2);
     status('');
     var dsg = stopGen;
@@ -825,6 +838,11 @@ function tsGoBack(){
     busy = false; $('send').disabled = false;
     status('発掘の結果をお伝えしました。続けて話すときは「🎙 話しかける」を押してください。');
   }
+  window.addEventListener('keydown', function(e){
+    if(!(e.ctrlKey && e.shiftKey && !e.altKey && (e.key === 'Y' || e.key === 'y' || e.code === 'KeyY'))) return;
+    if(!digReadWait) return;
+    e.preventDefault(); e.stopPropagation(); if(!e.repeat) digReadGo();
+  }, true);
   /* 声を使わない最後の手段（画面には出さない）：Ctrl＋Shift＋G で合言葉と同じ発掘を始める */
   window.addEventListener('keydown', function(e){
     if(!(e.ctrlKey && e.shiftKey && !e.altKey && (e.key === 'G' || e.key === 'g' || e.code === 'KeyG'))) return;
@@ -833,6 +851,7 @@ function tsGoBack(){
     if(talking){ lisGen++; try{ TriVoice.stopListen(); }catch(_){} }
     pick('azusa'); digFlow('（キーボードから）自動発掘開始', AUTO_DIG_OPT);
   }, true);
+  $('digRead').addEventListener('click', digReadGo);
   $('digPaneClose').addEventListener('click', function(){
     $('digPane').classList.remove('on'); $('digFrame').src = 'about:blank';
     if(digWait){ var w = digWait; digWait = null; w.done({ ok: false, kw: '', why: '発掘の画面を閉じました' }); }
@@ -898,6 +917,7 @@ function tsGoBack(){
     stopGen++;
     hush(); stopTalkOnly();
     if(digWait){ var w = digWait; digWait = null; w.done({ ok: false, stopped: true, kw: '' }); }
+    if(digReadWait){ var f = digReadWait; digReadWait = null; f(false); }
     ORDER.forEach(function(k){ var el = $('sec_' + k); if(el) el.classList.remove('talk'); });
     busy = false; $('send').disabled = false;
     status('応答を止めました。続けるときは「🎙 話しかける」を押してください。');

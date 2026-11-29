@@ -49,8 +49,16 @@ async def test(p):
         return json.loads(await pg.evaluate("localStorage.getItem('__dig_got')") or 'null')
     async def last_azusa():
         return await pg.evaluate("(function(){ var a = document.querySelectorAll('#log .ai'); return a.length ? a[a.length-1].innerText : ''; })()")
-    async def wait_done():
+    async def wait_done(key=False):
+        # 結果が出たら「🔊 結果を読み上げる」（質問受付時間のあと、押したら読む）。key=True のときはキーボードの Ctrl＋Shift＋Y
         for _ in range(40):
+            await pg.wait_for_timeout(250)
+            if await pg.evaluate("document.getElementById('digRead').classList.contains('on')"):
+                assert '見つかりました' not in await last_azusa(), '押す前に結果を読み上げています'
+                if key: await pg.keyboard.press('Control+Shift+Y')
+                else: await pg.click('#digRead')
+                break
+        for _ in range(20):
             await pg.wait_for_timeout(250)
             if '見つかりました' in await last_azusa() or '見つかりませんでした' in await last_azusa(): return
     try:
@@ -58,33 +66,34 @@ async def test(p):
         # ①（指名なし。いま選ばれている秘書をつかさにしておく）
         await pg.click('#sec_tsukasa')
         await pg.evaluate("localStorage.removeItem('__dig_got')")
-        await pg.evaluate("TriTalk._handle('神奈川の国交省発出補助金を発掘して')"); await wait_done()
+        await pg.evaluate("void TriTalk._handle('神奈川の国交省発出補助金を発掘して')"); await wait_done()
         g = await got(); a = await last_azusa()
         assert g and g['pref'] == '神奈川県' and g['src'] == 'mlit', '①地域・出所が渡りません：' + str(g)
+        assert '質問受付時間' in await pg.inner_text('#log'), '①始めに質問受付時間と言っていません'
         assert 'あずさ' in a and '国土交通省の制度で' in a and '2件' in a and '社内安全教育' in a, '①あずさの答えが違います：' + a
         await pg.click('#digPaneClose')
         # ②
         for w in ('神奈川の国交省発出補助金を掘って', '神奈川の国交省の補助金を調べて'):
             await pg.evaluate("localStorage.removeItem('__dig_got')")
-            await pg.evaluate("TriTalk._handle(%s)" % json.dumps(w, ensure_ascii=False)); await wait_done()
+            await pg.evaluate("void TriTalk._handle(%s)" % json.dumps(w, ensure_ascii=False)); await wait_done()
             g = await got(); assert g and g['src'] == 'mlit', '②発掘が始まりません：' + w
             await pg.click('#digPaneClose')
         # ②の2 話した市・業種（相模原・タクシー）が渡る
         await pg.evaluate("localStorage.removeItem('__dig_got')")
-        await pg.evaluate("TriTalk._handle('相模原市のタクシー会社が使える国交省の補助金を調べて')"); await wait_done()
+        await pg.evaluate("void TriTalk._handle('相模原市のタクシー会社が使える国交省の補助金を調べて')"); await wait_done()
         g = await got()
         assert g and g['pref'] == '神奈川県' and g['city'] == '相模原市' and g['ind'] == 'タクシー' and g['src'] == 'mlit', '②の2 話した市・業種が渡りません：' + str(g)
         await pg.click('#digPaneClose')
         # ③
         await pg.evaluate("localStorage.removeItem('__dig_got')")
-        await pg.evaluate("TriTalk._handle('のぎです、自動発掘開始')"); await wait_done()
+        await pg.evaluate("void TriTalk._handle('のぎです、自動発掘開始')"); await wait_done()
         g = await got(); a = await last_azusa()
         assert g and g['kw'] == 'タクシー' and g['pref'] == '神奈川県' and g['src'] == 'mlit' and g['ind'] == 'タクシー', '③合言葉で発掘が始まりません：' + str(g)
         assert '神奈川県・国土交通省発出・タクシー事業者向けの補助金' in a, '③あずさの答えが違います：' + a
         await pg.click('#digPaneClose')
         # ④
         await pg.evaluate("localStorage.removeItem('__dig_got')")
-        await pg.click('#log'); await pg.keyboard.press('Control+Shift+G'); await wait_done()
+        await pg.click('#log'); await pg.keyboard.press('Control+Shift+G'); await wait_done(key=True)
         g = await got(); a = await last_azusa()
         assert g and g['kw'] == 'タクシー' and g['src'] == 'mlit', '④キーボードで発掘が始まりません：' + str(g)
         assert '見つかりました' in a, '④あずさの答えが出ません：' + a
@@ -93,10 +102,10 @@ async def test(p):
         await pg.click('#digPaneClose')
         # ⑤
         await pg.evaluate("localStorage.removeItem('__dig_got')")
-        await pg.evaluate("TriTalk._handle('今日はいい天気ですね')"); await pg.wait_for_timeout(1200)
+        await pg.evaluate("void TriTalk._handle('今日はいい天気ですね')"); await pg.wait_for_timeout(1200)
         assert not await got(), '⑤発掘の頼みでない文で発掘しました'
         # ⑦ 発掘の結果が材料として渡る（直前の発掘＝キーボードの分）
-        await pg.evaluate("TriTalk._handle('さっきの結果をもう一度教えて')"); await pg.wait_for_timeout(1500)
+        await pg.evaluate("void TriTalk._handle('さっきの結果をもう一度教えて')"); await pg.wait_for_timeout(1500)
         assert asked and 'トライゲイトの発掘結果' in asked[-1] and '取り消したり' in asked[-1], '⑦発掘の結果が秘書に渡っていません'
         n0 = await pg.evaluate("document.querySelectorAll('#log .ai').length")
         # ⑥-1 答えを作っている最中

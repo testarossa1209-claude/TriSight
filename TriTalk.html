@@ -38,6 +38,15 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㉗ 2026-11-30-07（宏史さんの指摘「『東京の国交省発出の補助金を探して』が『発出』で区切れて、補助金を探さない」と、
+            宏史さんの決定「どんなポンコツ機でも使える方法で。実演は聞き取りボタンと依頼終了ボタンで行う」）：
+            ・「🎙 話しかける」を押したら、黙っても区切らずに聞き続ける。同じ場所に出る「✅ 依頼終了」を押した時点で、
+              その間に話した全部を文字にして、発掘の頼みか会話かを判断する。答え終わったら聞き取りは止まり、次に押されるのを待つ
+              （英語の練習・合言葉で始めた聞き取りは、これまでどおり話の区切りで自動に送る）
+            ・開いた時点からの聞き取り：Chromeは短い息継ぎで文を確定させるため、頼みが2つに割れていた。
+              確定した文を10秒の間つなぎ合わせ、言葉が1.5秒途切れてから頼みとして読む
+            ・「話しかける」の聞き取り（会議室向け）：区切りの待ちを1.0秒から1.6秒に延ばした
+            ・音の解析が止まっている間の聞き取り（TriVoiceEngine.js v2.9）：最初の確定で止めず、言葉が1.8秒途切れてから区切る
          ㉖ 2026-11-30-06（宏史さんの指摘・2回目）：
             ・動画から自動で開いても「話しかける」を押さないと聞き取らない件：開いた時点から動いている合言葉の聞き取りで、
               発掘の頼みと野木の合言葉「野木です。自動発掘開始」も受け付けて、そのまま発掘を始める
@@ -333,7 +342,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-06</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-07</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -415,7 +424,7 @@ function tsGoBack(){
 
 <script src="pdf.min.js" defer></script>
 <script src="mammoth.browser.min.js" defer></script>
-<script src="TriVoiceEngine.js?v=2.8"></script>
+<script src="TriVoiceEngine.js?v=2.9"></script>
 <script src="TriSecretaries.js"></script>
 <script src="TriTalkKnowledge.js"></script>
 <script>
@@ -471,7 +480,7 @@ function tsGoBack(){
   /* ---- 表示 ---- */
   function status(t, warn){ $('st').textContent = t || ''; $('st').className = (warn || /失敗|できません|未対応|合いません|まだ用意|いっぱい/.test(t || '')) ? 'warn' : ''; }
   function label(w){ return SEC[w].name + '（' + SEC[w].role + '）'; }
-  function hint(){ $('log').innerHTML = '<div class="hint">話したい秘書を上から選んで、赤い「🎙 話しかける」を押してください。話し終えると自動で送ります。<br>話の頭で名前を呼んでも選べます（例「つかさ、〜」「ねえ、なぎさ、〜」「みんな、〜」）。文字で送ることもできます。<br>ほかの秘書の意見もほしいときは、上の「ほかの秘書も意見を出す」にチェックを入れてください。指名した秘書が答えたあと、残りの秘書もあなたへ別の提案を出します。<br>一つの見方に偏らず、三つの方向から考える。答えを決めるのは人間です。</div>'; }
+  function hint(){ $('log').innerHTML = '<div class="hint">話したい秘書を上から選んで、赤い「🎙 話しかける」を押して話し、話し終えたら同じ場所の「✅ 依頼終了」を押してください（黙っても途中で区切りません）。<br>話の頭で名前を呼んでも選べます（例「つかさ、〜」「ねえ、なぎさ、〜」「みんな、〜」）。文字で送ることもできます。<br>ほかの秘書の意見もほしいときは、上の「ほかの秘書も意見を出す」にチェックを入れてください。指名した秘書が答えたあと、残りの秘書もあなたへ別の提案を出します。<br>一つの見方に偏らず、三つの方向から考える。答えを決めるのは人間です。</div>'; }
   function bubble(w, text, ja, model){
     var h = document.querySelector('#log .hint'); if(h) h.remove();
     var d = document.createElement('div'); d.className = 'msg ' + (w === 'me' ? 'me' : 'ai');
@@ -914,8 +923,8 @@ function tsGoBack(){
   /* 2026-11-29（直し5）：発掘の頼みを受けたら聞き取りを止める。発掘中・あずさが答えている間・答え終わった後も、
      人が「🎙 話しかける」を押し直すまで聞かない（無音や雑音から作られた文で会話が勝手に進まないように） */
   function stopTalkOnly(){
-    helpMode = false; talking = false; lisGen++; try{ TriVoice.stopListen(); }catch(_){}
-    $('talk').classList.remove('on'); $('talk').textContent = '🎙 話しかける';
+    helpMode = false; talking = false; manual = false; manualArm = false; manualLis = false; lisGen++; try{ TriVoice.stopListen(); }catch(_){}
+    $('talk').classList.remove('on'); manualUi('🎙 話しかける');
   }
   /* 2026-11-30（宏史さんの指摘「名乗ると『東京都の国交省発出の久富です』のように、名前が頼みの文に入る」）：
      「〇〇です」「〇〇と申します」などの名乗りは、発掘の条件を読み取る前に取り除く。地域・省庁・発掘の言葉を含むかたまりは残す。
@@ -1095,10 +1104,41 @@ function tsGoBack(){
   }
 
   /* ---- 声の会話：話の区切りで自動送信し、答え終わると自動でまた聞く ---- */
+  /* 2026-11-30-07（宏史さんの決定「PCやマイクの性能に左右されて頓珍漢な答えを出すより、どんなポンコツ機でも使える方法で。
+     実演は聞き取りボタンと依頼終了ボタンで行う」）：
+     「🎙 話しかける」を押したときは、黙っても区切らずに聞き続け、同じ場所のボタン「✅ 依頼終了」を押した時点で、
+     その間に話した全部を文字にして、発掘の頼みか会話かを判断する。答え終わったら聞き取りは止めて、次に押されるのを待つ。
+     言葉だけで動く仕組み（「トライトーク、起動」・野木の合言葉）は、これまでどおり話の区切りで自動に送る。英語の練習もこれまでどおり */
+  var manual = false, manualArm = false, manualLis = false;
+  function manualUi(t, dis){ $('talk').textContent = t; $('talk').disabled = !!dis; }
+  function manualIdle(){
+    talking = false; manual = false; manualArm = false; manualLis = false; lisGen++; try{ TriVoice.stopListen(true); }catch(_){}
+    $('talk').classList.remove('on'); manualUi('🎙 話しかける');
+    if(!busy && !$('st').textContent) status('続けるときは「🎙 話しかける」を押して話し、話し終えたら「✅ 依頼終了」を押してください。');
+  }
   function next(){
     if(!talking || busy) return;
+    if(manual && !manualArm) return manualIdle();
     var g = ++lisGen;
-    TriVoice.listen({ room: true, language: isEn() ? 'en' : 'ja', endSilenceMs: 1000,   /* 2026-11-30：会議室向けの聞き取り */ sttPrompt: isEn() ? '' : STT_PROMPT, status: function(t){ if(t && g === lisGen) status(t); },
+    if(manual){
+      manualUi('✅ 依頼終了'); manualLis = true;
+      TriVoice.listen({ room: { maxMs: 120000 }, language: 'ja', endSilenceMs: 600000, noSpeechMs: 60000, sttPrompt: STT_PROMPT,
+        status: function(t){ if(t && g === lisGen) status(t); },
+        listeningMessage: (helpMode ? '野木さんのお声を待っています' : (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています') + '。黙っても区切りません。話し終えたら「✅ 依頼終了」を押してください。',
+        onText: function(t){ if(g !== lisGen || !talking) return; lisGen++; manualLis = false; manualArm = false; manualUi('■ 会話を終える'); if(helpMode) return helpGo(); handle(t, true); },
+        onEnd: function(why){ if(g !== lisGen) return; manualLis = false; manualUi('■ 会話を終える');
+          /* 野木への助け舟（2026-11-30の決定）はボタンの聞き取りでも同じ：聞き取れなかったら野木さんへ、その後の声で自動発掘 */
+          if(helpMode && talking && (why === 'noise' || why === 'unheard')){ lisGen++; manualArm = false; manualUi('■ 会話を終える'); return helpGo(); }
+          if(why === 'unheard' && talking){ return askHelp(); }
+          if(why === 'nospeech' || why === 'noise'){
+            if(!talking) return;
+            if(why !== 'nospeech') status('声が聞き取れませんでした。もう一度話して、話し終えたら「✅ 依頼終了」を押してください。', true);
+            return next();
+          }
+          var m = $('st').textContent; stop(); if((why === 'error' || why === 'unsupported') && m) status(m + '　もう一度「🎙 話しかける」を押してください。', true); } });
+      return;
+    }
+    TriVoice.listen({ room: true, language: isEn() ? 'en' : 'ja', endSilenceMs: 1600,   /* 2026-11-30：会議室向けの聞き取り（-07で1.0秒→1.6秒：息継ぎで頼みが割れないように） */ sttPrompt: isEn() ? '' : STT_PROMPT, status: function(t){ if(t && g === lisGen) status(t); },
       listeningMessage: helpMode ? '野木さんのお声を待っています。話すと自動発掘を始めます。' : (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています' + (isEn() ? '（English）' : '') + '。話し終えると自動で送ります。',
       onText: function(t){ if(g !== lisGen || !talking) return; lisGen++; if(helpMode) return helpGo(); handle(t, true); },   /* 古い聞き取り・止めた後の文字は捨てる */
       onEnd: function(why){ if(g !== lisGen) return;
@@ -1111,14 +1151,23 @@ function tsGoBack(){
   }
   function start(){
     if(typeof TriVoice === 'undefined' || !TriVoice.listen){ status('音声エンジンが読み込めません（文字で入力してください）。', true); return; }
-    talking = true; $('talk').classList.add('on'); $('talk').textContent = '■ 会話を終える'; next();
+    talking = true; $('talk').classList.add('on'); $('talk').textContent = '■ 会話を終える';
+    manual = !isEn(); manualArm = manual; next();
   }
   function stop(){
-    helpMode = false; talking = false; lisGen++; $('talk').classList.remove('on'); $('talk').textContent = '🎙 話しかける';
+    helpMode = false; talking = false; manual = false; manualArm = false; manualLis = false; lisGen++; $('talk').classList.remove('on'); manualUi('🎙 話しかける');
     try{ TriVoice.stopListen(); }catch(e){} hush();
     if(!busy) status('');
   }
-  $('talk').addEventListener('click', function(){ talking ? stop() : start(); });
+  $('talk').addEventListener('click', function(){
+    if(!talking) return start();
+    if(manual && manualArm && manualLis){   /* 「✅ 依頼終了」：ここまでに話した全部を文字にして送る */
+      manualUi('⏳ 文字にしています…', true); status('文字にしています…');
+      try{ TriVoice.endListen(); }catch(_){}
+      return;
+    }
+    stop();
+  });
   /* 2026-11-29（宏史さんの決定）：合言葉「トライトーク、起動」で聞き取りを始める。
      聞き取りが止まっている間だけ、Chromeの聞き取りの仕組み（音声はGoogleで文字にされる。宏史さんが了解）で合言葉だけを待つ。
      聞こえたら、あずさが「はい、起動しました。…」と返事をして、「🎙 話しかける」を押したのと同じ状態になる。
@@ -1126,12 +1175,13 @@ function tsGoBack(){
   var WAKE = /(トライ|とらい|ドライ|トラ)\s*(トーク|とーく|ト－ク|トク|トーグ|とおく)[、。,.\s　]*(起動|きどう|機動|軌道|起道|キドウ)|try\s*talk/i;
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition, wakeRec = null, wakeRun = false, wakeDead = false;
   function wakeWanted(){ return !!SR && !wakeDead && $('wakeOn').checked && !talking && !busy && !isEn() && document.visibilityState === 'visible'; }
+  var wakeBuf = { txt: '', at: 0, timer: 0 };
   function wakeStop(){ if(wakeRec && wakeRun){ try{ wakeRec.abort(); }catch(_){} } wakeRun = false; }
   async function wakeGo(){
     wakeStop();
     if(talking || busy) return;
     pick('azusa');
-    talking = true; $('talk').classList.add('on'); $('talk').textContent = '■ 会話を終える';
+    talking = true; manual = false; manualArm = false; $('talk').classList.add('on'); $('talk').textContent = '■ 会話を終える';
     busy = true; $('send').disabled = true;
     var hai = 'はい、起動しました。あずさです。どうぞお話しください。', wsg = stopGen;
     record('azusa', hai); bubble('azusa', hai); greetSaid(hai, 'azusa');
@@ -1145,15 +1195,33 @@ function tsGoBack(){
     try{
       wakeRec = new SR(); wakeRec.lang = 'ja-JP'; wakeRec.continuous = true; wakeRec.interimResults = true;
       wakeRec.onresult = function(e){
-        var t = '', fin = false; for(var i = e.resultIndex; i < e.results.length; i++){ t += e.results[i][0].transcript; if(e.results[i].isFinal) fin = true; }
+        var t = '', fin = false, finT = ''; for(var i = e.resultIndex; i < e.results.length; i++){ t += e.results[i][0].transcript; if(e.results[i].isFinal){ fin = true; finT += e.results[i][0].transcript; } }
         if(WAKE.test(t)){ wakeGo(); return; }
         /* 2026-11-30（宏史さんの指摘・2回目「動画から自動で開いても、『話しかける』を押さないと聞き取らない。
            『野木です。自動発掘開始』も効かない」）：開いた時点から動いているこの聞き取りが受け付けていたのは「トライトーク、起動」だけで、
            発掘の頼みと野木の合言葉は「話しかける」で始まる聞き取りの中でしか受け付けていなかった。
            言い終わった文が、発掘の頼み（例「東京の国交省発出補助金を発掘して」）か野木の合言葉なら、ここからそのまま発掘を始める */
-        if(!fin || isEn() || busy || talking) return;
-        var f = fixHear(t);
-        if(AUTO_DIG.test(f) || DIG_ASK.test(f)){ wakeStop(); handle(f, true); }
+        if(isEn() || busy || talking) return;
+        /* 2026-11-30-07（宏史さんの指摘「『東京の国交省発出の補助金を探して』が『発出』で区切れる」）：
+           Chromeは短い息継ぎでも文を確定させる。確定した文を10秒の間つなぎ合わせ、
+           頼みに読めたら、言葉が1.5秒途切れる（＝言い終わる）のを待ってから発掘を始める */
+        var now = Date.now();
+        if(fin){
+          if(now - wakeBuf.at > 10000) wakeBuf.txt = '';
+          wakeBuf.txt += finT; wakeBuf.at = now;
+        }
+        if(wakeBuf.timer){ clearTimeout(wakeBuf.timer); wakeBuf.timer = 0; }
+        var joined = wakeBuf.txt;
+        if(!joined) return;
+        var f = fixHear(joined);
+        if(AUTO_DIG.test(f) || DIG_ASK.test(f)){
+          wakeBuf.timer = setTimeout(function(){
+            wakeBuf.timer = 0;
+            if(busy || talking || isEn()) return;
+            var g = fixHear(wakeBuf.txt); wakeBuf.txt = ''; wakeBuf.at = 0;
+            if(AUTO_DIG.test(g) || DIG_ASK.test(g)){ wakeStop(); handle(g, true); }
+          }, 1500);
+        }
       };
       wakeRec.onerror = function(e){ if(e && (e.error === 'not-allowed' || e.error === 'service-not-allowed')){ wakeDead = true; status('マイクの許可がないため、合言葉では始められません。「🎙 話しかける」を押してください。', true); } };
       wakeRec.onend = function(){ wakeRun = false; };
@@ -1414,7 +1482,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-06' };
+  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-07' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

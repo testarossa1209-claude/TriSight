@@ -9,7 +9,10 @@
    その後に聞こえた声は聞き取れなくても、東京都・国交省・タクシーの自動発掘（11/30に神奈川から変更）を始める
 ⑥ 声の質問には「聞き返し・確認をしない」決まりが秘書へ渡り、秘書が助け舟を出したら、次に聞こえた声で自動発掘を始める
 ⑦ 文字起こしが失敗したら、理由を画面に残し、ボタンが「話しかける」に戻る（黙って止まらない）
-⑧ 画面の中で誤りが起きない"""
+⑧ 画面の中で誤りが起きない
+2026-11-30-07（宏史さんの決定「実演は聞き取りボタンと依頼終了ボタンで行う」）から：「🎙 話しかける」を押したら黙っても区切らず、
+同じ場所の「✅ 依頼終了」を押した時点で送る。試験も、話したあとに「✅ 依頼終了」を押す形にした。
+⑨ 「✅ 依頼終了」を押すまでは、長く黙っても送らない"""
 import sys, os, json, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import Screen, run, ROOT
@@ -65,20 +68,20 @@ async def test(p):
     if await pg.query_selector('#ogGo'):
         await pg.click('#ogGo'); await pg.wait_for_timeout(2000)
 
-    async def talk(lvl_js, wait_ms):
+    async def talk(lvl_js, wait_ms, speak_ms=3000):
         await pg.evaluate('window.__lvl = ' + lvl_js)
-        await pg.click('#talk'); await pg.wait_for_timeout(wait_ms)
+        await pg.click('#talk'); await pg.wait_for_timeout(speak_ms)
+        assert '依頼終了' in await pg.inner_text('#talk'), '聞いている間、ボタンが「✅ 依頼終了」になりません'
+        await pg.click('#talk'); await pg.wait_for_timeout(max(500, wait_ms - speak_ms))
 
     async def stop():
-        if '会話を終える' in await pg.inner_text('#talk'):
-            await pg.click('#talk')
-        await pg.wait_for_timeout(300)
+        await pg.click('#stopAll'); await pg.wait_for_timeout(300)
 
     try:
         # ① 押してすぐ話し始め（最初から2.5秒間ずっと声）、そのあと静か
         n0 = len(stt)
         await talk('function(t){ return t < 2500 ? 0.2 : 0.005; }', 6000)
-        assert len(stt) > n0, '押してすぐ話し始めると、声を拾わず送っていません'
+        assert len(stt) > n0, '押してすぐ話し始めると、声を拾わず送っていません：' + await pg.inner_text('#st') + ' / ' + await pg.inner_text('#talk') + ' / ' + ' '.join(s.errs)
         await pg.wait_for_timeout(1500)
         assert ai, '文字にした質問が秘書へ渡っていません'
         assert '試験の答えです' in await pg.inner_text('#log'), '秘書の答えが画面に出ません'
@@ -106,6 +109,11 @@ async def test(p):
         assert len(ai) == a0, 'くり返しの文字化けを秘書へ送っています'
         assert '野木さん、お願いします' in await pg.inner_text('#log'), '聞き取れなかったのに、野木さんへ助け舟を出していません'
         assert '何とおっしゃいましたか' not in await pg.inner_text('#log'), '聞き返しています'
+        # 助け舟のあとは聞き取りが続いている（ボタンは「✅ 依頼終了」）。話して「✅ 依頼終了」を押す
+        for _ in range(20):
+            if '依頼終了' in await pg.inner_text('#talk'): break
+            await pg.wait_for_timeout(300)
+        await pg.wait_for_timeout(3000); await pg.click('#talk'); await pg.wait_for_timeout(3000)
         g = await dig_got()
         assert g and g['pref'] == '東京都' and g['src'] == 'mlit', '助け舟のあとの声で、東京都・国交省の自動発掘が始まりません：' + str(g)
         await pg.click('#stopAll'); await pg.wait_for_timeout(500)
@@ -113,7 +121,9 @@ async def test(p):
         # ⑥ 秘書が「野木さん、お願いします」と答えた → 次に聞こえた声（普通の文）で自動発掘
         await pg.evaluate("localStorage.removeItem('__dig_got')")
         STT_TEXT[0] = '野生の帆立が花を咲かせる'; REPLY[0] = 'すみません、うまく聞き取れませんでした。野木さん、お願いします。'
-        await talk('function(t){ return (t > 800 && t < 2300) ? 0.2 : 0.005; }', 9500)
+        await talk('function(t){ return (t > 800 && t < 2300) ? 0.2 : 0.005; }', 6000)
+        # 秘書が助け舟を出したら聞き取りは止まる（ボタン方式）。もう一度「話しかける」→話す→「依頼終了」で自動発掘
+        await talk('function(t){ return (t > 800 && t < 2300) ? 0.2 : 0.005; }', 5000)
         g = await dig_got()
         assert g and g['pref'] == '東京都' and g['src'] == 'mlit', '秘書が助け舟を出したあとの声で、自動発掘が始まりません：' + str(g)
         await pg.click('#stopAll'); await pg.wait_for_timeout(500)
@@ -125,6 +135,20 @@ async def test(p):
         st = await pg.inner_text('#st')
         assert '文字起こし失敗' in st and '話しかける' in st, '文字起こしの失敗の理由が画面に残りません：' + st
         assert '話しかける' in await pg.inner_text('#talk'), '失敗のあと、ボタンが「話しかける」に戻りません'
+
+        # ⑨ 話して長く黙っても（8秒）、「✅ 依頼終了」を押すまでは送らない → 押したら、その間の全部を送る
+        STT_FAIL[0] = False; STT_TEXT[0] = '東京の国交省発出の補助金を探して'
+        await pg.evaluate("localStorage.removeItem('__dig_got')")
+        await pg.evaluate('window.__lvl = function(t){ return ((t > 500 && t < 1500) || (t > 3500 && t < 4500)) ? 0.2 : 0.005; }')
+        n0 = len(stt)
+        await pg.click('#talk'); await pg.wait_for_timeout(9000)
+        await s.shot('body', 'TriTalk_irai_shuryo.png')
+        assert len(stt) == n0, '「✅ 依頼終了」を押す前に、黙ったところで区切って送っています'
+        await pg.click('#talk'); await pg.wait_for_timeout(3000)
+        assert len(stt) == n0 + 1, '「✅ 依頼終了」を押しても送りません'
+        g = await dig_got()
+        assert g and g['pref'] == '東京都' and g['src'] == 'mlit', '依頼終了で送った頼みで、東京都・国交省の発掘が始まりません：' + str(g)
+        await stop()
 
         # ⑧
         assert not s.errs, '画面の中で誤りが起きています：' + ' / '.join(s.errs)

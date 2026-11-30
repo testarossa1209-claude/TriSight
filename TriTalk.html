@@ -38,6 +38,9 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㉘ 2026-11-30-08（宏史さんの決定「省庁を指定して件数が少ないときは、ほかに取れる制度も見出しを分けて出す」）：
+            ・トライゲイト 2026-11-30-05 以降が分けて返す件数を、「国交省発出の制度が○件、そのほかに取れる制度が○件見つかりました」と分けて読み上げる
+            ・国交省発出のうち、今年度の受付を予算到達で終えた制度があれば、その件数も添える（画面の大きな文字も同じ）
          ㉗ 2026-11-30-07（宏史さんの指摘「『東京の国交省発出の補助金を探して』が『発出』で区切れて、補助金を探さない」と、
             宏史さんの決定「どんなポンコツ機でも使える方法で。実演は聞き取りボタンと依頼終了ボタンで行う」）：
             ・「🎙 話しかける」を押したら、黙っても区切らずに聞き続ける。同じ場所に出る「✅ 依頼終了」を押した時点で、
@@ -342,7 +345,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-07</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-08</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -861,7 +864,7 @@ function tsGoBack(){
      トライゲイトが直接取りに行ける省庁は、国土交通省（mlit）と厚生労働省（mhlw）。
      それ以外の省庁（経済産業省など）はJグランツの中に混ざっていて省庁で分けられないため、'x:省庁名' として渡し、
      トライゲイトの帯に「〇〇だけに絞る仕組みはまだありません」と出したうえで、すべての出所から探す */
-  var SRC_NAME = { mlit: '国土交通省', mhlw: '厚生労働省' };
+  var SRC_NAME = { mlit: '国土交通省', mhlw: '厚生労働省' }, SRC_SHORT = { mlit: '国交省', mhlw: '厚労省' };
   function srcName(s){ s = String(s || ''); return SRC_NAME[s] || (s.indexOf('x:') === 0 ? s.slice(2) : ''); }
   function digSrcOf(t){
     t = String(t);
@@ -915,6 +918,15 @@ function tsGoBack(){
     if(!d.ok) return 'トライゲイトで探せませんでした。' + (d.why ? '画面には「' + String(d.why).slice(0, 80) + '」と出ています。' : '');
     var what = d.label ? d.label : '「' + d.kw + '」';
     var mlit = !!SRC_NAME[d.src], sn = srcName(d.src);
+    /* 2026-11-30-08（宏史さんの決定）：省庁を指定した回は、トライゲイト（2026-11-30-05以降）がその省の制度と、そのほかに取れる制度を分けて返す。
+       読み上げも「国交省発出の制度が○件、そのほかに取れる制度が○件見つかりました」と分ける */
+    if(mlit && d.nOther != null && (d.n || d.nOther)){
+      var sh = SRC_SHORT[d.src] || sn;
+      var tm = (d.titles || []).filter(Boolean).slice(0, 3).map(function(x, i){ return (i + 1) + 'つ目、' + x; }).join('。');
+      return what + 'で探して、' + sh + '発出の制度が' + d.n + '件' + (d.nOther ? '、そのほかに取れる制度が' + d.nOther + '件' : '') + '見つかりました。'
+        + (d.closedN ? 'このうち' + sh + '発出の' + d.closedN + '件は、今年度の受付を予算到達で終えています。' : '')
+        + (tm ? sh + '発出の制度は上から、' + tm + '。' : '') + '詳しくは画面の一覧をご覧ください。';
+    }
     if(!d.n) return what + 'で探しましたが、' + (mlit && d.all ? sn + 'の制度で、' : '') + 'この会社の条件に合う制度は見つかりませんでした。' + (mlit && d.all ? 'ほかの出所の制度は' + d.all + '件出ていますので、画面の一覧をご覧ください。' : '言葉を変えて、もう一度探すこともできます。');
     var t = (d.titles || []).filter(Boolean).slice(0, 3).map(function(x, i){ return (i + 1) + 'つ目、' + x; }).join('。');
     /* 2026-11-30（宏史さんの指摘）：「見つかりました。」で文を切ると、そこだけ短い声の切れ端になり、間が空いていた。読点でつなぐ */
@@ -1012,6 +1024,10 @@ function tsGoBack(){
     var b = $('digBig'); if(!b) return;
     var h;
     if(!d || !d.ok) h = '<div class="bigN">探せませんでした</div><div class="bigW">' + esc(String((d && d.why) || '').slice(0, 120)) + '</div>';
+    else if(SRC_NAME[d.src] && d.nOther != null && (d.n || d.nOther)) h = '<div class="bigN">' + esc(SRC_SHORT[d.src]) + '発出の制度 <b>' + d.n + '件</b>' + (d.nOther ? '／そのほかに取れる制度 <b>' + d.nOther + '件</b>' : '') + '</div>'
+      + (d.closedN ? '<div class="bigW">' + esc(SRC_SHORT[d.src]) + '発出のうち' + d.closedN + '件は、今年度の受付を予算到達で終えています</div>' : '')
+      + '<ol>' + (d.titles || []).filter(Boolean).slice(0, 3).map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>'
+      + (d.nOther && (d.titlesOther || []).length ? '<div class="bigW">そのほかに取れる制度：' + esc((d.titlesOther || []).slice(0, 3).join('／')) + '</div>' : '');
     else if(!d.n) h = '<div class="bigN">条件に合う制度は見つかりませんでした</div>';
     else h = '<div class="bigN">' + esc(SRC_NAME[d.src] ? SRC_NAME[d.src] + 'の制度で ' : '') + '<b>' + d.n + '件</b> 見つかりました</div><ol>'
       + (d.titles || []).filter(Boolean).slice(0, 3).map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>';
@@ -1482,7 +1498,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-07' };
+  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-08' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

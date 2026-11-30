@@ -694,7 +694,7 @@
       var src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser();
       an.fftSize = 1024; src.connect(an);
       var buf = new Float32Array(an.fftSize), chunks = [];
-      var L = { mr: mr, stream: stream, ctx: ctx, raf: 0, discard: false, srMode: false, srec: null, srHeard: false, srFinal: false };
+      var L = { mr: mr, stream: stream, ctx: ctx, raf: 0, discard: false, srMode: false, srec: null, srHeard: false, srFinal: false, srLast: 0 };
       lis = L;
       /* 2026-11-30（宏史さんの指摘「動画から自動で開いたトライトークに話しかけても動かない。F5で開き直すと動く」）：
          Chromeは、画面で一度もクリック・キー操作がない間、音の解析（AudioContext）を止めたままにする。
@@ -711,12 +711,12 @@
         r.onresult = function(ev){
           for(var i = ev.resultIndex; i < ev.results.length; i++){
             var t = String((ev.results[i][0] || {}).transcript || '').trim();
-            if(t) L.srHeard = true;
+            if(t){ L.srHeard = true; L.srLast = Date.now(); }
             if(ev.results[i].isFinal && t) L.srFinal = true;
           }
         };
         r.onerror = function(){};
-        r.onend = function(){ if(lis === L && !L.srFinal){ try{ r.start(); }catch(e){} } };
+        r.onend = function(){ if(lis === L){ try{ r.start(); }catch(e){} } };
         L.srec = r; L.srMode = true;
         try{ r.start(); }catch(e){ L.srMode = false; }
       }, 400);
@@ -739,7 +739,10 @@
           if(L.srHeard && !spoke){ spoke = true; }
           if(L.srHeard){ loudMs = Math.max(loudMs, 1000); }
           if(opts.onLevel) opts.onLevel(L.srHeard ? 0.05 : 0, thr, spoke);
-          if(L.srFinal){ stopListen(false); return; }
+          /* 2026-11-30（宏史さんの指摘「『東京の国交省発出の補助金を探して』が『発出』で区切れる」）：
+             Chromeの聞き取りは短い息継ぎでも一文を確定させるため、最初の確定で止めると頼みが途中で切れていた。
+             確定のあとも、新しい言葉が 1.8秒（endSilenceMs がそれより長ければその長さ）来ないことを確かめてから区切る */
+          if(L.srFinal && now - L.srLast > Math.max(endMs, 1800)){ stopListen(false); return; }
           if(!spoke && el > waitMs){ stopListen(true); if(opts.onEnd) opts.onEnd('nospeech'); return; }
           if(el > maxMs){ stopListen(false); return; }
           L.raf = requestAnimationFrame(tick); return;
@@ -850,7 +853,7 @@
     speak:     speak,       // ⑥ 声の会話：返答を声で読み上げる（リレーの /api/tts）
     synth:     synth,       // ⑥ 声を作るだけ（保存用）。{ blob, route } を返す（2026-11-26）
     stopSpeak: stopSpeak,
-    version:   '2.8'
+    version:   '2.9'
   };
 
 })(window);

@@ -3,7 +3,7 @@
 ① 「どうぞお話しください」が2回出る件：名前を呼んで返事をした直後に、自分の返事の声を拾った文
    （「あずさです。」「どうぞお話しください」）が届いても、二度目の返事をしない
 ② 返事から時間がたった後に名前だけ呼べば、ふつうに返事をする（直しで返事が止まりきらないこと）
-③ トライゲイトが1回で開かない件：1回目にトライゲイトが開かなくても（「開きました」が来ない）、トライトークが25秒後に自分で開き直し、
+③ トライゲイトが1回で開かない件：1回目にトライゲイトが開かなくても（「開きました」が来ない）、トライトークが40秒後に自分で開き直し、
    発掘の結果まで進む（人が頼み直さなくてよい）"""
 import sys, os, json, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
@@ -52,7 +52,8 @@ setTimeout(function(){ ch.postMessage({ id: q.get('talkid'), kw: q.get('talkdig'
         assert cnt(lg) == 2 and 'はい、つかさです' in lg, '②時間がたった後に名前を呼んでも返事をしません'
         # ③ 1回目が開かない → 25秒後に自分で開き直して、結果まで進む
         await pg.evaluate("void TriTalk._handle('東京の国交省発出補助金を発掘して')")
-        for _ in range(80):
+        # 開き直しは40秒後（2026-11-30-05）。点検の機械が遅くても間に合うよう、最大70秒待つ
+        for _ in range(140):
             await pg.wait_for_timeout(500)
             if await pg.evaluate("document.getElementById('digRead').classList.contains('on')"): break
         assert len([g for g in gates if 'talkdig' in g]) >= 2 and any('retry=2' in g for g in gates), '③開き直していません：' + str(gates)

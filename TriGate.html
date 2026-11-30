@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<script>
+/* 2026-11-30：トライトークから開かれたときは、画面の一番最初で「開きました」を知らせる
+   （大きな画面の読み込みに時間がかかっても、トライトークが開き直して「2回立ち上がる」ことがないように） */
+try{ (function(){ var q = new URLSearchParams(location.search); if(q.get("talkdig") && q.get("talkid") && window.BroadcastChannel){ var c = new BroadcastChannel("tritalk_dig"); c.postMessage({ id: q.get("talkid"), kw: q.get("talkdig"), stage: "open" }); c.close(); } })(); }catch(_){}
+</script>
 <script src="TriDevice.js"></script>
 <script>
 /* 2026-10-30：中継へ送るときに、この画面の製品の名前（?p=）を付ける。中継は、認証コードの契約にその製品が
@@ -4959,7 +4964,9 @@ window.tsSyncBanner = function(msg){
       const __tsSkip = !!(window.__tsSkipWeb && window.__tsSkipWeb === ((prefSel ? prefSel.value : "") + ((citySel && !citySel.disabled) ? citySel.value : "")));
       /* 2026-11-30（宏史さんの指摘「話した条件で探すこと」）：声で「国交省」と頼まれたときは、
          国土交通省の制度だけを取りに行く（Jグランツ・厚生労働省・自治体のウェブ検索はしない） */
-      const __tsMlitOnly = window.__tsTalkSrc === "mlit";
+      /* 2026-11-30：国土交通省（mlit）に加えて厚生労働省（mhlw）も、その省の制度だけを取りに行く */
+      const __tsOnly = ({ mlit: { label: "国土交通省", prefix: "mlit-" }, mhlw: { label: "厚生労働省", prefix: "mhlw-" } })[window.__tsTalkSrc] || null;
+      const __tsMlitOnly = !!__tsOnly;
       try{
         let list = [];
         let mlNote = "";
@@ -4985,7 +4992,7 @@ window.tsSyncBanner = function(msg){
            キーワードでは絞らない。業種による絞り込みは機械足切りの役目であり、
            運送3業種以外の会社では業種照合で自動的に落ちるため。 */
         for(const src of TS_EXTRA_SOURCES){
-          if(__tsMlitOnly && src.label !== "国土交通省") continue;
+          if(__tsMlitOnly && src.label !== __tsOnly.label) continue;
           try{
             const mres = await fetch(src.url, {
               method:"POST",
@@ -5114,7 +5121,7 @@ window.tsSyncBanner = function(msg){
         /* 2026-09-16：利用者が「一覧から外す」を押した案件は、一覧を組む前に除く。
            これまでは表を組んだ後に除いていたため、外した案件が表に出ていた。 */
         list = list.filter(it => !(it && it.id && tsIsHidden(it.id)));
-        if(__tsMlitOnly) list = list.filter(it => String((it && it.id) || "").indexOf("mlit-") === 0);
+        if(__tsMlitOnly) list = list.filter(it => String((it && it.id) || "").indexOf(__tsOnly.prefix) === 0);
         /* 2026-09-29：新しく申請する制度ではない「採択済みの事業者が行う後続の手続き」
            （事業再構築補助金の交付申請等・共同申請、仕入控除税額報告、事業化状況報告、事業完了後の申請）が
            制度として並んでいた。一覧から外し、外した件数を帯に出す。
@@ -8443,7 +8450,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-11-30-02';   /* 2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-11-30-03';   /* 2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;
@@ -8806,8 +8813,15 @@ window.tsSyncBanner = function(msg){
       send({ ok:false, why:"話した地域（" + ta.pref + (ta.city || "") + "）を発掘の欄に入れられませんでした。発掘は始めていません。" }); return;
     }
     areaTxt = actPref ? actPref + actCity : "全国";
-    var shown = "地域＝" + areaTxt + (ta && ta.pref ? "" : "（企業基礎情報の所在地）")
-      + "／発出元＝" + (tsrc === "mlit" ? "国土交通省の制度だけ" : "すべて（Jグランツ・国土交通省・厚生労働省・自治体）")
+    /* 2026-11-30（宏史さんの決定）：帯には、指示を出した会社（いま選んでいる会社）も出す。
+       省庁を指定したらその省の制度だけ。トライゲイトで分けられない省庁は、その旨を出してすべてから探す */
+    var SRC_ONLY = { mlit: "国土交通省", mhlw: "厚生労働省" };
+    var coName = "";
+    try{ coName = String(localStorage.getItem("trisight_dig_company_name") || ((JSON.parse(localStorage.getItem("trisight_dig_company") || "{}")["会社"] || {})["名称"]) || ""); }catch(_){}
+    var srcTxt = SRC_ONLY[tsrc] ? SRC_ONLY[tsrc] + "の制度だけ"
+      : (String(tsrc).indexOf("x:") === 0 ? "すべて（" + String(tsrc).slice(2) + "だけに絞る仕組みはまだありません）" : "すべて（Jグランツ・国土交通省・厚生労働省・自治体）");
+    var shown = "会社＝" + (coName || "（会社が選ばれていません）") + "／地域＝" + areaTxt + (ta && ta.pref ? "" : "（企業基礎情報の所在地）")
+      + "／発出元＝" + srcTxt
       + "／業種＝" + (indShown ? indShown + (tind ? "" : "（企業基礎情報から）") : "指定なし");
     var cst = document.getElementById("digCompanyStatus");
     if(cst){
@@ -8824,7 +8838,7 @@ window.tsSyncBanner = function(msg){
       if(sv && sv.savedAt && sv.savedAt !== before && Array.isArray(sv.rows)){
         var rows = sv.rows.filter(function(r){ return r && !r.__offBiz; }), all = rows.length;
         /* 2026-11-29：「国交省」と頼まれたときは、件数と上の3件を国土交通省の制度だけで答える（一覧には全部出る） */
-        if(tsrc === "mlit") rows = rows.filter(function(r){ return String(r.id || "").indexOf("mlit-") === 0; });
+        if(SRC_ONLY[tsrc]) rows = rows.filter(function(r){ return String(r.id || "").indexOf(tsrc + "-") === 0; });
         send({ ok:true, n: rows.length, all: all, src: tsrc, area: areaTxt, ind: indShown, titles: rows.slice(0, 3).map(function(r){ return String(r.title || ""); }), titlesAll: rows.slice(0, 20).map(function(r){ return String(r.title || ""); }), status: String(sv.status || "") });
         return;
       }

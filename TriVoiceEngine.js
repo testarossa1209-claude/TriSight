@@ -850,6 +850,7 @@
     stop:      function(){ stopRec(); stopListen(true); stopSpeak(); },  // 録音・聞き取り・読み上げを止める（印刷・クリア前に呼ぶ）
     listen:    listen,      // ⑥ 声の会話：話の区切りで自動で止めて文字にする（2026-11-26）
     stopListen: function(){ stopListen(true); },
+    endListen: function(){ if(lis) stopListen(false); },   // 2026-11-30（v2.9）：聞き取りをここで締めて、ここまでの声を文字にして送る（トライトークの「✅ 依頼終了」）
     speak:     speak,       // ⑥ 声の会話：返答を声で読み上げる（リレーの /api/tts）
     synth:     synth,       // ⑥ 声を作るだけ（保存用）。{ blob, route } を返す（2026-11-26）
     stopSpeak: stopSpeak,

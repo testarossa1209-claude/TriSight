@@ -75,9 +75,11 @@ async def test(p):
         # ③ 厚生労働省
         await pg.evaluate("localStorage.removeItem('__dig_got')")
         await pg.evaluate("void TriTalk._handle('東京の厚生労働省の助成金を発掘して', true)")
-        for _ in range(30):
+        # 前の発掘（国交省）の遅れた書き込みが混ざることがあるため、厚生労働省の分が届くまで待つ（点検の機械で一度起きた）
+        for _ in range(60):
             await pg.wait_for_timeout(250)
-            if await got(): break
+            g = await got()
+            if g and g.get('src') == 'mhlw': break
         g = await got()
         assert g and g['src'] == 'mhlw' and g['pref'] == '東京都', '③厚生労働省の指定が渡りません：' + str(g)
         assert not s.errs, '画面の中で誤り：' + ' / '.join(s.errs[:3])

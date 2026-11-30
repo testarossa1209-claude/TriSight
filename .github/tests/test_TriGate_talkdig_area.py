@@ -65,7 +65,7 @@ async def test(p):
         assert await pg.evaluate("window.__stKept === true"), '発掘中の会社の読み込み直しで、発掘の進み具合の表示が書き換わりました'
         assert st['click'] == '神奈川県', '押した瞬間の地域が神奈川県ではありません：' + str(st['click'])
         assert '東京都' not in st['wait'] and '大田区' not in st['wait'], '調査中の表示に東京都大田区が出ています：' + st['wait']
-        assert '地域＝神奈川県' in st['tag'] and '国土交通省の制度だけ' in st['tag'] and '業種＝タクシー' in st['tag'], '帯が実際の条件になっていません：' + st['tag']
+        assert '地域＝神奈川県' in st['tag'] and '国土交通省の制度だけ' in st['tag'] and '業種＝タクシー' in st['tag'] and '会社＝試験タクシー' in st['tag'], '帯が実際の条件（会社・地域・発出元・業種）になっていません：' + st['tag']
         for bad in ('jgrants', 'mhlw', 'pref'):
             assert bad not in called, '国交省と頼んだのに %s の中継を呼んでいます：%s' % (bad, called)
         assert 'mlit' in called, '国土交通省の中継を呼んでいません：%s' % called

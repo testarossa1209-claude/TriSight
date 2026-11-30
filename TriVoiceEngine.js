@@ -665,11 +665,14 @@
     return false;
   }
   var lis = null;   // 会話の聞き取り（同時に1つだけ）
+  /* 2026-11-30：画面のどこかを触ったら（クリック・キー）、止まっている音の解析を動かす */
+  try{ ['pointerdown','keydown','touchstart'].forEach(function(ev){ global.addEventListener(ev, function(){ try{ if(lis && lis.ctx && lis.ctx.state !== 'running') lis.ctx.resume(); }catch(e){} }, true); }); }catch(e){}
   function stopListen(silent){
     if(!lis) return;
     var L = lis; lis = null;
     try{ cancelAnimationFrame(L.raf); }catch(e){}
     try{ L.ctx.close(); }catch(e){}
+    try{ if(L.srec){ L.srec.onend = null; L.srec.abort(); } }catch(e){}
     L.discard = !!silent;
     try{ if(L.mr.state !== 'inactive') L.mr.stop(); }catch(e){}
     try{ L.stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
@@ -691,8 +694,32 @@
       var src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser();
       an.fftSize = 1024; src.connect(an);
       var buf = new Float32Array(an.fftSize), chunks = [];
-      var L = { mr: mr, stream: stream, ctx: ctx, raf: 0, discard: false };
+      var L = { mr: mr, stream: stream, ctx: ctx, raf: 0, discard: false, srMode: false, srec: null, srHeard: false, srFinal: false };
       lis = L;
+      /* 2026-11-30（宏史さんの指摘「動画から自動で開いたトライトークに話しかけても動かない。F5で開き直すと動く」）：
+         Chromeは、画面で一度もクリック・キー操作がない間、音の解析（AudioContext）を止めたままにする。
+         動画の再生用ページから自動で切り替わった直後はこの状態で、声の大きさが0のまま＝話していないと判断されて終わっていた。
+         音の解析が動いていないときは、Chromeの聞き取りの仕組み（合言葉と同じもの）で「話し始め」と「区切り」を見分け、
+         録音はこれまでどおり文字起こしへ送る。画面のどこかを触れば、そこから先は音の解析に戻る */
+      try{ if(ctx.state !== 'running' && ctx.resume) ctx.resume(); }catch(e){}
+      setTimeout(function(){
+        if(lis !== L || ctx.state === 'running') return;
+        var SRc = global.SpeechRecognition || global.webkitSpeechRecognition; if(!SRc) return;
+        var r; try{ r = new SRc(); }catch(e){ return; }
+        r.lang = 'ja-JP'; r.continuous = true; r.interimResults = true;
+        r.onspeechstart = function(){ L.srHeard = true; };
+        r.onresult = function(ev){
+          for(var i = ev.resultIndex; i < ev.results.length; i++){
+            var t = String((ev.results[i][0] || {}).transcript || '').trim();
+            if(t) L.srHeard = true;
+            if(ev.results[i].isFinal && t) L.srFinal = true;
+          }
+        };
+        r.onerror = function(){};
+        r.onend = function(){ if(lis === L && !L.srFinal){ try{ r.start(); }catch(e){} } };
+        L.srec = r; L.srMode = true;
+        try{ r.start(); }catch(e){ L.srMode = false; }
+      }, 400);
       var t0 = Date.now(), floor = 0, nFloor = 0, thr = 0.02, spoke = false, loudSince = 0, quietSince = 0;
       /* 2026-11-30：会議室向け（opts.room）。12/2全タク役員会で、空調・他の方の声がある部屋でも区切りが来るようにする。
          room を渡さない画面（トライトーク・本体）は従来どおり（下の else 側）で、動きは変わらない。
@@ -707,6 +734,16 @@
       function tick(){
         if(lis !== L) return;
         var v = level(), now = Date.now(), el = now - t0, dt = Math.min(100, now - lastNow); lastNow = now;
+        if(L.srMode && ctx.state !== 'running'){
+          /* 音の解析が止まっている間：Chromeの聞き取りの「話し始め」「言い終わり」で区切る（上の 2026-11-30 の注記） */
+          if(L.srHeard && !spoke){ spoke = true; }
+          if(L.srHeard){ loudMs = Math.max(loudMs, 1000); }
+          if(opts.onLevel) opts.onLevel(L.srHeard ? 0.05 : 0, thr, spoke);
+          if(L.srFinal){ stopListen(false); return; }
+          if(!spoke && el > waitMs){ stopListen(true); if(opts.onEnd) opts.onEnd('nospeech'); return; }
+          if(el > maxMs){ stopListen(false); return; }
+          L.raf = requestAnimationFrame(tick); return;
+        }
         if(room){
           if(el < 500){ if(v > 1e-4) rFrames.push(v); }   // マイクが温まる前の「完全な無音（0）」は周りの音に数えない
           else {
@@ -813,7 +850,7 @@
     speak:     speak,       // ⑥ 声の会話：返答を声で読み上げる（リレーの /api/tts）
     synth:     synth,       // ⑥ 声を作るだけ（保存用）。{ blob, route } を返す（2026-11-26）
     stopSpeak: stopSpeak,
-    version:   '2.7'
+    version:   '2.8'
   };
 
 })(window);

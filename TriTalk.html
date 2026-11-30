@@ -38,6 +38,12 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㉕ 2026-11-30-05（宏史さんの指摘・決定）：
+            ・動画から自動で開いたときに話しかけても動かない件：Chromeは画面に一度も触れていない間、音の解析を止めたままにする。
+              その間はChromeの聞き取りの仕組みで話し始めと区切りを見分ける（TriVoiceEngine.js v2.8）。「話しかける」を押さなくても、合言葉で聞き取れる
+            ・省庁の指定：国土交通省・厚生労働省は、その省の制度だけを探す。ほかの省庁は、絞れない旨をトライゲイトの帯に出してすべてから探す
+            ・トライゲイトが2回立ち上がる件：開き直すまでの待ちを25秒から40秒に延ばした（トライゲイトは画面の最初で「開きました」を知らせる）
+            ・声を出せなかったとき（Chromeの決まりで止められた）は、画面のどこかを1回触れば声が出ることを知らせる
          ㉔ 2026-11-30-04（宏史さんの至急の指摘「発掘が終わっても、あずさが結果を読み上げない」）：
             ・11/29の「ボタンを押したら読む」をやめ、発掘が終わったら、あずさが件数と上の3件を自動で読み上げる
             ・声が出せなかったとき（ブラウザに再生を止められた・声を作れなかった）は、件数と上の3件を発掘の画面の上に大きく文字で出す。
@@ -322,7 +328,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-04</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-05</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -404,7 +410,7 @@ function tsGoBack(){
 
 <script src="pdf.min.js" defer></script>
 <script src="mammoth.browser.min.js" defer></script>
-<script src="TriVoiceEngine.js"></script>
+<script src="TriVoiceEngine.js?v=2.8"></script>
 <script src="TriSecretaries.js"></script>
 <script src="TriTalkKnowledge.js"></script>
 <script>
@@ -598,7 +604,8 @@ function tsGoBack(){
       me.onended = function(){ URL.revokeObjectURL(url); if(audio === me){ audio = null; $('hush').classList.remove('show'); } res(); };
       /* 2026-11-30：再生できなかったとき（ブラウザに止められた・音が壊れている）は、黙って終わらず印を残す */
       me.onerror = function(){ audioFail = true; URL.revokeObjectURL(url); if(audio === me){ audio = null; $('hush').classList.remove('show'); } res(); };
-      me.play().catch(function(e){ audioFail = true; audioFailWhy = (e && e.name) || ''; if(audio === me){ audio = null; $('hush').classList.remove('show'); } res(); });
+      me.play().catch(function(e){ audioFail = true; audioFailWhy = (e && e.name) || '';
+        if(audioFailWhy === 'NotAllowedError'){ try{ status('Chromeの決まりで、まだ声を出せません。画面のどこかを1回クリックすると、声が出るようになります。', true); }catch(_){} } if(audio === me){ audio = null; $('hush').classList.remove('show'); } res(); });
     });
   }
   /* 全部の文の声を一度に頼み、できた順ではなく文の順に鳴らす（最初の一文ができた所で話し始める） */
@@ -836,13 +843,26 @@ function tsGoBack(){
     try{ var c = JSON.parse(localStorage.getItem('trisight_dig_company') || 'null') || {}; var i = String(((c['機械足切り条件'] || {})['業種']) || '');
       return /(タクシー|一般乗用|ハイヤー)/.test(i) ? 'タクシー' : /バス/.test(i) ? 'バス' : /(トラック|貨物)/.test(i) ? 'トラック運送' : ''; }catch(_){ return ''; }
   }
-  function digSrcOf(t){ return /(国交省|国土交通省|こっこうしょう|こくどこうつうしょう)/.test(String(t)) ? 'mlit' : ''; }
+  /* 2026-11-30（宏史さんの決定・発掘の範囲）：省庁を指定したら、その省庁の制度だけを探す。
+     トライゲイトが直接取りに行ける省庁は、国土交通省（mlit）と厚生労働省（mhlw）。
+     それ以外の省庁（経済産業省など）はJグランツの中に混ざっていて省庁で分けられないため、'x:省庁名' として渡し、
+     トライゲイトの帯に「〇〇だけに絞る仕組みはまだありません」と出したうえで、すべての出所から探す */
+  var SRC_NAME = { mlit: '国土交通省', mhlw: '厚生労働省' };
+  function srcName(s){ s = String(s || ''); return SRC_NAME[s] || (s.indexOf('x:') === 0 ? s.slice(2) : ''); }
+  function digSrcOf(t){
+    t = String(t);
+    if(/(国交省|国土交通省|こっこうしょう|こくどこうつうしょう)/.test(t)) return 'mlit';
+    if(/(厚労省|厚生労働省|こうろうしょう|こうせいろうどうしょう)/.test(t)) return 'mhlw';
+    var m = t.match(/(経産省|経済産業省|中小企業庁|農水省|農林水産省|環境省|総務省|内閣府|文科省|文部科学省|法務省|財務省|観光庁|デジタル庁)/);
+    if(m) return 'x:' + ({ '経産省': '経済産業省', '農水省': '農林水産省', '文科省': '文部科学省' }[m[1]] || m[1]);
+    return '';
+  }
   var AUTO_DIG = /(自動|じどう)\s*(発掘|はっくつ|発屈|はっくつう)|(野木|のぎ|乃木|ノギ|能木)\s*(です|でーす|ですが)?[、。,.\s　]*.{0,6}(発掘|はっくつ|開始|かいし)/;
   /* 2026-11-30（宏史さんの決定・12/2の実演は会場の東京で掘る）：合言葉・助け舟・キーボードの最後の手段の固定先を、神奈川から東京へ */
   var AUTO_DIG_OPT = { kw: 'タクシー', pref: '東京都', src: 'mlit', ind: 'タクシー', label: '東京都・国土交通省発出・タクシー事業者向けの補助金' };
   function digKw(t){
     var s = String(t).replace(/トライゲイト(で|を使って|に)?/g, ' ')
-      .replace(/(国交省|国土交通省|こっこうしょう|こくどこうつうしょう)(から|が|の)?(発出|発行|出した|出している)?(の)?/g, ' ')
+      .replace(/(国交省|国土交通省|こっこうしょう|こくどこうつうしょう|厚労省|厚生労働省|こうろうしょう|経産省|経済産業省|中小企業庁|農水省|農林水産省|環境省|総務省|内閣府|文科省|文部科学省|法務省|財務省|観光庁|デジタル庁)(から|が|の)?(発出|発行|出した|出している)?(の)?/g, ' ')
       .replace(new RegExp('(' + PREF_LIST.join('|') + ')(都|道|府|県)?(の|で|に|にある)?', 'g'), ' ')
       .replace(/(探して|さがして|探す|掘って|ほって|発掘して|発掘|見つけて|調べて|しらべて).*$/, '')
       .replace(/(を|の|で)?(補助金|補助キー|補助機|補助|助成金|助成|支援金|給付金|制度)(を|が|は|で)?/g, ' ')
@@ -880,10 +900,10 @@ function tsGoBack(){
   function digSay(d){
     if(!d.ok) return 'トライゲイトで探せませんでした。' + (d.why ? '画面には「' + String(d.why).slice(0, 80) + '」と出ています。' : '');
     var what = d.label ? d.label : '「' + d.kw + '」';
-    var mlit = d.src === 'mlit';
-    if(!d.n) return what + 'で探しましたが、' + (mlit && d.all ? '国土交通省の制度で、' : '') + 'この会社の条件に合う制度は見つかりませんでした。' + (mlit && d.all ? 'ほかの出所の制度は' + d.all + '件出ていますので、画面の一覧をご覧ください。' : '言葉を変えて、もう一度探すこともできます。');
+    var mlit = !!SRC_NAME[d.src], sn = srcName(d.src);
+    if(!d.n) return what + 'で探しましたが、' + (mlit && d.all ? sn + 'の制度で、' : '') + 'この会社の条件に合う制度は見つかりませんでした。' + (mlit && d.all ? 'ほかの出所の制度は' + d.all + '件出ていますので、画面の一覧をご覧ください。' : '言葉を変えて、もう一度探すこともできます。');
     var t = (d.titles || []).filter(Boolean).slice(0, 3).map(function(x, i){ return (i + 1) + 'つ目、' + x; }).join('。');
-    return '見つかりました。' + what + 'で探して、' + (mlit ? '国土交通省の制度で、' : '') + 'この会社に合いそうな制度が' + d.n + '件出ました。' + (t ? '上から、' + t + '。' : '') + '詳しくは画面の一覧をご覧ください。';
+    return '見つかりました。' + what + 'で探して、' + (mlit ? sn + 'の制度で、' : '') + 'この会社に合いそうな制度が' + d.n + '件出ました。' + (t ? '上から、' + t + '。' : '') + '詳しくは画面の一覧をご覧ください。';
   }
   /* 2026-11-29（直し5）：発掘の頼みを受けたら聞き取りを止める。発掘中・あずさが答えている間・答え終わった後も、
      人が「🎙 話しかける」を押し直すまで聞かない（無音や雑音から作られた文で会話が勝手に進まないように） */
@@ -899,7 +919,7 @@ function tsGoBack(){
     var kw = opt.kw || digKw(text), city = opt.city || (opt.pref ? '' : digCityOf(text)), pref = opt.pref || digPrefOf(text) || CITY_PREF[String(city).replace(/市$/, '')] || '', src = opt.src || digSrcOf(text), ind = opt.ind || digIndOf(text) || compInd(), id = String(Date.now());
     if(city && kw.indexOf(city.replace(/[市区町村]$/, '')) >= 0) kw = '事業';
     if(ind && kw !== '事業' && kw.indexOf(ind) >= 0) kw = ind;
-    var what = opt.label || ((pref ? pref + (city ? city.replace(/[市区町村]$/, '') + (/[市区町村]$/.test(city) ? city.slice(-1) : '市') : '') + 'の' : '') + (src === 'mlit' ? '国土交通省発出の' : '') + (ind ? ind + '事業者向けの' : '') + (kw === '事業' || kw === ind ? '' : '「' + kw + '」の'));
+    var what = opt.label || ((pref ? pref + (city ? city.replace(/[市区町村]$/, '') + (/[市区町村]$/.test(city) ? city.slice(-1) : '市') : '') + 'の' : '') + (SRC_NAME[src] ? SRC_NAME[src] + '発出の' : '') + (ind ? ind + '事業者向けの' : '') + (kw === '事業' || kw === ind ? '' : '「' + kw + '」の'));
     /* 2026-11-29（宏史さんの決定）：発掘の待ち時間は前半の「質問受付時間」にする。所要時間はトライゲイトの画面の案内（150秒ほど・前後する）に合わせる */
     var a1 = 'トライゲイトで' + what + (opt.label ? '' : '補助金・助成金') + 'を探します。見つかるまで2分半ほどかかります（探す件数により前後します）。その間は質問受付時間です。前半の内容について、ご質問をお受けください。';
     record('azusa', a1); bubble('azusa', a1);
@@ -910,7 +930,9 @@ function tsGoBack(){
     status('トライゲイトが探しています…');
     var said = play(a1, 'azusa').catch(function(){});
     /* 2026-11-30（宏史さんの指摘「トライゲイトが1回で開かない（5回目で開いた）」）：人が何度も頼み直さなくてよいように、
-       ①25秒たってもトライゲイトから「開きました」が来なければ、トライトークが自分で開き直す
+       ①40秒たってもトライゲイトから「開きました」が来なければ、トライトークが自分で開き直す
+         （2026-11-30-05：25秒だと、読み込みに時間がかかったときに開き直して「2回立ち上がる」ことがあったため40秒に延ばし、
+           トライゲイトは画面の一番最初で「開きました」を知らせるようにした）
        ②開いたが、認証コード・会社の取り込みの途中などで発掘を始められなかったときも、自分で開き直す
        開き直しは2回まで（最初と合わせて3回）。それでもだめなら理由をお伝えする */
     var tries = 0, RETRY_WHY = /(認証コード|基礎情報|ボタンが見つかりません|始まりませんでした)/;
@@ -921,7 +943,7 @@ function tsGoBack(){
       var t = tries;
       setTimeout(function(){
         if(digWait && digWait.id === id && !digWait.opened && tries === t && tries < 3){ status('トライゲイトが開かないため、開き直しています（' + (tries + 1) + '回目）…'); openGate(); }
-      }, 25000);
+      }, 40000);
     }
     var d = await new Promise(function(res){
       digWait = { id: id, opened: false, done: function(r){
@@ -937,7 +959,7 @@ function tsGoBack(){
     d.label = opt.label || (what + '補助金・助成金'); d.src = d.src || src;
     var a2 = digSay(d);
     if(d.ok){
-      lastDig = { at: new Date().toLocaleString('ja-JP'), what: (d.label || what), area: d.area || pref || '', src: d.src === 'mlit' ? '国土交通省' : '', ind: ind || d.ind || '', kw: d.kw || kw, n: d.n || 0, all: d.all || d.n || 0, titles: (d.titlesAll && d.titlesAll.length ? d.titlesAll : d.titles || []).slice(0, 20) };
+      lastDig = { at: new Date().toLocaleString('ja-JP'), what: (d.label || what), area: d.area || pref || '', src: srcName(d.src), ind: ind || d.ind || '', kw: d.kw || kw, n: d.n || 0, all: d.all || d.n || 0, titles: (d.titlesAll && d.titlesAll.length ? d.titlesAll : d.titles || []).slice(0, 20) };
       try{ localStorage.setItem('tritalk_last_dig', JSON.stringify(lastDig)); }catch(_){}
     }
     /* 2026-11-30（宏史さんの至急の指示）：発掘が終わったら、ボタンを押さなくても、あずさが件数と上の3件を自動で読み上げる
@@ -963,7 +985,7 @@ function tsGoBack(){
     var h;
     if(!d || !d.ok) h = '<div class="bigN">探せませんでした</div><div class="bigW">' + esc(String((d && d.why) || '').slice(0, 120)) + '</div>';
     else if(!d.n) h = '<div class="bigN">条件に合う制度は見つかりませんでした</div>';
-    else h = '<div class="bigN">' + esc(d.src === 'mlit' ? '国土交通省の制度で ' : '') + '<b>' + d.n + '件</b> 見つかりました</div><ol>'
+    else h = '<div class="bigN">' + esc(SRC_NAME[d.src] ? SRC_NAME[d.src] + 'の制度で ' : '') + '<b>' + d.n + '件</b> 見つかりました</div><ol>'
       + (d.titles || []).filter(Boolean).slice(0, 3).map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>';
     b.innerHTML = h + '<div class="bigWhy">（声を出せなかったため文字でお伝えしています' + (why ? '：' + esc(String(why).slice(0, 60)) : '') + '）</div>';
     b.classList.add('on');
@@ -1366,7 +1388,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-04' };
+  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-05' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

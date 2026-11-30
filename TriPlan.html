@@ -27,6 +27,10 @@
   ・2026-11-22-10：AIアドバイスの欄の一番下に「ひとことで：」として、取りやすさ・作業負荷・補助の大きさ・自己負担の大きさの札を出す（データの『評価』＝[{語, 良否: 良／注意／中}]）。良は緑、注意は黄、中は灰（宏史さん「枠の一番下に余裕があるので、取りやすい・作業負荷が多い・補助金が少ない・自己負担が大きいなどを入れられないか」）
   ・2026-11-22-11：「ひとことで」をAIアドバイスの欄から外し、左端の制度の欄（制度名・発出元・簡易詳細ボタンの下の余白）へ移した（宏史さん「ひとことでは制度の余白に。AIアドバイスが少し短くなる」）
   ・2026-11-22-16：一覧（今期・来期）のページを詰めて組み、1ページに2件ほど入るようにした。紙からはみ出す分は、頭と足の付いた次のページへ表の見出しごと送り、ページ番号を振り直す。印刷のときは開いている簡易詳細を閉じてから印刷する（宏史さん「3pと4pは紙がもったいない」「5pと6pは説明が途中で切れている」）
+  ・2026-11-30-01（宏史さんの指示・相模原観光交通様の版22の件）：計画書で制度を「見送り」「使えない」「対象外」と書かない仕組みにした。
+    最後のページの「今回は見送る制度・次年度に回す制度」を「今は条件が合わない制度と、使えるようにする道筋」に改め、
+    列を「いま条件が合わない点／使えるようにする道筋（どの事業計画と組み合わせれば使えるか）／準備する時期」にした。載せる制度が無ければ表を出さず「お約束ごと」だけにする。
+    計画データにそうした言葉が残っていたら、画面の上に赤い帯で知らせる（印刷には出ない）
   ・2026-11-23-02：確認待ちと見送りのページも一覧と同じ詰めた組み方にして、確認待ちを1枚に収める。ページ送りで注記だけの紙ができるときは、前のページの最後の行を連れていく（宏史さん「5pは何？」「10pと11p、1pにして何か問題ありますか」）
   ・2026-11-23-01：ページ送りを確認待ち・見送りとお約束ごとにも広げた（2026-11-23-02でこの2ページも一覧と同じ組み方＝lst にしたため、ページ送りの対象は lst のページのまま）。ページ割りは印刷と同じ見た目（画面だけのボタンを隠した状態）で測り、紙の下端に約1cmの余裕を残す（端末の字体の差で、画面では収まっても紙ではみ出すため）（宏史さん「4pと5p」「10pと11pはちょん切れてる」）
   ・2026-11-22-15：「今回は見送る制度」と「お約束ごと」を、確認待ちの次のページに分けた（宏史さん「今回は見送る制度がちょん切れて見にくい」）
@@ -141,7 +145,7 @@ function tsGoBack(){
 })();
 </script>
 <div class="bar">
-  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-11-23-02</span></span>
+  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-11-30-01</span></span>
   <label class="btn main">受給計画データを読み込む<input type="file" id="file" accept=".json,application/json" style="display:none"></label>
   <button class="btn" id="save" type="button">判断を入れて保存する</button>
   <button class="btn" id="print" type="button">印刷する</button>
@@ -358,13 +362,35 @@ function tsGoBack(){
     html += page('補助金・助成金 受給計画書　確認待ち',
       '<h2>確認待ちの事項（確かめれば取れるかどうかが決まるもの）</h2><table><tr><th style="width:34%">確認すること</th><th>分かると決まること</th><th style="width:20%">確認先</th></tr>' +
       arr(P['確認待ち']).map(function(c){ return '<tr class="avoid"><td>' + esc(c['項目']) + '</td><td>' + esc(c['決まること'] || '') + '</td><td>' + esc(c['確認先'] || '') + '</td></tr>'; }).join('') + '</table>', ++n, 'lst');
-    /* 2026-11-22-15：見送りとお約束ごとは次のページに分ける（宏史さん「今回は見送る制度がちょん切れて見にくい」） */
-    html += page('補助金・助成金 受給計画書　見送りとお約束ごと',
-      '<h2>今回は見送る制度・次年度に回す制度</h2><table><tr><th style="width:34%">制度</th><th>理由</th><th style="width:20%">次の機会</th></tr>' +
-      arr(P['見送り']).map(function(c){ return '<tr class="avoid"><td>' + esc(c['名称']) + '</td><td>' + esc(c['理由'] || '') + '</td><td>' + esc(c['次の機会'] || '') + '</td></tr>'; }).join('') + '</table>' +
+    /* 2026-11-22-15：見送りとお約束ごとは次のページに分ける（宏史さん「今回は見送る制度がちょん切れて見にくい」）
+       2026-11-30-01（宏史さんの指示・計画書の仕組みの直し）：国の制度を当社が選別しているように読める書き方をしない。
+       「見送り」「使えない」「対象外」と書かず、「今は条件が合わない → いつ・どうすれば合うか（どの事業計画と組み合わせれば使えるか）
+       → その時期に準備する」の形で出す。載せる制度が無いときは表ごと出さず、「お約束ごと」だけにする。
+       データの項目：名称／理由（＝いま条件が合わない点）／使える道筋（どの事業計画と組み合わせれば使えるか）／準備の時期（無ければ「次の機会」） */
+    var WAIT = arr(P['見送り']);
+    html += page('補助金・助成金 受給計画書　' + (WAIT.length ? '条件を整えて使う制度とお約束ごと' : 'お約束ごと'),
+      (WAIT.length ? '<h2>今は条件が合わない制度と、使えるようにする道筋</h2><table><tr><th style="width:24%">制度</th><th style="width:24%">いま条件が合わない点</th><th>使えるようにする道筋（どの事業計画と組み合わせれば使えるか）</th><th style="width:16%">準備する時期</th></tr>' +
+        WAIT.map(function(c){ return '<tr class="avoid"><td>' + esc(c['名称']) + '</td><td>' + esc(c['理由'] || '') + '</td><td>' + esc(c['使える道筋'] || '') + '</td><td>' + esc(c['準備の時期'] || c['次の機会'] || '') + '</td></tr>'; }).join('') + '</table>' : '') +
       '<h2>お約束ごと</h2><ul>' + arr(P['約束ごと']).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>', ++n, 'lst');
     $('out').innerHTML = html;
     paginate();
+    wordCheck();
+  }
+  /* 2026-11-30-01（宏史さんの指示）：計画データの中に、制度を「見送り」「使えない」「対象外」と読める書き方が残っていたら、
+     画面の上に赤い帯で知らせる（印刷には出ない）。進める／見送るのボタンは御社のご判断の欄なので数えない */
+  function wordCheck(){
+    var bad = /(見送|使えない|使わない|対象外|対象にならない|取れない|不可)/, hits = [];
+    (function walk(v, path){
+      if(v == null) return;
+      if(typeof v === 'string'){ if(bad.test(v)) hits.push(path + '：' + v.slice(0, 60)); return; }
+      if(Array.isArray(v)){ v.forEach(function(x, i){ walk(x, path); }); return; }
+      if(typeof v === 'object') Object.keys(v).forEach(function(k){ if(k === '見送り') return; walk(v[k], path ? path + '＞' + k : k); });
+    })(P, '');
+    var b = $('wordWarn');
+    if(!b){ b = document.createElement('div'); b.id = 'wordWarn'; b.className = 'noprint'; b.style.cssText = 'margin:8px 0;padding:8px 12px;border:2px solid #b42318;background:#fdecea;color:#7a1a12;font-size:13px;font-weight:700;display:none'; $('out').parentNode.insertBefore(b, $('out')); }
+    if(!hits.length){ b.style.display = 'none'; b.textContent = ''; return; }
+    b.style.display = 'block';
+    b.innerHTML = '計画書に、制度を「見送り」「使えない」「対象外」と読める書き方が ' + hits.length + ' か所あります。「今は条件が合わない → どうすれば使えるか → その時期に準備する」の形に直してください。<br><span style="font-weight:400">' + hits.slice(0, 8).map(esc).join('<br>') + '</span>';
   }
 
   $('out').addEventListener('click', function(ev){

@@ -4553,6 +4553,17 @@ window.tsSyncBanner = function(msg){
       if(cell) cell.outerHTML = '<div style="font-size:11px;color:var(--muted)">この判定は取り消しました</div>';
     }
   };
+  /* 2026-11-30（宏史さんの指示）：受付期間の終わり。先着順でも受付期間の終わりは決まっているので、資料にある日を出し、
+     注記（中継の ts_end_note）があれば添える。資料に本当に記載が無いときだけ「—」とし、理由（予算到達まで など）を添える */
+  function tsEsc(x){ return String(x == null ? "" : x).replace(/[&<>"]/g, function(c){ return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]; }); }
+  window.tsEndCell = function(it, fdFn){
+    const d = fdFn(it && it.acceptance_end_datetime);
+    const note = String((it && it.ts_end_note) || "");
+    if(d !== "—") return d + (note ? '<div style="font-size:11px;color:var(--muted,#868e96);line-height:1.4">' + tsEsc(note) + '</div>' : "");
+    if(it && it.ts_closed_note) return '—<div style="font-size:11px;color:var(--muted,#868e96);line-height:1.4">' + tsEsc(it.ts_closed_note) + '</div>';
+    const sen = /(先着|予算(額)?に(達|到達)|予算消化|予算の範囲)/.test(String((it && (it.detail || "")) || "") + String((it && it.subsidy_catch_phrase) || ""));
+    return '—<div style="font-size:11px;color:var(--muted,#868e96);line-height:1.4">' + (sen ? "予算到達まで（掲載元の資料に終わりの日の記載なし）" : "掲載元の資料に記載なし") + '</div>';
+  };
   window.tsAmountCell = function(it, fyFn){
       /* 2026-09-04：印を案件名の後ろに置いたところ画面に現れなかったため、
          金額の欄の中へ移す。目安を外れたことは、金額の隣にあるのが自然でもある。 */
@@ -4569,7 +4580,16 @@ window.tsSyncBanner = function(msg){
       /* 2026-09-29：印の文字を前に付けた後で「—」かどうかを見ていたため、印の付いた行では判定がすり抜け、
          金額が無いのに注記が出ていた。また奨学金返済など設備と関係のない制度にも一律で出ていた。
          金額そのもので判定し、設備・住宅・車両の制度にだけ出す。 */
-      const amtTxt = fyFn(it && it.subsidy_max_limit);
+      let amtTxt = fyFn(it && it.subsidy_max_limit);
+      /* 2026-11-30（宏史さんの指示）：上限額は先着順かどうかと関係がない。額の定めが無く補助率だけの制度は補助率を出す。
+         額と補助率の両方があるときは、額の下に補助率を添える。どちらも無いときだけ「—」に理由を添える */
+      const rate = String((it && it.subsidy_rate) || "").trim();
+      const rateTxt = rate ? (/^[0-9０-９]+\s*\/\s*[0-9０-９]+$/.test(rate) ? "費用の" + rate : rate) : "";
+      if(amtTxt === "—" || amtTxt === "記載なし" || amtTxt === ""){
+        amtTxt = rateTxt ? "補助率 " + tsEsc(rateTxt) : '—<div style="font-size:11px;color:var(--muted,#868e96)">掲載元の資料に額の記載なし</div>';
+      }else if(rateTxt){
+        amtTxt += '<div style="font-size:11px;color:var(--muted,#868e96)">補助率 ' + tsEsc(rateTxt) + '</div>';
+      }
       const base = mark + amtTxt;
       const isWeb = String(it && it.id || "").indexOf("web-") === 0;
       if(!isWeb || amtTxt === "—" || amtTxt === "記載なし") return base;
@@ -4608,7 +4628,7 @@ window.tsSyncBanner = function(msg){
           + (it.__amtOut ? '<span style="font-size:11px;color:var(--fix);margin-left:4px">'+e(it.__amtOut)+'</span>' : "")
                 + "</td>"
               + "<td>"+tsAmountCell(it, fy)+"</td>"
-              + '<td class="dl">'+fd(it.acceptance_end_datetime)+"</td>"
+              + '<td class="dl">'+tsEndCell(it, fd)+"</td>"
               + "<td>"+e(it.target_area_search || "—")+"</td>"
               + "<td>"+(it.id ? '<button class="dbtn" data-act="detail">詳細</button>' : "")+"</td></tr>";
       }
@@ -5174,7 +5194,8 @@ window.tsSyncBanner = function(msg){
         const onlyOpen = !(company && company["機械足切り条件"] && company["機械足切り条件"]["受付中のみ"] === false);
         if(onlyOpen){
           const before2 = list.length;
-          list = list.filter(it => !tsIsClosed(it && it.acceptance_end_datetime));
+          /* 2026-11-30：予算到達で受付を終えた先着順の制度（中継が ts_closed_note を付けたもの）も、受付終了として外す */
+          list = list.filter(it => !tsIsClosed(it && it.acceptance_end_datetime) && !(it && it.ts_closed_note));
           cutByClosed = before2 - list.length;
         }
         if(list.length === 0){
@@ -5416,8 +5437,8 @@ window.tsSyncBanner = function(msg){
           + (it.__amtOut ? '<span style="font-size:11px;color:var(--fix);margin-left:4px">'+e(it.__amtOut)+'</span>' : "")
                 + "</td>"
                 + "<td>"+tsAmountCell(it, fy)+"</td>"
-                + '<td class="dl">'+fd(it.acceptance_end_datetime)
-                    + (tsIsClosed(it.acceptance_end_datetime) ? '<div style="color:var(--fix);font-size:11.5px">受付終了</div>' : "")
+                + '<td class="dl">'+tsEndCell(it, fd)
+                    + (tsIsClosed(it.acceptance_end_datetime) || it.ts_closed_note ? '<div style="color:var(--fix);font-size:11.5px">受付終了</div>' : "")
                     + "</td>"
                 + "<td>"+e(it.target_area_search || "—")+"</td>"
                 + "<td>"+(it.id ? '<button class="dbtn" data-act="detail">詳細</button>' : "")+"</td></tr>";
@@ -8450,7 +8471,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-11-30-03';   /* 2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-11-30-04';   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;

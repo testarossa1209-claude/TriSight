@@ -38,6 +38,11 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㉖ 2026-11-30-06（宏史さんの指摘・2回目）：
+            ・動画から自動で開いても「話しかける」を押さないと聞き取らない件：開いた時点から動いている合言葉の聞き取りで、
+              発掘の頼みと野木の合言葉「野木です。自動発掘開始」も受け付けて、そのまま発掘を始める
+            ・「見つかりました」のあとに間が空く件：読点でつないで、一続きの声にした
+            ・名乗り（「久富です」など）が発掘の頼みの文に入る件：条件を読み取る前に名乗りを取り除く（野木の合言葉はこれまでどおり）
          ㉕ 2026-11-30-05（宏史さんの指摘・決定）：
             ・動画から自動で開いたときに話しかけても動かない件：Chromeは画面に一度も触れていない間、音の解析を止めたままにする。
               その間はChromeの聞き取りの仕組みで話し始めと区切りを見分ける（TriVoiceEngine.js v2.8）。「話しかける」を押さなくても、合言葉で聞き取れる
@@ -328,7 +333,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-05</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-06</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -903,7 +908,8 @@ function tsGoBack(){
     var mlit = !!SRC_NAME[d.src], sn = srcName(d.src);
     if(!d.n) return what + 'で探しましたが、' + (mlit && d.all ? sn + 'の制度で、' : '') + 'この会社の条件に合う制度は見つかりませんでした。' + (mlit && d.all ? 'ほかの出所の制度は' + d.all + '件出ていますので、画面の一覧をご覧ください。' : '言葉を変えて、もう一度探すこともできます。');
     var t = (d.titles || []).filter(Boolean).slice(0, 3).map(function(x, i){ return (i + 1) + 'つ目、' + x; }).join('。');
-    return '見つかりました。' + what + 'で探して、' + (mlit ? sn + 'の制度で、' : '') + 'この会社に合いそうな制度が' + d.n + '件出ました。' + (t ? '上から、' + t + '。' : '') + '詳しくは画面の一覧をご覧ください。';
+    /* 2026-11-30（宏史さんの指摘）：「見つかりました。」で文を切ると、そこだけ短い声の切れ端になり、間が空いていた。読点でつなぐ */
+    return '見つかりました、' + what + 'で探して、' + (mlit ? sn + 'の制度で、' : '') + 'この会社に合いそうな制度が' + d.n + '件出ました。' + (t ? '上から、' + t + '。' : '') + '詳しくは画面の一覧をご覧ください。';
   }
   /* 2026-11-29（直し5）：発掘の頼みを受けたら聞き取りを止める。発掘中・あずさが答えている間・答え終わった後も、
      人が「🎙 話しかける」を押し直すまで聞かない（無音や雑音から作られた文で会話が勝手に進まないように） */
@@ -911,8 +917,21 @@ function tsGoBack(){
     helpMode = false; talking = false; lisGen++; try{ TriVoice.stopListen(); }catch(_){}
     $('talk').classList.remove('on'); $('talk').textContent = '🎙 話しかける';
   }
+  /* 2026-11-30（宏史さんの指摘「名乗ると『東京都の国交省発出の久富です』のように、名前が頼みの文に入る」）：
+     「〇〇です」「〇〇と申します」などの名乗りは、発掘の条件を読み取る前に取り除く。地域・省庁・発掘の言葉を含むかたまりは残す。
+     野木の合言葉「野木です。自動発掘開始」は、名乗りを取る前に（handle の最初で）見分けるので、これまでどおり効く */
+  function stripNanori(t){
+    return String(t || '').replace(/(^|[、。,.!！?？\s　])((?:こちら|わたくし|私|わたし|僕|ぼく)?[はわ]?[^、。,.!！?？\s　]{1,14}?(?:です|でございます|と申します|といいます))(?=[、。,.!！?？\s　]|$)/g, function(m, a, b){
+      return /(補助|助成|制度|発掘|探|掘|調べ|省|庁|都|府|県|道|市|区|町|村|お願い|起動)/.test(b) ? m : a;
+    })
+    /* 句読点なしでつながって文字にされた名乗り：頼みの言葉の直後の「〇〇です」と、地域・省庁の言葉の直前の「〇〇です」 */
+    .replace(/(して|ください|下さい|お願いします|おねがいします)[^、。,.!！?？\s　]{1,10}?(?:です|でございます|と申します)$/, '$1')
+    .replace(/^[^、。,.!！?？\s　]{1,10}?(?:です|でございます|と申します)(?=(東京|大阪|京都|北海道|神奈川|[^、。]{1,3}[都道府県]の|国交省|国土交通省|厚労省|厚生労働省))/, '')
+    .replace(/^[、。,.\s　]+/, '').trim();
+  }
   async function digFlow(text, opt){
     opt = opt || {};
+    if(!opt.kw){ var stripped = stripNanori(text); if(stripped) text = stripped; }
     stopTalkOnly();
     busy = true; hushed = false; $('send').disabled = true;
     record('me', text); bubble('me', text);
@@ -1126,8 +1145,15 @@ function tsGoBack(){
     try{
       wakeRec = new SR(); wakeRec.lang = 'ja-JP'; wakeRec.continuous = true; wakeRec.interimResults = true;
       wakeRec.onresult = function(e){
-        var t = ''; for(var i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript;
-        if(WAKE.test(t)) wakeGo();
+        var t = '', fin = false; for(var i = e.resultIndex; i < e.results.length; i++){ t += e.results[i][0].transcript; if(e.results[i].isFinal) fin = true; }
+        if(WAKE.test(t)){ wakeGo(); return; }
+        /* 2026-11-30（宏史さんの指摘・2回目「動画から自動で開いても、『話しかける』を押さないと聞き取らない。
+           『野木です。自動発掘開始』も効かない」）：開いた時点から動いているこの聞き取りが受け付けていたのは「トライトーク、起動」だけで、
+           発掘の頼みと野木の合言葉は「話しかける」で始まる聞き取りの中でしか受け付けていなかった。
+           言い終わった文が、発掘の頼み（例「東京の国交省発出補助金を発掘して」）か野木の合言葉なら、ここからそのまま発掘を始める */
+        if(!fin || isEn() || busy || talking) return;
+        var f = fixHear(t);
+        if(AUTO_DIG.test(f) || DIG_ASK.test(f)){ wakeStop(); handle(f, true); }
       };
       wakeRec.onerror = function(e){ if(e && (e.error === 'not-allowed' || e.error === 'service-not-allowed')){ wakeDead = true; status('マイクの許可がないため、合言葉では始められません。「🎙 話しかける」を押してください。', true); } };
       wakeRec.onend = function(){ wakeRun = false; };
@@ -1388,7 +1414,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-05' };
+  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-06' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

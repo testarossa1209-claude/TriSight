@@ -41,6 +41,7 @@
          ㉘ 2026-11-30-08（宏史さんの決定「省庁を指定して件数が少ないときは、ほかに取れる制度も見出しを分けて出す」）：
             ・トライゲイト 2026-11-30-05 以降が分けて返す件数を、「国交省発出の制度が○件、そのほかに取れる制度が○件見つかりました」と分けて読み上げる
             ・国交省発出のうち、今年度の受付を予算到達で終えた制度があれば、その件数も添える（画面の大きな文字も同じ）
+            ・-07の不具合：開いた時点からの聞き取りでつなぎ合わせた頼みを、聞き取りを止めても捨てていなかったため、発掘が終わったあとに同じ発掘がもう一度走ることがあった。止めたときに捨てる
          ㉗ 2026-11-30-07（宏史さんの指摘「『東京の国交省発出の補助金を探して』が『発出』で区切れて、補助金を探さない」と、
             宏史さんの決定「どんなポンコツ機でも使える方法で。実演は聞き取りボタンと依頼終了ボタンで行う」）：
             ・「🎙 話しかける」を押したら、黙っても区切らずに聞き続ける。同じ場所に出る「✅ 依頼終了」を押した時点で、
@@ -1192,7 +1193,10 @@ function tsGoBack(){
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition, wakeRec = null, wakeRun = false, wakeDead = false;
   function wakeWanted(){ return !!SR && !wakeDead && $('wakeOn').checked && !talking && !busy && !isEn() && document.visibilityState === 'visible'; }
   var wakeBuf = { txt: '', at: 0, timer: 0 };
-  function wakeStop(){ if(wakeRec && wakeRun){ try{ wakeRec.abort(); }catch(_){} } wakeRun = false; }
+  /* 2026-11-30-08：聞き取りを止めたとき（発掘を始めた・会話を始めた等）は、つなぎ合わせていた頼みを捨てる。
+     残しておくと、発掘が終わったあとで同じ頼みがもう一度動き、同じ発掘が二重に走っていた */
+  function wakeBufClear(){ if(wakeBuf.timer){ clearTimeout(wakeBuf.timer); } wakeBuf.timer = 0; wakeBuf.txt = ''; wakeBuf.at = 0; }
+  function wakeStop(){ wakeBufClear(); if(wakeRec && wakeRun){ try{ wakeRec.abort(); }catch(_){} } wakeRun = false; }
   async function wakeGo(){
     wakeStop();
     if(talking || busy) return;
@@ -1233,7 +1237,7 @@ function tsGoBack(){
         if(AUTO_DIG.test(f) || DIG_ASK.test(f)){
           wakeBuf.timer = setTimeout(function(){
             wakeBuf.timer = 0;
-            if(busy || talking || isEn()) return;
+            if(busy || talking || isEn()){ wakeBufClear(); return; }
             var g = fixHear(wakeBuf.txt); wakeBuf.txt = ''; wakeBuf.at = 0;
             if(AUTO_DIG.test(g) || DIG_ASK.test(g)){ wakeStop(); handle(g, true); }
           }, 1500);

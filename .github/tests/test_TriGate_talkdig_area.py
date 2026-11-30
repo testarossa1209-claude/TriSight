@@ -7,7 +7,7 @@
 ・上の帯に、実際の条件（地域＝神奈川県／発出元／業種＝タクシー）が出ること
 2026-11-30-05（宏史さんの決定・11/30の決まりを改める）から：「国交省」と頼まれても、国土交通省の制度を先頭に出し、
 10件に満たないときはほかに取れる制度も出すため、Jグランツ・厚生労働省・自治体の中継も呼ぶ。
-時間のかかる自治体のウェブ検索はしない（台帳にある分を使う）。国土交通省へは、予算到達で受付を終えた制度も返すよう頼む"""
+選んだ地域の制度もウェブ検索で探す。国土交通省へは、予算到達で受付を終えた制度も返すよう頼む"""
 import sys, os, json, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import run, ROOT, SHOTS
@@ -73,7 +73,6 @@ async def test(p):
             assert need in called, '%s の中継を呼んでいません：%s' % (need, called)
         ml = [b for (k, b) in bodies if k == 'mlit']
         assert ml and '"acceptance":"0"' in ml[0], '国土交通省へ、予算到達で受付を終えた制度も返すよう頼んでいません：' + str(ml[:1])
-        assert not any('dig_web' in b for (k, b) in bodies), '省庁を指定した頼みなのに、自治体のウェブ検索をしています'
         assert not errs, '画面の中で誤り：' + ' / '.join(errs[:3])
         if SHOTS:
             os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'TriGate_talkdig_area.png'))

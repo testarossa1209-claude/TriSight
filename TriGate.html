@@ -266,7 +266,14 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   .digNote{margin-top:6px;font-size:12px;color:var(--ink-soft);line-height:1.6}
   .digtbl th,.digtbl td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
   .digtbl th{color:var(--ink-soft);font-size:12.5px;letter-spacing:.06em;white-space:nowrap}
-  .digtbl td.dl{color:var(--fix);font-weight:700;white-space:nowrap}
+  .digtbl td.dl{color:var(--fix);font-weight:700;white-space:normal;min-width:7.5em;max-width:12em;overflow-wrap:anywhere}
+  /* 2026-11-30-05（宏史さんの指摘「受付期間の終わりの説明文が1行で伸び、案件名が4文字幅に潰れ、詳細ボタンが画面の外へ出る」）：
+     説明文は欄の幅の中で折り返す。案件名は1行に十数文字並ぶ幅を取る。上限額・対象地域にも幅の上限を置き、詳細ボタンは折り返さない */
+  .digtbl td.dl .dlDate{white-space:nowrap}
+  .digtbl td:first-child{min-width:14em}
+  .digtbl td.am{max-width:12em;overflow-wrap:anywhere}
+  .digtbl td.ar{max-width:9em;overflow-wrap:anywhere}
+  .digtbl td:last-child{white-space:nowrap;width:1%}
   .digtbl button.dbtn{border:1.5px solid var(--line);background:#fff;color:var(--ink-soft);border-radius:6px;padding:4px 10px;font-size:12.5px;cursor:pointer;white-space:nowrap}
   .digtbl button.dbtn:hover{border-color:var(--ink);color:var(--ink)}
   tr.digdetail td{background:#f7f9fc;padding:14px 12px}
@@ -4559,10 +4566,29 @@ window.tsSyncBanner = function(msg){
   window.tsEndCell = function(it, fdFn){
     const d = fdFn(it && it.acceptance_end_datetime);
     const note = String((it && it.ts_end_note) || "");
-    if(d !== "—") return d + (note ? '<div style="font-size:11px;color:var(--muted,#868e96);line-height:1.4">' + tsEsc(note) + '</div>' : "");
-    if(it && it.ts_closed_note) return '—<div style="font-size:11px;color:var(--muted,#868e96);line-height:1.4">' + tsEsc(it.ts_closed_note) + '</div>';
+    if(d !== "—") return '<span class="dlDate">' + d + '</span>' + (note ? '<div style="font-size:11px;color:var(--muted,#868e96);line-height:1.4">' + tsEsc(note) + '</div>' : "");
+    if(it && it.ts_closed_note) return '—<div style="font-size:11px;color:var(--muted,#868e96);line-height:1.4">' + tsEsc(it.ts_closed_note) + '</div>';   /* 今年度の受付を予算到達で終えた制度。外さずに残し、理由を出す（2026-11-30-05） */
     const sen = /(先着|予算(額)?に(達|到達)|予算消化|予算の範囲)/.test(String((it && (it.detail || "")) || "") + String((it && it.subsidy_catch_phrase) || ""));
     return '—<div style="font-size:11px;color:var(--muted,#868e96);line-height:1.4">' + (sen ? "予算到達まで（掲載元の資料に終わりの日の記載なし）" : "掲載元の資料に記載なし") + '</div>';
+  };
+  /* 2026-11-30-05（宏史さんの決定）：省庁を指定した回の並べ方。指定した省庁の制度（prim）を先頭に、
+     10件に満たないときだけ、ほかの発出元の制度のうち事業外・地域外の可能性の印が無いもの（oth）を続ける。見出しの言葉も付ける */
+  window.tsTalkSplit = function(all, only, prefName){
+    const isP = function(it){ return String((it && it.id) || "").indexOf(only.prefix) === 0; };
+    const prim = (all || []).filter(isP), o = (all || []).filter(function(it){ return it && !isP(it); });
+    let oth = [], cut = 0, full = false;
+    if(prim.length >= 10){ full = true; cut = o.length; }
+    else { oth = o.filter(function(it){ return !it.__offBiz && !it.__ownerOff; }); cut = o.length - oth.length; }
+    const nm = [];
+    oth.forEach(function(it){
+      const id = String((it && it.id) || "");
+      const n = (id.indexOf("pref-") === 0 || id.indexOf("web-") === 0) ? (prefName || "自治体") : window.tsSrcOf(id).short;
+      if(n && nm.indexOf(n) < 0) nm.push(n);
+    });
+    const pl = only.short + "発出の制度", ol = "そのほかに取れる制度" + (nm.length ? "（" + nm.join("・") + "）" : "");
+    prim.forEach(function(it){ it.__tsGrp = "main"; it.__tsGrpLabel = pl; });
+    oth.forEach(function(it){ it.__tsGrp = "other"; it.__tsGrpLabel = ol; });
+    return { prim: prim, oth: oth, cut: cut, full: full, primLabel: pl, othLabel: ol };
   };
   window.tsAmountCell = function(it, fyFn){
       /* 2026-09-04：印を案件名の後ろに置いたところ画面に現れなかったため、
@@ -4617,7 +4643,14 @@ window.tsSyncBanner = function(msg){
       /* 2026-11-18：呼び戻す一覧でも、会社の申請先を探す回の施主向けは外す（以前の控えに残っている分も含む） */
       const __ownN = rows.filter(function(x){ return x && x.__ownerOff; }).length;
       rows = rows.filter(function(x){ return !(x && x.__ownerOff); });
+      let __grpPrev = null;
       for(const it of rows){
+        /* 2026-11-30-05：省庁を指定した回は「〇〇発出の制度」と「そのほかに取れる制度」の見出しを付けて出す */
+        if(it.__tsGrp && it.__tsGrp !== __grpPrev){
+          __grpPrev = it.__tsGrp;
+          const __gn = rows.filter(function(x){ return x.__tsGrp === it.__tsGrp; }).length;
+          html += '<tr class="digsep"><td colspan="5" style="background:#f6f7f9;font-weight:600;padding:6px 8px">' + e(it.__tsGrpLabel || "") + "（" + __gn + "件）</td></tr>";
+        }
         html += '<tr data-id="'+e(it.id||"")+'" data-title="'+e(it.title||it.name||"")+'"'
               + ' data-steady="'+e(it.__steady||"")+'" data-work="'+e(it.__work||"")+'"' + tsRowDataAttrs(it) + '>'
               + "<td>"+e(it.title || it.name || "（名称不明）")+tsSrcBadge(it.id)
@@ -4627,9 +4660,9 @@ window.tsSyncBanner = function(msg){
                 + (it.__ownerOff ? '<span style="font-size:11px;color:var(--fix);margin-left:4px">施主（個人）向け・会社の申請先ではありません</span>' : "")
           + (it.__amtOut ? '<span style="font-size:11px;color:var(--fix);margin-left:4px">'+e(it.__amtOut)+'</span>' : "")
                 + "</td>"
-              + "<td>"+tsAmountCell(it, fy)+"</td>"
-              + '<td class="dl">'+tsEndCell(it, fd)+"</td>"
-              + "<td>"+e(it.target_area_search || "—")+"</td>"
+              + '<td class="am">'+tsAmountCell(it, fy)+"</td>"
+              + '<td class="dl">'+tsEndCell(it, fd)+(it.ts_closed_note ? '<div style="color:var(--fix);font-size:11.5px">受付終了</div>' : "")+"</td>"
+              + '<td class="ar">'+e(it.target_area_search || "—")+"</td>"
               + "<td>"+(it.id ? '<button class="dbtn" data-act="detail">詳細</button>' : "")+"</td></tr>";
       }
       return html + "</tbody></table>" + "<div class='digNote'>国土交通省・厚生労働省・自治体の制度は、検索する語では絞っていません。業種・規模・地域で当てています（語で絞ると、業種から当たる制度を取りこぼすため）。／受付期間の終わりは掲載元（Jグランツ等）の表記をそのまま表示しています。申請の締切と異なる場合があります。"
@@ -4808,7 +4841,13 @@ window.tsSyncBanner = function(msg){
           ts_same_name: !!it.ts_same_name,
           __shunushi: !!it.__shunushi,
           __ownerOff: !!it.__ownerOff,
-          __detailNg: !!it.__detailNg
+          __detailNg: !!it.__detailNg,
+          /* 2026-11-30-05：開き直した一覧でも、上限額の補助率・受付期間の終わりの注記・受付終了の理由・見出しの分け方が消えないように控える */
+          subsidy_rate: it.subsidy_rate || "",
+          ts_end_note: it.ts_end_note || "",
+          ts_closed_note: it.ts_closed_note || "",
+          __tsGrp: it.__tsGrp || "",
+          __tsGrpLabel: it.__tsGrpLabel || ""
         }));
         /* 2026-09-28：夜の自動発掘で作った一覧かどうかと、最後に夜の発掘が動いた日時を残す。
            昼に手で掘り直しても、最後に夜の発掘が動いた日時は引き継ぐ（朝の点検に使う）。 */
@@ -4985,8 +5024,13 @@ window.tsSyncBanner = function(msg){
       /* 2026-11-30（宏史さんの指摘「話した条件で探すこと」）：声で「国交省」と頼まれたときは、
          国土交通省の制度だけを取りに行く（Jグランツ・厚生労働省・自治体のウェブ検索はしない） */
       /* 2026-11-30：国土交通省（mlit）に加えて厚生労働省（mhlw）も、その省の制度だけを取りに行く */
-      const __tsOnly = ({ mlit: { label: "国土交通省", prefix: "mlit-" }, mhlw: { label: "厚生労働省", prefix: "mhlw-" } })[window.__tsTalkSrc] || null;
-      const __tsMlitOnly = !!__tsOnly;
+      const __tsOnly = ({ mlit: { label: "国土交通省", short: "国交省", prefix: "mlit-" }, mhlw: { label: "厚生労働省", short: "厚労省", prefix: "mhlw-" } })[window.__tsTalkSrc] || null;
+      /* 2026-11-30-05（宏史さんの決定・11/30の決まりを改める）：省庁を指定したときも、ほかの発出元は取りに行く。
+         指定した省庁の制度を先頭に出し、それが10件に満たないときは、ほかの発出元の制度のうち会社が取れるものを
+         見出しを分けて続けて出す */
+      const __tsMlitOnly = false;
+      /* 2026-11-30-05（宏史さんの指示「しっかりと発掘の成果が出る様に」）：省庁を指定した回も、選んだ地域（東京都など）の制度はウェブ検索で探す（台帳だけに頼らない） */
+      const __tsNoWeb = false;
       try{
         let list = [];
         let mlNote = "";
@@ -5018,12 +5062,17 @@ window.tsSyncBanner = function(msg){
               method:"POST",
               headers:{"Content-Type":"application/json","x-trisight-code":code},
               body: JSON.stringify({ action:"list",
+                /* 2026-11-30-05（宏史さんの指摘「一覧から制度が落ちている」）：国土交通省の口は、予算到達で今年度の受付を終えた
+                   先着順の制度（運行管理の高度化・過労運転防止・健康起因事故防止）を受付中から外して返していた。
+                   受付の終わった日付が過ぎたものは画面の側で外すので、国土交通省は全件を取り、予算到達で終えたものは理由を添えて残す */
                 params: src.usePref ? { pref: (prefSel ? prefSel.value : ""),
-                                       city: (citySel && !citySel.disabled ? citySel.value : "") } : {} })
+                                       city: (citySel && !citySel.disabled ? citySel.value : "") }
+                      : (src.label === "国土交通省" ? { acceptance: "0" } : {}) })
             });
             if(mres.ok){
               const mdata = await mres.json();
-              const mlist = Array.isArray(mdata.result) ? mdata.result : [];
+              let mlist = Array.isArray(mdata.result) ? mdata.result : [];
+              if(src.label === "国土交通省") mlist = mlist.filter(it => !(it && tsIsClosed(it.acceptance_end_datetime)));
               srcTally.push({ label: src.label, n: mlist.length, ok: true });
               if(mlist.length){
                 const seen = {};
@@ -5070,7 +5119,7 @@ window.tsSyncBanner = function(msg){
           const shu = document.getElementById("digShunushi");
           const wantShunushi = !!(shu && shu.checked);
           let webFresh = 0, webFailed = false;
-          if(!checkMode && !__tsSkip){
+          if(!checkMode && !__tsSkip && !__tsNoWeb){
             st.textContent = selArea + "の独自制度を検索しています…（もう少しかかります）";
             try{
               /* 施主（個人）向けを探すときは、業種の代わりに受給者の別を伝える。
@@ -5120,8 +5169,8 @@ window.tsSyncBanner = function(msg){
           }
           const webItems2 = tsLedgerList(selPref, selCity);
           if(!webFailed){
-            srcTally.push({ label: selArea + (checkMode ? "（台帳・検査のため検索せず）" : (__tsSkip ? "（台帳・まとめて探す中で直前に検索した結果）" : "（ウェブ検索）")),
-                            n: (checkMode || __tsSkip) ? webItems2.length : webFresh, ok: true, entries: webEntries.length });
+            srcTally.push({ label: selArea + (checkMode ? "（台帳・検査のため検索せず）" : __tsNoWeb ? "（台帳・省庁を指定した頼みのため検索せず）" : (__tsSkip ? "（台帳・まとめて探す中で直前に検索した結果）" : "（ウェブ検索）")),
+                            n: (checkMode || __tsSkip || __tsNoWeb) ? webItems2.length : webFresh, ok: true, entries: webEntries.length });
           }
           if(webItems2.length){
             const seen = {};
@@ -5129,7 +5178,7 @@ window.tsSyncBanner = function(msg){
             list = list.concat(webItems2.filter(it => !seen[it.id]));
             try{ tsWebCacheSave(webItems2); }catch(_){}
             const newN = webItems2.filter(it => it.ts_new).length;
-            webNote += "／" + selArea + ((checkMode || __tsSkip) ? "の台帳から " : "の検索で " + webFresh + "件・台帳から ")
+            webNote += "／" + selArea + ((checkMode || __tsSkip || __tsNoWeb) ? "の台帳から " : "の検索で " + webFresh + "件・台帳から ")
                      + webItems2.length + "件を表示" + (newN ? "（うち新着 " + newN + "件）" : "")
                      + (webEntries.length ? "（ほかに探す手がかり" + webEntries.length + "件）" : "");
           }else if(!webFailed){
@@ -5194,8 +5243,9 @@ window.tsSyncBanner = function(msg){
         const onlyOpen = !(company && company["機械足切り条件"] && company["機械足切り条件"]["受付中のみ"] === false);
         if(onlyOpen){
           const before2 = list.length;
-          /* 2026-11-30：予算到達で受付を終えた先着順の制度（中継が ts_closed_note を付けたもの）も、受付終了として外す */
-          list = list.filter(it => !tsIsClosed(it && it.acceptance_end_datetime) && !(it && it.ts_closed_note));
+          /* 2026-11-30-05（宏史さんの指摘「制度そのものは必ず残す」）：予算到達で受付を終えた先着順の制度（中継が ts_closed_note を付けたもの）は外さず、
+             受付期間の終わりの欄に「受付終了」と理由を出して残す。外すのは受付の終わった日付が過ぎたものだけ */
+          list = list.filter(it => !tsIsClosed(it && it.acceptance_end_datetime));
           cutByClosed = before2 - list.length;
         }
         if(list.length === 0){
@@ -5425,6 +5475,16 @@ window.tsSyncBanner = function(msg){
           });
         };
         grpS = pickOut(grpS); grpA = pickOut(grpA); grpB = pickOut(grpB); rest = pickOut(rest); grpO = pickOut(grpO);
+        /* 2026-11-30-05（宏史さんの決定）：省庁を指定した回は、その省庁の制度を先頭に「〇〇発出の制度」として出す。
+           10件に満たないときは、ほかの発出元（厚労省・自治体・Jグランツなど）の制度のうち会社が取れるもの
+           （事業外・地域外の可能性の印が付いていないもの）を「そのほかに取れる制度」として見出しを分けて続ける。混ぜて並べない */
+        let __tsPrim = null, __tsOth = [], __tsOthCut = 0, __tsOthFull = false;
+        show.forEach(function(it){ if(it){ it.__tsGrp = ""; it.__tsGrpLabel = ""; } });
+        if(__tsOnly){
+          const __sp = window.tsTalkSplit(grpS.concat(grpA, grpB, grpO), __tsOnly, selPref);
+          __tsPrim = __sp.prim; __tsOth = __sp.oth; __tsOthCut = __sp.cut; __tsOthFull = __sp.full;
+          show = __tsPrim.concat(__tsOth);
+        }
         try{ if(st && __amtNote) st.textContent = st.textContent + __amtNote + (__cutNote || ""); }catch(e){}
         const headCells = '<th>案件名</th><th>上限額</th><th>受付期間の終わり</th><th>対象地域</th><th></th>';
         const rowOf = (it) => '<tr data-id="'+e(it.id||"")+'" data-title="'+e(it.title||it.name||"")+'" data-end="'+e(it.acceptance_end_datetime||"")+'"'
@@ -5436,11 +5496,11 @@ window.tsSyncBanner = function(msg){
                 + (it.__ownerOff ? '<span style="font-size:11px;color:var(--fix);margin-left:4px">施主（個人）向け・会社の申請先ではありません</span>' : "")
           + (it.__amtOut ? '<span style="font-size:11px;color:var(--fix);margin-left:4px">'+e(it.__amtOut)+'</span>' : "")
                 + "</td>"
-                + "<td>"+tsAmountCell(it, fy)+"</td>"
+                + '<td class="am">'+tsAmountCell(it, fy)+"</td>"
                 + '<td class="dl">'+tsEndCell(it, fd)
                     + (tsIsClosed(it.acceptance_end_datetime) || it.ts_closed_note ? '<div style="color:var(--fix);font-size:11.5px">受付終了</div>' : "")
                     + "</td>"
-                + "<td>"+e(it.target_area_search || "—")+"</td>"
+                + '<td class="ar">'+e(it.target_area_search || "—")+"</td>"
                 + "<td>"+(it.id ? '<button class="dbtn" data-act="detail">詳細</button>' : "")+"</td></tr>";
         const sepOf = (label, n) => '<tr class="digsep"><td colspan="5" style="background:#f6f7f9;font-weight:600;padding:6px 8px">'
                 + e(label) + "（" + n + "件）</td></tr>";
@@ -5473,6 +5533,15 @@ window.tsSyncBanner = function(msg){
                 + '調べていないのではありません。</div></div>';
         }
         html += '<table class="digtbl"><thead><tr>' + headCells + '</tr></thead><tbody>';
+        if(__tsPrim){
+          html += sepOf(__tsOnly.short + "発出の制度", __tsPrim.length);
+          if(!__tsPrim.length) html += '<tr><td colspan="5" style="color:var(--muted);font-size:12.5px">この会社の条件に合う' + e(__tsOnly.short) + '発出の制度はありませんでした。</td></tr>';
+          __tsPrim.forEach(it => { html += rowOf(it); });
+          if(__tsOth.length){
+            html += sepOf(__tsOth[0].__tsGrpLabel, __tsOth.length);
+            __tsOth.forEach(it => { html += rowOf(it); });
+          }
+        }else{
         if(grpS.length){
           html += sepOf("施主（個人）が受け取る制度", grpS.length);
           grpS.forEach(it => { html += rowOf(it); });
@@ -5486,11 +5555,15 @@ window.tsSyncBanner = function(msg){
           /* 施主向けは上で出しているので、ここでは残りだけ出す（2026-09-01） */
           rest.forEach(it => { html += rowOf(it); });
         }
+        }
         /* 2026-11-18：施主向けは一覧から外したため、最後に回す見出しは出さない（件数は下の注記に出す） */
         html += "</tbody></table>" + "<div class='digNote'>国土交通省・厚生労働省・自治体の制度は、検索する語では絞っていません。業種・規模・地域で当てています（語で絞ると、業種から当たる制度を取りこぼすため）。／受付期間の終わりは掲載元（Jグランツ等）の表記をそのまま表示しています。申請の締切と異なる場合があります。"
               + e(webNote)
               + (__ownCut ? "／施主（個人）が受け取る制度 " + __ownCut + "件は、今回は会社の申請先を探す回のため一覧から外しています（「① 施主（個人）が受け取る制度を探す」にチェックを入れて掘ると出ます）。" : "")
               + (cutByClosed ? "／受付が終わっている制度 " + cutByClosed + "件を一覧から外しています。" : "")
+              + (__tsPrim ? (__tsOthFull ? "／" + e(__tsOnly.short) + "発出の制度が10件以上あるため、ほかの発出元の制度は出していません。"
+                  : (__tsOthCut ? "／ほかの発出元の制度のうち、事業外・地域外の可能性の印が付いた " + __tsOthCut + "件は出していません。" : "")) : "")
+              + (__tsNoWeb && selPref ? "／省庁を指定した頼みのため、" + e(selArea) + "の制度は新しく検索せず、台帳にある分を使っています。" : "")
               + (selPref ? "／地域は「" + e(selArea) + "」で絞っています（全国区と" + e(selPref) + "の制度は残しています"
                   + (cutByArea ? "。" + cutByArea + "件を地域で除外" : "") + "）。" : "") + "</div>"
               + (typeof tsSieveLogHtml === "function" ? tsSieveLogHtml() : "");
@@ -8471,7 +8544,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-11-30-04';   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-11-30-05';   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;
@@ -8839,7 +8912,7 @@ window.tsSyncBanner = function(msg){
     var SRC_ONLY = { mlit: "国土交通省", mhlw: "厚生労働省" };
     var coName = "";
     try{ coName = String(localStorage.getItem("trisight_dig_company_name") || ((JSON.parse(localStorage.getItem("trisight_dig_company") || "{}")["会社"] || {})["名称"]) || ""); }catch(_){}
-    var srcTxt = SRC_ONLY[tsrc] ? SRC_ONLY[tsrc] + "の制度だけ"
+    var srcTxt = SRC_ONLY[tsrc] ? SRC_ONLY[tsrc] + "の制度を先に（10件に満たないときは、ほかに取れる制度も見出しを分けて出す）"
       : (String(tsrc).indexOf("x:") === 0 ? "すべて（" + String(tsrc).slice(2) + "だけに絞る仕組みはまだありません）" : "すべて（Jグランツ・国土交通省・厚生労働省・自治体）");
     var shown = "会社＝" + (coName || "（会社が選ばれていません）") + "／地域＝" + areaTxt + (ta && ta.pref ? "" : "（企業基礎情報の所在地）")
       + "／発出元＝" + srcTxt
@@ -8859,8 +8932,14 @@ window.tsSyncBanner = function(msg){
       if(sv && sv.savedAt && sv.savedAt !== before && Array.isArray(sv.rows)){
         var rows = sv.rows.filter(function(r){ return r && !r.__offBiz; }), all = rows.length;
         /* 2026-11-29：「国交省」と頼まれたときは、件数と上の3件を国土交通省の制度だけで答える（一覧には全部出る） */
-        if(SRC_ONLY[tsrc]) rows = rows.filter(function(r){ return String(r.id || "").indexOf(tsrc + "-") === 0; });
-        send({ ok:true, n: rows.length, all: all, src: tsrc, area: areaTxt, ind: indShown, titles: rows.slice(0, 3).map(function(r){ return String(r.title || ""); }), titlesAll: rows.slice(0, 20).map(function(r){ return String(r.title || ""); }), status: String(sv.status || "") });
+        /* 2026-11-30-05：省庁を指定した回は、その省の制度の件数と、そのほかに取れる制度の件数を分けて知らせる */
+        var oth = [], closedN = 0;
+        if(SRC_ONLY[tsrc]){
+          oth = rows.filter(function(r){ return r.__tsGrp === "other"; });
+          rows = rows.filter(function(r){ return String(r.id || "").indexOf(tsrc + "-") === 0; });
+          closedN = rows.filter(function(r){ return !!r.ts_closed_note; }).length;
+        }
+        send({ ok:true, n: rows.length, all: all, nOther: oth.length, closedN: closedN, titlesOther: oth.slice(0, 3).map(function(r){ return String(r.title || ""); }), src: tsrc, area: areaTxt, ind: indShown, titles: rows.slice(0, 3).map(function(r){ return String(r.title || ""); }), titlesAll: rows.slice(0, 20).map(function(r){ return String(r.title || ""); }), status: String(sv.status || "") });
         return;
       }
       if(btn.disabled){ started = true; continue; }

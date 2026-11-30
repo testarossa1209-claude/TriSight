@@ -29,6 +29,8 @@ SUSPENDED = """
     var me = this, n = ++window.__srN;
     /* 1つ目は合言葉を待つ聞き取り（「トライトーク、起動」と聞こえる）。2つ目からは聞き取りの部品の区切り用（頼みの言葉が聞こえる） */
     var say = n === 1 ? 'トライトーク、起動' : '東京の国交省発出補助金を発掘して';
+    /* 頼みは1回だけ言う（聞き取りが開き直すたびに同じ頼みを言い直すと、③の厚労省の頼みのあとに国交省の発掘がもう一度走り、点検の機械で落ちていた） */
+    if(n > 1){ if(window.__digSaid) return; window.__digSaid = true; }
     if(n > 3) return;
     setTimeout(function(){ if(me.onspeechstart) me.onspeechstart({}); }, n === 1 ? 1500 : 1000);
     setTimeout(function(){ if(me.onresult) me.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: say }], { isFinal: true })] }); }, n === 1 ? 2000 : 2000);
@@ -75,9 +77,11 @@ async def test(p):
         # ③ 厚生労働省
         await pg.evaluate("localStorage.removeItem('__dig_got')")
         await pg.evaluate("void TriTalk._handle('東京の厚生労働省の助成金を発掘して', true)")
-        for _ in range(30):
+        # 前の発掘（国交省）の遅れた書き込みが混ざることがあるため、厚生労働省の分が届くまで待つ（点検の機械で一度起きた）
+        for _ in range(240):   # あずさの返事のあとにトライゲイトが開くため、遅い機械でも待てるよう最長60秒
             await pg.wait_for_timeout(250)
-            if await got(): break
+            g = await got()
+            if g and g.get('src') == 'mhlw': break
         g = await got()
         assert g and g['src'] == 'mhlw' and g['pref'] == '東京都', '③厚生労働省の指定が渡りません：' + str(g)
         assert not s.errs, '画面の中で誤り：' + ' / '.join(s.errs[:3])

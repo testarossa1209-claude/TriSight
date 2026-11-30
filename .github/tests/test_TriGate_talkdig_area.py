@@ -4,8 +4,10 @@
 ・企業基礎情報の所在地は東京都大田区にしておく
 ・押した直後（保管庫から最新を取り込む所）に、会社の読み込み直し（地域を所在地へ戻す処理）をわざと起こす
 ・それでも地域の欄が神奈川県のままで、発掘の進み具合の表示も書き換わらないこと
-・「国交省」と頼まれたので、国土交通省の中継だけを呼び、Jグランツ・厚生労働省・自治体は呼ばないこと
-・上の帯に、実際の条件（地域＝神奈川県／発出元＝国土交通省の制度だけ／業種＝タクシー）が出ること"""
+・上の帯に、実際の条件（地域＝神奈川県／発出元／業種＝タクシー）が出ること
+2026-11-30-05（宏史さんの決定・11/30の決まりを改める）から：「国交省」と頼まれても、国土交通省の制度を先頭に出し、
+10件に満たないときはほかに取れる制度も出すため、Jグランツ・厚生労働省・自治体の中継も呼ぶ。
+選んだ地域の制度もウェブ検索で探す。国土交通省へは、予算到達で受付を終えた制度も返すよう頼む"""
 import sys, os, json, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import run, ROOT, SHOTS
@@ -16,7 +18,7 @@ async def test(p):
     srv = socketserver.TCPServer(('127.0.0.1', 0), H); port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     b = await p.chromium.launch(channel='chrome', args=['--no-sandbox'])
-    called = []
+    called = []; bodies = []
     try:
         ctx = await b.new_context(viewport={'width': 1600, 'height': 900}, service_workers='block')
         pg = await ctx.new_page()
@@ -24,7 +26,8 @@ async def test(p):
         hdr = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS'}
         async def relay(route):
             u = route.request.url
-            if route.request.method == 'POST': called.append(u.split('/api/')[-1].split('?')[0])
+            if route.request.method == 'POST':
+                called.append(u.split('/api/')[-1].split('?')[0]); bodies.append((u.split('/api/')[-1].split('?')[0], route.request.post_data or ''))
             body = {'portal': True, 'ok': True, 'items': [], 'records': [], 'result': []}
             if u.split('?')[0].endswith('/api/mlit'):
                 body['result'] = [{'id': 'mlit-test1', 'title': '試験用・ユニバーサルデザインタクシー導入支援', 'acceptance_end_datetime': '2027-03-31T00:00:00+09:00'}]
@@ -65,10 +68,11 @@ async def test(p):
         assert await pg.evaluate("window.__stKept === true"), '発掘中の会社の読み込み直しで、発掘の進み具合の表示が書き換わりました'
         assert st['click'] == '神奈川県', '押した瞬間の地域が神奈川県ではありません：' + str(st['click'])
         assert '東京都' not in st['wait'] and '大田区' not in st['wait'], '調査中の表示に東京都大田区が出ています：' + st['wait']
-        assert '地域＝神奈川県' in st['tag'] and '国土交通省の制度だけ' in st['tag'] and '業種＝タクシー' in st['tag'] and '会社＝試験タクシー' in st['tag'], '帯が実際の条件（会社・地域・発出元・業種）になっていません：' + st['tag']
-        for bad in ('jgrants', 'mhlw', 'pref'):
-            assert bad not in called, '国交省と頼んだのに %s の中継を呼んでいます：%s' % (bad, called)
-        assert 'mlit' in called, '国土交通省の中継を呼んでいません：%s' % called
+        assert '地域＝神奈川県' in st['tag'] and '国土交通省の制度を先に' in st['tag'] and '業種＝タクシー' in st['tag'] and '会社＝試験タクシー' in st['tag'], '帯が実際の条件（会社・地域・発出元・業種）になっていません：' + st['tag']
+        for need in ('mlit', 'jgrants', 'mhlw', 'pref'):
+            assert need in called, '%s の中継を呼んでいません：%s' % (need, called)
+        ml = [b for (k, b) in bodies if k == 'mlit']
+        assert ml and '"acceptance":"0"' in ml[0], '国土交通省へ、予算到達で受付を終えた制度も返すよう頼んでいません：' + str(ml[:1])
         assert not errs, '画面の中で誤り：' + ' / '.join(errs[:3])
         if SHOTS:
             os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'TriGate_talkdig_area.png'))

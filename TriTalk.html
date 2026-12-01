@@ -38,7 +38,7 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
-         ㉘ 2026-11-30-08（宏史さんの決定「省庁を指定して件数が少ないときは、ほかに取れる制度も見出しを分けて出す」）：
+         ㉘ 2026-11-30-08（宏史さんの決定「省庁を指定して件数が少ないときは、ほかに取れる制度も見出しを分けて出す」）： ㉙ 2026-12-01-01（宏史さんの指摘「実際には6分位かかっている」）：発掘を頼んだときのあずさの案内から「2分半ほど」を外し、「探す規模によって時間は変わり、おおむね3分から6分ほど。ふだんは自動発掘で前もって探しておけるので待つことはない」に改めた（トライゲイトの画面の案内も同じ回に改めた）
             ・トライゲイト 2026-11-30-05 以降が分けて返す件数を、「国交省発出の制度が○件、そのほかに取れる制度が○件見つかりました」と分けて読み上げる
             ・国交省発出のうち、今年度の受付を予算到達で終えた制度があれば、その件数も添える（画面の大きな文字も同じ）
             ・-07の不具合：開いた時点からの聞き取りでつなぎ合わせた頼みを、聞き取りを止めても捨てていなかったため、発掘が終わったあとに同じ発掘がもう一度走ることがあった。止めたときに捨てる
@@ -346,7 +346,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-11-30-08</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-01-01</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -962,7 +962,7 @@ function tsGoBack(){
     if(ind && kw !== '事業' && kw.indexOf(ind) >= 0) kw = ind;
     var what = opt.label || ((pref ? pref + (city ? city.replace(/[市区町村]$/, '') + (/[市区町村]$/.test(city) ? city.slice(-1) : '市') : '') + 'の' : '') + (SRC_NAME[src] ? SRC_NAME[src] + '発出の' : '') + (ind ? ind + '事業者向けの' : '') + (kw === '事業' || kw === ind ? '' : '「' + kw + '」の'));
     /* 2026-11-29（宏史さんの決定）：発掘の待ち時間は前半の「質問受付時間」にする。所要時間はトライゲイトの画面の案内（150秒ほど・前後する）に合わせる */
-    var a1 = 'トライゲイトで' + what + (opt.label ? '' : '補助金・助成金') + 'を探します。見つかるまで2分半ほどかかります（探す件数により前後します）。その間は質問受付時間です。前半の内容について、ご質問をお受けください。';
+    var a1 = 'トライゲイトで' + what + (opt.label ? '' : '補助金・助成金') + 'を探します。探す規模によって時間は変わり、おおむね3分から6分ほどかかります。ふだんは自動発掘で前もって探しておけるので、お待ちいただくことはありません。今回はその間を質問受付時間とします。前半の内容について、ご質問をお受けください。';
     record('azusa', a1); bubble('azusa', a1);
     $('digPaneTitle').textContent = 'トライゲイトで' + what + (opt.label ? '' : '制度') + 'を発掘しています';
     $('digBig').classList.remove('on'); $('digBig').innerHTML = ''; $('digRead').classList.remove('on'); $('digRead').textContent = '🔊 結果を読み上げる'; lastDigSay = ''; lastDigData = null;
@@ -1502,7 +1502,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-11-30-08' };
+  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-12-01-01' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

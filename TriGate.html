@@ -6288,10 +6288,12 @@ window.tsSyncBanner = function(msg){
         const head = rows.length ? Array.from(rows[0].childNodes).filter(n => n.localName === "tc").map(tsAppWText) : [];
         rows.forEach((tr, ri) => {
           const cells = Array.from(tr.childNodes).filter(n => n.localName === "tc");
+          /* 書き込む前の中身で判断する（いま書いたますを、次の欄の名前と取り違えないため） */
+          const txt = cells.map(tsAppWText);
           cells.forEach((cell, ci) => {
-            if(!tsAppBlank(tsAppWText(cell))) return;
+            if(!tsAppBlank(txt[ci])) return;
             let left = "", leftCell = null;
-            for(let j = ci - 1; j >= 0; j--){ const t = tsAppWText(cells[j]); if(!tsAppBlank(t)){ left = t; leftCell = cells[j]; break; } }
+            for(let j = ci - 1; j >= 0; j--){ const t = txt[j]; if(!tsAppBlank(t)){ left = t; leftCell = cells[j]; break; } }
             if(left && !tsAppLabelOk(left)) left = "";
             const top = (ri > 0 && head[ci] && tsAppLabelOk(head[ci])) ? head[ci] : "";
             if(!left && !top) return;
@@ -6354,9 +6356,11 @@ window.tsSyncBanner = function(msg){
         let changed = false;
         Array.from(doc.getElementsByTagName("row")).forEach(row => {
           const rn = Number(row.getAttribute("r")) || 0;
-          Array.from(row.childNodes).filter(n => n.localName === "c").forEach(cel => {
+          /* 書き込む前の中身で判断する（いま書いたますを、次の欄の名前と取り違えないため） */
+          const orig = new Map(Array.from(row.childNodes).filter(n => n.localName === "c").map(c => [c, tsAppXCellText(c, ss)]));
+          Array.from(orig.keys()).forEach(cel => {
             if(fields.length >= TS_APP_MAXF) return;
-            const lab = tsAppXCellText(cel, ss);
+            const lab = orig.get(cel);
             if(!tsAppLabelOk(lab) || cel.getElementsByTagName("f").length) return;
             const cn = tsAppColNo(cel.getAttribute("r") || "");
             const mg = mergeAt(cn, rn);
@@ -6365,7 +6369,7 @@ window.tsSyncBanner = function(msg){
             if(tm && (tm.c1 !== tc || tm.r1 !== rn)) return;   /* 結合の途中のますは画面に出ないため書かない */
             const cur = Array.from(row.childNodes).filter(n => n.localName === "c");
             const exist = cur.find(n => tsAppColNo(n.getAttribute("r")) === tc);
-            if(exist && (exist.getElementsByTagName("f").length || !tsAppBlank(tsAppXCellText(exist, ss)))) return;
+            if(exist && (exist.getElementsByTagName("f").length || !tsAppBlank(orig.has(exist) ? orig.get(exist) : tsAppXCellText(exist, ss)))) return;
             const f = { label: tsAppClean(lab), key: tsAppKeyOf(lab) };
             fields.push(f);
             if(!put) return;
@@ -6718,11 +6722,15 @@ window.tsSyncBanner = function(msg){
       };
       box.querySelector(".tsAppFile").addEventListener("change", async ev => {
         const files = Array.from((ev.target.files) || []);
+        if(!files.length) return;
+        /* 前の計画書作成窓は先に消す。読み込みの間に古いボタンを押すと、足した様式が入らないまま印刷されるため */
+        started = true;
+        box.querySelector(".tsAppPlan").innerHTML = ""; box.querySelector(".tsAppRes").innerHTML = "";
+        say("入れたファイルを読んでいます…");
         for(const f of files){
           try{ forms.push(await tsAppLoad(f)); }catch(err){ fails.push(f.name + "：" + (err && err.message ? err.message : err)); }
         }
         started = false;
-        box.querySelector(".tsAppPlan").innerHTML = ""; box.querySelector(".tsAppRes").innerHTML = "";
         await begin();
       });
 

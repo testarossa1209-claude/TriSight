@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
-"""トライゲイトの「申請書を作る」の試験（2026-12-02・宏史さん「申請書を出力できるところまでが出来るボタンをつけて下さい」）
-・制度の詳細を開くと「申請書」の行に「申請書を作る」ボタンが出る
-・押すと公式ページに並ぶファイルから申請様式を上に並べ（記入例・要領は下げる）、周知の文が出る
-・Word の様式を選ぶと、表の空いたますに申請者の名称・所在地・代表者・電話・法人番号が書き込まれ、保存のボタンが出る
-・Excel の様式（結合したます付き）を手元から入れると、結合の右の空いたますに書き込まれる
-・PDF を入れると、書き込めない理由と代わりの手順（原本と一覧の印刷）が出る
-中継（詳細・公式ページ・ファイルの取り寄せ）は試験の側で答える。製品の画面は変えない。"""
+"""トライゲイトの「申請書を作る」の試験（2026-12-02 作成、2026-12-03 作り変えに合わせて書き直し）
+2026-12-03：全タク役員会の久富氏の要望「ボタンを押せば押印して出せる申請書が印刷される」に合わせ、流れを
+「申請書を作る → 様式一式を自動で取り寄せ → 計画書作成窓（計画と金額をAIの候補から選ぶ）→ 一式を印刷」に変えた。
+・制度の詳細の「申請書を作る」を押すと、様式（記入例・要領を除く）を自動で取り寄せ、周知の文と計画書作成窓が出る
+・計画の候補は、AIが印を付けたものだけ最初から選ばれている。金額の候補と「自分で入れる」「入れない」が出る
+・緑のボタンで、申請者の欄は企業基礎情報から、計画・金額の欄はAIの答えから書き込み、印刷が呼ばれる
+・企業基礎情報にも選んだ内容にも無い欄は「ご本人がご記入ください」と出る
+・Word は申請者の欄と金額の欄に書かれ、代表者は「印」の前に入る。Excel は結合の右の空いたますに入り、埋まったますは触らない
+・PDF は原本の上に書き込みを重ねて印刷用の写しを作る
+中継（詳細・公式ページ・ファイルの取り寄せ・判定エンジン）は試験の側で答える。製品の画面は変えない。"""
 import sys, os, io, json, base64, zipfile, threading, http.server, socketserver, functools, tempfile
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import run, ROOT, SHOTS
@@ -59,6 +62,46 @@ DETAIL = {"id": "mlit-apptest", "title": "試験の補助金（申請書を作�
           "acceptance_start_datetime": None, "acceptance_end_datetime": None,
           "application_guidelines": [], "outline_of_grant": [], "application_form": [], "ts_guidelines": []}
 
+def make_pdf():
+    """入力欄の無い1ページのPDF（英字の欄の名前「TEL:」だけ）。欄の名前の右に重ねて印字されるかを見る"""
+    stream = b"BT /F1 12 Tf 72 700 Td (TEL:) Tj ET"
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out = b"%PDF-1.4\n"; offs = []
+    for i, o in enumerate(objs):
+        offs.append(len(out)); out += b"%d 0 obj\n" % (i + 1) + o + b"\nendobj\n"
+    x = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % n for n in offs)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
+    return out
+
+META = {'relay_version': '2026-12-01-01', 'read_version': 'r2', 'model': 'claude-sonnet-4-6'}
+PLAN = {"plan": [{"text": "配車システムを導入し、待ち時間を短くする", "rec": True},
+                 {"text": "乗務員の二種免許の取得を支える", "rec": True},
+                 {"text": "高齢者の通院の足を確保する", "rec": False}],
+        "amounts": [{"label": "控えめ", "total": 600000, "request": 300000, "basis": "上限額の半分"},
+                    {"label": "標準", "total": 2000000, "request": 1000000, "basis": "補助率1/2"},
+                    {"label": "上限いっぱい", "total": 4000000, "request": 2000000, "basis": "上限額"}],
+        "amount_note": "添付する見積書の金額と同じにしてください。"}
+ASKED = {}
+
+def gate_answer(q):
+    task = q.get('task')
+    if task == 'app_plan':
+        ASKED['plan'] = q.get('payload', {})
+        return dict(META, text=json.dumps(PLAN, ensure_ascii=False))
+    if task == 'app_fill':
+        pl = q.get('payload', {}); ASKED['fill'] = pl
+        fill = {}
+        for f in pl.get('fields', []):
+            if '補助金の額' in f['label']:
+                fill[f['id']] = '1,000,000円'
+        return dict(META, text=json.dumps({"fill": fill, "human": ["見積書の番号"]}, ensure_ascii=False))
+    return {'portal': True, 'ok': True, 'items': [], 'records': []}
+
 async def test(p):
     H = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT)
     H.log_message = lambda *a, **k: None
@@ -73,7 +116,12 @@ async def test(p):
         pg.on('pageerror', lambda e: errs.append(str(e)))
         CORS = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS'}
         async def gate(route):
-            await route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps({'portal': True, 'ok': True, 'items': [], 'records': []}))
+            if route.request.method == 'OPTIONS':
+                await route.fulfill(status=200, headers=CORS, body=''); return
+            q = {}
+            try: q = json.loads(route.request.post_data or '{}')
+            except Exception: q = {}
+            await route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps(gate_answer(q), ensure_ascii=False))
         async def mlit(route):
             await route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps({'result': [DETAIL]}))
         async def fetchdoc(route):
@@ -90,7 +138,7 @@ async def test(p):
         await pg.route('**/api/gate*', gate)
         await pg.route('**/api/mlit*', mlit)
         await pg.route('**/api/fetchdoc*', fetchdoc)
-        await pg.add_init_script("localStorage.setItem('trisight_access_code','TEST');localStorage.setItem('trisight_open_trigate','1');localStorage.setItem('trisight_open_trigate_code','TEST');window.prompt=()=>'TEST';"
+        await pg.add_init_script("localStorage.setItem('trisight_access_code','TEST');localStorage.setItem('trisight_open_trigate','1');localStorage.setItem('trisight_open_trigate_code','TEST');window.prompt=()=>'TEST';window.print=()=>{window.__printed=(window.__printed||0)+1;};"
                                  + "localStorage.setItem('trisight_dig_company', %s);" % json.dumps(json.dumps(COMPANY, ensure_ascii=False)))
         await pg.goto('http://127.0.0.1:%d/TriGate.html' % port); await pg.wait_for_timeout(1500)
         if await pg.query_selector('#ogGo'):
@@ -103,51 +151,65 @@ async def test(p):
         btn = await pg.query_selector('#digOut button[data-act="appform"]')
         assert (await btn.inner_text()).strip() == '申請書を作る', '「申請書を作る」の文字が違います'
         await btn.scroll_into_view_if_needed(); await btn.click()
-        await pg.wait_for_selector('#digOut .tsAppPick', timeout=15000)
+        await pg.wait_for_selector('#digOut .tsAppGo', timeout=20000)
         notice = await pg.inner_text('#digOut .tsAppNotice')
         assert '作成者は、ご利用者ご本人です' in notice, '周知の文が出ていません'
-        picks = await pg.eval_on_selector_all('#digOut .tsAppPick', 'els => els.map(e => e.innerText)')
-        assert '交付申請書' in picks[0], '申請様式（Word）が先頭に来ていません：' + str(picks)
-        assert not any('公募要領' in x for x in picks), '公募要領が様式の候補に混ざっています：' + str(picks)
-        assert any('記入例' in x for x in picks), '記入例の印が出ていません：' + str(picks)
-        await pg.click('#digOut .tsAppPick[data-i="0"]')
-        await pg.wait_for_selector('#digOut .tsAppSave', timeout=15000)
+        # 様式は記入例・要領を除いて自動で取り寄せる（記入例の docx・公募要領の PDF には取りに行かない）
+        assert ASKED.get('plan'), '計画と金額の候補を判定エンジンに頼んでいません'
+        labels = [f['label'] for f in ASKED['plan'].get('fields', [])]
+        assert any('補助金の額' in x for x in labels), '金額の欄がAIに渡っていません：' + str(labels)
+        assert not any('名称' == x or '所在地' == x for x in labels), '申請者の欄（企業基礎情報で書く欄）までAIに渡しています：' + str(labels)
+        boxes = await pg.eval_on_selector_all('#digOut .tsAppPl', 'els => els.map(e => e.checked)')
+        assert boxes == [True, True, False], '計画の候補の初めの選び方が違います：' + str(boxes)
+        plan_txt = await pg.inner_text('#digOut .tsAppPlan')
+        assert '計画書作成窓' in plan_txt and '事業費の総額 2,000,000円' in plan_txt, '金額の候補が出ていません：' + plan_txt
+        assert '金額を自分で入れる' in plan_txt and '見積書の金額' in plan_txt, '「自分で入れる」と見積書の注意が出ていません'
+        await pg.click('#digOut .tsAppGo')
+        await pg.wait_for_selector('#digOut .tsAppReprint', timeout=20000)
         res = await pg.inner_text('#digOut .tsAppRes')
-        assert '様式に書き込みました（6か所）' in res, '書き込んだ数が違います：' + res
+        assert '申請書一式を作りました' in res, '仕上がりが出ていません：' + res
+        assert 'ご本人がご記入ください' in res and '見積書の番号' in res, 'ご本人が書く欄が知らされていません：' + res
+        fl = ASKED.get('fill', {})
+        assert fl.get('plan') == ['配車システムを導入し、待ち時間を短くする', '乗務員の二種免許の取得を支える'], '選んだ計画が渡っていません：' + str(fl.get('plan'))
+        assert fl.get('amount') == {'total': 2000000, 'request': 1000000}, '選んだ金額（標準）が渡っていません：' + str(fl.get('amount'))
+        assert (await pg.evaluate('window.__printed || 0')) >= 1, '印刷が呼ばれていません'
+        area = await pg.inner_text('#tgAppPrintArea')
+        assert '申請書一式の確認表' in area and 'さくら在宅ケア合同会社' in area and '1,000,000円' in area, '印刷用の写しに中身が入っていません'
         if SHOTS:
             os.makedirs(SHOTS, exist_ok=True)
             el = await pg.query_selector('#digOut .digdetail')
             await el.screenshot(path=os.path.join(SHOTS, 'TriGate_appform.png'))
         async with pg.expect_download() as dl:
-            await pg.click('#digOut .tsAppSave')
+            await pg.click('#digOut .tsAppSaveAll')
         d = await dl.value
         assert d.suggested_filename == '記入済_youshiki1.docx', '保存の名前が違います：' + d.suggested_filename
-        path = await d.path()
-        xml = zipfile.ZipFile(path).read('word/document.xml').decode('utf-8')
-        for want in ['さくら在宅ケア合同会社', '東京都東村山市恩多町9丁目99番99号', '代表社員　桜井 一郎', '042-000-0099', '2012803009999', '桜井 花子']:
+        xml = zipfile.ZipFile(await d.path()).read('word/document.xml').decode('utf-8')
+        for want in ['さくら在宅ケア合同会社', '東京都東村山市恩多町9丁目99番99号', '代表社員　桜井 一郎', '042-000-0099', '2012803009999', '桜井 花子', '1,000,000円']:
             assert want in xml, 'Wordに「%s」が書き込まれていません' % want
         assert xml.index('代表社員　桜井 一郎') < xml.index('>印<'), '代表者が「印」の前に入っていません'
         assert '実演用サンプル' not in xml, '正式名称でなく画面用の名称が入っています'
-        # Excel（手元のファイルを入れる口）
+        # Excel と PDF（手元のファイルを入れる口）。入れると一式に足して、計画書作成窓からやり直す
         tmp = tempfile.mkdtemp()
         xp = os.path.join(tmp, '様式第3号.xlsx'); open(xp, 'wb').write(make_xlsx())
-        await pg.set_input_files('#digOut .tsAppFile', xp)
-        await pg.wait_for_function("() => /記入済_様式第3号/.test((document.querySelector('#digOut .tsAppSave')||{}).getAttribute ? document.querySelector('#digOut .tsAppSave').getAttribute('download') : '')", timeout=15000)
+        pp = os.path.join(tmp, 'yoshiki4.pdf'); open(pp, 'wb').write(make_pdf())
+        await pg.set_input_files('#digOut .tsAppFile', [xp, pp])
+        await pg.wait_for_selector('#digOut .tsAppGo', timeout=20000)
+        await pg.click('#digOut .tsAppGo')
+        await pg.wait_for_selector('#digOut .tsAppSaveAll', timeout=20000)
         res = await pg.inner_text('#digOut .tsAppRes')
-        assert '様式に書き込みました（3か所）' in res, 'Excelの書き込み数が違います：' + res
-        assert '電話番号' in res and '書き込めなかった' in res, '書き込めなかった項目（電話）が知らされていません：' + res
+        assert '様式3点' in res, '一式の数が違います：' + res
+        ov = await pg.eval_on_selector_all('#tgAppPrintArea .tgapp-pdf .tgapp-ov', 'els => els.map(e => e.innerText)')
+        assert '042-000-0099' in ov, 'PDFの「TEL:」の右に電話が重なっていません：' + str(ov)
         async with pg.expect_download() as dl:
-            await pg.click('#digOut .tsAppSave')
-        sx = zipfile.ZipFile(await (await dl.value).path()).read('xl/worksheets/sheet1.xml').decode('utf-8')
+            await pg.click('#digOut .tsAppSaveAll')
+        d = await dl.value
+        assert d.suggested_filename.startswith('申請書一式_') and d.suggested_filename.endswith('.zip'), '一式の保存の名前が違います：' + d.suggested_filename
+        z = zipfile.ZipFile(await d.path())
+        xn = [n for n in z.namelist() if n.endswith('.xlsx')][0]
+        sx = zipfile.ZipFile(io.BytesIO(z.read(xn))).read('xl/worksheets/sheet1.xml').decode('utf-8')
         assert 'r="D2"' in sx and sx.index('さくら在宅ケア合同会社') > sx.index('r="D2"'), '結合のますの右（D2）に名称が入っていません'
         assert '<v>123</v>' in sx, '埋まっていたます（C5）を書き換えています'
         assert sx.index('r="C3"') < sx.index('東京都東村山市'), '住所の右（C3）に書かれていません'
-        # PDF（書き込めない形式）
-        pp = os.path.join(tmp, '様式第2号.pdf'); open(pp, 'wb').write(b'%PDF-1.4\n%%EOF\n')
-        await pg.set_input_files('#digOut .tsAppFile', pp)
-        await pg.wait_for_function("() => /直接は書き込めません/.test(document.querySelector('#digOut .tsAppRes').innerText)", timeout=15000)
-        res = await pg.inner_text('#digOut .tsAppRes')
-        assert '理由' in res and '書き写す内容の一覧を印刷する' in res, 'PDFのときの理由と代わりの手順が出ていません：' + res
         assert not errs, '画面の中で誤りが出ました：' + errs[0]
     finally:
         await b.close(); srv.shutdown()

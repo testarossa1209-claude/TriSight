@@ -382,6 +382,16 @@ body.presenMode table{font-size:1.02em}
   #tgAppPrintArea .tgapp-doc th,#tgAppPrintArea .tgapp-doc td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top}
   #tgAppPrintArea .tgapp-sub{font-size:11.5px;color:#444}
   #tgAppPrintArea .tgapp-foot{font-size:10.5px;color:#333;margin-top:12px;border-top:1px dashed #999;padding-top:6px}
+  /* 2026-12-03：申請書一式の印刷（確認表→各様式。PDFは原本の上に書き込みを重ねる） */
+  #tgAppPrintArea .tgapp-page{page-break-after:always;break-after:page}
+  #tgAppPrintArea .tgapp-name{font-size:9px;color:#888;margin:0 0 2px}
+  #tgAppPrintArea .tgapp-pdf{position:relative;overflow:hidden}
+  #tgAppPrintArea .tgapp-pdf img{position:absolute;left:0;top:0;width:100%;height:100%}
+  #tgAppPrintArea .tgapp-ov{position:absolute;color:#000;line-height:1.25;white-space:pre-wrap;overflow:hidden;font-family:"Yu Mincho","游明朝","MS Mincho",serif}
+  #tgAppPrintArea .tgapp-x,#tgAppPrintArea .tgapp-w table{border-collapse:collapse;width:100%;font-size:10.5px}
+  #tgAppPrintArea .tgapp-x td,#tgAppPrintArea .tgapp-w td,#tgAppPrintArea .tgapp-w th{border:1px solid #666;padding:2px 4px;vertical-align:top;white-space:pre-wrap}
+  #tgAppPrintArea .tgapp-w{font-size:11px;line-height:1.5}
+  @media print{ @page{size:A4;margin:12mm} }
   @media print{
     body.tgAppPrinting > *:not(#tgAppPrintArea){display:none !important}
     body.tgAppPrinting #tgAppPrintArea{display:block !important}
@@ -6146,9 +6156,11 @@ window.tsSyncBanner = function(msg){
     /* ===== 申請書を作る（2026-12-02・全タク役員会での久富氏の要望を受けた宏史さんの指示） =====
        発掘した制度の申請様式を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号など）を
        様式へ写し、印刷できる形で出す。記入内容の確認・押印・提出は会員本人が行う。
-       ・Word（.docx）と Excel（.xlsx）は、様式の欄の名前を見つけて、その右（表なら隣のます）へ書き込む。
-       ・PDF と古い形式（.doc／.xls）は欄の位置を確実に読めないため書き込まない。原本と「書き写す内容の一覧」を出す。
-       ・申請日は提出する日に会員が書くため写さない。同じ欄の名前が様式に何度も出るときは最初の1か所だけに書く。
+       2026-12-03 改め：申請者の欄に限らず、様式一式の空いた欄すべてに書く。計画と金額はAIが候補を出し、ご本人が選ぶ。
+       ・Word（.docx）と Excel（.xlsx）は、空いた欄の左の名前（表なら列の見出しも）を欄の名前として、そこへ書き込む。
+       ・PDF は入力欄つきならその欄、無ければ欄の名前の右に、原本の上へ重ねて印刷する（ファイル自体は書き換えない）。
+       ・古い形式（.doc／.xls）は欄を読めないため書き込まない。.docx／.xlsx に保存し直せば書き込める旨を出す。
+       ・申請日と押印は提出する日にご本人が行うため書かない。申請者の欄は同じ名前が何度出ても、様式ごとに最初の1か所だけに書く。
        ・画面と印刷物に、作成者はご本人である旨の周知を必ず出す（総務省グレーゾーン回答 令和7年10月10日の付言に沿う）。 */
     const TS_APP_NOTICE = "この申請書の作成者は、ご利用者ご本人です。トライゲイトは、ご利用者が登録した企業基礎情報を様式に写す道具です。"
       + "書き込まれた内容をご本人がお確かめのうえ、押印して提出してください。"
@@ -6239,92 +6251,131 @@ window.tsSyncBanner = function(msg){
       const run = tsAppWRun(doc, text, rPr);
       if(seal) p.insertBefore(run, seal); else p.appendChild(run);
     }
-    function tsAppFillDocxXml(xml, vals){
-      const doc = new DOMParser().parseFromString(xml, "application/xml");
-      if(doc.getElementsByTagName("parsererror").length) throw new Error("Wordの中身を読めませんでした。");
-      const val = {}; vals.forEach(x => { if(x.v) val[x.k] = x.v; });
-      const done = {}, hits = [];
-      /* 1 表のます：欄の名前の右隣のますが空なら書く */
-      Array.from(doc.getElementsByTagNameNS(TS_W_NS, "tr")).forEach(tr => {
-        const cells = Array.from(tr.childNodes).filter(n => n.localName === "tc");
-        for(let i = 0; i + 1 < cells.length; i++){
-          const lab = tsAppWText(cells[i]);
-          const k = tsAppKeyOf(lab);
-          if(!k || done[k] || !val[k]) continue;
-          const tgt = cells[i + 1];
-          if(!tsAppBlank(tsAppWText(tgt))) continue;
-          let p = Array.from(tgt.childNodes).find(n => n.localName === "p");
-          if(!p){ p = doc.createElementNS(TS_W_NS, "w:p"); tgt.appendChild(p); }
-          tsAppWPut(doc, p, val[k], tsAppWRPr(cells[i]));
-          done[k] = 1; hits.push({ k: k, at: lab.replace(/[\s　]+/g, "") });
-        }
-      });
-      /* 2 表の外の行：「住所　　　　」「名称：」のように欄の名前だけの行なら、その後ろに書く */
-      Array.from(doc.getElementsByTagNameNS(TS_W_NS, "p")).forEach(p => {
-        let a = p.parentNode, inTbl = false;
-        while(a && a !== doc){ if(a.localName === "tbl"){ inTbl = true; break; } a = a.parentNode; }
-        if(inTbl) return;
-        const txt = tsAppWText(p);
-        if(!txt || txt.length > 40) return;
-        const core = txt.replace(/[\s　]*[（(]?(印|㊞)[)）]?[\s　]*$/, "");
-        const k = tsAppKeyOf(core);
-        if(!k || done[k] || !val[k]) return;
-        tsAppWPut(doc, p, "　" + val[k], tsAppWRPr(p));
-        done[k] = 1; hits.push({ k: k, at: core.replace(/[\s　:：]+/g, "") });
-      });
-      return { xml: new XMLSerializer().serializeToString(doc), hits: hits };
-    }
-
-    /* ---- Excel（.xlsx） ---- */
+    /* ---- Excel の列・行の番号 ---- */
     function tsAppColNo(ref){
       const m = String(ref || "").match(/^([A-Z]+)/); if(!m) return 0;
       let n = 0; for(const ch of m[1]) n = n * 26 + (ch.charCodeAt(0) - 64); return n;
     }
     function tsAppColName(n){ let s = ""; while(n > 0){ const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; }
     function tsAppRowNo(ref){ const m = String(ref || "").match(/([0-9]+)$/); return m ? Number(m[1]) : 0; }
-    function tsAppFillXlsxDocs(sheets, ssXml, vals){
-      const P = new DOMParser();
-      let ss = [];
-      if(ssXml){
-        const sd = P.parseFromString(ssXml, "application/xml");
-        ss = Array.from(sd.getElementsByTagName("si")).map(si =>
-          Array.from(si.getElementsByTagName("t")).filter(t => !(t.parentNode && t.parentNode.localName === "rPh")).map(t => t.textContent).join(""));
-      }
-      const val = {}; vals.forEach(x => { if(x.v) val[x.k] = x.v; });
-      const done = {}, hits = [], out = {};
-      Object.keys(sheets).sort((a, b) => (parseInt(a.replace(/\D/g, ""), 10) || 0) - (parseInt(b.replace(/\D/g, ""), 10) || 0)).forEach(path => {
+    /* ===== 2026-12-03：様式の欄を洗い出して書き込む（申請者の欄に限らず、様式の空いた欄すべて） =====
+       同じ関数を2回通す。1回目は put を渡さず欄を集めるだけ、2回目は put で欄ごとの中身を受けて書き込む。
+       欄の並び順は2回とも同じなので、何番目の欄かで中身を対応させる。 */
+    const TS_APP_MAXF = 150;   /* 1つの様式から拾う欄の上限（使用量が跳ねないように） */
+    function tsAppClean(t){ return String(t || "").replace(/[\s　]+/g, " ").trim(); }
+    function tsAppLabelOk(t){
+      const s = tsAppClean(t);
+      if(s.length < 2 || s.length > 60) return false;
+      if(/。/.test(s) && s.length > 20) return false;      /* 説明の文は欄の名前ではない */
+      if(/^[0-9０-９,，.．円%％\-－]+$/.test(s)) return false;
+      return true;
+    }
+
+    /* ---- Word（.docx） ---- */
+    function tsAppDocxScan(xml, put){
+      const doc = new DOMParser().parseFromString(xml, "application/xml");
+      if(doc.getElementsByTagName("parsererror").length) throw new Error("Wordの中身を読めませんでした。");
+      const fields = [];
+      const take = (label, write) => {
+        if(fields.length >= TS_APP_MAXF) return;
+        const f = { label: tsAppClean(label), key: tsAppKeyOf(label) };
+        fields.push(f);
+        if(put){ const v = put(f, fields.length - 1); if(v) write(v); }
+      };
+      /* 1 表のます：空いたますの左にある名前と、列の見出し（表の1行目）を欄の名前にする */
+      Array.from(doc.getElementsByTagNameNS(TS_W_NS, "tbl")).forEach(tbl => {
+        const rows = Array.from(tbl.childNodes).filter(n => n.localName === "tr");
+        const head = rows.length ? Array.from(rows[0].childNodes).filter(n => n.localName === "tc").map(tsAppWText) : [];
+        rows.forEach((tr, ri) => {
+          const cells = Array.from(tr.childNodes).filter(n => n.localName === "tc");
+          /* 書き込む前の中身で判断する（いま書いたますを、次の欄の名前と取り違えないため） */
+          const txt = cells.map(tsAppWText);
+          cells.forEach((cell, ci) => {
+            if(!tsAppBlank(txt[ci])) return;
+            let left = "", leftCell = null;
+            for(let j = ci - 1; j >= 0; j--){ const t = txt[j]; if(!tsAppBlank(t)){ left = t; leftCell = cells[j]; break; } }
+            if(left && !tsAppLabelOk(left)) left = "";
+            const top = (ri > 0 && head[ci] && tsAppLabelOk(head[ci])) ? head[ci] : "";
+            if(!left && !top) return;
+            const label = left && top ? tsAppClean(left) + "／" + tsAppClean(top) : (left || top);
+            take(label, v => {
+              let p = Array.from(cell.childNodes).find(n => n.localName === "p");
+              if(!p){ p = doc.createElementNS(TS_W_NS, "w:p"); cell.appendChild(p); }
+              tsAppWPut(doc, p, v, tsAppWRPr(leftCell || cell));
+            });
+          });
+        });
+      });
+      /* 2 表の外の行：「住所　　　」「名称：」のように欄の名前だけで終わる行は、その後ろに書く */
+      Array.from(doc.getElementsByTagNameNS(TS_W_NS, "p")).forEach(p => {
+        let a = p.parentNode, inTbl = false;
+        while(a && a !== doc){ if(a.localName === "tbl"){ inTbl = true; break; } a = a.parentNode; }
+        if(inTbl) return;
+        const txt = tsAppWText(p);
+        if(!txt || txt.length > 40) return;
+        const core = txt.replace(/[\s　]*[（(]?(印|㊞)[)）]?[\s　]*$/, "").replace(/[\s　]+$/, "");
+        const open = /[：:][\s　]*$/.test(core) || /[\s　]{2,}$/.test(txt) || !!tsAppKeyOf(core);
+        if(!open || !tsAppLabelOk(core.replace(/[：:]$/, ""))) return;
+        take(core.replace(/[：:]$/, ""), v => tsAppWPut(doc, p, "　" + v, tsAppWRPr(p)));
+      });
+      return { xml: new XMLSerializer().serializeToString(doc), fields: fields };
+    }
+
+    /* ---- Excel（.xlsx） ---- */
+    function tsAppSS(ssXml){
+      if(!ssXml) return [];
+      const sd = new DOMParser().parseFromString(ssXml, "application/xml");
+      return Array.from(sd.getElementsByTagName("si")).map(si =>
+        Array.from(si.getElementsByTagName("t")).filter(t => !(t.parentNode && t.parentNode.localName === "rPh")).map(t => t.textContent).join(""));
+    }
+    function tsAppXCellText(el, ss){
+      if(!el) return "";
+      const t = el.getAttribute("t");
+      if(t === "s"){ const v = el.getElementsByTagName("v")[0]; return v ? (ss[Number(v.textContent)] || "") : ""; }
+      if(t === "inlineStr") return Array.from(el.getElementsByTagName("t")).map(x => x.textContent).join("");
+      const v = el.getElementsByTagName("v")[0]; return v ? v.textContent : "";
+    }
+    function tsAppXMerges(doc){
+      return Array.from(doc.getElementsByTagName("mergeCell")).map(m => {
+        const [a, b] = String(m.getAttribute("ref") || "").split(":");
+        return { c1: tsAppColNo(a), r1: tsAppRowNo(a), c2: tsAppColNo(b || a), r2: tsAppRowNo(b || a) };
+      });
+    }
+    function tsAppSheetOrder(paths){
+      return paths.slice().sort((a, b) => (parseInt(a.replace(/\D/g, ""), 10) || 0) - (parseInt(b.replace(/\D/g, ""), 10) || 0));
+    }
+    function tsAppXlsxScan(sheets, ssXml, put){
+      const P = new DOMParser(), ss = tsAppSS(ssXml);
+      const fields = [], out = {};
+      tsAppSheetOrder(Object.keys(sheets)).forEach(path => {
         const doc = P.parseFromString(sheets[path], "application/xml");
         if(doc.getElementsByTagName("parsererror").length) return;
         const NS = doc.documentElement.namespaceURI;
-        const merges = Array.from(doc.getElementsByTagName("mergeCell")).map(m => {
-          const [a, b] = String(m.getAttribute("ref") || "").split(":");
-          return { c1: tsAppColNo(a), r1: tsAppRowNo(a), c2: tsAppColNo(b || a), r2: tsAppRowNo(b || a) };
-        });
+        const merges = tsAppXMerges(doc);
         const mergeAt = (c, r) => merges.find(m => c >= m.c1 && c <= m.c2 && r >= m.r1 && r <= m.r2);
-        const text = el => {
-          if(!el) return "";
-          const t = el.getAttribute("t");
-          if(t === "s"){ const v = el.getElementsByTagName("v")[0]; return v ? (ss[Number(v.textContent)] || "") : ""; }
-          if(t === "inlineStr") return Array.from(el.getElementsByTagName("t")).map(x => x.textContent).join("");
-          const v = el.getElementsByTagName("v")[0]; return v ? v.textContent : "";
-        };
         let changed = false;
         Array.from(doc.getElementsByTagName("row")).forEach(row => {
           const rn = Number(row.getAttribute("r")) || 0;
-          const cells = Array.from(row.childNodes).filter(n => n.localName === "c");
-          cells.forEach(cel => {
-            const ref = cel.getAttribute("r") || "";
-            const lab = text(cel);
-            const k = tsAppKeyOf(lab);
-            if(!k || done[k] || !val[k]) return;
-            const cn = tsAppColNo(ref);
+          /* 書き込む前の中身で判断する（いま書いたますを、次の欄の名前と取り違えないため） */
+          const orig = new Map(Array.from(row.childNodes).filter(n => n.localName === "c").map(c => [c, tsAppXCellText(c, ss)]));
+          Array.from(orig.keys()).forEach(cel => {
+            if(fields.length >= TS_APP_MAXF) return;
+            const lab = orig.get(cel);
+            if(!tsAppLabelOk(lab) || cel.getElementsByTagName("f").length) return;
+            const cn = tsAppColNo(cel.getAttribute("r") || "");
             const mg = mergeAt(cn, rn);
             const tc = (mg ? mg.c2 : cn) + 1;
             const tm = mergeAt(tc, rn);
             if(tm && (tm.c1 !== tc || tm.r1 !== rn)) return;   /* 結合の途中のますは画面に出ないため書かない */
             const cur = Array.from(row.childNodes).filter(n => n.localName === "c");
-            let tgt = cur.find(n => tsAppColNo(n.getAttribute("r")) === tc);
-            if(tgt && (tgt.getElementsByTagName("f").length || !tsAppBlank(text(tgt)))) return;
+            const exist = cur.find(n => tsAppColNo(n.getAttribute("r")) === tc);
+            if(exist && (exist.getElementsByTagName("f").length || !tsAppBlank(orig.has(exist) ? orig.get(exist) : tsAppXCellText(exist, ss)))) return;
+            const f = { label: tsAppClean(lab), key: tsAppKeyOf(lab) };
+            fields.push(f);
+            if(!put) return;
+            const v = put(f, fields.length - 1);
+            if(!v) return;
+            let tgt = exist;
             if(!tgt){
               tgt = doc.createElementNS(NS, "c");
               tgt.setAttribute("r", tsAppColName(tc) + rn);
@@ -6334,49 +6385,61 @@ window.tsSyncBanner = function(msg){
             while(tgt.firstChild) tgt.removeChild(tgt.firstChild);
             tgt.setAttribute("t", "inlineStr");
             const is = doc.createElementNS(NS, "is"), t = doc.createElementNS(NS, "t");
-            t.textContent = val[k]; is.appendChild(t); tgt.appendChild(is);
-            done[k] = 1; changed = true;
-            hits.push({ k: k, at: String(lab).replace(/[\s　]+/g, "") + "（" + tsAppColName(tc) + rn + "）" });
+            t.textContent = v; is.appendChild(t); tgt.appendChild(is);
+            changed = true;
           });
         });
         if(changed) out[path] = new XMLSerializer().serializeToString(doc);
       });
-      return { sheets: out, hits: hits };
+      return { sheets: out, fields: fields };
     }
 
-    /* 取り寄せたファイル（File）を様式として仕上げる。返り値＝{ blob, name, hits, writable } */
-    async function tsAppFillFile(file){
-      const name = String(file.name || "様式");
-      const ext = (name.match(/\.([a-z0-9]+)$/i) || ["", ""])[1].toLowerCase();
-      const vals = tsAppValues();
-      if(ext !== "docx" && ext !== "xlsx"){
-        return { blob: file, name: name, hits: [], writable: false, ext: ext, vals: vals };
-      }
-      const JSZip = await tsAppZipLib();
-      const zip = await JSZip.loadAsync(await file.arrayBuffer());
-      let hits = [];
-      if(ext === "docx"){
-        const f = zip.file("word/document.xml");
-        if(!f) throw new Error("Wordの様式として開けませんでした（中身の本文が見つかりません）。");
-        const r = tsAppFillDocxXml(await f.async("string"), vals);
-        zip.file("word/document.xml", r.xml); hits = r.hits;
-      }else{
-        const sheets = {};
-        for(const p of Object.keys(zip.files)){
-          if(/^xl\/worksheets\/sheet\d+\.xml$/.test(p)) sheets[p] = await zip.file(p).async("string");
+    /* ---- PDF：入力欄つきはその欄、無いものは欄の名前の右に印字する（ファイルは書き換えず、印刷の上に重ねる） ---- */
+    async function tsAppPdfLib(){
+      for(let i = 0; i < 20 && typeof pdfjsLib === "undefined"; i++) await new Promise(r => setTimeout(r, 250));
+      if(typeof pdfjsLib === "undefined") throw new Error("PDFを読む部品（pdf.min.js）が読み込めていません。TriGate.html と同じ場所に pdf.min.js と pdf.worker.min.js があるかお確かめください。");
+      if(!pdfjsLib.GlobalWorkerOptions.workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js";
+      return pdfjsLib;
+    }
+    async function tsAppPdfScan(buf){
+      const lib = await tsAppPdfLib();
+      const pdf = await lib.getDocument({ data: buf.slice(0) }).promise;
+      const fields = [], pages = [];
+      const n = Math.min(pdf.numPages, 15);
+      for(let p = 1; p <= n; p++){
+        const page = await pdf.getPage(p);
+        const vp = page.getViewport({ scale: 1 });
+        pages.push({ w: vp.width, h: vp.height });
+        let widgets = [];
+        try{ widgets = (await page.getAnnotations()).filter(a => a && a.subtype === "Widget" && a.fieldType === "Tx" && Array.isArray(a.rect)); }catch(_){}
+        if(widgets.length){
+          widgets.forEach(w => {
+            if(fields.length >= TS_APP_MAXF) return;
+            const r = w.rect, lab = tsAppClean(w.alternativeText || w.fieldName || "");
+            if(!lab) return;
+            fields.push({ label: lab, key: tsAppKeyOf(lab), page: p, x: r[0] + 2, y: vp.height - r[3] + 1,
+                          w: r[2] - r[0] - 4, h: r[3] - r[1] - 2, box: true });
+          });
+          continue;
         }
-        if(!Object.keys(sheets).length) throw new Error("Excelの様式として開けませんでした（表が見つかりません）。");
-        const ssf = zip.file("xl/sharedStrings.xml");
-        const r = tsAppFillXlsxDocs(sheets, ssf ? await ssf.async("string") : "", vals);
-        Object.keys(r.sheets).forEach(p => zip.file(p, r.sheets[p])); hits = r.hits;
+        const items = (await page.getTextContent()).items.filter(it => it && it.str && it.str.trim());
+        items.forEach(it => {
+          if(fields.length >= TS_APP_MAXF) return;
+          const s = tsAppClean(it.str);
+          if(!tsAppLabelOk(s) || s.length > 30 || /。/.test(s)) return;
+          const tx = it.transform, x = tx[4], y = tx[5], wd = it.width || 0;
+          const fs = Math.hypot(tx[2], tx[3]) || 10;
+          const colon = /[：:]$/.test(s);
+          const busy = items.some(o => o !== it && Math.abs(o.transform[5] - y) < fs * 0.6
+                                    && o.transform[4] > x + wd - 1 && o.transform[4] < x + wd + 60);
+          if(busy && !colon) return;
+          const lab = s.replace(/[：:]$/, "");
+          fields.push({ label: lab, key: tsAppKeyOf(lab), page: p, x: x + wd + 6, y: vp.height - y - fs * 0.85,
+                        w: vp.width - (x + wd + 6) - 20, h: fs * 1.2, fs: fs, box: false });
+        });
       }
-      const mime = ext === "docx"
-        ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-      const blob = await zip.generateAsync({ type: "blob", mimeType: mime });
-      return { blob: blob, name: "記入済_" + name, hits: hits, writable: true, ext: ext, vals: vals };
+      return { pdf: pdf, fields: fields, pages: pages, cut: pdf.numPages > n };
     }
-
     /* 公式ページに並んだファイルから、申請様式らしいものを上に並べる */
     function tsAppRankLinks(html, baseUrl, title){
       let doc = null;
@@ -6428,159 +6491,393 @@ window.tsSyncBanner = function(msg){
       return d;
     }
 
-    /* 印刷：書き写す内容の一覧（周知つき） */
-    function tsAppPrint(title, vals, hits){
-      const hitK = {}; (hits || []).forEach(h => { hitK[h.k] = h.at; });
-      const rows = vals.filter(x => x.v).map(x => "<tr><th>" + e(x.label) + "</th><td>" + e(x.v) + "</td><td>"
-        + (hitK[x.k] ? "様式の「" + e(hitK[x.k]) + "」に書き込み済み" : "様式へご本人がご記入ください") + "</td></tr>").join("");
+    /* ===== 2026-12-03：申請書を作る（ボタン→計画と金額を選ぶ→一式を印刷） =====
+       全タク役員会（12/2）の久富氏の要望を受けた宏史さんの指示。人間の作業は「印刷された申請書に押印して提出する」だけにする。
+       ・申請に要る様式を一式まとめて取り寄せ、空いた欄をすべて洗い出す。
+       ・計画と金額は、AIが候補を並べ、ご本人が選ぶ（作成者はご本人）。AIは選ばれた中身を様式の言葉にまとめる。
+       ・企業基礎情報にも選んだ中身にも無い数字は作らない。画面と印刷物に「ご本人がご記入ください」と明記する。
+       ・申請日と押印の欄だけを空けて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く。 */
+    function tsAppSource(d, title){
+      const s = v => (v == null ? "" : String(v)).trim();
+      let ov = s(d && d.detail);
+      try{ if(ov) ov = new DOMParser().parseFromString(ov, "text/html").body.textContent || ""; }catch(_){}
+      ov = ov.replace(/\s+/g, " ").slice(0, 3000);
+      return ["制度名：" + (s(title) || s(d && d.title)),
+              "キャッチコピー：" + s(d && d.subsidy_catch_phrase),
+              "上限額：" + s(d && d.subsidy_max_limit),
+              "補助率：" + s(d && d.subsidy_rate),
+              "利用目的：" + s(d && d.use_purpose),
+              "対象業種：" + s(d && d.industry),
+              "対象地域：" + s(d && (d.target_area_detail || d.target_area_search)),
+              "受付期間：" + s(d && d.acceptance_start_datetime) + " 〜 " + s(d && d.acceptance_end_datetime),
+              "概要：" + ov].join("\n");
+    }
+    function tsAppJson(text){
+      const t = String(text || "").replace(/^```(json)?/i, "").replace(/```$/, "").trim();
+      const m = t.match(/\{[\s\S]*\}/);
+      if(!m) throw new Error("AIの答えを読み取れませんでした。もう一度お試しください。");
+      return JSON.parse(m[0]);
+    }
+    async function tsAppAsk(task, payload){
+      try{ return tsAppJson(await tsAsk(task, payload)); }
+      catch(err){
+        const m = String(err && err.message ? err.message : err);
+        if(m.indexOf("未知のtask") >= 0) throw new Error("判定エンジン（中継の gate.js）が、申請書を作る口を持っていない古い版です。中継の更新が済んでから、もう一度押してください（当社側の更新の問題です）。");
+        throw err;
+      }
+    }
+    function tsAppYen(n){ return (n == null || n === "" || isNaN(Number(n))) ? "" : Number(n).toLocaleString("ja-JP") + "円"; }
+    function tsAppMammoth(){
+      if(window.mammoth) return Promise.resolve(window.mammoth);
+      return new Promise((ok, ng) => {
+        const sc = document.createElement("script");
+        sc.src = "mammoth.browser.min.js";
+        sc.onload = () => window.mammoth ? ok(window.mammoth) : ng(new Error("Wordを印刷用に開く部品が読み込めませんでした。"));
+        sc.onerror = () => ng(new Error("Wordを印刷用に開く部品（mammoth.browser.min.js）が読み込めませんでした。"));
+        document.head.appendChild(sc);
+      });
+    }
+
+    /* 取り寄せた様式1つを開いて欄を洗い出す */
+    async function tsAppLoad(file){
+      const name = String(file.name || "様式");
+      const ext = (name.match(/\.([a-z0-9]+)$/i) || ["", ""])[1].toLowerCase();
+      const buf = await file.arrayBuffer();
+      const form = { name: name, ext: ext, buf: buf, fields: [], ok: true, why: "" };
+      if(ext === "docx" || ext === "xlsx"){
+        const JSZip = await tsAppZipLib();
+        form.zip = await JSZip.loadAsync(buf);
+        if(ext === "docx"){
+          const f = form.zip.file("word/document.xml");
+          if(!f) throw new Error("「" + name + "」をWordの様式として開けませんでした。");
+          form.xml = await f.async("string");
+          form.fields = tsAppDocxScan(form.xml).fields;
+        }else{
+          form.sheets = {};
+          for(const p of Object.keys(form.zip.files)){
+            if(/^xl\/worksheets\/sheet\d+\.xml$/.test(p)) form.sheets[p] = await form.zip.file(p).async("string");
+          }
+          const ssf = form.zip.file("xl/sharedStrings.xml");
+          form.ss = ssf ? await ssf.async("string") : "";
+          form.fields = tsAppXlsxScan(form.sheets, form.ss).fields;
+        }
+      }else if(ext === "pdf"){
+        form.scan = await tsAppPdfScan(buf);
+        form.fields = form.scan.fields;
+      }else{
+        form.ok = false;
+        form.why = "古い形式（." + ext + "）のため欄を読めません（当社側の仕組みの限界です）。Word・Excelで開いて「名前を付けて保存」で ."
+          + (ext === "doc" ? "docx" : "xlsx") + " にしてから、下の欄に入れ直すと書き込めます。";
+      }
+      return form;
+    }
+
+    /* 欄ごとの中身を決める：申請者の欄は企業基礎情報から、残りはAIの答えから */
+    function tsAppPlanValues(forms, vals, fill){
+      const val = {}; vals.forEach(x => { if(x.v) val[x.k] = x.v; });
+      forms.forEach((fm, di) => {
+        const used = {};
+        fm.values = fm.fields.map((f, fi) => {
+          if(f.key){
+            if(used[f.key]) return "";
+            if(val[f.key]){ used[f.key] = 1; return val[f.key]; }
+            return "";
+          }
+          const v = fill ? fill["f" + di + "_" + fi] : "";
+          return v ? String(v) : "";
+        });
+      });
+    }
+    async function tsAppWrite(fm){
+      const at = (f, i) => fm.values[i] || "";
+      if(fm.ext === "docx"){
+        fm.zip.file("word/document.xml", tsAppDocxScan(fm.xml, at).xml);
+      }else if(fm.ext === "xlsx"){
+        const r = tsAppXlsxScan(fm.sheets, fm.ss, at);
+        Object.keys(r.sheets).forEach(p => fm.zip.file(p, r.sheets[p]));
+      }else return null;
+      const mime = fm.ext === "docx"
+        ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      fm.blob = await fm.zip.generateAsync({ type: "blob", mimeType: mime });
+      return fm.blob;
+    }
+
+    /* ---- 印刷用の写し ---- */
+    async function tsAppXlsxHtml(fm){
+      const zip = await (await tsAppZipLib()).loadAsync(fm.blob);
+      const ssf = zip.file("xl/sharedStrings.xml");
+      const ss = tsAppSS(ssf ? await ssf.async("string") : "");
+      const P = new DOMParser();
+      let html = "";
+      const paths = tsAppSheetOrder(Object.keys(zip.files).filter(p => /^xl\/worksheets\/sheet\d+\.xml$/.test(p)));
+      for(const path of paths){
+        const doc = P.parseFromString(await zip.file(path).async("string"), "application/xml");
+        const grid = {}; let maxR = 0, maxC = 0;
+        Array.from(doc.getElementsByTagName("c")).forEach(c => {
+          const ref = c.getAttribute("r") || "", r = tsAppRowNo(ref), cn = tsAppColNo(ref);
+          const t = tsAppXCellText(c, ss);
+          if(!r || !cn || t === "") return;
+          grid[r + ":" + cn] = t; if(r > maxR) maxR = r; if(cn > maxC) maxC = cn;
+        });
+        const merges = tsAppXMerges(doc);
+        merges.forEach(m => { if(grid[m.r1 + ":" + m.c1] != null){ if(m.r2 > maxR) maxR = m.r2; if(m.c2 > maxC) maxC = m.c2; } });
+        if(!maxR) continue;
+        maxR = Math.min(maxR, 120); maxC = Math.min(maxC, 40);
+        const covered = {};
+        merges.forEach(m => { for(let r = m.r1; r <= m.r2; r++) for(let c = m.c1; c <= m.c2; c++) if(r !== m.r1 || c !== m.c1) covered[r + ":" + c] = 1; });
+        let t = '<table class="tgapp-x">';
+        for(let r = 1; r <= maxR; r++){
+          t += "<tr>";
+          for(let c = 1; c <= maxC; c++){
+            if(covered[r + ":" + c]) continue;
+            const m = merges.find(x => x.r1 === r && x.c1 === c);
+            const sp = m ? ' rowspan="' + Math.min(m.r2 - m.r1 + 1, maxR - r + 1) + '" colspan="' + Math.min(m.c2 - m.c1 + 1, maxC - c + 1) + '"' : "";
+            t += "<td" + sp + ">" + e(grid[r + ":" + c] || "") + "</td>";
+          }
+          t += "</tr>";
+        }
+        html += '<div class="tgapp-page">' + t + "</table></div>";
+      }
+      return html;
+    }
+    async function tsAppPdfHtml(fm){
+      const sc = fm.scan, W = 180;   /* 印刷する幅（mm） */
+      let html = "";
+      for(let p = 1; p <= sc.pages.length; p++){
+        const page = await sc.pdf.getPage(p);
+        const vp = page.getViewport({ scale: 2 });
+        const cv = document.createElement("canvas");
+        cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+        await page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+        const pg = sc.pages[p - 1], k = W / pg.w;
+        let ov = "";
+        sc.fields.forEach((f, i) => {
+          const v = fm.values[i];
+          if(!v || f.page !== p) return;
+          const fs = f.box ? Math.min(Math.max(f.h * 0.7, 6), 10.5) : Math.min(f.fs || 10, 10.5);
+          ov += '<div class="tgapp-ov" style="left:' + (f.x * k).toFixed(1) + "mm;top:" + (f.y * k).toFixed(1) + "mm;width:" + (Math.max(f.w, 30) * k).toFixed(1)
+            + "mm;" + (f.box ? "max-height:" + (Math.max(f.h, fs) * k * 1.05).toFixed(1) + "mm;" : "") + "font-size:" + (fs * k).toFixed(2) + 'mm">' + e(v) + "</div>";
+        });
+        html += '<div class="tgapp-page tgapp-pdf" style="width:' + W + "mm;height:" + (pg.h * k).toFixed(1) + 'mm"><img src="' + cv.toDataURL("image/jpeg", 0.92) + '">' + ov + "</div>";
+      }
+      return html;
+    }
+    async function tsAppBuildPrint(title, forms, human, amountNote){
+      const head = '<div class="tgapp-page tgapp-doc"><h4>申請書一式の確認表</h4>'
+        + '<div class="tgapp-sub">制度：' + e(title || "") + "</div>"
+        + "<table><tr><th>様式</th><th>当社が書き込んだ欄</th></tr>"
+        + forms.map(fm => "<tr><td>" + e(fm.name) + "</td><td>" + fm.values.filter(Boolean).length + "か所</td></tr>").join("") + "</table>"
+        + (human.length ? '<p><b>ご本人がご記入ください（企業基礎情報にも、選んだ内容にも無いため当社では書いていません）：</b><br>' + e(human.join("、")) + "</p>" : "")
+        + "<p><b>申請日の欄と押印は、提出する日にご本人がご記入・押印ください。</b></p>"
+        + (amountNote ? "<p>" + e(amountNote) + "</p>" : "<p>添付する見積書の金額と、申請書の金額を同じにしてください。</p>")
+        + '<div class="tgapp-foot">' + e(TS_APP_NOTICE) + "</div></div>";
+      let body = "";
+      for(const fm of forms){
+        body += '<div class="tgapp-name">' + e(fm.name) + "</div>";
+        if(fm.ext === "pdf") body += await tsAppPdfHtml(fm);
+        else if(fm.ext === "xlsx") body += await tsAppXlsxHtml(fm);
+        else if(fm.ext === "docx"){
+          const mm = await tsAppMammoth();
+          const r = await mm.convertToHtml({ arrayBuffer: await fm.blob.arrayBuffer() });
+          body += '<div class="tgapp-page tgapp-w">' + r.value + "</div>";
+        }
+      }
+      return head + body;
+    }
+    async function tsAppPrintAll(html){
       let area = document.getElementById("tgAppPrintArea");
       if(!area){ area = document.createElement("div"); area.id = "tgAppPrintArea"; document.body.appendChild(area); }
-      area.innerHTML = '<div class="tgapp-doc"><h4>申請書に書く内容（申請者の欄）</h4>'
-        + '<div class="tgapp-sub">制度：' + e(title || "") + '</div>'
-        + '<table><tr><th>欄</th><th>内容（企業基礎情報より）</th><th>様式への記入</th></tr>' + rows + '</table>'
-        + '<p class="tgapp-sub">申請日・押印・様式の中の計画や金額の欄は、ご本人がご記入ください。</p>'
-        + '<div class="tgapp-foot">' + e(TS_APP_NOTICE) + '</div></div>';
+      area.innerHTML = html;
+      await Promise.all(Array.from(area.querySelectorAll("img")).map(im => im.decode ? im.decode().catch(() => {}) : null));
       document.body.classList.add("tgAppPrinting");
-      const off = () => { document.body.classList.remove("tgAppPrinting"); area.innerHTML = ""; window.removeEventListener("afterprint", off); };
+      const off = () => { document.body.classList.remove("tgAppPrinting"); window.removeEventListener("afterprint", off); };
       window.addEventListener("afterprint", off);
       window.print();
       setTimeout(off, 1500);
     }
 
-    /* 仕上がりを出す */
-    function tsAppShowResult(box, r, title){
-      const res = box.querySelector(".tsAppRes");
-      const url = URL.createObjectURL(r.blob);
-      const lab = {}; r.vals.forEach(x => { lab[x.k] = x.label; });
-      const hitK = {}; r.hits.forEach(h => { hitK[h.k] = 1; });
-      /* 代表者は「役職・氏名」を1つの欄で書く様式と、分けて書く様式がある。どちらかで入っていれば足りている */
-      const repDone = hitK.rep || (hitK.role && hitK.repnm);
-      const notIn = r.vals.filter(x => x.main && x.v && !(x.k === "rep" ? repDone : hitK[x.k])).map(x => x.label);
-      const empty = r.vals.filter(x => x.main && !x.v).map(x => x.label);
-      let html = "";
-      if(r.writable){
-        html += '<div style="color:var(--ok);font-weight:bold">様式に書き込みました（' + r.hits.length + 'か所）</div>';
-        if(r.hits.length){
-          html += '<table class="tsAppHits" style="font-size:12.5px;border-collapse:collapse;margin:4px 0">'
-            + r.hits.map(h => '<tr><td style="border:1px solid #ccc;padding:2px 6px">様式の「' + e(h.at) + '」</td><td style="border:1px solid #ccc;padding:2px 6px">'
-              + e(lab[h.k] || "") + '</td></tr>').join("") + '</table>';
-        }
-        html += '<a class="rbtn tsAppSave" href="' + url + '" download="' + e(r.name) + '" style="display:inline-block;margin:6px 6px 0 0;text-decoration:none;background:#1f7a4a">記入済みの様式を保存する</a>';
-      }else{
-        html += '<div style="color:var(--fix)">この様式は' + (r.ext === "pdf" ? "PDF" : "古い形式（." + e(r.ext) + "）")
-          + 'のため、ファイルへ直接は書き込めません。</div>'
-          + '<div style="font-size:12.5px;color:var(--muted)">理由：欄の位置をファイルから確実に読み取れないためです（当社側の仕組みの限界です）。'
-          + '代わりに、様式の原本と「書き写す内容の一覧」を一緒に印刷して、ご本人が書き写してください。'
-          + (r.ext === "doc" || r.ext === "xls" ? "Word・Excelで開いて「名前を付けて保存」で ." + (r.ext === "doc" ? "docx" : "xlsx") + " にしてから下の欄に入れ直すと、書き込みまで行えます。" : "") + '</div>'
-          + '<a class="rbtn tsAppSave" href="' + url + '" download="' + e(r.name) + '" style="display:inline-block;margin:6px 6px 0 0;text-decoration:none">様式の原本を保存する</a>';
-      }
-      html += '<button type="button" class="rbtn tsAppPrintBtn" style="margin:6px 6px 0 0;background:#fff;color:var(--ink);border:1px solid var(--ink)">書き写す内容の一覧を印刷する</button>';
-      if(r.writable && notIn.length){
-        html += '<div style="font-size:12.5px;margin-top:6px;color:var(--fix)">様式の中に欄が見つからず書き込めなかった項目：' + e(notIn.join("、"))
-          + '（様式の欄の名前が当社の見分けられる形と違うためです。一覧を印刷して書き写してください）</div>';
-      }
-      if(empty.length){
-        html += '<div style="font-size:12.5px;margin-top:4px;color:var(--fix)">企業基礎情報に入っていない項目：' + e(empty.join("、"))
-          + '（企業基礎情報に足すと、次から書き込まれます）</div>';
-      }
-      html += '<div style="font-size:12.5px;margin-top:6px">申請日・押印・様式の中の計画や金額の欄は、ご本人がご記入ください。</div>';
-      res.innerHTML = html;
-      res.querySelector(".tsAppPrintBtn").addEventListener("click", () => tsAppPrint(title, r.vals, r.hits));
-    }
-
-    async function tsAppUse(box, file, title){
-      const res = box.querySelector(".tsAppRes");
-      res.textContent = "様式に書き込んでいます…（" + (file.name || "") + "）";
-      try{
-        tsAppShowResult(box, await tsAppFillFile(file), title);
-      }catch(err){
-        res.innerHTML = '<span style="color:var(--fix)">' + e(String(err && err.message ? err.message : err)) + "</span>";
-      }
-    }
-
-    /* 「申請書を作る」を押したとき：様式を探して並べる */
+    /* 「申請書を作る」を押したとき */
     async function tsAppOpen(box, d, id, page, title){
       if(!company){
-        box.innerHTML = '<div style="color:var(--fix);font-size:13px">企業基礎情報が読み込まれていないため、申請者の欄を写せません。'
+        box.innerHTML = '<div style="color:var(--fix);font-size:13px">企業基礎情報が読み込まれていないため、申請書を作れません。'
           + '画面上の「企業基礎情報」欄で会社を選んでから、もう一度押してください。</div>';
         return;
       }
-      box.innerHTML = '<div class="tsAppNotice" style="font-size:12px;padding:6px 8px;background:#fff8e6;border:1px solid #e0b84a;border-radius:6px;margin:6px 0">'
-        + e(TS_APP_NOTICE) + '</div>'
-        + '<div class="tsAppList" style="font-size:13px">申請様式を探しています…</div>'
+      box.innerHTML = '<div class="tsAppNotice" style="font-size:12px;padding:6px 8px;background:#fff8e6;border:1px solid #e0b84a;border-radius:6px;margin:6px 0">' + e(TS_APP_NOTICE) + "</div>"
+        + '<div class="tsAppStat" style="font-size:13px">申請様式を探しています…</div>'
+        + '<div class="tsAppPlan" style="margin-top:8px"></div>'
+        + '<div class="tsAppRes" style="margin-top:8px;font-size:13px"></div>'
         + '<div style="font-size:12.5px;margin-top:8px;padding:6px 8px;border:1px dashed var(--line,#ccc);border-radius:6px">'
-        + 'お手元に様式のファイルがあるときは、ここに入れてください（Word・Excel・PDF）。'
-        + '<br><input type="file" class="tsAppFile" accept=".docx,.xlsx,.pdf,.doc,.xls" style="margin-top:4px"></div>'
-        + '<div class="tsAppRes" style="margin-top:8px;font-size:13px"></div>';
-      box.querySelector(".tsAppFile").addEventListener("change", ev => {
-        const f = ev.target.files && ev.target.files[0];
-        if(f) tsAppUse(box, f, title);
+        + '当社が様式を見つけられないとき・足りないときは、お手元の様式のファイルをここに入れてください（Word・Excel・PDF、いくつでも）。'
+        + '<br><input type="file" class="tsAppFile" multiple accept=".docx,.xlsx,.pdf,.doc,.xls" style="margin-top:4px"></div>';
+      const stat = box.querySelector(".tsAppStat");
+      const say = (h) => { stat.innerHTML = h; };
+      const forms = [], fails = [];
+      let started = false;
+      const begin = async () => {
+        if(started) return; started = true;
+        try{ await tsAppPlanStep(box, d, title, forms, fails, say); }
+        catch(err){ started = false; say('<span style="color:var(--fix)">' + e(String(err && err.message ? err.message : err)) + "</span>"); }
+      };
+      box.querySelector(".tsAppFile").addEventListener("change", async ev => {
+        const files = Array.from((ev.target.files) || []);
+        if(!files.length) return;
+        /* 前の計画書作成窓は先に消す。読み込みの間に古いボタンを押すと、足した様式が入らないまま印刷されるため */
+        started = true;
+        box.querySelector(".tsAppPlan").innerHTML = ""; box.querySelector(".tsAppRes").innerHTML = "";
+        say("入れたファイルを読んでいます…");
+        for(const f of files){
+          try{ forms.push(await tsAppLoad(f)); }catch(err){ fails.push(f.name + "：" + (err && err.message ? err.message : err)); }
+        }
+        started = false;
+        await begin();
       });
+
+      /* 1 様式を集める（Jグランツの添付 → 当社が掴んでいる資料 → 公式ページに並んだファイル） */
       const cands = [], notes = [];
-      /* 1 Jグランツ：掲載元の添付の「申請様式」 */
       tsFileList(d && d.application_form).forEach((f, i) => {
         if(!f) return;
         const body = tsPickFileBody(f);
-        if(body) cands.push({ kind: "body", body: body, name: f.name || ("申請様式" + (i + 1)), label: f.name || ("申請様式" + (i + 1)) });
+        if(body) cands.push({ kind: "body", body: body, name: f.name || ("申請様式" + (i + 1)) });
         else if(f.name) notes.push(f.name);
       });
-      /* 2 当社が掴んでいる資料のうち様式らしいもの */
       (Array.isArray(d && d.ts_guidelines) ? d.ts_guidelines : []).forEach(g => {
         const hay = String((g && (g.label || g.name)) || "");
-        if(g && g.url && /様式|申請書/.test(hay)) cands.push({ kind: "url", url: g.url, name: g.name || hay, label: hay });
+        if(g && g.url && /様式|申請書/.test(hay) && !/記入例|記載例|見本/.test(hay)) cands.push({ kind: "url", url: g.url, name: g.name || hay });
       });
-      /* 3 公式ページに並んだファイル */
       let pageErr = "";
       if(page){
         try{
           const pd = await tsAppFetch(page, "page.html");
           tsAppRankLinks(tsB64ToText(pd.base64), page, title).forEach(g => {
-            if(!cands.some(c => c.url === g.url)) cands.push({ kind: "url", url: g.url, name: g.name, label: g.label, ext: g.ext, rei: g.rei, old: g.old });
+            /* 一式に入れるのは様式だけ。記入例・旧年度・要領のたぐいは入れない */
+            if(g.rei || g.old || g.pt < 100) return;
+            if(!cands.some(c => c.url === g.url)) cands.push({ kind: "url", url: g.url, name: g.name });
           });
         }catch(err){ pageErr = String(err && err.message ? err.message : err); }
       }
-      const list = box.querySelector(".tsAppList");
-      let html = "";
-      if(cands.length){
-        html += '<div style="margin-bottom:4px">使う様式を選んでください。<b>Word（.docx）・Excel（.xlsx）は申請者の欄まで書き込みます。</b></div>';
-        html += cands.map((c, i) => {
-          const ext = (c.ext || (String(c.name).match(/\.([a-z0-9]+)$/i) || ["", ""])[1]).toLowerCase();
-          const tag = (c.rei ? '<span style="font-size:11px;color:var(--fix)">記入例 </span>' : "")
-            + (c.old ? '<span style="font-size:11px;color:var(--fix)">旧年度 </span>' : "")
-            + (ext ? '<span style="font-size:11px;color:var(--muted)">' + e(ext.toUpperCase()) + ' </span>' : "");
-          const lb = c.label.length > 44 ? c.label.slice(0, 44) + "…" : c.label;
-          return '<button type="button" class="rbtn tsAppPick" data-i="' + i + '" style="margin:4px 6px 0 0' + ((c.rei || c.old) ? ';opacity:.6' : '') + '">'
-            + tag + e(lb) + '</button>';
-        }).join("");
-      }else{
-        html += '<div style="color:var(--fix)">申請様式のファイルを、当社の側では見つけられませんでした。</div>';
-      }
-      if(notes.length){
-        html += '<div style="font-size:12px;color:var(--muted);margin-top:4px">掲載元には「' + e(notes.join("」「"))
-          + '」がありますが、中身が当社に届いていません（当社の中継が申請様式の中身を受け取らない作りのためです）。公式ページから落として下の欄に入れてください。</div>';
-      }
-      if(pageErr){
-        html += '<div style="font-size:12px;color:var(--muted);margin-top:4px">公式ページを見に行けませんでした：' + e(pageErr) + '</div>';
-      }
-      if(page && (!cands.length || pageErr)){
-        html += '<div style="font-size:12px;margin-top:4px"><a href="' + e(page) + '" target="_blank" rel="noopener">公式ページを開く</a>'
-          + '（「申請様式」「様式第○号」などのファイルを保存して、下の欄に入れてください）</div>';
-      }
-      list.innerHTML = html;
-      list.querySelectorAll(".tsAppPick").forEach(btn => btn.addEventListener("click", async () => {
-        const c = cands[Number(btn.dataset.i)];
-        const res = box.querySelector(".tsAppRes");
-        btn.disabled = true;
-        res.textContent = "様式を取り寄せています…";
+      const pick = cands.slice(0, 8);
+      for(let i = 0; i < pick.length; i++){
+        const c = pick[i];
+        say("申請様式を取り寄せています…（" + (i + 1) + "／" + pick.length + "）" + e(c.name));
         try{
           const file = c.kind === "body" ? tsB64ToFile(c.body, c.name)
             : (function(dd){ return tsB64ToFile(dd.base64, dd.name || c.name); })(await tsAppFetch(c.url, c.name));
-          await tsAppUse(box, file, title);
+          forms.push(await tsAppLoad(file));
+        }catch(err){ fails.push(c.name + "：" + (err && err.message ? err.message : err)); }
+      }
+      if(!forms.filter(f => f.ok).length){
+        let h = '<div style="color:var(--fix)">申請様式のファイルを、当社の側では取り寄せられませんでした。</div>';
+        if(notes.length) h += '<div style="font-size:12px;color:var(--muted)">掲載元には「' + e(notes.join("」「")) + '」がありますが、中身が当社に届いていません（当社の中継が申請様式の中身を受け取らない作りのためです）。</div>';
+        if(pageErr) h += '<div style="font-size:12px;color:var(--muted)">公式ページを見に行けませんでした：' + e(pageErr) + "</div>";
+        if(fails.length) h += '<div style="font-size:12px;color:var(--muted)">' + e(fails.join(" ／ ")) + "</div>";
+        if(page) h += '<div style="font-size:12px;margin-top:4px">代わりの手順：<a href="' + e(page) + '" target="_blank" rel="noopener">公式ページを開く</a>'
+          + '→「申請様式」「様式第○号」などのファイルを保存→下の欄に入れてください。入れたところから続きを進めます。</div>';
+        say(h);
+        return;
+      }
+      await begin();
+    }
+
+    /* 2 計画書作成窓：AIが候補を並べ、ご本人が選ぶ */
+    async function tsAppPlanStep(box, d, title, forms, fails, say){
+      const okForms = forms.filter(f => f.ok);
+      if(!okForms.length) throw new Error("使える様式がありません。");
+      const vals = tsAppValues();
+      const ai = [];
+      forms.forEach((fm, di) => fm.fields.forEach((f, fi) => { if(!f.key) ai.push({ id: "f" + di + "_" + fi, label: f.label, doc: fm.name }); }));
+      say("様式" + okForms.length + "点・欄" + forms.reduce((n, f) => n + f.fields.length, 0) + "か所を読み取りました。計画と金額の候補をAIが考えています…");
+      const source = tsAppSource(d, title);
+      const comp = (typeof digCompanyForJudge === "function") ? digCompanyForJudge() : company;
+      const pj = await tsAppAsk("app_plan", { source: source, company: comp, fields: ai.slice(0, 200) });
+      const plan = (Array.isArray(pj.plan) ? pj.plan : []).filter(p => p && p.text).slice(0, 15);
+      const amts = (Array.isArray(pj.amounts) ? pj.amounts : []).filter(a => a && (a.total != null || a.request != null)).slice(0, 3);
+      const note = String(pj.amount_note || "");
+      let h = "";
+      h += '<div style="border:2px solid #1f7a4a;border-radius:8px;padding:8px 10px;font-size:13px">';
+      h += '<div style="font-weight:bold;margin-bottom:4px">計画書作成窓</div>';
+      h += '<div><b>① 計画に入れる内容を選んでください。</b><span style="font-size:12px;color:var(--muted)">（AIが並べた候補です。最初から印が付いているのは、この会社に特に合うものです。外すのも足すのも自由です）</span></div>';
+      h += plan.map((p, i) => '<label style="display:block;margin:3px 0"><input type="checkbox" class="tsAppPl" data-i="' + i + '"' + (p.rec ? " checked" : "") + "> " + e(p.text) + "</label>").join("");
+      h += '<textarea class="tsAppPlX" rows="2" style="width:100%;margin-top:4px" placeholder="ほかに入れたい内容があれば、1行に1つずつ書いてください（書かなくても進めます）"></textarea>';
+      h += '<div style="margin-top:8px"><b>② 金額を選んでください。</b><span style="font-size:12px;color:var(--muted)">（AIが出した目安です）</span></div>';
+      h += amts.map((a, i) => '<label style="display:block;margin:3px 0"><input type="radio" class="tsAppAm" value="' + i + '"' + (i === Math.min(1, amts.length - 1) ? " checked" : "") + "> "
+        + e(a.label || "") + "：事業費の総額 " + e(tsAppYen(a.total) || "—") + "／申請額 " + e(tsAppYen(a.request) || "—")
+        + '<span style="font-size:12px;color:var(--muted)">（' + e(a.basis || "") + "）</span></label>").join("");
+      h += '<label style="display:block;margin:3px 0"><input type="radio" class="tsAppAm" value="own"' + (amts.length ? "" : " checked") + "> 金額を自分で入れる："
+        + '事業費の総額 <input type="text" class="tsAppOwnT" inputmode="numeric" size="10"> 円　申請額 <input type="text" class="tsAppOwnR" inputmode="numeric" size="10"> 円</label>';
+      h += '<label style="display:block;margin:3px 0"><input type="radio" class="tsAppAm" value="none"> 金額は入れない（ご本人が様式に書く）</label>';
+      if(!amts.length) h += '<div style="font-size:12px;color:var(--fix)">AIは金額の候補を出しませんでした：' + e(note || "制度情報から上限額・補助率を読み取れなかったためです。") + "</div>";
+      h += '<div style="font-size:12px;margin-top:4px">添付する見積書の金額と、申請書の金額を同じにしてください。</div>';
+      h += '<button type="button" class="rbtn tsAppGo" style="margin-top:8px;background:#1f7a4a">この内容で申請書を作って印刷する</button>';
+      if(fails.length) h += '<div style="font-size:12px;color:var(--muted);margin-top:6px">取り寄せられなかった様式：' + e(fails.join(" ／ ")) + "</div>";
+      const bad = forms.filter(f => !f.ok);
+      if(bad.length) h += '<div style="font-size:12px;color:var(--fix);margin-top:4px">' + bad.map(f => e(f.name) + "：" + e(f.why)).join("<br>") + "</div>";
+      h += "</div>";
+      const pl = box.querySelector(".tsAppPlan");
+      pl.innerHTML = h;
+      /* ラジオの組を1つにそろえる（name を共通にする） */
+      const gname = "tsAppAm_" + Math.random().toString(36).slice(2);
+      pl.querySelectorAll(".tsAppAm").forEach(r => { r.name = gname; });
+      say("計画と金額を選んで、緑のボタンを押してください。");
+      pl.querySelector(".tsAppGo").addEventListener("click", async ev => {
+        const btn = ev.currentTarget;
+        const chosen = Array.from(pl.querySelectorAll(".tsAppPl")).filter(c => c.checked).map(c => plan[Number(c.dataset.i)].text)
+          .concat(String(pl.querySelector(".tsAppPlX").value || "").split(/\n/).map(s => s.trim()).filter(Boolean));
+        const sel = (pl.querySelector(".tsAppAm:checked") || {}).value;
+        const num = s => { const n = Number(String(s || "").replace(/[^0-9]/g, "")); return n ? n : null; };
+        let amount = {};
+        if(sel === "own") amount = { total: num(pl.querySelector(".tsAppOwnT").value), request: num(pl.querySelector(".tsAppOwnR").value) };
+        else if(sel !== "none" && sel != null && amts[Number(sel)]) amount = { total: amts[Number(sel)].total, request: amts[Number(sel)].request };
+        btn.disabled = true;
+        const res = box.querySelector(".tsAppRes");
+        try{
+          say("選んだ内容を様式の言葉にまとめています…");
+          const fj = await tsAppAsk("app_fill", { source: source, company: comp, plan: chosen, amount: amount, fields: ai.slice(0, 400) });
+          const fill = (fj && typeof fj.fill === "object" && fj.fill) || {};
+          const human = (Array.isArray(fj.human) ? fj.human : []).map(String).filter(Boolean);
+          vals.forEach(x => { if(x.main && !x.v) human.push(x.label); });
+          const humanU = Array.from(new Set(human)); human.length = 0; humanU.forEach(x => human.push(x));
+          tsAppPlanValues(forms, vals, fill);
+          say("様式に書き込んでいます…");
+          for(const fm of okForms){ if(fm.ext === "docx" || fm.ext === "xlsx") await tsAppWrite(fm); }
+          say("印刷の用意をしています…");
+          const printHtml = await tsAppBuildPrint(title, okForms, human, note);
+          const saveable = okForms.filter(f => f.blob);
+          let rh = '<div style="color:var(--ok);font-weight:bold">申請書一式を作りました（様式' + okForms.length + "点・書き込み "
+            + okForms.reduce((n, f) => n + f.values.filter(Boolean).length, 0) + "か所）</div>";
+          if(human.length) rh += '<div style="margin-top:4px;color:var(--fix)"><b>ご本人がご記入ください：</b>' + e(human.join("、"))
+            + '<br><span style="font-size:12px">（企業基礎情報にも、選んだ内容にも無いため、当社では書いていません）</span></div>';
+          rh += '<div style="margin-top:4px">申請日と押印は、提出する日にご本人が行ってください。</div>';
+          rh += '<button type="button" class="rbtn tsAppReprint" style="margin:6px 6px 0 0;background:#1f7a4a">もう一度印刷する</button>';
+          if(saveable.length) rh += '<button type="button" class="rbtn tsAppSaveAll" style="margin:6px 6px 0 0;background:#fff;color:var(--ink);border:1px solid var(--ink)">記入済みの様式を保存する</button>';
+          rh += '<div style="font-size:12px;color:var(--muted);margin-top:6px">印刷物のうち、Word・Excelの様式は中身を写した印刷用の写しです。提出先が様式の体裁どおりの紙を求める場合は、'
+            + '「記入済みの様式を保存する」で保存したファイルをWord・Excelで開いて印刷してください（ブラウザではWord・Excelの体裁をそのまま再現できないためです）。'
+            + 'PDFの様式は、原本の上に書き込んだ形で印刷します。</div>';
+          res.innerHTML = rh;
+          res.querySelector(".tsAppReprint").addEventListener("click", () => tsAppPrintAll(printHtml));
+          const sv = res.querySelector(".tsAppSaveAll");
+          if(sv) sv.addEventListener("click", async () => {
+            let blob, nm;
+            if(saveable.length === 1){ blob = saveable[0].blob; nm = "記入済_" + saveable[0].name; }
+            else{
+              const z = new (await tsAppZipLib())();
+              saveable.forEach(f => z.file("記入済_" + f.name, f.blob));
+              blob = await z.generateAsync({ type: "blob" });
+              nm = "申請書一式_" + String(title || "制度").replace(/[\\/:*?"<>|]/g, "").slice(0, 40) + ".zip";
+            }
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob); a.download = nm;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+          });
+          say("できました。印刷の画面が開きます。");
+          await tsAppPrintAll(printHtml);
         }catch(err){
-          res.innerHTML = '<span style="color:var(--fix)">' + e(String(err && err.message ? err.message : err)) + '</span>'
-            + (c.url ? '<br><a href="' + e(c.url) + '" target="_blank" rel="noopener">このファイルを開く</a>（開いた先で保存し、上の欄に入れてください）' : "");
+          res.innerHTML = '<span style="color:var(--fix)">' + e(String(err && err.message ? err.message : err)) + "</span>";
+          say("");
         }finally{ btn.disabled = false; }
-      }));
+      });
     }
 
     function detailHtml(d, id){
@@ -6662,7 +6959,7 @@ window.tsSyncBanner = function(msg){
       if(!(d && d.__shunushi)){
         add("申請書", '<button class="rbtn" data-act="appform" data-id="' + e(id) + '" data-page="' + e(d.front_subsidy_detail_page_url || "")
           + '" data-title="' + e(d.title || d.program_name || d.name || "") + '" style="margin:4px 6px 0 0;background:#1f7a4a">申請書を作る</button>'
-          + '<div style="font-size:12px;color:var(--muted);margin-top:2px">申請様式に申請者の欄（名称・所在地・代表者・電話など）を写して、印刷できる形で出します。押印と提出はご本人が行います。</div>'
+          + '<div style="font-size:12px;color:var(--muted);margin-top:2px">申請様式を一式取り寄せ、計画と金額を選ぶだけで、申請書一式を印刷します。申請日の記入・押印・提出はご本人が行います。</div>'
           + '<div class="tsAppBox"></div>');
       }
       let ov = "";
@@ -9011,7 +9308,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-12-02-01';   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-12-03-01';   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;

@@ -3,6 +3,8 @@
 二の関所＝機械の点検：版番号・戻るボタン・同じ中身のファイル・画面の書き込みの文法
   2026-11-02 足した（宏史さんの指摘「結局、私の盲判の作業だけ」）：
   5 動かす試験：.github/tests/test_*.py を全部、試し用のブラウザで実際に動かす（4本ずつ同時。落ちた分はもう一度流し、2回とも落ちたら止める）
+  2026-12-03 改め（宏史さん「とにかく無駄な時間を作らないようにしてくれ」）：5 で全部を流すのをやめ、
+    この申請で変えた画面を実際に開く試験だけを流す（選び方は pick_tests）。共通の部品（*.js・点検の仕組み・試験の道具）を変えたときは全部流す
   6 試験の無い画面の変更は止める：この申請で変えた画面（*.html）に、test_画面名_*.py が1つも無ければ止める
 三の関所＝宏史さんの確認：申請の本文の印3つ（一行はやめた）
   2026-11-02 足した：「画面の写し」（なぎさが動かして撮った写し）の欄。写しが無い申請は、印がそろっても通さない。
@@ -138,6 +140,32 @@ def run_one(f):
 
 RETRIED = []
 
+ALL_TRIGGER = re.compile(r'^([^/]+\.js|\.github/scripts/.*|\.github/workflows/.*|\.github/tests/(?!test_)[^/]+\.py)$')
+
+def mentions(src, fn):
+    """試験が画面 fn を開いているか。代わりの中身を返して済ませるだけの行（route(）は数えない"""
+    body = '\n'.join(l for l in src.splitlines() if 'route(' not in l)
+    return re.search(r'(?<![A-Za-z0-9_.])' + re.escape(fn) + r'(?![A-Za-z0-9_])', body) is not None
+
+def pick_tests(changed, fs, read):
+    """2026-12-03：流す試験を選ぶ。changed＝この申請で変えたファイル（None＝分からない→全部）。
+    共通の部品を変えた申請は全部。それ以外は、変えた画面の名前の試験・その画面を開く試験・変えた試験そのもの"""
+    if changed is None or any(ALL_TRIGGER.match(c) for c in changed):
+        return list(fs)
+    htmls = [c for c in changed if re.match(r'^[^/]+\.html$', c)]
+    tests = set(os.path.basename(c) for c in changed if c.startswith('.github/tests/test_'))
+    out = []
+    for f in fs:
+        b = os.path.basename(f)
+        if b in tests or any(b.startswith('test_%s_' % h[:-5]) for h in htmls):
+            out.append(f); continue
+        src = read(f)
+        if any(mentions(src, h) for h in htmls):
+            out.append(f)
+    return out
+
+RAN = []
+
 def run_tests():
     """5 動かす試験。落ちた試験の名前と理由を返す。
     2026-11-03 改め（宏史さん「コミットに時間がかかりすぎ」）：1本ずつ順番に流すのをやめ、4本ずつ同時に流す。
@@ -145,6 +173,8 @@ def run_tests():
     もう一度流して通った試験は、通ったときの知らせに名前を出す"""
     from concurrent.futures import ThreadPoolExecutor
     fs = sorted(glob.glob(os.path.join(TESTS, 'test_*.py')))
+    fs = pick_tests(changed_files(), fs, lambda f: open(f, encoding='utf-8').read())
+    RAN[:] = [os.path.basename(f) for f in fs]
     with ThreadPoolExecutor(max_workers=4) as ex:
         res = list(ex.map(run_one, fs))
     ng = []
@@ -157,18 +187,27 @@ def run_tests():
         ng.append('動かす試験 %s が落ちました：%s' % (os.path.basename(f), why2))
     return ng
 
-def changed_screens():
-    """この申請で変えた画面（*.html）の名前。申請の番号が分からないときは空"""
+_CHANGED = []
+
+def changed_files():
+    """この申請で変えたファイル（消したものを除く）。申請の番号が分からないときは None"""
     n = os.environ.get('PR_NUMBER')
     if not n:
-        return []
+        return None
+    if _CHANGED:
+        return _CHANGED[0]
     out, page = [], 1
     while True:
         fs = gh('GET', '/pulls/%s/files?per_page=100&page=%d' % (n, page)) or []
-        out += [f['filename'] for f in fs if f.get('status') != 'removed' and re.match(r'^[^/]+\.html$', f.get('filename', ''))]
+        out += [f['filename'] for f in fs if f.get('status') != 'removed']
         if len(fs) < 100: break
         page += 1
+    _CHANGED.append(out)
     return out
+
+def changed_screens():
+    """この申請で変えた画面（*.html）の名前。申請の番号が分からないときは空"""
+    return [f for f in (changed_files() or []) if re.match(r'^[^/]+\.html$', f)]
 
 def need_tests():
     """6 試験の無い画面の変更は止める"""
@@ -183,8 +222,8 @@ def machine():
     ng = machine_ng() + need_tests() + run_tests()
     if ng: fail(ng, '機械の点検')
     show_reason('機械の点検', [])
-    ts = [os.path.basename(f) for f in sorted(glob.glob(os.path.join(TESTS, 'test_*.py')))]
-    print('OK：機械の点検はすべて通りました（版番号・戻るボタン・同じ中身のファイル・文法・動かす試験 %d本：%s）' % (len(ts), '、'.join(ts) or 'なし'))
+    ts = RAN
+    print('OK：機械の点検はすべて通りました（版番号・戻るボタン・同じ中身のファイル・文法・この申請で変えた画面に関わる試験 %d本：%s）' % (len(ts), '、'.join(ts) or 'なし'))
     if RETRIED:
         print('（1回目に落ちて、もう一度流して通った試験：%s）' % '、'.join(RETRIED))
 

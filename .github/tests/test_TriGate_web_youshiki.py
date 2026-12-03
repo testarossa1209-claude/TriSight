@@ -7,6 +7,7 @@
 ・「アカウント登録」の案内があるので、様式をデータで作りWebで添付して出す制度だと知らせる
 ・ボタンは「この内容で申請書類（データ）とWeb申請の一覧を作る」。押すと様式に書き込み、印刷はせず、
   打ち込む一覧・添付書類の一覧と「添付する申請書類を保存する（ファイル一式）」が出る。保存したZIPに記入済みの様式が入る
+・AIの答えが2つのデータに分かれていても、後ろに文が付いていても読める（2026-12-03-10）
 中継は試験の側で答える。製品の画面は変えない。試験の会社は架空。"""
 import sys, os, io, json, base64, zipfile, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
@@ -147,6 +148,11 @@ async def test(p):
         assert names == ['記入済_様式第1号_交付申請書.docx'], 'ファイル一式の中身が違います：' + json.dumps(names, ensure_ascii=False)
         x = zipfile.ZipFile(io.BytesIO(z.read(names[0]))).read('word/document.xml').decode('utf-8')
         assert '600,000円' in x and '久富交通株式会社' in x, '記入済みの様式に書き込みが入っていません'
+        # 2026-12-03-10：AIの答えが2つのデータに分かれている・後ろに文が付いている・文字列の中に括弧がある場合も読める
+        j = await pg.evaluate("""() => [tsAppJson('{"fill":{"a":"1"}}\\n{"human":["車両の型式"]}'),
+            tsAppJson('```json\\n{"fill":{"b":"x}y{"}}\\n```\\n以上です。'), tsAppJson('{"plan":[{"text":"A"}]}')]""")
+        assert j[0] == {'fill': {'a': '1'}, 'human': ['車両の型式']}, 'データが2つに分かれた答えを読めません：' + json.dumps(j[0], ensure_ascii=False)
+        assert j[1] == {'fill': {'b': 'x}y{'}} and j[2] == {'plan': [{'text': 'A'}]}, '後ろに文が付いた答え・ふつうの答えを読めません：' + json.dumps(j, ensure_ascii=False)
         assert not errs, '画面の中で誤りが出ました：' + errs[0]
     finally:
         await b.close(); srv.shutdown()

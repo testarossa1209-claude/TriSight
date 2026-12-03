@@ -7,7 +7,8 @@
 ④ 国交省から受け取った直後にも、締切日で外す処理を置かない（2026-12-03-05）
 ⑤ 一覧の案件名の下に「何に使える：（制度の一言紹介）」を出す。一言紹介の無い制度には何も出さない（2026-12-03-07）
 ⑥ 判定の札を付けるときの組み直しでも「何に使える」が残る（2026-12-03-08）
-⑦ 発掘後の読み上げは、案件名の括弧の中身を読まない（2026-12-03-08）"""
+⑦ 発掘後の読み上げは、案件名の括弧の中身を読まない（2026-12-03-08）
+⑧ 「何に使える」と判定の札の間に空の行を作らない（2026-12-03-09）"""
 import sys, os, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import Screen, run, ROOT
@@ -57,6 +58,9 @@ async def test(p):
         # ⑦（2026-12-03-08）発掘後の読み上げは、案件名の括弧の中身を読まない
         sp = await pg.evaluate("() => tsDigSpeakShort('令和8年度 バリアフリー化設備等整備事業（交通DX・GXによる経営改善支援事業等補助金）')")
         assert sp == '令和8年度 バリアフリー化設備等整備事業', '⑦読み上げで括弧の中身を読んでいます：' + sp
+        # ⑧（2026-12-03-09）「何に使える」と判定の札の間に空の行を作らない（独立した行＝divにすると、札の<br>と重なって空の行ができた）
+        gap = await pg.evaluate("""() => tsYoutoLine({ subsidy_catch_phrase: 'あ' }) + '<br><span>審査・採択枠あり</span>'""")
+        assert '<div' not in gap and gap.startswith('<br>'), '⑧用途の行が独立した行（div）になっていて、札との間に空の行ができます：' + gap
         assert 'subsidy_catch_phrase: it.subsidy_catch_phrase || ""' in src, '⑥発掘結果の控えに一言紹介が入っていません（開き直した後の一覧で消えます）'
         assert not s.errs, '画面の中で誤りが出ました：' + s.errs[0]
     finally:

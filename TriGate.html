@@ -579,6 +579,9 @@ function tsPortalAsk(){
     <div class="digstatus" id="digStatus"></div>
     <div class="digrow" style="margin-top:8px">
       <button id="digFullGateBtn" class="dbtn" style="display:none">この一覧すべてで詳細AIゲート判定を実行する（API複数回・時間がかかります）</button>
+      <button id="digPlanBtn" class="dbtn" style="display:none;background:#1f7a4a">受給計画書を作る（AIがこの一覧から計画書と補足資料を作ります）</button>
+      <div id="digPlanMsg" style="font-size:13px;margin:4px 0"></div>
+      <label id="digSpeakSw" style="font-size:12.5px;margin:4px 8px 4px 0;display:inline-block"><input type="checkbox" id="digSpeakOn"> 発掘が終わったら、あずさが件数と上位3件を読み上げる</label><button type="button" class="rc-toggle" id="digSpeakStop" style="display:none">読み上げを止める</button>
       <button type="button" class="rc-toggle" id="digClearBtn" style="display:none" title="調査した一覧と見込み額を消します。判定の記憶は残るので、調査し直せば元に戻ります。獲得実績の記録は消えません">調査した一覧と見込み額を消す</button>
       <button type="button" class="rc-toggle" id="digLedgerViewBtn" title="ウェブ検索で拾って台帳に貯まっている案件を、地域ごとに一覧で出します">拾った案件の台帳を見る</button>
       <button type="button" class="rc-toggle" id="digLedgerClearBtn" title="選んでいる地域の、ウェブ検索で拾った案件を、この認証コードの一覧から外します。当社の台帳からは消えません。台帳を見るボタンから戻せます">拾った案件を一覧から外す</button>
@@ -4922,6 +4925,7 @@ window.tsSyncBanner = function(msg){
       out.innerHTML = digRowsHtml(sv.rows);
       lastShow = sv.rows.filter(function(x){ return !(x && x.__ownerOff); });
       if(fullGateBtn) fullGateBtn.style.display = "";
+      { const pb = document.getElementById("digPlanBtn"); if(pb) pb.style.display = ""; }
       { const cb = document.getElementById("digClearBtn"); if(cb) cb.style.display = ""; }
       let when = "";
       try{
@@ -4957,6 +4961,7 @@ window.tsSyncBanner = function(msg){
       lastShow = [];
       st.textContent = "";
       if(fullGateBtn) fullGateBtn.style.display = "none";
+      { const pb = document.getElementById("digPlanBtn"); if(pb) pb.style.display = "none"; }
       const cb = document.getElementById("digClearBtn");
       if(cb) cb.style.display = "none";
     }
@@ -5030,6 +5035,7 @@ window.tsSyncBanner = function(msg){
       st.textContent = "Jグランツ・国土交通省・厚生労働省・自治体へ探しに行っています…（探す規模によって時間は変わり、おおむね3〜6分かかります。ふだんは自動発掘で前もって探しておけるため、待たずに結果をご覧いただけます）";
       out.innerHTML = "";
       if(fullGateBtn) fullGateBtn.style.display = "none";
+      { const pb = document.getElementById("digPlanBtn"); if(pb) pb.style.display = "none"; }
       lastShow = [];
       /* 出所ごとの件数を数える（2026-08-29）。
          0件の出所も「当たったが該当が無かった」として必ず残す。
@@ -5655,7 +5661,9 @@ window.tsSyncBanner = function(msg){
 
         lastShow = show;
         saveDigResult(kw, st.textContent, show);
+        try{ if(window.tsDigSpeak) window.tsDigSpeak(show); }catch(_){}
         if(fullGateBtn) fullGateBtn.style.display = show.length ? "" : "none";
+        { const pb = document.getElementById("digPlanBtn"); if(pb) pb.style.display = show.length ? "" : "none"; }
         { const cb = document.getElementById("digClearBtn"); if(cb) cb.style.display = show.length ? "" : "none"; }
         /* 第4段：給付方式・除外条件の一括判定（API数回・行ごとにバッジと見込み額を随時反映） */
         if(company && show.length){
@@ -5683,6 +5691,76 @@ window.tsSyncBanner = function(msg){
         btn.disabled = false;
       }
     });
+
+    /* ===== 2026-12-03：受給計画書を作る（12/2 宏史さんの決定「受給計画書と補足資料の作成はトライゲイトが本来受け持つ機能」） =====
+       相模原観光交通様の計画書・補足資料はなぎさが会話で作っていた。発掘した一覧と企業基礎情報から、AIが計画データ（TriPlan.html が読む形）を作る。
+       作りの決まり（制度を切らない・言い切らない・来期候補を必ず載せる等）は中継（gate.js の plan_make）の指示文に置く。
+       中継の処理時間に収めるため6件ずつ分けて頼み、答えを1つの計画データに合わせる。できたら計画書の画面がそのまま読み込む（triplan_last）。 */
+    {
+      const pb = document.getElementById("digPlanBtn");
+      if(pb) pb.addEventListener("click", async () => {
+        const msg = document.getElementById("digPlanMsg");
+        if(!company){ msg.innerHTML = '<span style="color:var(--fix)">企業基礎情報が読み込まれていないため、計画書を作れません。画面上の「企業基礎情報」欄で会社を選んでから、もう一度押してください。</span>'; return; }
+        const rows = (lastShow || []).filter(r => r && !r.__offBiz && !r.__ownerOff && !r.__shunushi && !tsIsHidden(r.id));
+        if(!rows.length){ msg.textContent = "計画書に載せる制度が一覧にありません。"; return; }
+        const MAX = 24, list = rows.slice(0, MAX);
+        const items = list.map(r => {
+          const d = Object.assign({}, r, digDetails[r.id] || {});
+          return { id: String(r.id), text: gateSourceText(d)
+            + (r.ts_closed_note ? "\n受付の状況：" + r.ts_closed_note : "")
+            + "\n掲載元：" + (d.ts_source || tsSrcOf(r.id).full)
+            + (d.front_subsidy_detail_page_url ? "\nURL：" + d.front_subsidy_detail_page_url : "") };
+        });
+        const parts = [];
+        for(let i = 0; i < items.length; i += 6) parts.push(items.slice(i, i + 6));
+        const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+        const comp = digCompanyForJudge();
+        pb.disabled = true;
+        let done = 0;
+        const tell = () => { msg.textContent = "計画書を作っています…（" + done + "／" + parts.length + "）　制度" + list.length + "件" + (rows.length > MAX ? "（一覧の上から" + MAX + "件まで）" : ""); };
+        tell();
+        try{
+          const outs = await Promise.all(parts.map(async p => {
+            let t;
+            try{ t = await tsAsk("plan_make", { today: today, company: comp, items: p }); }
+            catch(err){
+              const m = String(err && err.message ? err.message : err);
+              if(m.indexOf("未知のtask") >= 0) throw new Error("判定エンジン（中継の gate.js）が、計画書を作る口を持っていない古い版です。中継の更新が済んでから、もう一度押してください（当社側の更新の問題です）。");
+              throw err;
+            }
+            done++; tell();
+            return gateParse(t);
+          }));
+          const c = (company && company["会社"]) || company || {};
+          const coKey = String(localStorage.getItem("trisight_dig_company_name") || c["名称"] || c["法人名_正式名称"] || "").trim();
+          const rep = String(c["代表者_役職"] || "") + (c["代表者_氏名"] ? " " + c["代表者_氏名"] + " 様" : "");
+          const A = k => [].concat.apply([], outs.map(o => Array.isArray(o && o[k]) ? o[k] : []));
+          const base = outs[0] || {};
+          const seen = {};
+          const plan = {
+            "様式": "受給計画データ",
+            "計画番号": "TG-" + today.replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 6).toUpperCase(),
+            "作成日": today,
+            "宛先": { "会社名": coKey, "代表者": rep.trim() },
+            "はじめに": base["はじめに"] || "",
+            "前提": Array.isArray(base["前提"]) ? base["前提"] : [],
+            "制度": A("制度"), "来期候補": A("来期候補"),
+            "確認待ち": A("確認待ち").filter(x => { const k = String(x && x["項目"] || ""); if(!k || seen[k]) return false; seen[k] = 1; return true; }),
+            "見送り": A("見送り"),
+            "約束ごと": Array.isArray(base["約束ごと"]) ? base["約束ごと"] : [],
+            "当社の受け持ち": base["当社の受け持ち"] || "",
+            "当社が受け持たないこと": base["当社が受け持たないこと"] || ""
+          };
+          localStorage.setItem("triplan_last", JSON.stringify(plan));
+          msg.innerHTML = '<span style="color:var(--ok);font-weight:bold">受給計画書を作りました</span>（今期の候補 ' + plan["制度"].length + "件・来期の候補 " + plan["来期候補"].length
+            + "件・確認待ち " + plan["確認待ち"].length + "件）　"
+            + '<a class="rbtn" href="TriPlan.html" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none;background:#1f7a4a">できた計画書を開く</a>'
+            + '<div style="font-size:12px;color:var(--muted);margin-top:4px">計画書の画面で、補足資料（制度ごとのレーダーチャート）も一緒に出ます。ファイルとして残すときは、計画書の画面の「判断を入れて保存する」を押してください。</div>';
+        }catch(err){
+          msg.innerHTML = '<span style="color:var(--fix)">' + e(String(err && err.message ? err.message : err)) + "</span>";
+        }finally{ pb.disabled = false; }
+      });
+    }
 
     /* ---- 第二段：AIゲート判定（公募情報×企業基礎情報） 2026-07-13／2026-07-22：給付方式・除外条件チェックを追加 ---- */
 
@@ -9308,7 +9386,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-12-03-01';   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-12-03-02';   /* 2026-12-03-02：①発掘が終わったら、あずさの声で件数と上位3件を読み上げる（入・切のスイッチと「読み上げを止める」。トライトークから開いた発掘・夜の自動発掘では読まない） ②発掘結果に「受給計画書を作る」を足した。一覧と企業基礎情報からAIが計画データを作り、計画書の画面（補足資料のレーダーチャート付き）でそのまま開ける。指示文は中継（gate.js の plan_make） */   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;
@@ -9723,6 +9801,72 @@ window.tsSyncBanner = function(msg){
     setTimeout(go, 60000);
   }
   else setTimeout(go, 3000);
+})();
+</script>
+
+<script>
+/* ===== 2026-12-03：発掘が終わったら、あずさが件数と上位3件を読み上げる（12/2 宏史さんの決定・12/3 着手） =====
+   声はトライトークと同じあずさ（TriSecretaries.js の声の設定）。声を作るのは中継の /api/tts（TriVoiceEngine.js）。
+   2つの部品は、読み上げるときに初めて読み込む（読み上げを使わない人の画面を重くしない）。
+   ・入・切のスイッチを画面に置き、端末に覚える（初めは入）。「読み上げを止める」で途中でも止まる。
+   ・トライトークから開いた発掘（?talkdig=）はトライトーク側が読み上げるため、ここでは読まない。夜の自動発掘でも読まない。 */
+(function(){
+  "use strict";
+  var KEY = "tg_yomiage";
+  var sw = document.getElementById("digSpeakOn"), stopB = document.getElementById("digSpeakStop");
+  var q = new URLSearchParams(location.search);
+  var quiet = !!(q.get("talkdig") || q.get("night"));
+  if(quiet){ var w = document.getElementById("digSpeakSw"); if(w) w.style.display = "none"; }
+  function on(){ try{ return localStorage.getItem(KEY) !== "0"; }catch(_){ return true; } }
+  if(sw){
+    sw.checked = on();
+    sw.addEventListener("change", function(){ try{ localStorage.setItem(KEY, sw.checked ? "1" : "0"); }catch(_){} if(!sw.checked) stop(); });
+  }
+  function load(src){
+    return new Promise(function(ok, ng){
+      var s = document.createElement("script"); s.src = src;
+      s.onload = ok; s.onerror = function(){ ng(new Error(src + " を読み込めませんでした")); };
+      document.head.appendChild(s);
+    });
+  }
+  var ready = null;
+  function parts(){
+    if(!ready){
+      ready = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.9"))
+        .then(function(){ return window.TriSecretaries ? null : load("TriSecretaries.js"); });
+      ready.catch(function(){ ready = null; });
+    }
+    return ready;
+  }
+  function stop(){ try{ if(window.TriVoice) window.TriVoice.stopSpeak(); }catch(_){} if(stopB) stopB.style.display = "none"; }
+  if(stopB) stopB.addEventListener("click", stop);
+  function short(t){
+    var s = String(t || "").replace(/[【】〔〕［］\[\]（）()「」]/g, " ").replace(/\s+/g, " ").trim();
+    return s.length > 40 ? s.slice(0, 40) : s;
+  }
+  window.tsDigSpeak = function(rows){
+    if(quiet || !on()) return;
+    var list = (rows || []).filter(function(r){ return r && !r.__offBiz && !r.__ownerOff; });
+    var co = "";
+    try{ co = String(localStorage.getItem("trisight_dig_company_name") || ""); }catch(_){}
+    var nth = ["1つ目", "2つ目", "3つ目"];
+    var text = list.length
+      ? "発掘が終わりました。" + (co ? co + "に合う制度が、" : "条件に合う制度が、") + list.length + "件見つかりました。"
+        + "上位" + Math.min(3, list.length) + "件をお知らせします。"
+        + list.slice(0, 3).map(function(r, i){ return nth[i] + "、" + short(r.title || r.name) + "。"; }).join("")
+        + "詳しくは画面の一覧をご覧ください。"
+      : "発掘が終わりました。今回の条件に合う制度は見つかりませんでした。";
+    parts().then(function(){
+      var sec = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC.azusa;
+      if(!window.TriVoice || !sec) return;
+      if(stopB) stopB.style.display = "";
+      return window.TriVoice.speak(text, sec.voice).then(function(){ if(stopB) stopB.style.display = "none"; });
+    }).catch(function(err){
+      if(stopB) stopB.style.display = "none";
+      var m = document.getElementById("digPlanMsg");
+      if(m && !m.textContent) m.textContent = "読み上げができませんでした（" + String(err && err.message ? err.message : err) + "）。一覧はそのままお使いいただけます。";
+    });
+  };
 })();
 </script>
 

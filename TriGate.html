@@ -6653,10 +6653,12 @@ window.tsSyncBanner = function(msg){
       const base = name.replace(/\.(bin|zip|pdf|docx|xlsx)$/i, "");
       if(isPdf && !/\.pdf$/i.test(name)) return [await tsAppLoad(new File([buf], base + ".pdf"))];
       if(!isPk) return [await tsAppLoad(new File([buf], name))];
+      /* 名前が Word・Excel のファイルは名前どおりに開く。拡張子の無いものだけ、中身（word/・xl/）で見分ける */
+      if(/\.(docx|xlsx)$/i.test(name)) return [await tsAppLoad(file)];
       const JSZip = await tsAppZipLib();
       const zip = await JSZip.loadAsync(buf);
       if(zip.file("word/document.xml")) return [await tsAppLoad(new File([buf], base + ".docx"))];
-      if(zip.file("xl/workbook.xml")) return [await tsAppLoad(new File([buf], base + ".xlsx"))];
+      if(zip.file(/^xl\//).length) return [await tsAppLoad(new File([buf], base + ".xlsx"))];
       const out = [];
       const names = Object.keys(zip.files).filter(p => !zip.files[p].dir && !/(^|\/)(__MACOSX|\.)/.test(p)
         && /\.(docx|xlsx|pdf|doc|xls)$/i.test(p) && !/記入例|記載例|見本|作成例/.test(p)).slice(0, 20);

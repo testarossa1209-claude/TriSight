@@ -28,6 +28,7 @@
   ・2026-11-22-11：「ひとことで」をAIアドバイスの欄から外し、左端の制度の欄（制度名・発出元・簡易詳細ボタンの下の余白）へ移した（宏史さん「ひとことでは制度の余白に。AIアドバイスが少し短くなる」）
   ・2026-11-22-16：一覧（今期・来期）のページを詰めて組み、1ページに2件ほど入るようにした。紙からはみ出す分は、頭と足の付いた次のページへ表の見出しごと送り、ページ番号を振り直す。印刷のときは開いている簡易詳細を閉じてから印刷する（宏史さん「3pと4pは紙がもったいない」「5pと6pは説明が途中で切れている」）
   ・2026-11-30-01（宏史さんの指示・相模原観光交通様の版22の件）：計画書で制度を「見送り」「使えない」「対象外」と書かない仕組みにした。
+  ・2026-12-03-01（宏史さんの決定 12/2・着手 12/3）：補足資料のページを足した。制度ごとに5つの観点（取りやすさ・締切の早さ・金額のうまみ・書類量・受給までの期間、各1〜5点、5が御社にとって良い方）のレーダーチャートを並べる（データの『採点』）。相模原観光交通様の補足資料はなぎさが会話で作っていたものを、計画書の画面で出せるようにした。トライゲイトの「受給計画書を作る」で作った計画データは、この画面を開くとそのまま読み込まれる
     最後のページの「今回は見送る制度・次年度に回す制度」を「今は条件が合わない制度と、使えるようにする道筋」に改め、
     列を「いま条件が合わない点／使えるようにする道筋（どの事業計画と組み合わせれば使えるか）／準備する時期」にした。載せる制度が無ければ表を出さず「お約束ごと」だけにする。
     計画データにそうした言葉が残っていたら、画面の上に赤い帯で知らせる（印刷には出ない）
@@ -112,6 +113,8 @@
   .page.lst p{margin:6px 0}
   body.measure .dec button,body.measure .dtb,body.measure tr.dt{display:none!important}
   body.measure .dec .pr{display:block}
+  .rdg{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm 8mm;margin-top:4mm}
+  .rdc{border:1px solid #d6dbe6;border-radius:6px;padding:3mm 4mm}
   @media print{
     @page{size:A4 landscape;margin:0}
     body{background:#fff}
@@ -145,7 +148,7 @@ function tsGoBack(){
 })();
 </script>
 <div class="bar">
-  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-11-30-01</span></span>
+  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-12-03-01</span></span>
   <label class="btn main">受給計画データを読み込む<input type="file" id="file" accept=".json,application/json" style="display:none"></label>
   <button class="btn" id="save" type="button">判断を入れて保存する</button>
   <button class="btn" id="print" type="button">印刷する</button>
@@ -286,6 +289,21 @@ function tsGoBack(){
     [].forEach.call(document.querySelectorAll('#out section.page .ft'), function(f, i){ f.lastElementChild.textContent = i + 1; });
   }
 
+  /* 2026-12-03-01：レーダーチャート（5つの観点・1〜5点） */
+  var AX = ['取りやすさ', '締切の早さ', '金額のうまみ', '書類量', '受給までの期間'];
+  function radar(s){
+    var cx = 150, cy = 92, R = 58, k, out = '';
+    function pt(i, v){ var a = (-90 + i * 72) * Math.PI / 180; return [(cx + R * v / 5 * Math.cos(a)).toFixed(1), (cy + R * v / 5 * Math.sin(a)).toFixed(1)]; }
+    var vals = AX.map(function(a){ var v = Number(s[a]); return (v >= 1 && v <= 5) ? Math.round(v) : 0; });
+    for(k = 1; k <= 5; k++) out += '<polygon points="' + AX.map(function(_, i){ return pt(i, k).join(','); }).join(' ') + '" fill="none" stroke="#d6dbe6" stroke-width="0.7"/>';
+    out += AX.map(function(_, i){ var p = pt(i, 5); return '<line x1="' + cx + '" y1="' + cy + '" x2="' + p[0] + '" y2="' + p[1] + '" stroke="#d6dbe6" stroke-width="0.7"/>'; }).join('');
+    out += '<polygon points="' + vals.map(function(v, i){ return pt(i, v).join(','); }).join(' ') + '" fill="rgba(31,122,74,.22)" stroke="#1f7a4a" stroke-width="1.6"/>';
+    out += AX.map(function(a, i){
+      var p = pt(i, 6.2), x = Number(p[0]), an = Math.abs(x - cx) < 4 ? 'middle' : (x > cx ? 'start' : 'end');
+      return '<text x="' + p[0] + '" y="' + (Number(p[1]) + 3).toFixed(1) + '" font-size="9" text-anchor="' + an + '" fill="#16213a">' + esc(a) + ' <tspan font-weight="700">' + (vals[i] || '—') + '</tspan></text>';
+    }).join('');
+    return '<svg viewBox="0 0 300 180" width="100%" style="max-height:58mm;display:block">' + out + '</svg>';
+  }
   function render(){
     if(!P){ $('out').innerHTML = '<div class="empty"><h2>受給計画データを読み込んでください</h2><p>上の「受給計画データを読み込む」を押して、会社ごとの受給計画データ（○○_受給計画.json）を選ぶと、計画書が出ます。</p><p class="note">会社の情報はこの端末の中だけで扱い、公開の場所や当社のサーバーには置きません。</p></div>'; return; }
     var co = P['宛先']['会社名'], dd = (decs()[co] || {}), G = arr(P['制度']), K = arr(P['来期候補']), ALL = G.concat(K), n = 0, html = '';
@@ -325,6 +343,17 @@ function tsGoBack(){
         '<p>' + esc(P['来期候補の説明'] || '今期の受付はすでに終わっていますが、来期に取りに行く予定の候補です。取るかどうかは御社でご判断ください。取りこぼさないよう、来期の受付が始まる前の準備を「事前準備」として書いています。') + '</p>' +
         '<table>' + HEAD('今期の状況・来期の目安') + K.map(row).join('') + '</table>' +
         '<p class="note">来期の日程は、まだ発表されていません。今期の日程から当社が見込んだ目安で、発表があり次第、当社が確かめて改めてお知らせします。「進める」にした制度は、トライゲイトの獲得スケジュールに載り、当社が受付の開始を見張ります。</p>', ++n, 'lst');
+    }
+    /* 2026-12-03-01：補足資料＝制度ごとの採点（レーダーチャート）。採点の無い計画データでは出さない */
+    var RD = ALL.filter(function(g){ return g['採点'] && typeof g['採点'] === 'object'; });
+    for(var ri = 0; ri < RD.length; ri += 6){
+      html += page('補助金・助成金 受給計画書　補足資料',
+        (ri === 0 ? '<h2>補足資料：制度ごとの採点（レーダーチャート）</h2><p class="note">5つの観点で1〜5点を付けました。<b>5が御社にとって良い方</b>です（取りやすい・締切に余裕がある・金額が大きい・書類が少ない・早く受け取れる）。広く塗られている制度ほど、御社にとって取り組みやすい制度です。採点は当社AIが公的な資料をもとに付けた目安で、ご判断の材料の一つとしてお使いください。</p>' : '') +
+        '<div class="rdg">' + RD.slice(ri, ri + 6).map(function(g){
+          var s = g['採点'] || {};
+          return '<div class="rdc avoid"><b>' + (K.indexOf(g) >= 0 ? '【来期】' : '') + esc(g['名称']) + '</b><div class="note">' + esc(g['発出元'] || '') + '</div>' + radar(s) +
+            (s['一言'] ? '<div class="note">' + esc(s['一言']) + '</div>' : '') + '</div>';
+        }).join('') + '</div>', ++n, 'lst');
     }
     /* 2ページ目：時系列（2026-11-21-02・宏史さん「助成金や補助金毎に分けて。全部一つの助成金に見える」）＝制度ごとに見出しを立て、その中を月で区切る */
     var tl = GO.map(function(g, k){

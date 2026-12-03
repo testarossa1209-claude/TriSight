@@ -63,10 +63,11 @@ async def test(p):
         await ctx.route('**/api/gate*', gate)
         await ctx.route('**/api/tts*', tts)
         saved = {"company": CO, "kw": "", "status": "試験", "savedAt": "2026-12-03T09:00:00+09:00", "rows": ROWS}
-        await ctx.add_init_script("localStorage.setItem('trisight_access_code','TEST');localStorage.setItem('trisight_open_trigate','1');localStorage.setItem('trisight_open_trigate_code','TEST');window.prompt=()=>'TEST';"
+        # 新しい窓を開いた直後の空の画面（about:blank）では端末の記憶に触れないため、下準備は try で包む
+        await ctx.add_init_script("try{localStorage.setItem('trisight_access_code','TEST');localStorage.setItem('trisight_open_trigate','1');localStorage.setItem('trisight_open_trigate_code','TEST');window.prompt=()=>'TEST';"
                                   + "localStorage.setItem('trisight_dig_company', %s);" % json.dumps(json.dumps(COMPANY, ensure_ascii=False))
                                   + "localStorage.setItem('trisight_dig_company_name', %s);" % json.dumps(CO)
-                                  + "if(!localStorage.getItem('__t_saved')){localStorage.setItem('trisight_dig_saved', %s);localStorage.setItem('__t_saved','1');}" % json.dumps(json.dumps(saved, ensure_ascii=False)))
+                                  + "if(!localStorage.getItem('__t_saved')){localStorage.setItem('trisight_dig_saved', %s);localStorage.setItem('__t_saved','1');}}catch(_){}" % json.dumps(json.dumps(saved, ensure_ascii=False)))
         await pg.goto('http://127.0.0.1:%d/TriGate.html' % port); await pg.wait_for_timeout(1500)
         if await pg.query_selector('#ogGo'):
             await pg.click('#ogGo'); await pg.wait_for_timeout(2500)

@@ -3,7 +3,8 @@
 （宏史さんの指示 2026-12-03・全タク役員会の要求「国交省の制度をとにかく表示」。例＝令和8年度のUDタクシー補助金）
 ① 締切日が過ぎた制度・予算到達で受付を終えた制度（中継の ts_closed_note）は事前準備の札が付く
 ② 受付中の制度・締切日の無い制度には札が付かない
-③ 一覧から外す処理（基礎情報の「受付中のみ」）は働かない（コードの中で onlyOpen を false に固定）"""
+③ 一覧から外す処理（基礎情報の「受付中のみ」）は働かない（コードの中で onlyOpen を false に固定）
+④ 国交省から受け取った直後にも、締切日で外す処理を置かない（2026-12-03-05）"""
 import sys, os, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import Screen, run, ROOT
@@ -32,6 +33,10 @@ async def test(p):
         assert r['isPast'] is True and r['isOpen'] is False, '②受付の状態の見分けが違います'
         src = open(os.path.join(ROOT, 'TriGate.html'), encoding='utf-8').read()
         assert 'const onlyOpen = false;' in src, '③締切の過ぎた制度を一覧から外す処理が働く作りに戻っています'
+        # ④（2026-12-03-05）国交省から受け取った直後にも、締切日で外す処理を置かない（04ではここが残り、UDタクシー補助金が出なかった）
+        import re as _re
+        left = [ln for ln in src.split('\n') if 'tsIsClosed(' in ln and '.filter(' in ln and 'onlyOpen' not in ln and not ln.strip().startswith('list = list.filter(it => !tsIsClosed')]
+        assert not left, '④締切日で制度を外す処理が残っています：' + left[0].strip()[:120]
         assert not s.errs, '画面の中で誤りが出ました：' + s.errs[0]
     finally:
         srv.shutdown(); await s.b.close()

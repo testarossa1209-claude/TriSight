@@ -1,0 +1,40 @@
+# -*- coding: utf-8 -*-
+"""トライゲイト 2026-12-03-04 の試験：応募期間が終わった制度は「来年度に向けた事前準備」としてだけ表示する
+（宏史さんの指示 2026-12-03・全タク役員会の要求「国交省の制度をとにかく表示」。例＝令和8年度のUDタクシー補助金）
+① 締切日が過ぎた制度・予算到達で受付を終えた制度（中継の ts_closed_note）は事前準備の札が付く
+② 受付中の制度・締切日の無い制度には札が付かない
+③ 一覧から外す処理（基礎情報の「受付中のみ」）は働かない（コードの中で onlyOpen を false に固定）"""
+import sys, os, threading, http.server, socketserver, functools
+sys.path.insert(0, os.path.dirname(__file__))
+from tt_helper import Screen, run, ROOT
+
+async def test(p):
+    s = Screen(); pg = await s.open(p, 'TriGate.html')
+    H = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT); H.log_message = lambda *a, **k: None
+    srv = socketserver.TCPServer(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    await pg.goto('http://127.0.0.1:%d/TriGate.html' % srv.server_address[1])
+    await pg.wait_for_function("typeof window.tsPrepBadge === 'function'", timeout=30000)
+    s.errs.clear()
+    try:
+        await pg.wait_for_timeout(2000)
+        r = await pg.evaluate("""() => {
+          function txt(h){ var d = document.createElement('div'); d.innerHTML = h; return d.textContent; }
+          return {
+            past: txt(tsPrepBadge({ acceptance_end_datetime: '2026-05-29T17:00:00' })),
+            budget: txt(tsPrepBadge({ acceptance_end_datetime: null, ts_closed_note: '予算上限に達し受付終了（試験）' })),
+            open: txt(tsPrepBadge({ acceptance_end_datetime: '2099-12-25T17:00:00' })),
+            none: txt(tsPrepBadge({ acceptance_end_datetime: null })),
+            isPast: tsIsPrep({ acceptance_end_datetime: '2026-05-29T17:00:00' }), isOpen: tsIsPrep({ acceptance_end_datetime: '2099-01-01' })
+          }; }""")
+        assert '来年度に向けた事前準備' in r['past'] and '受付終了' in r['past'], '①締切の過ぎた制度に事前準備の札が付いていません：' + r['past']
+        assert '来年度に向けた事前準備' in r['budget'], '①予算到達で終えた制度に事前準備の札が付いていません：' + r['budget']
+        assert r['open'] == '' and r['none'] == '', '②受付中・締切日の無い制度に札が付いています'
+        assert r['isPast'] is True and r['isOpen'] is False, '②受付の状態の見分けが違います'
+        src = open(os.path.join(ROOT, 'TriGate.html'), encoding='utf-8').read()
+        assert 'const onlyOpen = false;' in src, '③締切の過ぎた制度を一覧から外す処理が働く作りに戻っています'
+        assert not s.errs, '画面の中で誤りが出ました：' + s.errs[0]
+    finally:
+        srv.shutdown(); await s.b.close()
+
+if __name__ == '__main__':
+    sys.exit(run(test))

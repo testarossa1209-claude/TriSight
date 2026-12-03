@@ -6536,12 +6536,17 @@ window.tsSyncBanner = function(msg){
       doc.querySelectorAll("a[href]").forEach(a => {
         let abs = "";
         try{ abs = new URL(a.getAttribute("href") || "", baseUrl).href; }catch(_){ return; }
-        const m = abs.match(/\.(pdf|docx?|xlsx?)(\?|#|$)/i);
+        let m = abs.match(/\.(pdf|docx?|xlsx?|zip)(\?|#|$)/i);
+        const label0 = (a.textContent || "").replace(/\s+/g, " ").trim();
+        /* 2026-12-03：拡張子の無いリンク（例＝交通DX・GX補助金の事務局 …/api/menu-files/zip/barrier_free・…/download/番号）も、
+           名前が様式・申請書なら拾う。中身の種類は取り寄せた後に先頭の数バイトで見分ける */
+        if(!m && /様式|申請書/.test(label0) && !/要領|要綱|手引|規程(?!様式)|マニュアル/.test(label0)) m = [null, "bin"];
         if(!m || seen[abs]) return;
         seen[abs] = 1;
         let name = "";
         try{ name = decodeURIComponent(abs.split("/").pop().split("?")[0].split("#")[0]); }catch(_){ name = ""; }
-        const label = ((a.textContent || "").replace(/\s+/g, " ").trim()) || name || "資料";
+        if(m[1] === "bin") name = label0.replace(/[\\/:*?"<>|]/g, "").slice(0, 60) || name;
+        const label = label0 || name || "資料";
         const hay = label + " " + name;
         const ext = m[1].toLowerCase();
         let pt = 0;
@@ -6550,6 +6555,20 @@ window.tsSyncBanner = function(msg){
         const rei = /記入例|記載例|見本|作成例/.test(hay);
         if(rei) pt -= 60;
         if(/要領|要綱|手引|Q&A|Q＆A|チラシ|パンフ|リーフ|概要|案内|お知らせ/.test(hay)) pt -= 80;
+        if(ext === "zip" || ext === "bin") pt += 20;
+        /* 2026-12-03：1つのページに複数の事業の様式が並ぶとき（例＝「事業申請書一括ダウンロード（バリアフリー、2.46MB）」
+           「交付規程様式_バリアフリー化設備等整備事業」）、括弧や「_」の後ろの事業名が制度名に無いものは、ほかの事業の様式として外す。共通の様式は残す */
+        {
+          const tags = [];
+          const pm = label.match(/[（(]([^）)]{2,30})[）)]/); if(pm) tags.push(pm[1]);
+          const um = label.match(/_([^_（(]{2,30})$/); if(um) tags.push(um[1]);
+          tags.forEach(tg => {
+            const w = String(tg).split(/[、,，]/)[0].replace(/[\d.]+\s*[KMG]?B/i, "").trim();
+            if(!w || /共通|全事業|記入例|見本/.test(w) || /^[\d.\s]+[KMG]?B$/i.test(w)) return;
+            const core = w.replace(/事業$/, "");
+            if(title && core.length >= 2 && String(title).indexOf(core.slice(0, Math.min(core.length, 6))) < 0) pt -= 100;
+          });
+        }
         const fy = tsWarekiYear(hay);
         const old = !!(tYear && fy && fy < tYear);
         if(old) pt -= 70;
@@ -6625,6 +6644,31 @@ window.tsSyncBanner = function(msg){
       });
     }
 
+    /* 2026-12-03：取り寄せたファイルを、中身の種類で見分けて様式にする。ZIP（事業申請書一括ダウンロード等）は開いて、中の様式を一式にする */
+    async function tsAppLoadAll(file){
+      const buf = await file.arrayBuffer();
+      const b = new Uint8Array(buf.slice(0, 4));
+      let name = String(file.name || "様式");
+      const isPk = b[0] === 0x50 && b[1] === 0x4b, isPdf = b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46;
+      const base = name.replace(/\.(bin|zip|pdf|docx|xlsx)$/i, "");
+      if(isPdf && !/\.pdf$/i.test(name)) return [await tsAppLoad(new File([buf], base + ".pdf"))];
+      if(!isPk) return [await tsAppLoad(new File([buf], name))];
+      /* 名前が Word・Excel のファイルは名前どおりに開く。拡張子の無いものだけ、中身（word/・xl/）で見分ける */
+      if(/\.(docx|xlsx)$/i.test(name)) return [await tsAppLoad(file)];
+      const JSZip = await tsAppZipLib();
+      const zip = await JSZip.loadAsync(buf);
+      if(zip.file("word/document.xml")) return [await tsAppLoad(new File([buf], base + ".docx"))];
+      if(zip.file(/^xl\//).length) return [await tsAppLoad(new File([buf], base + ".xlsx"))];
+      const out = [];
+      const names = Object.keys(zip.files).filter(p => !zip.files[p].dir && !/(^|\/)(__MACOSX|\.)/.test(p)
+        && /\.(docx|xlsx|pdf|doc|xls)$/i.test(p) && !/記入例|記載例|見本|作成例/.test(p)).slice(0, 20);
+      for(const p of names){
+        const blob = await zip.file(p).async("arraybuffer");
+        try{ out.push(await tsAppLoad(new File([blob], p.split("/").pop()))); }catch(err){ /* 開けない1点は飛ばし、残りを使う */ }
+      }
+      if(!out.length) throw new Error("「" + name + "」の中に、Word・Excel・PDFの様式が見つかりませんでした。");
+      return out;
+    }
     /* 取り寄せた様式1つを開いて欄を洗い出す */
     async function tsAppLoad(file){
       const name = String(file.name || "様式");
@@ -6797,7 +6841,7 @@ window.tsSyncBanner = function(msg){
         + '<div class="tsAppRes" style="margin-top:8px;font-size:13px"></div>'
         + '<div style="font-size:12.5px;margin-top:8px;padding:6px 8px;border:1px dashed var(--line,#ccc);border-radius:6px">'
         + '当社が様式を見つけられないとき・足りないときは、お手元の様式のファイルをここに入れてください（Word・Excel・PDF、いくつでも）。'
-        + '<br><input type="file" class="tsAppFile" multiple accept=".docx,.xlsx,.pdf,.doc,.xls" style="margin-top:4px"></div>';
+        + '<br><input type="file" class="tsAppFile" multiple accept=".docx,.xlsx,.pdf,.doc,.xls,.zip" style="margin-top:4px"></div>';
       const stat = box.querySelector(".tsAppStat");
       const say = (h) => { stat.innerHTML = h; };
       if(tsIsPrep(d)) stat.insertAdjacentHTML("beforebegin", '<div class="tsAppPrepNote" style="font-size:12.5px;color:#b35c00;margin:4px 0">'
@@ -6818,7 +6862,7 @@ window.tsSyncBanner = function(msg){
         box.querySelector(".tsAppPlan").innerHTML = ""; box.querySelector(".tsAppRes").innerHTML = "";
         say("入れたファイルを読んでいます…");
         for(const f of files){
-          try{ forms.push(await tsAppLoad(f)); }catch(err){ fails.push(f.name + "：" + (err && err.message ? err.message : err)); }
+          try{ (await tsAppLoadAll(f)).forEach(x => forms.push(x)); }catch(err){ fails.push(f.name + "：" + (err && err.message ? err.message : err)); }
         }
         started = false;
         await begin();
@@ -6855,7 +6899,7 @@ window.tsSyncBanner = function(msg){
         try{
           const file = c.kind === "body" ? tsB64ToFile(c.body, c.name)
             : (function(dd){ return tsB64ToFile(dd.base64, dd.name || c.name); })(await tsAppFetch(c.url, c.name));
-          forms.push(await tsAppLoad(file));
+          (await tsAppLoadAll(file)).forEach(x => forms.push(x));
         }catch(err){ fails.push(c.name + "：" + (err && err.message ? err.message : err)); }
       }
       if(!forms.filter(f => f.ok).length){
@@ -6886,6 +6930,18 @@ window.tsSyncBanner = function(msg){
         const wb = box.querySelector(".tsAppWebGo");
         if(wb) wb.addEventListener("click", goWeb);
         return;
+      }
+      /* 2026-12-03（宏史さんの決定・A方式）：様式があり、かつ申請システム（Web）で出す制度（例＝交通DX・GX補助金のバリアフリー化設備等整備事業。
+         公募要領_共通 15〜16ページ：特設Webサイトでアカウント登録→交付申請フォームから提出）。様式に書き込んだデータ一式と、打ち込む一覧・添付書類の一覧を一緒に出す */
+      {
+        let plain2 = "";
+        try{ plain2 = new DOMParser().parseFromString(pageText || "", "text/html").body.textContent || ""; }catch(_){}
+        if(/申請システム|電子申請|交付申請フォーム|申請フォーム|jGrants|Ｊグランツ|Jグランツ|オンライン申請|Web申請|WEB申請|ウェブ申請|アカウント登録|GビズID|gBizID/i.test(plain2)){
+          web = { page: page, withForms: true };
+          stat.insertAdjacentHTML("beforebegin", '<div class="tsAppWebNote" style="font-size:13px;margin:4px 0">'
+            + '<div style="color:#1f5aa6;font-weight:bold">この制度は、様式をデータで作り、事務局の申請システム（Web）に添付して出す制度です。</div>'
+            + '<div style="font-size:12px;color:var(--muted)">公式ページに申請様式と「アカウント登録」などの申請システムの案内があります。書き込んだ様式のファイル一式と、申請システムに打ち込む内容・添付書類の一覧を作ります。</div></div>');
+        }
       }
       await begin();
     }
@@ -6919,7 +6975,7 @@ window.tsSyncBanner = function(msg){
       }
       return text.replace(/[ \t　]+/g, " ").slice(0, 15000);
     }
-    async function tsAppWebMake(res, say, title, page, pay){
+    async function tsAppWebMake(res, say, title, page, pay, extra){
       say("申請システムに打ち込む内容をまとめています…");
       const wj = await tsAppAsk("app_web", pay);
       const rows = (Array.isArray(wj["欄"]) ? wj["欄"] : []).filter(r => r && r["項目"]);
@@ -6927,6 +6983,11 @@ window.tsSyncBanner = function(msg){
       const steps = (Array.isArray(wj["手順"]) ? wj["手順"] : []).map(String).filter(Boolean);
       const notes = (Array.isArray(wj["注意"]) ? wj["注意"] : []).map(String).filter(Boolean);
       const human = rows.filter(r => r["ご本人"] || !String(r["打ち込む内容"] || "").trim());
+      const xForms = (extra && Array.isArray(extra.forms)) ? extra.forms : [];
+      const xHuman = (extra && Array.isArray(extra.human)) ? extra.human : [];
+      const formsHtml = xForms.length ? '<div style="margin-top:8px;font-weight:bold">④ 添付する申請書（当社が書き込んだ様式のファイル）</div><ul style="margin:4px 0 0 1.2em;padding:0">'
+        + xForms.map(f => "<li>" + e(f.name) + "（書き込み " + f.values.filter(Boolean).length + "か所）" + (f.ext === "pdf" ? "：PDFの様式は書き換えられないため原本のままです。印刷物の写しを見ながら記入してください" : "") + "</li>").join("") + "</ul>"
+        + (xHuman.length ? '<div style="color:#b42318;margin-top:2px">様式の中でご本人がご記入ください：' + e(xHuman.join("、")) + "</div>" : "") : "";
       const table = (forPrint) => '<table class="tgapp-web" style="border-collapse:collapse;width:100%;font-size:12.5px;margin-top:4px">'
         + '<tr><th style="border:1px solid #999;padding:3px 5px;background:#eef3ff">区分</th><th style="border:1px solid #999;padding:3px 5px;background:#eef3ff">項目</th><th style="border:1px solid #999;padding:3px 5px;background:#eef3ff">打ち込む内容</th>' + (forPrint ? "" : '<th style="border:1px solid #999;padding:3px 5px;background:#eef3ff"></th>') + "</tr>"
         + rows.map((r, i) => {
@@ -6941,16 +7002,19 @@ window.tsSyncBanner = function(msg){
         + '<div style="margin-top:8px;font-weight:bold">② 添付する書類（そろえるのはご本人です）</div>' + attHtml
         + (steps.length ? '<div style="margin-top:8px;font-weight:bold">③ 申請の手順</div><ol style="margin:4px 0 0 1.4em;padding:0">' + steps.map(s => "<li>" + e(s) + "</li>").join("") + "</ol>" : "")
         + (notes.length ? '<div style="margin-top:8px;font-weight:bold">注意</div><ul style="margin:4px 0 0 1.2em;padding:0">' + notes.map(s => "<li>" + e(s) + "</li>").join("") + "</ul>" : "")
-        + '<div style="margin-top:6px">添付する見積書の金額と、打ち込む金額を同じにしてください。</div>'
+        + formsHtml
+        + '<div style="margin-top:6px">添付する見積書の金額と、打ち込む金額・様式の金額を同じにしてください。</div>'
         + (wj["出所"] ? '<div style="font-size:11.5px;color:#666;margin-top:4px">出所：' + e(wj["出所"]) + "</div>" : "");
-      let rh = '<div style="color:var(--ok);font-weight:bold">Web申請の一覧を作りました（打ち込む欄 ' + rows.length + "か所・添付書類 " + att.length + "点）</div>";
+      let rh = '<div style="color:var(--ok);font-weight:bold">' + (xForms.length ? "申請書類（データ " + xForms.length + "点）と" : "") + "Web申請の一覧を作りました（打ち込む欄 " + rows.length + "か所・添付書類 " + att.length + "点）</div>";
       if(page) rh += '<div style="margin-top:4px"><a href="' + e(page) + '" target="_blank" rel="noopener">公式ページ（申請システムの入口）を開く</a>　'
         + '<span style="font-size:12px;color:var(--muted)">アカウント登録・ログインは、ご本人が行います。</span></div>';
       if(human.length) rh += '<div style="margin-top:4px;color:var(--fix)"><b>ご本人がご記入ください：</b>' + e(human.map(r => r["項目"]).join("、"))
         + '<br><span style="font-size:12px">（企業基礎情報にも、選んだ内容にも無いため、当社では書いていません）</span></div>';
       rh += body(false);
       rh += '<div style="margin-top:8px"><button type="button" class="rbtn tsAppWebPrint" style="margin:0 6px 0 0;background:#1f7a4a">一覧を印刷する</button>'
-        + '<button type="button" class="rbtn tsAppWebSave" style="background:#fff;color:var(--ink);border:1px solid var(--ink)">一覧を保存する（Excelで開けます）</button></div>'
+        + '<button type="button" class="rbtn tsAppWebSave" style="background:#fff;color:var(--ink);border:1px solid var(--ink)">一覧を保存する（Excelで開けます）</button>'
+        + (xForms.length ? '<button type="button" class="rbtn tsAppWebFiles" style="margin-left:6px;background:#1f5aa6">添付する申請書類を保存する（ファイル一式）</button>' : "") + "</div>"
+        + (xForms.length ? '<div style="font-size:12px;color:var(--muted);margin-top:4px">保存したファイル一式（ZIP）を開き、中の申請書を申請システムの交付申請フォームに添付してください。添付する前に、中身をご本人が確かめてください。</div>' : "")
         + '<div style="font-size:12px;color:var(--muted);margin-top:4px">「写す」を押すと、その欄の内容が写し取られます。申請システムの欄に貼り付けてください。</div>';
       res.innerHTML = rh;
       res.querySelectorAll(".tsAppCopy").forEach(b => b.addEventListener("click", async () => {
@@ -6975,7 +7039,18 @@ window.tsSyncBanner = function(msg){
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 30000);
       });
-      say("Web申請の一覧ができました。");
+      const fb = res.querySelector(".tsAppWebFiles");
+      if(fb) fb.addEventListener("click", async () => {
+        const z = new (await tsAppZipLib())();
+        xForms.forEach(f => { if(f.blob) z.file("記入済_" + f.name, f.blob); else z.file(f.name, f.buf); });
+        const blob = await z.generateAsync({ type: "blob" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "申請書類一式_" + String(title || "制度").replace(/[\\/:*?"<>|]/g, "").slice(0, 40) + ".zip";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      });
+      say(xForms.length ? "申請書類（データ）とWeb申請の一覧ができました。" : "Web申請の一覧ができました。");
     }
 
     /* 2 計画書作成窓：AIが候補を並べ、ご本人が選ぶ */
@@ -7013,7 +7088,7 @@ window.tsSyncBanner = function(msg){
       h += '<label style="display:block;margin:3px 0"><input type="radio" class="tsAppAm" value="none"> 金額は入れない（ご本人が様式に書く）</label>';
       if(!amts.length) h += '<div style="font-size:12px;color:var(--fix)">AIは金額の候補を出しませんでした：' + e(note || "制度情報から上限額・補助率を読み取れなかったためです。") + "</div>";
       h += '<div style="font-size:12px;margin-top:4px">添付する見積書の金額と、申請書の金額を同じにしてください。</div>';
-      h += '<button type="button" class="rbtn tsAppGo" style="margin-top:8px;background:#1f7a4a">' + (web ? "この内容でWeb申請の一覧を作る" : "この内容で申請書を作って印刷する") + "</button>";
+      h += '<button type="button" class="rbtn tsAppGo" style="margin-top:8px;background:#1f7a4a">' + (web ? (okForms.length ? "この内容で申請書類（データ）とWeb申請の一覧を作る" : "この内容でWeb申請の一覧を作る") : "この内容で申請書を作って印刷する") + "</button>";
       if(fails.length) h += '<div style="font-size:12px;color:var(--muted);margin-top:6px">取り寄せられなかった様式：' + e(fails.join(" ／ ")) + "</div>";
       const bad = forms.filter(f => !f.ok);
       if(bad.length) h += '<div style="font-size:12px;color:var(--fix);margin-top:4px">' + bad.map(f => e(f.name) + "：" + e(f.why)).join("<br>") + "</div>";
@@ -7036,7 +7111,7 @@ window.tsSyncBanner = function(msg){
         btn.disabled = true;
         const res = box.querySelector(".tsAppRes");
         try{
-          if(web){ await tsAppWebMake(res, say, title, web.page, { source: source, yoryo: yoryo, company: comp, plan: chosen, amount: amount }); return; }
+          if(web && !okForms.length){ await tsAppWebMake(res, say, title, web.page, { source: source, yoryo: yoryo, company: comp, plan: chosen, amount: amount }); return; }
           say("選んだ内容を様式の言葉にまとめています…");
           const fj = await tsAppAsk("app_fill", { source: source, company: comp, plan: chosen, amount: amount, fields: ai.slice(0, 400) });
           const fill = (fj && typeof fj.fill === "object" && fj.fill) || {};
@@ -7046,6 +7121,8 @@ window.tsSyncBanner = function(msg){
           tsAppPlanValues(forms, vals, fill);
           say("様式に書き込んでいます…");
           for(const fm of okForms){ if(fm.ext === "docx" || fm.ext === "xlsx") await tsAppWrite(fm); }
+          /* 様式があってWebで出す制度：印刷ではなく、書き込んだ様式のファイル一式と、打ち込む一覧・添付書類の一覧を出す */
+          if(web){ await tsAppWebMake(res, say, title, web.page, { source: source, yoryo: yoryo, company: comp, plan: chosen, amount: amount }, { forms: okForms, human: human }); return; }
           say("印刷の用意をしています…");
           const printHtml = await tsAppBuildPrint(title, okForms, human, note);
           const saveable = okForms.filter(f => f.blob);
@@ -9515,7 +9592,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-12-03-05';   /* 2026-12-03-05：国交省から受け取った直後に締切日の過ぎた制度を外す処理が残っていたのを止めた（04の取りこぼし。令和8年度のUDタクシー補助金が一覧に出なかった） */   /* 2026-12-03-04：応募期間が終わった制度（締切日が過ぎたもの・予算到達で終えたもの）を一覧から外さず、「受付終了／来年度に向けた事前準備」の札を付けてだけ出す（全タク役員会の要求「国交省の制度をとにかく表示」。基礎情報の「受付中のみ」は見なくなった）。詳細に「受付の状況」、申請書を作るに「今年度の様式」の一言を足した */   /* 2026-12-03-03：「申請書を作る」で紙の様式が無い制度（事務局の申請システム＝Webで申請する制度）に、申請システムに打ち込む内容の一覧と添付書類の一覧を作る形を足した（公式ページに申請システムの案内があれば自動で切り替え、無ければ「Web申請の一覧を作る」ボタン）。公募要領を当社で取り寄せて読む。様式が見つからないとき理由の行が空のまま終わっていた不具合を直した。指示文は中継（gate.js の app_web） */   /* 2026-12-03-02：①発掘が終わったら、あずさの声で件数と上位3件を読み上げる（入・切のスイッチと「読み上げを止める」。トライトークから開いた発掘・夜の自動発掘では読まない） ②発掘結果に「受給計画書を作る」を足した。一覧と企業基礎情報からAIが計画データを作り、計画書の画面（補足資料のレーダーチャート付き）でそのまま開ける。指示文は中継（gate.js の plan_make） */   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-12-03-06';   /* 2026-12-03-06：A方式（宏史さんの決定）。様式をデータで作りWebで添付して出す制度（例＝UDタクシー補助金＝バリアフリー化設備等整備事業）に対応：拡張子の無い様式のリンク・ZIPの様式一式を拾って開く／ほかの事業名の様式は外す／書き込んだ様式のファイル一式と、打ち込む一覧・添付書類の一覧を一緒に出す */   /* 2026-12-03-05：国交省から受け取った直後に締切日の過ぎた制度を外す処理が残っていたのを止めた（04の取りこぼし。令和8年度のUDタクシー補助金が一覧に出なかった） */   /* 2026-12-03-04：応募期間が終わった制度（締切日が過ぎたもの・予算到達で終えたもの）を一覧から外さず、「受付終了／来年度に向けた事前準備」の札を付けてだけ出す（全タク役員会の要求「国交省の制度をとにかく表示」。基礎情報の「受付中のみ」は見なくなった）。詳細に「受付の状況」、申請書を作るに「今年度の様式」の一言を足した */   /* 2026-12-03-03：「申請書を作る」で紙の様式が無い制度（事務局の申請システム＝Webで申請する制度）に、申請システムに打ち込む内容の一覧と添付書類の一覧を作る形を足した（公式ページに申請システムの案内があれば自動で切り替え、無ければ「Web申請の一覧を作る」ボタン）。公募要領を当社で取り寄せて読む。様式が見つからないとき理由の行が空のまま終わっていた不具合を直した。指示文は中継（gate.js の app_web） */   /* 2026-12-03-02：①発掘が終わったら、あずさの声で件数と上位3件を読み上げる（入・切のスイッチと「読み上げを止める」。トライトークから開いた発掘・夜の自動発掘では読まない） ②発掘結果に「受給計画書を作る」を足した。一覧と企業基礎情報からAIが計画データを作り、計画書の画面（補足資料のレーダーチャート付き）でそのまま開ける。指示文は中継（gate.js の plan_make） */   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;

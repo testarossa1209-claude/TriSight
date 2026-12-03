@@ -5,7 +5,8 @@
 ② 受付中の制度・締切日の無い制度には札が付かない
 ③ 一覧から外す処理（基礎情報の「受付中のみ」）は働かない（コードの中で onlyOpen を false に固定）
 ④ 国交省から受け取った直後にも、締切日で外す処理を置かない（2026-12-03-05）
-⑤ 一覧の案件名の下に「何に使える：（制度の一言紹介）」を出す。一言紹介の無い制度には何も出さない（2026-12-03-07）"""
+⑤ 一覧の案件名の下に「何に使える：（制度の一言紹介）」を出す。一言紹介の無い制度には何も出さない（2026-12-03-07）
+⑥ 判定の札を付けるときの組み直しでも「何に使える」が残る（2026-12-03-08）"""
 import sys, os, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import Screen, run, ROOT
@@ -46,6 +47,12 @@ async def test(p):
         assert y['ud'] == '何に使える：ユニバーサルデザインタクシー・ノンステップバスの導入、乗り場の移動円滑化を支援', '⑤用途の行が違います：' + y['ud']
         assert y['none'] == '' and '<b>' not in y['esc'], '⑤一言紹介の無い制度に行が出ているか、文字の書き換えが効いていません'
         assert src.count('+ tsYoutoLine(it)') == 2, '⑤一覧を作る2か所の両方に用途の行が入っていません'
+        # ⑥（2026-12-03-08）判定の札を付けるときの組み直し（tsRowCellHead）でも「何に使える」が残る（07では消えていた）
+        rb = await pg.evaluate("""() => {
+          const t = document.createElement('table');
+          t.innerHTML = '<tbody><tr data-id="mlit-x" data-title="令和8年度 バリアフリー化設備等整備事業"' + tsRowDataAttrs({ subsidy_catch_phrase: 'ユニバーサルデザインタクシーの導入を支援' }) + '><td></td></tr></tbody>';
+          const row = t.querySelector('tr'); const d = document.createElement('div'); d.innerHTML = tsRowCellHead(row); return d.textContent; }""")
+        assert '何に使える：ユニバーサルデザインタクシーの導入を支援' in rb, '⑥判定の札を付けた後の組み直しで用途の行が消えます：' + rb
         assert not s.errs, '画面の中で誤りが出ました：' + s.errs[0]
     finally:
         srv.shutdown(); await s.b.close()

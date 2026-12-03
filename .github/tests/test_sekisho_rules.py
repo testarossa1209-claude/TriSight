@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """関所の決まりの試験（2026-11-02）
 ・Merge前に人が実機で試す欄はやめた：その欄が無くても、結果が空でも止まらない
-・なぎさの欄が空なら止まる／写しが無ければ止まる／印が3つそろわなければ確認待ち"""
+・なぎさの欄が空なら止まる／写しが無ければ止まる／印が3つそろわなければ確認待ち
+・2026-12-03：流す試験は、変えた画面に関わるものだけ（共通の部品・点検の仕組みを変えたときは全部）"""
 import sys, os
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, os.path.join(HERE, '..', 'scripts'))
@@ -22,6 +23,17 @@ def main():
     assert any('画面の写し' in n for n in ng), '写しが無いのに止まりません'
     ng, wt = K.judge_body(BASE + OK3.replace('- [x] 今', '- [ ] 今'), [])
     assert any('印' in w for w in wt), '印がそろっていないのに確認待ちになりません'
+    # 2026-12-03：流す試験を選ぶ（宏史さん「とにかく無駄な時間を作らないようにしてくれ」）
+    FS = ['/t/test_TriGate_a.py', '/t/test_TriTalk_autoopen.py', '/t/test_TriTalk_echo.py', '/t/test_TriTime_b.py']
+    SRC = {'/t/test_TriGate_a.py': "s.open(p, 'TriGate.html')",
+           '/t/test_TriTalk_autoopen.py': "await pg.route('**/TriGate.html*', gate)\nawait pg.goto('/TriTalk.html')",
+           '/t/test_TriTalk_echo.py': "await pg.goto('/TriGate.html')", '/t/test_TriTime_b.py': "s.open(p, 'TriTime.html')"}
+    pick = lambda ch: [os.path.basename(f) for f in K.pick_tests(ch, FS, SRC.get)]
+    assert pick(['TriGate.html', 'version.json']) == ['test_TriGate_a.py', 'test_TriTalk_echo.py'], '画面を変えた申請の試験の選び方が違います：%s' % pick(['TriGate.html'])
+    assert pick(['TriVoiceEngine.js']) == [os.path.basename(f) for f in FS], '共通の部品を変えたのに全部流しません'
+    assert pick(['.github/scripts/sekisho_check.py']) == [os.path.basename(f) for f in FS], '点検の仕組みを変えたのに全部流しません'
+    assert pick(None) == [os.path.basename(f) for f in FS], '変えたファイルが分からないのに全部流しません'
+    assert pick(['.github/tests/test_TriTime_b.py']) == ['test_TriTime_b.py'], '変えた試験そのものを流しません'
     print('OK')
     return 0
 

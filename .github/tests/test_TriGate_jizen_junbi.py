@@ -4,7 +4,8 @@
 ① 締切日が過ぎた制度・予算到達で受付を終えた制度（中継の ts_closed_note）は事前準備の札が付く
 ② 受付中の制度・締切日の無い制度には札が付かない
 ③ 一覧から外す処理（基礎情報の「受付中のみ」）は働かない（コードの中で onlyOpen を false に固定）
-④ 国交省から受け取った直後にも、締切日で外す処理を置かない（2026-12-03-05）"""
+④ 国交省から受け取った直後にも、締切日で外す処理を置かない（2026-12-03-05）
+⑤ 一覧の案件名の下に「何に使える：（制度の一言紹介）」を出す。一言紹介の無い制度には何も出さない（2026-12-03-07）"""
 import sys, os, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import Screen, run, ROOT
@@ -37,6 +38,14 @@ async def test(p):
         import re as _re
         left = [ln for ln in src.split('\n') if 'tsIsClosed(' in ln and '.filter(' in ln and 'onlyOpen' not in ln and not ln.strip().startswith('list = list.filter(it => !tsIsClosed')]
         assert not left, '④締切日で制度を外す処理が残っています：' + left[0].strip()[:120]
+        # ⑤（2026-12-03-07）案件名の下の「何に使える」
+        y = await pg.evaluate("""() => {
+          function txt(h){ var d = document.createElement('div'); d.innerHTML = h; return d.textContent; }
+          return { ud: txt(tsYoutoLine({ subsidy_catch_phrase: 'ユニバーサルデザインタクシー・ノンステップバスの導入、乗り場の移動円滑化を支援' })),
+                   none: tsYoutoLine({ subsidy_catch_phrase: '' }), esc: tsYoutoLine({ subsidy_catch_phrase: '<b>x</b>' }) }; }""")
+        assert y['ud'] == '何に使える：ユニバーサルデザインタクシー・ノンステップバスの導入、乗り場の移動円滑化を支援', '⑤用途の行が違います：' + y['ud']
+        assert y['none'] == '' and '<b>' not in y['esc'], '⑤一言紹介の無い制度に行が出ているか、文字の書き換えが効いていません'
+        assert src.count('+ tsYoutoLine(it)') == 2, '⑤一覧を作る2か所の両方に用途の行が入っていません'
         assert not s.errs, '画面の中で誤りが出ました：' + s.errs[0]
     finally:
         srv.shutdown(); await s.b.close()

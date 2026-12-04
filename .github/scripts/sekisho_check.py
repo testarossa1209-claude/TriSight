@@ -254,6 +254,13 @@ def judge_body(body, screens):
 
 def approval():
     body = os.environ.get('PR_BODY', '') or ''
+    # 2026-12-04：印を続けて付けると点検が印の数だけ走り、途中の本文（印がそろっていない控え）で判定した結果が最後に残って
+    # マージできなかった（申請278）。届いた控えではなく、判定のときにGitHubから最新の本文を読み直す
+    n = os.environ.get('PR_NUMBER')
+    if n:
+        pr = gh('GET', '/pulls/%s' % n)
+        if pr and isinstance(pr.get('body'), str):
+            body = pr.get('body') or ''
     actor = os.environ.get('ACTOR', '')
     owner = os.environ.get('OWNER', '')
     ng, waiting = judge_body(body, changed_screens())   # waiting＝確認待ち。止まったのではないので知らせない

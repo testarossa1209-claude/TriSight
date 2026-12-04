@@ -284,7 +284,10 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
      詳細の欄は表の幅に合わせ、中身はその中で折り返す。折り返せないものは欄の中で横に送る */
   tr.digdetail > td{max-width:0;overflow-x:auto;overflow-wrap:anywhere}
   tr.digdetail .rbtn{white-space:normal;max-width:100%}
-  .digdetail dl{margin:0;display:grid;grid-template-columns:8.5em 1fr;gap:4px 10px;font-size:13.5px}
+  .digdetail dl{margin:0;display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:4px 10px;font-size:13.5px}
+  /* 2026-12-04（宏史さんの指摘：黄色い枠の文・計画書作成窓が右端で切れる）：詳細の中の欄は欄の幅で折り返す。入力欄も欄の幅を超えない */
+  .digdetail dd{min-width:0}
+  .digdetail textarea,.digdetail input,.digdetail .tsAppNotice,.digdetail .tsAppWebNote{max-width:100%;box-sizing:border-box}
   .digdetail dt{color:var(--ink-soft);font-weight:700}
   .digdetail dd{margin:0}
   .digov{margin-top:10px;font-size:13.5px;white-space:pre-wrap;border-top:1px dashed var(--line);padding-top:10px}
@@ -7000,20 +7003,25 @@ window.tsSyncBanner = function(msg){
       const list = [];
       (Array.isArray(d && d.ts_guidelines) ? d.ts_guidelines : []).forEach(g => {
         const hay = String((g && (g.label || g.name)) || "");
-        if(g && g.url && !/記入例|記載例|見本/.test(hay)) list.push({ url: g.url, name: g.name || hay || "公募要領.pdf" });
+        if(g && g.url && !/記入例|記載例|見本/.test(hay)) list.push({ url: g.url, name: (g.label ? g.label + ".pdf" : "") || g.name || "公募要領.pdf", file: g.name || "" });
       });
       tsFileList(d && d.application_guidelines).forEach((f, i) => {
         const body = f && tsPickFileBody(f);
         if(body) list.push({ body: body, name: f.name || ("公募要領" + (i + 1) + ".pdf") });
       });
+      /* 2026-12-04（UD補助金で「上限額・上限台数は別表に記載」と金額の候補が出なかった）：1冊目の要領だけで字数を使い切り、
+         「交付申請の手引き_別表（上限額はこちら）」が読まれていなかった。別表・上限額の資料を先に読み、1冊ごとに字数を分ける */
+      list.sort((a, b) => (/別表|上限|限度額|補助額/.test(b.name || "") ? 1 : 0) - (/別表|上限|限度額|補助額/.test(a.name || "") ? 1 : 0));
       let text = "";
-      for(const g of list.slice(0, 2)){
+      for(const g of list.slice(0, 3)){
+        const cap = text.length + 7000;
         try{
           const file = g.body ? tsB64ToFile(g.body, g.name) : (function(dd){ return tsB64ToFile(dd.base64, dd.name || g.name); })(await tsAppFetch(g.url, g.name));
           if(!/\.pdf$/i.test(file.name || "")) continue;
           const lib = await tsAppPdfLib();
           const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
-          for(let p = 1; p <= Math.min(pdf.numPages, 25) && text.length < 15000; p++){
+          text += "【" + String(g.name || "要領").replace(/\.pdf$/i, "") + "】\n";
+          for(let p = 1; p <= Math.min(pdf.numPages, 25) && text.length < Math.min(cap, 15000); p++){
             const tc = await (await pdf.getPage(p)).getTextContent();
             text += tc.items.map(it => it.str).join(" ") + "\n";
           }
@@ -7316,7 +7324,7 @@ window.tsSyncBanner = function(msg){
         yoryo = await tsAppYoryo(d);
         say("計画と金額の候補をAIが考えています…");
       }
-      const pj = await tsAppAsk("app_plan", { source: source + (yoryo ? "\n公募要領（抜粋）：" + yoryo.slice(0, 4000) : ""), company: comp, fields: ai.slice(0, 200) });
+      const pj = await tsAppAsk("app_plan", { source: source + (yoryo ? "\n公募要領（抜粋）：" + yoryo.slice(0, 9000) : ""), company: comp, fields: ai.slice(0, 200) });
       const plan = (Array.isArray(pj.plan) ? pj.plan : []).filter(p => p && p.text).slice(0, 15);
       const amts = (Array.isArray(pj.amounts) ? pj.amounts : []).filter(a => a && (a.total != null || a.request != null)).slice(0, 3);
       const note = String(pj.amount_note || "");
@@ -9839,7 +9847,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-12-04-01';   /* 2026-12-04-01（宏史さんの指示）：①Web申請の一覧の「打ち込む内容」を画面で直せるようにした（法人名フリガナの当て字等。直した内容を写す・印刷・保存に使う） ②添付書類を書類ごとに「まだ／外部に依頼済み／そろった」で管理し、外部に頼んだ書類は依頼先・依頼した日・受け取り予定日を持たせ、あずさが次にそろえる書類を声かけする ③「ここで止めて保存する」で途中保存し、続きは「申請書を作る」か発掘画面の「書類集めの予定（ミニトライタイム）」から開く（受け取り予定日の過ぎた・近い・締切より後を知らせる） ④②の見出しの横に「この申請でそろえる書類は全N点　あとM点」を出す */     /* 2026-12-03-10：申請書を作るで、AIの答えのデータが2つに分かれていたり後ろに文が付いていたりすると止まっていたのを直す（宏史さんがUD補助金で発生） */     /* 2026-12-03-09：一覧の「何に使える」と判定の札（審査・採択枠あり等）の間に空の行ができて崩れていたのを直す／詳細の中身が表の幅を押し広げ、一覧と詳細の幅が揃わなかったのを直す（詳細は表の幅に合わせて折り返す）／広い画面（1460以上）では中身の幅を最大1240まで広げる（宏史さんの指摘） */     /* 2026-12-03-08：画面を開き直した後の一覧にも「何に使える」を出す（発掘結果の控えに一言紹介を足す）／発掘後の読み上げで、案件名の括弧の中身を読まない（宏史さんの指摘）／07の取りこぼしの直し。判定の札（審査・採択枠あり等）を付けるときに案件名の欄を組み直す処理で「何に使える」が消えていた。行に持たせて組み直しでも残す */   /* 2026-12-03-07：一覧の案件名の下に「何に使える：（制度の一言紹介）」を1行出す（宏史さんの要望。UDタクシーの車両補助が「バリアフリー化設備等整備事業」の名前では分からないため） */   /* 2026-12-03-06：A方式（宏史さんの決定）。様式をデータで作りWebで添付して出す制度（例＝UDタクシー補助金＝バリアフリー化設備等整備事業）に対応：拡張子の無い様式のリンク・ZIPの様式一式を拾って開く／ほかの事業名の様式は外す／書き込んだ様式のファイル一式と、打ち込む一覧・添付書類の一覧を一緒に出す */   /* 2026-12-03-05：国交省から受け取った直後に締切日の過ぎた制度を外す処理が残っていたのを止めた（04の取りこぼし。令和8年度のUDタクシー補助金が一覧に出なかった） */   /* 2026-12-03-04：応募期間が終わった制度（締切日が過ぎたもの・予算到達で終えたもの）を一覧から外さず、「受付終了／来年度に向けた事前準備」の札を付けてだけ出す（全タク役員会の要求「国交省の制度をとにかく表示」。基礎情報の「受付中のみ」は見なくなった）。詳細に「受付の状況」、申請書を作るに「今年度の様式」の一言を足した */   /* 2026-12-03-03：「申請書を作る」で紙の様式が無い制度（事務局の申請システム＝Webで申請する制度）に、申請システムに打ち込む内容の一覧と添付書類の一覧を作る形を足した（公式ページに申請システムの案内があれば自動で切り替え、無ければ「Web申請の一覧を作る」ボタン）。公募要領を当社で取り寄せて読む。様式が見つからないとき理由の行が空のまま終わっていた不具合を直した。指示文は中継（gate.js の app_web） */   /* 2026-12-03-02：①発掘が終わったら、あずさの声で件数と上位3件を読み上げる（入・切のスイッチと「読み上げを止める」。トライトークから開いた発掘・夜の自動発掘では読まない） ②発掘結果に「受給計画書を作る」を足した。一覧と企業基礎情報からAIが計画データを作り、計画書の画面（補足資料のレーダーチャート付き）でそのまま開ける。指示文は中継（gate.js の plan_make） */   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-12-04-02';   /* 2026-12-04-02（宏史さんの指示）：①Web申請の一覧の「打ち込む内容」を画面で直せるようにした（法人名フリガナの当て字等。直した内容を写す・印刷・保存に使う） ②添付書類を書類ごとに「まだ／外部に依頼済み／そろった」で管理し、外部に頼んだ書類は依頼先・依頼した日・受け取り予定日を持たせ、あずさが次にそろえる書類を声かけする ③「ここで止めて保存する」で途中保存し、続きは「申請書を作る」か発掘画面の「書類集めの予定（ミニトライタイム）」から開く（受け取り予定日の過ぎた・近い・締切より後を知らせる） ④②の見出しの横に「この申請でそろえる書類は全N点　あとM点」を出す */     /* 2026-12-04-01：あずさの伴走（左下の「あずさに聞く」・画面に出ているボタンだけを案内・申請書を作るの段階が変わると次の一手を知らせる）／金額の候補のため要領の別表・上限額の資料を先に読む／詳細の中の文・計画書作成窓が右端で切れる崩れを直す（宏史さんの決定・指摘） */     /* 2026-12-03-10：申請書を作るで、AIの答えのデータが2つに分かれていたり後ろに文が付いていたりすると止まっていたのを直す（宏史さんがUD補助金で発生） */     /* 2026-12-03-09：一覧の「何に使える」と判定の札（審査・採択枠あり等）の間に空の行ができて崩れていたのを直す／詳細の中身が表の幅を押し広げ、一覧と詳細の幅が揃わなかったのを直す（詳細は表の幅に合わせて折り返す）／広い画面（1460以上）では中身の幅を最大1240まで広げる（宏史さんの指摘） */     /* 2026-12-03-08：画面を開き直した後の一覧にも「何に使える」を出す（発掘結果の控えに一言紹介を足す）／発掘後の読み上げで、案件名の括弧の中身を読まない（宏史さんの指摘）／07の取りこぼしの直し。判定の札（審査・採択枠あり等）を付けるときに案件名の欄を組み直す処理で「何に使える」が消えていた。行に持たせて組み直しでも残す */   /* 2026-12-03-07：一覧の案件名の下に「何に使える：（制度の一言紹介）」を1行出す（宏史さんの要望。UDタクシーの車両補助が「バリアフリー化設備等整備事業」の名前では分からないため） */   /* 2026-12-03-06：A方式（宏史さんの決定）。様式をデータで作りWebで添付して出す制度（例＝UDタクシー補助金＝バリアフリー化設備等整備事業）に対応：拡張子の無い様式のリンク・ZIPの様式一式を拾って開く／ほかの事業名の様式は外す／書き込んだ様式のファイル一式と、打ち込む一覧・添付書類の一覧を一緒に出す */   /* 2026-12-03-05：国交省から受け取った直後に締切日の過ぎた制度を外す処理が残っていたのを止めた（04の取りこぼし。令和8年度のUDタクシー補助金が一覧に出なかった） */   /* 2026-12-03-04：応募期間が終わった制度（締切日が過ぎたもの・予算到達で終えたもの）を一覧から外さず、「受付終了／来年度に向けた事前準備」の札を付けてだけ出す（全タク役員会の要求「国交省の制度をとにかく表示」。基礎情報の「受付中のみ」は見なくなった）。詳細に「受付の状況」、申請書を作るに「今年度の様式」の一言を足した */   /* 2026-12-03-03：「申請書を作る」で紙の様式が無い制度（事務局の申請システム＝Webで申請する制度）に、申請システムに打ち込む内容の一覧と添付書類の一覧を作る形を足した（公式ページに申請システムの案内があれば自動で切り替え、無ければ「Web申請の一覧を作る」ボタン）。公募要領を当社で取り寄せて読む。様式が見つからないとき理由の行が空のまま終わっていた不具合を直した。指示文は中継（gate.js の app_web） */   /* 2026-12-03-02：①発掘が終わったら、あずさの声で件数と上位3件を読み上げる（入・切のスイッチと「読み上げを止める」。トライトークから開いた発掘・夜の自動発掘では読まない） ②発掘結果に「受給計画書を作る」を足した。一覧と企業基礎情報からAIが計画データを作り、計画書の画面（補足資料のレーダーチャート付き）でそのまま開ける。指示文は中継（gate.js の plan_make） */   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;
@@ -11233,6 +11241,178 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->
+<script>
+/* 2026-12-04（宏史さんの決定「申請書を作成している横で、次これを押して、添付書類はこれですがありますか？などを言ってくれると安心感がある」）：
+   あずさの伴走。画面の左下の「🙋 あずさに聞く」で窓を開き、声でも文字でも聞ける。
+   ・あずさには、いま画面に出ているもの（開いている制度の詳細の文字・画面のボタンの名前）を毎回渡し、案内してよいボタンはその名前だけに限る
+     （画面を知らないまま推測で答えると、実在しないボタンを案内する＝なぎさが何度も起こした間違いを、あずさにさせない）。
+   ・窓を開いている間は、申請書を作るの段階が変わったとき（計画書作成窓が出た・申請書類ができた）に、あずさから次の一手を声で知らせる。
+   ・申請書の作成者はご本人。あずさは書類を代わりに作らず、押す場所・用意する物・確かめる点を案内する。
+   部品はトライトークと同じ（TriSecretaries.js の ask・あずさの声／TriVoiceEngine.js の listen・speak） */
+(function(){
+  "use strict";
+  var KEY_VOICE = "tg_azusa_voice";
+  var hist = [], busy = false, seen = {}, box = null, logEl = null, inEl = null, stEl = null, voiceEl = null, mo = null, lisGen = 0;
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]; }); }
+  function load(src){
+    return new Promise(function(ok, ng){ var s = document.createElement("script"); s.src = src; s.onload = function(){ ok(); }; s.onerror = function(){ ng(new Error(src + " を読み込めませんでした")); }; document.head.appendChild(s); });
+  }
+  var ready = null;
+  function parts(){
+    if(!ready){
+      ready = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.9"))
+        .then(function(){ return window.TriSecretaries ? null : load("TriSecretaries.js"); });
+      ready.catch(function(){ ready = null; });
+    }
+    return ready;
+  }
+  function visible(el){ return !!(el && el.offsetParent !== null && el.getClientRects().length); }
+  function clip(s, n){ s = String(s || "").replace(/[ \t　]+/g, " ").replace(/\n{3,}/g, "\n\n").trim(); return s.length > n ? s.slice(0, n) + "…（以下略）" : s; }
+  /* いま画面に出ているもの */
+  function screenState(){
+    var out = [], co = "";
+    try{ co = String(localStorage.getItem("trisight_dig_company_name") || ""); }catch(_){}
+    out.push("【会社】" + (co || "（企業基礎情報が未読み込み）"));
+    var dets = Array.prototype.filter.call(document.querySelectorAll("#digOut tr.digdetail"), visible);
+    if(dets.length){
+      dets.slice(0, 2).forEach(function(tr){
+        var head = tr.previousElementSibling, title = head ? (head.getAttribute("data-title") || (head.cells && head.cells[0] ? String(head.cells[0].innerText || "").split("\n")[0] : "")) : "";
+        out.push("【開いている制度の詳細】" + title + "\n" + clip(tr.innerText, 3500));
+      });
+    }else{
+      var rows = document.querySelectorAll("#digOut tr[data-id]").length;
+      var st = document.querySelector(".digstatus");
+      out.push("【画面】" + (rows ? "発掘結果の一覧（" + rows + "件）。まだどの制度の詳細も開いていない。" : "発掘結果はまだ出ていない。")
+        + (st && visible(st) ? "\n状況の表示：" + clip(st.innerText, 300) : ""));
+    }
+    var seenB = {}, btns = [];
+    Array.prototype.forEach.call(document.querySelectorAll("button, a.rbtn, a.famlink"), function(b){
+      if(!visible(b) || (box && box.contains(b))) return;
+      var t = String(b.innerText || b.textContent || "").replace(/\s+/g, " ").trim();
+      if(!t || t.length > 60 || seenB[t]) return;
+      seenB[t] = 1; btns.push(t);
+    });
+    out.push("【画面に出ているボタンの名前（案内してよいのはこれだけ）】\n" + btns.slice(0, 60).join(" ／ "));
+    return out.join("\n\n");
+  }
+  var RULE = "\n\n【この会話の決まり】あなたは今、トライゲイト（補助金・助成金の発掘と申請書づくりの画面）の横で、ご利用者に伴走しています。"
+    + "下の【いまの画面】が、ご利用者の画面にいま出ているものです。"
+    + "押す場所を案内するときは、【画面に出ているボタンの名前】にある名前だけを「」で示してください。そこに無いボタンや画面は案内しないでください。"
+    + "画面に書かれていないこと（金額・期限・要件・必要書類）は推測で言わず、画面のどこを見ればよいか、または公式ページ・事務局で確かめるよう案内してください。"
+    + "申請書の作成者はご本人です。あなたは書類を代わりに作らず、押す場所・用意する物・確かめる点を案内します。"
+    + "添付書類や、ご本人が書く欄が画面に出ているときは、それを1つずつ挙げて「お手元にありますか」と確かめてください。"
+    + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。";
+  function add(who, text, cls){
+    if(!logEl) return;
+    var d = document.createElement("div");
+    d.className = "tgaz-msg " + (cls || who);
+    d.innerHTML = '<b>' + (who === "user" ? "あなた" : "あずさ") + "</b>　" + esc(text).replace(/\n/g, "<br>");
+    logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
+  }
+  function status(t, bad){ if(stEl){ stEl.textContent = t || ""; stEl.style.color = bad ? "#b42318" : "#6b6b6b"; } }
+  function voiceOn(){ try{ return localStorage.getItem(KEY_VOICE) !== "0"; }catch(_){ return true; } }
+  async function send(text, auto){
+    text = String(text || "").trim(); if(!text || busy) return;
+    busy = true;
+    if(!auto) add("user", text);
+    status("あずさが考えています…");
+    try{
+      await parts();
+      if(!window.TriSecretaries || !window.TriSecretaries.ask) throw new Error("秘書の部品（TriSecretaries.js）を読み込めませんでした");
+      hist.push({ role: "user", content: text });
+      var ans = await window.TriSecretaries.ask("azusa", hist, { extra: RULE + "\n\n【いまの画面】\n" + screenState(), fast: true });
+      ans = String(ans || "").replace(/^\s*あずさ[：:]\s*/, "").trim();
+      hist.push({ role: "assistant", content: ans });
+      if(hist.length > 20) hist = hist.slice(-20);
+      add("azusa", ans);
+      status("");
+      var sec = window.TriSecretaries.SEC && window.TriSecretaries.SEC.azusa;
+      if(voiceOn() && window.TriVoice && window.TriVoice.speak && sec) window.TriVoice.speak(ans, sec.voice).catch(function(){});
+    }catch(err){
+      hist.pop();
+      status("あずさに届きませんでした：" + (err && err.message ? err.message : err), true);
+    }finally{ busy = false; }
+  }
+  function listen(){
+    parts().then(function(){
+      if(!window.TriVoice || !window.TriVoice.listen){ status("この端末は声の会話に未対応です（文字で入力してください）。", true); return; }
+      try{ window.TriVoice.stopSpeak(); }catch(_){}
+      var g = ++lisGen;
+      window.TriVoice.listen({ language: "ja", endSilenceMs: 1300, listeningMessage: "聞いています…（話し終えると自動で送ります）",
+        status: function(t){ if(g === lisGen && t) status(t, /失敗|できません|未対応|エラー/.test(t)); },
+        onText: function(t){ if(g !== lisGen) return; lisGen++; status(""); send(t); },
+        onEnd: function(why){ if(g !== lisGen) return; if(why === "nospeech") status("声が聞こえませんでした。もう一度🎤を押してください。"); } });
+    }).catch(function(err){ status(String(err && err.message || err), true); });
+  }
+  /* 申請書を作るの段階が変わったら、あずさから次の一手を知らせる（窓を開いている間だけ・同じ段階は1回だけ） */
+  var STAGES = [
+    { sel: ".tsAppGo", key: "plan", say: "（画面が変わりました：計画書作成窓が出ました）ここで何をすればよいか、次に押すボタンまで案内してください。" },
+    { sel: ".tsAppWebFiles, .tsAppRes .tsAppWebSave", key: "done", say: "（画面が変わりました：申請書類と一覧ができました）次に何をすればよいか、添付書類やご本人が書く欄があれば1つずつ挙げて、お手元にあるか確かめてください。" }
+  ];
+  var tmr = 0;
+  function watch(){
+    if(mo || !window.MutationObserver) return;
+    var root = document.getElementById("digOut"); if(!root) return;
+    mo = new MutationObserver(function(){
+      clearTimeout(tmr);
+      tmr = setTimeout(function(){
+        if(!box || box.style.display === "none") return;
+        STAGES.forEach(function(s){
+          var el = Array.prototype.find.call(root.querySelectorAll(s.sel), visible);
+          if(!el) return;
+          var tr = el.closest("tr.digdetail"), head = tr && tr.previousElementSibling;
+          var k = s.key + ":" + (head ? head.getAttribute("data-id") : "");
+          if(seen[k]) return;
+          seen[k] = 1; send(s.say, true);
+        });
+      }, 1200);
+    });
+    mo.observe(root, { childList: true, subtree: true });
+  }
+  function build(){
+    var css = document.createElement("style");
+    css.textContent = "#tgAzBtn{position:fixed;left:12px;bottom:14px;z-index:9997;background:#1f5aa6;color:#fff;border:0;border-radius:22px;padding:10px 16px;font-size:14px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.2);cursor:pointer;font-family:inherit}"
+      + "#tgAzBox{position:fixed;left:12px;bottom:64px;z-index:9997;width:360px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #c9d6ea;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:none;font-size:13.5px;color:#1f2328}"
+      + "#tgAzBox .hd{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#eef4fc;border-bottom:1px solid #d8e3f2;border-radius:12px 12px 0 0;font-weight:700}"
+      + "#tgAzBox .hd .x{margin-left:auto;border:0;background:none;font-size:18px;cursor:pointer;color:#555}"
+      + "#tgAzLog{max-height:40vh;overflow:auto;padding:8px 12px;line-height:1.7}"
+      + "#tgAzBox .tgaz-msg{margin:6px 0}#tgAzBox .tgaz-msg.user{color:#444}#tgAzBox .tgaz-msg.azusa b{color:#1f5aa6}"
+      + "#tgAzBox .ft{display:flex;gap:6px;padding:8px 12px;border-top:1px solid #eee;flex-wrap:wrap;align-items:center}"
+      + "#tgAzIn{flex:1;min-width:150px;border:1px solid #ccc;border-radius:8px;padding:7px 9px;font-size:13.5px;font-family:inherit}"
+      + "#tgAzBox .ft button{border:1px solid #c9c2b5;background:#fbfaf7;border-radius:8px;padding:6px 10px;cursor:pointer;font-family:inherit;font-size:13px}"
+      + "#tgAzBox .tgazNext{background:#1f7a4a!important;color:#fff;border-color:#1f7a4a!important;font-weight:700}"
+      + "#tgAzSt{font-size:12px;padding:0 12px 8px;color:#6b6b6b}"
+      + "@media print{#tgAzBtn,#tgAzBox{display:none!important}} body.presenMode #tgAzBtn{display:none}";
+    document.head.appendChild(css);
+    var b = document.createElement("button");
+    b.id = "tgAzBtn"; b.type = "button"; b.textContent = "🙋 あずさに聞く";
+    box = document.createElement("div"); box.id = "tgAzBox";
+    box.innerHTML = '<div class="hd">あずさ（申請の伴走）<button type="button" class="x" title="閉じる">×</button></div>'
+      + '<div id="tgAzLog"><div class="tgaz-msg azusa"><b>あずさ</b>　画面の横でご案内します。「次は何をすれば？」を押すか、🎤で話しかけてください。</div></div>'
+      + '<div class="ft"><button type="button" class="tgazNext">次は何をすれば？</button>'
+      + '<label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="tgAzVoice">声で答える</label></div>'
+      + '<div class="ft"><input id="tgAzIn" type="text" placeholder="文字で聞く（例：添付書類は何ですか）"><button type="button" class="tgazMic" title="話して聞く">🎤</button><button type="button" class="tgazSend">送る</button></div>'
+      + '<div id="tgAzSt"></div>';
+    document.body.appendChild(box); document.body.appendChild(b);
+    logEl = box.querySelector("#tgAzLog"); inEl = box.querySelector("#tgAzIn"); stEl = box.querySelector("#tgAzSt"); voiceEl = box.querySelector("#tgAzVoice");
+    voiceEl.checked = voiceOn();
+    voiceEl.addEventListener("change", function(){ try{ localStorage.setItem(KEY_VOICE, voiceEl.checked ? "1" : "0"); }catch(_){} if(!voiceEl.checked){ try{ window.TriVoice && window.TriVoice.stopSpeak(); }catch(_){} } });
+    b.addEventListener("click", function(){
+      var open = box.style.display !== "block";
+      box.style.display = open ? "block" : "none";
+      if(open){ parts().catch(function(){}); watch(); inEl.focus(); }
+      else{ try{ window.TriVoice && window.TriVoice.stopSpeak(); }catch(_){} }
+    });
+    box.querySelector(".x").addEventListener("click", function(){ box.style.display = "none"; try{ window.TriVoice && window.TriVoice.stopSpeak(); }catch(_){} });
+    box.querySelector(".tgazNext").addEventListener("click", function(){ send("次は何をすればいいですか？"); });
+    box.querySelector(".tgazSend").addEventListener("click", function(){ var t = inEl.value; inEl.value = ""; send(t); });
+    inEl.addEventListener("keydown", function(ev){ if(ev.key === "Enter" && !ev.isComposing){ ev.preventDefault(); var t = inEl.value; inEl.value = ""; send(t); } });
+    box.querySelector(".tgazMic").addEventListener("click", listen);
+  }
+  window.tgAzusaScreenState = screenState;
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
+})();
+</script>
 <script src="TriVersions.js"></script>
 </body>
 </html>

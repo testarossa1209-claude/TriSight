@@ -5,6 +5,10 @@ on:
   pull_request:
     branches: [main]
     types: [opened, edited, synchronize, reopened]
+# 2026-12-04：同じ申請で続けて動いたときは、古い点検を止めて最後の1回だけを残す（途中の本文の結果が最後に残らないように）
+concurrency:
+  group: sekisho-kakunin-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 permissions:
   contents: read
   checks: write

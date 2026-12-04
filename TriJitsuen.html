@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>トライゲイト 実演：Web申請の画面を初見で埋める</title>
+<style>
+  :root{--ink:#1f2328;--muted:#6b6b6b;--ok:#1f7a4a;--blue:#1f5aa6;--line:#d0d7de}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;color:var(--ink);background:#eef1f5}
+  .demo-head{display:flex;align-items:center;gap:10px;padding:10px 18px;background:#fff;border-bottom:1px solid var(--line)}
+  .demo-head img{height:22px}
+  .demo-head h1{font-size:16px;margin:0}
+  .mihon{background:#fff4d6;border:1px solid #e2b43c;color:#7a5200;font-size:13px;padding:8px 18px}
+  .wrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;max-width:1280px;margin:16px auto;padding:0 16px}
+  @media (max-width:980px){.wrap{grid-template-columns:1fr}}
+  .form{background:#fff;border:1px solid var(--line);border-radius:6px;padding:0 0 18px}
+  .form .fhead{background:#2b3a55;color:#fff;padding:12px 18px;border-radius:6px 6px 0 0}
+  .form .fhead b{font-size:15px}
+  .form .fhead div{font-size:12px;opacity:.85}
+  .form h2{font-size:14px;margin:18px 18px 6px;padding:6px 10px;background:#f2f4f7;border-left:4px solid #2b3a55}
+  .form table{width:calc(100% - 36px);margin:0 18px;border-collapse:collapse;font-size:13.5px}
+  .form th{width:32%;text-align:left;background:#fafbfc;border:1px solid var(--line);padding:7px 9px;font-weight:600}
+  .form th .req{color:#b42318;font-size:11px;margin-left:4px}
+  .form td{border:1px solid var(--line);padding:6px 9px}
+  .form input[type=text],.form input[type=number],.form input[type=email],.form input[type=tel],.form select,.form textarea{width:100%;padding:6px 8px;border:1px solid #afb8c1;border-radius:4px;font:inherit;font-size:13.5px;background:#fff}
+  .form textarea{min-height:64px;resize:vertical}
+  .form .zip input{width:70px}
+  .form .filled{outline:2px solid var(--ok);background:#effaf3 !important}
+  .form .need{outline:2px dashed #c2410c}
+  .form .send{margin:18px 18px 0;display:flex;gap:10px}
+  .form .send button{font:inherit;font-size:14px;padding:9px 22px;border-radius:6px;border:1px solid #2b3a55;cursor:pointer}
+  .form .send .sub{background:#2b3a55;color:#fff}
+  .form .send .tmp{background:#fff;color:#2b3a55}
+  .panel{background:#fff;border:2px solid var(--blue);border-radius:10px;padding:14px;align-self:start;position:sticky;top:12px}
+  .panel h3{margin:0 0 6px;font-size:15px;color:var(--blue)}
+  .panel .who{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+  .panel .go{width:100%;font:inherit;font-size:16px;font-weight:700;color:#fff;background:var(--ok);border:0;border-radius:8px;padding:12px;cursor:pointer}
+  .panel .go:disabled{opacity:.6;cursor:default}
+  .panel .st{font-size:13px;margin:10px 0 0;min-height:1.4em;line-height:1.7}
+  .panel .res{font-size:13px;line-height:1.7;margin-top:8px}
+  .panel .res ul{margin:4px 0 0 1.1em;padding:0}
+  .panel details{font-size:12.5px;margin-top:10px}
+  .panel pre{white-space:pre-wrap;background:#f6f8fa;padding:8px;border-radius:6px;max-height:240px;overflow:auto}
+  .panel .sub2{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6}
+  .panel .again{margin-top:8px;font:inherit;font-size:12.5px;background:#fff;border:1px solid #afb8c1;border-radius:6px;padding:5px 10px;cursor:pointer}
+  .msg{display:none;margin:12px 18px 0;padding:10px 12px;border-radius:6px;background:#eef4fc;border:1px solid #c9d6ea;font-size:13.5px}
+</style>
+</head>
+<body>
+<div id="tsBackBar" data-guard="0" style="padding:8px 16px 4px;box-sizing:border-box;text-align:left;width:100%;align-self:stretch"><button type="button" onclick="tsGoBack()" title="ひとつ前に開いていた画面へ戻ります" style="font-family:inherit;font-size:13px;line-height:1.4;color:#1f2328;background:#ffffff;border:1px solid #afb8c1;border-radius:999px;padding:4px 14px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12)">‹ 前のページに戻る</button></div>
+<style>@media print{#tsBackBar{display:none !important}}</style>
+<script>
+function tsGoBack(){
+  var b=document.getElementById("tsBackBar");
+  if(b&&b.getAttribute("data-guard")==="1"){
+    var typed=[].some.call(document.querySelectorAll("textarea,input[type=text],input:not([type])"),function(e){return e.value&&e.value.trim();});
+    if(typed&&!confirm("この画面に入力した内容は保存されていません。前のページに戻ると消えます。戻りますか？"))return;
+  }
+  var r="";try{r=document.referrer?new URL(document.referrer).origin:"";}catch(e){}
+  if(history.length>1&&r===location.origin){history.back();}else{location.href="index.html";}
+}
+/* 2026-11-06（宏史さんの指示）：前の画面が無いとき（タブレットのアイコンから直接開いたときなど）は、ボタン自体を出さない。
+   トライサイトを契約していない人には表札へ行く道は要らないため */
+(function(){
+  var r="",rp="";try{if(document.referrer){var u=new URL(document.referrer);r=u.origin;rp=u.pathname;}}catch(e){}
+  /* 自分自身を読み直したとき（前の画面が自分）も、前の画面が無いものとして扱う（戻るの判定と同じ） */
+  if(!(history.length>1&&r===location.origin)||rp===location.pathname){var b=document.getElementById("tsBackBar");if(b)b.style.display="none";}
+})();
+</script>
+
+<div class="demo-head"><img src="TriSight_logo_registered_trimmed.png" alt="TriSight"><h1>トライゲイト 実演：Web申請の画面を、初めて見ても埋める</h1></div>
+<div class="mihon">この画面は実演用の見本です。実在する事務局の申請画面ではありません（令和8年度の公募要領に出てくる項目を並べて作った見本です）。会社は実演用ダミー「久富交通株式会社」、金額・期間は実演用の仮の値です。送信しても、どこにも届きません。</div>
+
+<div class="wrap">
+<form class="form" id="f" onsubmit="return false" autocomplete="off">
+  <div class="fhead"><b>交付申請フォーム（見本）</b><div>○○補助金 事務局　特設サイト ＞ マイページ ＞ 交付申請</div></div>
+
+  <h2>1．申請者情報</h2>
+  <table>
+    <tr><th><label for="f_name">法人名（申請者名）</label><span class="req">必須</span></th><td><input type="text" id="f_name"></td></tr>
+    <tr><th><label for="f_kana">法人名（フリガナ）</label><span class="req">必須</span></th><td><input type="text" id="f_kana"></td></tr>
+    <tr><th><label for="f_hojin">法人番号（13桁）</label></th><td><input type="text" id="f_hojin"></td></tr>
+    <tr><th>郵便番号<span class="req">必須</span></th><td class="zip"><input type="text" id="f_zip1" maxlength="3" aria-label="郵便番号（上3桁）"> - <input type="text" id="f_zip2" maxlength="4" aria-label="郵便番号（下4桁）"></td></tr>
+    <tr><th><label for="f_pref">都道府県</label><span class="req">必須</span></th><td><select id="f_pref"><option value="">選択してください</option><option>東京都</option><option>神奈川県</option><option>埼玉県</option><option>千葉県</option></select></td></tr>
+    <tr><th><label for="f_city">市区町村</label><span class="req">必須</span></th><td><input type="text" id="f_city"></td></tr>
+    <tr><th><label for="f_addr">番地・建物名</label><span class="req">必須</span></th><td><input type="text" id="f_addr"></td></tr>
+    <tr><th><label for="f_role">代表者役職</label><span class="req">必須</span></th><td><input type="text" id="f_role"></td></tr>
+    <tr><th><label for="f_rep">代表者氏名</label><span class="req">必須</span></th><td><input type="text" id="f_rep"></td></tr>
+    <tr><th><label for="f_tel">電話番号</label><span class="req">必須</span></th><td><input type="tel" id="f_tel"></td></tr>
+    <tr><th><label for="f_mail">メールアドレス</label><span class="req">必須</span></th><td><input type="email" id="f_mail"></td></tr>
+    <tr><th><label for="f_tanto">担当者氏名</label></th><td><input type="text" id="f_tanto"></td></tr>
+  </table>
+
+  <h2>2．申請区分</h2>
+  <table>
+    <tr><th><label for="f_kubun">事業者区分</label><span class="req">必須</span></th><td><select id="f_kubun"><option value="">選択してください</option><option>一般乗合旅客自動車運送事業者</option><option>一般乗用旅客自動車運送事業者</option><option>旅客自動車運送事業者を構成員に含む団体</option><option>旅客自動車運送事業者に車両を貸与する者</option></select></td></tr>
+    <tr><th><label for="f_menu">補助メニュー</label><span class="req">必須</span></th><td><select id="f_menu"><option value="">選択してください</option><option>ノンステップバス・リフト付きバスの導入</option><option>福祉タクシーの導入（UDタクシーを含む）</option><option>旅客施設の移動円滑化</option></select></td></tr>
+  </table>
+
+  <h2>3．事業計画（生活交通改善事業計画）</h2>
+  <table>
+    <tr><th><label for="f_mokuteki">事業の目的・必要性</label><span class="req">必須</span></th><td><textarea id="f_mokuteki"></textarea></td></tr>
+    <tr><th><label for="f_mokuhyo">定量的な目標及び効果</label><span class="req">必須</span></th><td><textarea id="f_mokuhyo"></textarea></td></tr>
+    <tr><th><label for="f_naiyo">事業の内容</label><span class="req">必須</span></th><td><textarea id="f_naiyo"></textarea></td></tr>
+    <tr><th><label for="f_kaishi">計画期間（開始）</label><span class="req">必須</span></th><td><input type="text" id="f_kaishi" placeholder="例：令和9年4月"></td></tr>
+    <tr><th><label for="f_shuryo">計画期間（終了）</label><span class="req">必須</span></th><td><input type="text" id="f_shuryo" placeholder="例：令和10年1月"></td></tr>
+  </table>
+
+  <h2>4．経費</h2>
+  <table>
+    <tr><th><label for="f_daisu">導入台数（台）</label><span class="req">必須</span></th><td><input type="number" id="f_daisu"></td></tr>
+    <tr><th><label for="f_keihi">補助対象経費（税抜・円）</label><span class="req">必須</span></th><td><input type="number" id="f_keihi"></td></tr>
+    <tr><th><label for="f_shinsei">補助金申請額（円）</label><span class="req">必須</span></th><td><input type="number" id="f_shinsei"></td></tr>
+  </table>
+
+  <h2>5．添付書類</h2>
+  <table>
+    <tr><th><label for="f_kyoka">旅客自動車運送事業の許可証の写し</label><span class="req">必須</span></th><td><input type="file" id="f_kyoka"></td></tr>
+    <tr><th><label for="f_mitsu1">見積書（1者目）</label><span class="req">必須</span></th><td><input type="file" id="f_mitsu1"></td></tr>
+    <tr><th><label for="f_mitsu2">見積書（2者目）</label><span class="req">必須</span></th><td><input type="file" id="f_mitsu2"></td></tr>
+    <tr><th><label for="f_tsucho">通帳の写し（振込先口座）</label><span class="req">必須</span></th><td><input type="file" id="f_tsucho"></td></tr>
+  </table>
+
+  <h2>6．同意・誓約</h2>
+  <table>
+    <tr><th><label for="f_bouryoku">暴力団排除に関する誓約事項に同意する</label><span class="req">必須</span></th><td><input type="checkbox" id="f_bouryoku"></td></tr>
+    <tr><th><label for="f_kyogi">申請内容に虚偽がないことを誓約する</label><span class="req">必須</span></th><td><input type="checkbox" id="f_kyogi"></td></tr>
+  </table>
+
+  <div class="send"><button type="button" class="tmp" id="btnTmp">一時保存</button><button type="button" class="sub" id="btnSend">送信</button></div>
+  <div class="msg" id="msg"></div>
+</form>
+
+<aside class="panel" id="panel">
+  <h3>トライゲイト</h3>
+  <div class="who">申請の素：久富交通株式会社（実演用ダミー）</div>
+  <button type="button" class="go" id="go">トライゲイトで埋める</button>
+  <div class="st" id="st">この申請画面を、トライゲイトは前もって覚えていません。ボタンを押すと、AIがその場で欄を読み、申請の素から埋めます。</div>
+  <div class="res" id="res"></div>
+  <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:10px"><input type="checkbox" id="voice" checked>あずさの声で知らせる</label>
+  <details><summary>申請の素（前もって用意した中身）を見る</summary><pre id="soPre"></pre></details>
+  <div class="sub2">申請書類を作成して提出するのはご本人です。トライゲイトは、ご本人が用意した申請の素を画面に写す道具です。同意・誓約の欄と送信は、ご本人が行います。</div>
+  <button type="button" class="again" id="again">最初からやり直す</button>
+</aside>
+</div>
+
+<script>
+/* 2026-12-04（宏史さんの指示「Web申請がいかに簡単かが説明されておらず、実演も見えていない」）：
+   久富氏・笛木氏に見せる実演。事務局の申請画面に似せた見本（令和8年度の公募要領に出てくる項目）を、
+   トライゲイトが「前もって覚えずに」その場で読み、申請の素（会社の情報・計画・金額・書類）から埋める。
+   欄の対応はAI（中継 /api/gate の form_fill）が決める。この画面には欄と中身の対応を書いていない。
+   同意・誓約の欄は印を付けずご本人に残す。送信は見本のため、どこにも送らない。 */
+const TRIJITSUEN_VERSION = '2026-12-04-01';
+const GATE = "https://trisight-relay.vercel.app/api/gate?p=trigate";
+const MATERIAL = {
+  "会社": { "法人名_正式名称": "久富交通株式会社", "法人名_フリガナ": "ヒサドミコウツウカブシキガイシャ", "法人番号": "0000000000000",
+    "本店所在地_郵便番号": "2520000", "本店所在地_都道府県": "神奈川県", "本店所在地_市区町村": "相模原市", "本店所在地_番地以下": "中央区見本町1-2-3",
+    "代表者_役職": "代表取締役", "代表者_氏名": "見本 太郎", "連絡先_電話番号": "042-000-0000", "連絡先_メールアドレス": "info@example.jp",
+    "連絡先_担当者名": "見本 花子", "事業者区分": "一般乗用旅客自動車運送事業者（タクシー事業者）" },
+  "申請する補助": "福祉タクシー（UDタクシー）の導入",
+  "計画": [ "UDタクシーを2台導入し、高齢者・障害者・車いす利用者の移動の利便性を高める",
+            "地域の高齢化が進み、車いすのまま乗れるタクシーの配車依頼に応えきれていない",
+            "乗務員に、車いす利用者の乗降介助と接遇の研修を行う",
+            "目標：UDタクシーの配車件数を月40件にする（実演用の仮の値）" ],
+  "計画期間": { "開始": "令和9年6月", "終了": "令和10年1月" },
+  "金額（実演用の仮の値）": { "導入台数": 2, "補助対象経費_税抜": 6600000, "補助金申請額": 2200000 },
+  "書類": [ "運送事業許可証の写し.pdf", "見積書_A自動車販売.pdf", "見積書_B自動車販売.pdf", "通帳の写し.pdf" ]
+};
+const $ = id => document.getElementById(id);
+document.getElementById("soPre").textContent = JSON.stringify(MATERIAL, null, 1);
+
+/* 画面の欄を読む（名札・種類・選択肢・必須）。欄の意味はここでは決めない */
+function readFields(){
+  const out = [];
+  document.querySelectorAll("#f input, #f select, #f textarea").forEach(el => {
+    if(!el.id) return;
+    let label = "";
+    const l = document.querySelector('label[for="' + el.id + '"]');
+    if(l) label = l.textContent;
+    if(!label) label = el.getAttribute("aria-label") || "";
+    if(!label){ const tr = el.closest("tr"); const th = tr && tr.querySelector("th"); if(th) label = th.textContent; }
+    const tr = el.closest("tr"), th = tr && tr.querySelector("th");
+    const req = !!(th && th.querySelector(".req"));
+    const type = el.tagName === "SELECT" ? "select" : el.tagName === "TEXTAREA" ? "textarea" : (el.type || "text");
+    const f = { id: el.id, label: label.replace(/必須/g, "").replace(/\s+/g, " ").trim(), type: type, required: req };
+    if(el.tagName === "SELECT") f.options = Array.from(el.options).map(o => o.textContent.trim()).filter(t => t && !/選択してください/.test(t));
+    if(el.maxLength > 0) f.label += "（" + el.maxLength + "桁）";
+    out.push(f);
+  });
+  return out;
+}
+/* AIの答え（JSON）を読む。前後に文が付いても、分かれていても読む */
+function parseJson(text){
+  const t = String(text || "").replace(/```(json)?/gi, ""), objs = [];
+  let d = 0, s = -1, inS = false, esc = false;
+  for(let i = 0; i < t.length; i++){
+    const c = t[i];
+    if(inS){ if(esc) esc = false; else if(c === "\\") esc = true; else if(c === '"') inS = false; continue; }
+    if(c === '"'){ if(d > 0) inS = true; continue; }
+    if(c === "{"){ if(d === 0) s = i; d++; }
+    else if(c === "}" && d > 0){ d--; if(d === 0 && s >= 0){ try{ objs.push(JSON.parse(t.slice(s, i + 1))); }catch(_){} s = -1; } }
+  }
+  if(!objs.length) throw new Error("AIの答えを読み取れませんでした。もう一度お試しください。");
+  return Object.assign({}, ...objs);
+}
+async function ask(fields){
+  let code = "";
+  try{ code = localStorage.getItem("trisight_access_code") || ""; }catch(_){}
+  if(!code) code = (prompt("TriSight 認証コードを入力してください") || "").trim();
+  if(!code) throw new Error("認証コードが未入力です。");
+  try{ localStorage.setItem("trisight_access_code", code); }catch(_){}
+  const res = await fetch(GATE, { method: "POST", headers: { "Content-Type": "application/json", "x-trisight-code": code },
+    body: JSON.stringify({ task: "form_fill", payload: { fields: fields, material: MATERIAL } }) });
+  if(!res.ok){ let m = ""; try{ const j = await res.json(); m = j && j.error; }catch(_){} throw new Error(m || ("判定エンジンの応答 " + res.status)); }
+  const j = await res.json();
+  return parseJson(j && j.text);
+}
+/* 実演用のダミーの書類（PDF）を作る */
+function dummyPdf(name){
+  const txt = "TriGate demo dummy: " + name.replace(/[^\x20-\x7e]/g, "*");
+  const stream = "BT /F1 14 Tf 60 760 Td (" + txt + ") Tj ET";
+  const objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    "<< /Length " + stream.length + " >>\nstream\n" + stream + "\nendstream", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+  let out = "%PDF-1.4\n"; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += (i + 1) + " 0 obj\n" + o + "\nendobj\n"; });
+  const x = out.length;
+  out += "xref\n0 " + (objs.length + 1) + "\n0000000000 65535 f \n" + offs.map(n => String(n).padStart(10, "0") + " 00000 n \n").join("");
+  out += "trailer\n<< /Size " + (objs.length + 1) + " /Root 1 0 R >>\nstartxref\n" + x + "\n%%EOF\n";
+  return new File([out], name, { type: "application/pdf" });
+}
+function setVal(el, v){
+  if(el.tagName === "SELECT"){
+    const o = Array.from(el.options).find(o => o.textContent.trim() === String(v).trim());
+    if(!o) return false; el.value = o.value || o.textContent;
+  }else{ el.value = String(v); }
+  el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let speakReady = null;
+function speak(t){
+  if(!$("voice").checked) return;
+  const load = src => new Promise((ok, ng) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ng; document.head.appendChild(s); });
+  if(!speakReady) speakReady = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.9")).then(() => window.TriSecretaries ? null : load("TriSecretaries.js"));
+  speakReady.then(() => { const sec = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC.azusa;
+    if(window.TriVoice && window.TriVoice.speak) window.TriVoice.speak(t, sec && sec.voice).catch(() => {}); }).catch(() => {});
+}
+function resetForm(){
+  $("f").reset();
+  document.querySelectorAll("#f .filled, #f .need").forEach(el => el.classList.remove("filled", "need"));
+  $("res").innerHTML = ""; $("msg").style.display = "none"; $("go").disabled = false;
+  $("st").textContent = "この申請画面を、トライゲイトは前もって覚えていません。ボタンを押すと、AIがその場で欄を読み、申請の素から埋めます。";
+}
+$("again").addEventListener("click", resetForm);
+$("go").addEventListener("click", async () => {
+  $("go").disabled = true; $("res").innerHTML = ""; $("msg").style.display = "none";
+  const fields = readFields();
+  $("st").textContent = "画面の欄を読みました（" + fields.length + "か所）。AIが、どの欄に何を入れるかを判断しています…";
+  speak("申請画面の欄を読んでいます。少しお待ちください。");
+  let ans;
+  try{ ans = await ask(fields); }
+  catch(err){ $("st").textContent = "うまくいきませんでした：" + (err && err.message ? err.message : err); $("go").disabled = false; return; }
+  const fills = Array.isArray(ans.fill) ? ans.fill : [], files = Array.isArray(ans.files) ? ans.files : [], human = Array.isArray(ans.human) ? ans.human : [];
+  $("st").textContent = "埋めています…";
+  let n = 0, nf = 0;
+  for(const f of fills){
+    const el = $(f && f.id); if(!el || el.type === "checkbox" || el.type === "file") continue;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    if(setVal(el, f.value)){ el.classList.add("filled"); n++; await sleep(140); }
+  }
+  for(const f of files){
+    const el = $(f && f.id); if(!el || el.type !== "file" || !f.file) continue;
+    if(!MATERIAL["書類"].includes(String(f.file))) continue;
+    try{ const dt = new DataTransfer(); dt.items.add(dummyPdf(String(f.file))); el.files = dt.files; el.dispatchEvent(new Event("change", { bubbles: true })); el.classList.add("filled"); nf++; await sleep(140); }catch(_){}
+  }
+  const left = human.filter(h => h && $(h.id));
+  left.forEach(h => $(h.id).classList.add("need"));
+  const firstNeed = left[0] && $(left[0].id); if(firstNeed) firstNeed.scrollIntoView({ block: "center", behavior: "smooth" });
+  $("st").innerHTML = '<b style="color:var(--ok)">' + n + "か所を埋め、書類を" + nf + "点添付しました（緑の枠）。</b>";
+  $("res").innerHTML = (left.length ? "<b>ご本人が行うこと（オレンジの点線の枠）</b><ul>" + left.map(h => "<li>" + String(h.label || h.id).replace(/[<>&]/g, "") + "：" + String(h.reason || "").replace(/[<>&]/g, "") + "</li>").join("") + "</ul>" : "")
+    + "<div style=\"margin-top:6px\">中身を確かめて、いちばん下の「送信」を押せば申請は終わりです。</div>";
+  speak("全部埋めました。" + (left.length ? "残りは、同意の欄など" + left.length + "か所だけです。" : "") + "中身を確かめて、送信を押してください。");
+});
+$("btnSend").addEventListener("click", () => {
+  const m = $("msg"); m.style.display = "block";
+  const unchecked = Array.from(document.querySelectorAll('#f input[type=checkbox]')).filter(c => !c.checked).length;
+  m.textContent = unchecked ? "同意・誓約の欄に、まだ印が付いていません（ご本人が内容を読んで印を付けます）。"
+    : "見本の画面のため、どこにも送信されません。本番では、この「送信」がハンコの代わりです。";
+});
+$("btnTmp").addEventListener("click", () => { const m = $("msg"); m.style.display = "block"; m.textContent = "見本の画面のため、保存はしません。"; });
+</script>
+</body>
+</html>

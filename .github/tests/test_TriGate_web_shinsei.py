@@ -6,6 +6,7 @@
 ・計画書作成窓のボタンは「この内容でWeb申請の一覧を作る」になり、押すと打ち込む内容の一覧・添付書類の一覧が出る
 ・中身の無い欄は「ご本人がご記入ください」と出す。「写す」「一覧を印刷する」「一覧を保存する（Excelで開けます）」が使える
 ・案内も様式も無い公式ページでは、理由の行（様式らしいファイルが見つからない）と「Web申請の一覧を作る」ボタンが出る
+・2026-12-04：打ち込む内容を直せる／添付書類の書類集め（状況・途中保存・続きから開く・全N点あとM点・ミニトライタイム）
 中継は試験の側で答える。製品の画面は変えない。試験の会社は架空。"""
 import sys, os, json, base64, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
@@ -111,7 +112,7 @@ async def test(p):
         assert 'ご本人がご記入ください' in res and '事業者番号' in res, 'ご本人が書く欄が知らされていません'
         assert '見積書の写し' in res and '公式ページ（申請システムの入口）を開く' in res, '添付書類か入口の案内が出ていません'
         copies = await pg.query_selector_all('#digOut .tsAppCopy')
-        assert len(copies) == 2, '「写す」は中身のある欄だけに出すはず：%d' % len(copies)
+        assert len(copies) == 3, '「写す」は全部の欄に出すはず（2026-12-04から欄を直せるため）：%d' % len(copies)
         await copies[1].click(); await pg.wait_for_timeout(300)
         clip = await pg.evaluate('navigator.clipboard.readText()')
         assert clip == '事故防止コンサルティングの活用による安全性の向上', '写した中身が違います：' + clip
@@ -125,9 +126,39 @@ async def test(p):
         assert d.suggested_filename.startswith('Web申請_打ち込む内容_') and d.suggested_filename.endswith('.csv'), '保存の名前が違います：' + d.suggested_filename
         csv = open(await d.path(), 'rb').read().decode('utf-8-sig')
         assert '事業者番号' in csv and '見積書の写し' in csv, '保存した一覧に中身が入っていません'
-        # 2 案内も様式も無い公式ページ → 理由の行と「Web申請の一覧を作る」
+        # 3 2026-12-04（宏史さんの指示）：打ち込む内容を一覧で直せる／添付書類を「まだ・外部に依頼済み・そろった」で管理し、
+        #   途中で止めて保存・続きから開く／見出しの横に「全N点・あとM点」／発掘画面の「書類集めの予定（ミニトライタイム）」
+        ta = '#digOut textarea.tsAppEdit[data-i="0"]'
+        await pg.fill(ta, '試験交通株式会社（直した）'); await pg.dispatch_event(ta, 'change')
+        await (await pg.query_selector_all('#digOut .tsAppCopy'))[0].click(); await pg.wait_for_timeout(300)
+        clip = await pg.evaluate('navigator.clipboard.readText()')
+        assert clip == '試験交通株式会社（直した）', '直した内容を写していません：' + clip
+        head = await pg.inner_text('#digOut .tsDocsHeadCount')
+        assert '全1点' in head and 'あと1点' in head, '見出しの横の点数が違います：' + head
+        assert '「見積書の写し」はお手元にありますか' in await pg.inner_text('#digOut .tsDocsAtt'), 'あずさの声かけが出ていません'
+        await pg.click('#digOut .tsDocsSt[data-i="0"][data-st="依頼済"]')
+        await pg.fill('#digOut .tsDocsIn[data-k="to"]', '試験自動車'); await pg.dispatch_event('#digOut .tsDocsIn[data-k="to"]', 'change')
+        await pg.fill('#digOut .tsDocsIn[data-k="due"]', '2099-01-10'); await pg.dispatch_event('#digOut .tsDocsIn[data-k="due"]', 'change')
+        panel = await pg.inner_text('#tsDocsPanel')
+        assert '書類集めの予定（ミニトライタイム）' in panel and '1月10日受け取り予定：見積書の写し（依頼先：試験自動車）' in panel, 'ミニトライタイムに受け取り予定が出ていません：' + panel
+        await pg.click('#digOut .tsDocsSt[data-i="0"][data-st="そろった"]')
+        assert 'すべてそろいました' in await pg.inner_text('#digOut .tsDocsHeadCount'), 'そろったのに見出しが変わりません'
+        await pg.click('#digOut .tsDocsStop')
+        assert '途中まで保存しました' in await pg.inner_text('#digOut .tsAppRes'), '止めたときの知らせが出ていません'
+        sv = json.loads(await pg.evaluate("localStorage.getItem('trisight_app_docs_v1')"))
+        en = list(sv.values())[0]
+        assert en['wj']['添付'][0]['st'] == 'そろった' and en['wj']['欄'][0]['打ち込む内容'] == '試験交通株式会社（直した）', '途中保存の中身が違います'
+        await pg.click('#digOut button[data-act="appform"]')
+        await pg.wait_for_selector('#digOut .tsDocsResume', timeout=10000)
+        await pg.click('#digOut .tsDocsResume')
+        await pg.wait_for_selector('#digOut .tsAppRes .tsAppWebPrint', timeout=10000)
+        assert '途中保存から開きました' in await pg.inner_text('#digOut .tsAppRes'), '続きから開いていません'
+        assert await pg.input_value(ta) == '試験交通株式会社（直した）', '直した内容が続きに残っていません'
+        # 2 案内も様式も無い公式ページ → 理由の行と「Web申請の一覧を作る」（途中保存があるので「申請書を作り直す」から）
         MODE['page'] = 'none'; ASKED.clear()
         await pg.click('#digOut button[data-act="appform"]')
+        await pg.wait_for_selector('#digOut .tsDocsRemake', timeout=10000)
+        await pg.click('#digOut .tsDocsRemake')
         await pg.wait_for_selector('#digOut .tsAppWebGo', timeout=20000)
         note = await pg.inner_text('#digOut .tsAppWebNote')
         assert '申請様式らしいファイル' in note, '様式が見つからない理由の行が出ていません：' + note

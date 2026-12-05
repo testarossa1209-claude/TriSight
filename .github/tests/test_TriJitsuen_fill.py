@@ -32,7 +32,7 @@ async def test(p):
     async def gate(route):
         if route.request.method == 'OPTIONS':
             await route.fulfill(status=200, headers=CORS, body=''); return
-        q = json.loads(route.request.post_data or '{}'); ASKED.append((q, route.request.url, route.request.headers.get('x-trisight-code')))
+        q = json.loads(route.request.post_data or '{}'); ASKED.append((q, route.request.url, route.request.headers.get('x-trisight-code'), route.request.headers.get('x-trisight-device')))
         await route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps({'text': answer(q)}, ensure_ascii=False))
     await pg.route('**/api/gate*', gate)
     await pg.add_init_script("localStorage.setItem('trisight_access_code','TEST');")
@@ -40,7 +40,8 @@ async def test(p):
     await pg.uncheck('#voice')
     await pg.click('#go'); await pg.wait_for_timeout(4000)
     assert ASKED, '中継に問い合わせていません'
-    q, url, code = ASKED[0]
+    q, url, code, dev = ASKED[0]
+    assert dev, '端末の札（x-trisight-device）が付いていません（TriDevice.js の読み込み漏れ）'
     assert q['task'] == 'form_fill' and 'p=trigate' in url and code == 'TEST', '中継への問い合わせの形が違います：%s %s' % (q.get('task'), url)
     labels = {f['id']: f['label'] for f in q['payload']['fields']}
     assert labels.get('f_name', '').startswith('法人名（申請者名）'), '欄の名札が渡っていません：%r' % labels.get('f_name')

@@ -74,6 +74,7 @@ VERSION_MAP = {
     'trirobo': 'TriRobo.html', 'report_business': 'TriSight_Report_Business.html',
     'tritime': 'TriTime.html', 'tricare_asm': 'TriCare_Assessment.html',
     'triplan': 'TriPlan.html', 'tritalk': 'TriTalk.html',
+    'trijitsuen': 'TriJitsuen.html',
 }
 # 戻るボタンを付けない画面（表札そのものと、使っていない古い控え）
 BACK_SKIP = {'index.html', 'TriBase_20260802.html', 'TriReward_kourei_20260802.html'}

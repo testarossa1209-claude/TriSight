@@ -829,7 +829,7 @@ function tsGoBack(){
   <div class="wf-footer">© 2026 合同会社トライサイト　TriSight® is a registered trademark.</div>
 </div>
 <!-- 2026-10-27：版の表示は実行前の画面でも見えるよう、開いた時点で画面本体（body）のいちばん下へ移す（宏史さんの指摘「一番下にスクロールしても版は表示されていません」。結果の区画の中に閉じていない区画があり、置き場所だけでは外に出せないため） -->
-<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-06-01</span></div>
+<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-07-01</span></div>
 <script>document.addEventListener('DOMContentLoaded',function(){var v=document.getElementById('verLabel');if(v&&v.parentElement)document.body.appendChild(v.parentElement);});</script>
 
 <script>
@@ -1038,9 +1038,16 @@ const AZUSA_HEARING_PROMPT = 'あなたはTriSight®のあずさです。今回�
 
 function gateParse(txt, input){
   try {
-    const m = String(txt).match(/\{[\s\S]*\}/);
-    if (!m) return null;
-    const j = JSON.parse(m[0]);
+    /* 2026-12-07-01：AIの返し方が崩れても読めるようにする（コードブロック記号を外す→JSONとして読む→読めなければ項目ごとに拾う） */
+    const t = String(txt || '').replace(/```(?:json)?/gi, '');
+    const m = t.match(/\{[\s\S]*\}/);
+    let j = null;
+    if (m) { try { j = JSON.parse(m[0]); } catch(e1) { j = null; } }
+    if (!j) {
+      const keys = ['起案の種類','起案者','問題の当事者','問題との位置関係','問題の見え方','立ち位置の根拠','立ち位置の自覚','出口の書き方','出口','判定','理由'];
+      j = {};
+      keys.forEach(function(k){ const r = t.match(new RegExp('"' + k + '"\\s*[:：]\\s*"([^"\\n]*)"')); if (r) j[k] = r[1]; });
+    }
     if (!j['問題の見え方'] || !j['出口の書き方']) return null;
     /* 空欄の目印が入力に残っていれば、AIの判定によらず「見えていない」とする（2026-09-17-01） */
     const blanks = String(input || '').match(/【(?:起案者入力|差し込み)[^】]*】/g);
@@ -1747,7 +1754,7 @@ function tsHandoff(runId, fromId, toId, fromName, toName){
       + '<button type="button" class="ho-go">' + (toId ? ('✔ ' + toName + 'へ渡す') : '✔ 採用（確定）') + '</button>'
       + '<button type="button" class="ho-back">↩ 差し戻す</button>'
       + '<button type="button" class="ho-blast blast-btn">💥 爆破（起案ごと白紙に戻す）</button>'
-      + '<input type="text" class="ho-reason" placeholder="差し戻す理由（一行）" style="flex:1;min-width:200px;background:#0d1b2a;color:#f5f0e8;border:1px solid #c9a84c66;border-radius:4px;padding:6px 8px;font-size:0.8rem">'
+      + '<label style="flex:1 1 100%;display:flex;gap:6px;align-items:center;font-size:0.8rem;color:#f5f0e8">差し戻す理由（任意・一行）：<input type="text" class="ho-reason" placeholder="ここに理由を書けます（空欄でも差し戻せます）" style="flex:1;min-width:200px;background:#f5f0e8;color:#0d1b2a;border:2px solid #c9a84c;border-radius:4px;padding:6px 8px;font-size:0.85rem"></label>'
       + '</div>';
     host.appendChild(box);
     const finish = function(decision){
@@ -1794,7 +1801,9 @@ async function run() {
 
   ['G','A','N','T'].forEach(x => {
     setStage(x, 'waiting', '');
-    document.getElementById('out'+x).className = 'stage-output';
+    const o = document.getElementById('out'+x);
+    o.className = 'stage-output';
+    o.textContent = '';  /* 2026-12-07-01：前の回の表示を消す（TXTに前の回の出力が混ざらないように） */
   });
   Array.prototype.forEach.call(document.querySelectorAll('.handoff'), function(h){ h.remove(); });
 
@@ -1820,8 +1829,14 @@ async function run() {
     const gateInput = kb ? (fullInput + '\n\n' + ctxText) : fullInput;
 
     setStage('G', 'running', '立ち位置と出口を確認中...');
-    const gateRaw = await callClaude(GATE_PROMPT, gateInput, aKey, 0);
-    const gate = gateParse(gateRaw, gateInput);
+    let gateRaw = await callClaude(GATE_PROMPT, gateInput, aKey, 0);
+    let gate = gateParse(gateRaw, gateInput);
+    if (!gate) {
+      /* 2026-12-07-01：読み取れなかったときは、形式だけを念押ししてもう一度だけ問い合わせる */
+      setStage('G', 'running', '確認結果が読み取れなかったため、もう一度確認中...');
+      gateRaw = await callClaude(GATE_PROMPT + '\n\n【再確認】前回の答えは形式が崩れていて読み取れなかった。説明文・コードブロック記号を付けず、指定のJSONの1つだけを返すこと。値の中に半角の二重引用符を使わないこと。', gateInput, aKey, 0);
+      gate = gateParse(gateRaw, gateInput);
+    }
 
     let mode, gateOut;
     if (prof) {
@@ -1927,7 +1942,7 @@ async function run() {
     setStage('N', 'done', '完了・つかさへ渡しました（' + h2.time + '）');
 
     setStage('T', 'running', '評価中...');
-    tukasa = await callTsukasa(TSUKASA_PROMPT + (rev ? TSUKASA_REVISE_ADD : ''), origin + '\n\n【なぎさの出力】\n' + nagisa);
+    tukasa = await callTsukasa(TSUKASA_PROMPT + (rev ? TSUKASA_REVISE_ADD : ''), origin + '\n\n【あずさの出力】\n' + azusa + '\n\n【なぎさの出力】\n' + nagisa);
     showOutput('T', tukasa);
     setStage('T', 'done', '完了。最終の採否を決めてください');
 

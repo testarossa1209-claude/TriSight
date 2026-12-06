@@ -305,7 +305,11 @@ function groupByLine(items) {
 
 function parseMonthlyTrend(text) {
   const lines = text.split('\n').map(l => l.trim()).filter(l => l);
-  const result = { companyName: '', period: '', months: [], rows: [], docType: '' };
+  const result = { companyName: '', period: '', months: [], rows: [], bsRows: [], docType: '' };
+  /* 2026-12-06：貸借対照表は先頭に「期首」の列があり、損益計算書より数値が1つ多い。
+     これを損益計算書と同じ並びで読むと、月が1か月ずつずれ、最後の月（8月末）が「累計」に入っていた。
+     貸借対照表の行は別に持ち、先頭を期首、続きを各月末として読む。 */
+  let section = 'pl';
 
   const companyLine = lines.find(l => /合同会社|株式会社|有限会社/.test(l));
   if (companyLine) result.companyName = companyLine.replace(/\s+/g, '');
@@ -333,6 +337,8 @@ function parseMonthlyTrend(text) {
   for (let i = headerLineIdx + 1; i < lines.length; i++) {
     const line = lines[i];
     if (!line) continue;
+    if (/貸\s*借\s*対\s*照\s*表/.test(line)) { section = 'bs'; continue; }
+    if (/損\s*益\s*計\s*算\s*書/.test(line)) { section = 'pl'; continue; }
     if (/^\d+\s*\/\s*\d+$/.test(line)) continue;
     if (/勘\s*定\s*科\s*目/.test(line)) continue;
     if (/月\s*次\s*推\s*移/.test(line)) continue;
@@ -350,6 +356,12 @@ function parseMonthlyTrend(text) {
 
     const expectedCount = result.months.length + 1;
     const dataNums = nums.slice(-expectedCount);
+    if (section === 'bs') {
+      if (dataNums.length < expectedCount) continue;
+      const vals = dataNums.map(n => parseInt(n.replace(/,/g, ''), 10));
+      result.bsRows.push({ label, opening: vals[0], monthValues: vals.slice(1) });
+      continue;
+    }
     if (dataNums.length < result.months.length) continue;
 
     const monthValues = dataNums.slice(0, result.months.length).map(n => parseInt(n.replace(/,/g, ''), 10));
@@ -373,6 +385,17 @@ function renderPreview(data) {
     html += `<td><strong>${row.total.toLocaleString()}</strong></td></tr>`;
   });
   html += '</tbody></table>';
+  if (data.bsRows && data.bsRows.length) {
+    html += '<p style="margin:14px 0 4px;font-weight:bold">貸借対照表（各月末の残高）</p><table class="preview-table"><thead><tr><th>勘定科目</th><th>期首</th>';
+    data.months.forEach(m => { html += `<th>${m}末</th>`; });
+    html += '</tr></thead><tbody>';
+    data.bsRows.forEach(row => {
+      html += `<tr><td class="label">${row.label}</td><td>${row.opening.toLocaleString()}</td>`;
+      row.monthValues.forEach(v => { html += `<td>${v.toLocaleString()}</td>`; });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+  }
   previewBody.innerHTML = html;
   previewSection.style.display = 'block';
 }
@@ -394,6 +417,18 @@ function formatForAI(data) {
   out += formatRowsTable(keyRows, data.months);
   out += '\n■ その他全項目\n';
   out += formatRowsTable(otherRows, data.months);
+
+  if (data.bsRows && data.bsRows.length) {
+    out += '\n■ 貸借対照表（各月末の残高。先頭の「期首」は期の初日時点。損益計算書とは列が1つ違う）\n';
+    out += '勘定科目'.padEnd(20, '　') + '期首'.padStart(14);
+    data.months.forEach(m => { out += (m + '末').padStart(14); });
+    out += '\n';
+    data.bsRows.forEach(r => {
+      out += r.label.padEnd(20, '　') + r.opening.toLocaleString().padStart(14);
+      r.monthValues.forEach(v => { out += v.toLocaleString().padStart(14); });
+      out += '\n';
+    });
+  }
 
   out += '\n--- 月別サマリー ---\n';
   const sales = data.rows.find(r => r.label.includes('売上高計'));

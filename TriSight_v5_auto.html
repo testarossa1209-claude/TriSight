@@ -839,7 +839,7 @@ function tsGoBack(){
   <div class="wf-footer">© 2026 合同会社トライサイト　TriSight® is a registered trademark.</div>
 </div>
 <!-- 2026-10-27：版の表示は実行前の画面でも見えるよう、開いた時点で画面本体（body）のいちばん下へ移す（宏史さんの指摘「一番下にスクロールしても版は表示されていません」。結果の区画の中に閉じていない区画があり、置き場所だけでは外に出せないため） -->
-<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-06-01</span>（AI連携オプション）</div>
+<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-06-02</span>（AI連携オプション）</div>
 <script>document.addEventListener('DOMContentLoaded',function(){var v=document.getElementById('verLabel');if(v&&v.parentElement)document.body.appendChild(v.parentElement);});</script>
 
 <script>
@@ -1078,7 +1078,7 @@ function gateText(g){
     if (g['問題の見え方'] !== '見えている') lacks.push(g['空欄'] ? ('入力に空欄が残っています：' + g['空欄']) : '文書に書く事実のうち、入力に揃っていないものがあります。');
     if (g['出口の書き方'] !== '決着地点') lacks.push('目的に、文書に書く項目（記載事項）が示されていません。');
     if (!lacks.length) lacks.push('記載事項または記載する事実の確認がそろっていません。');
-    head = 'この起案は、書く項目が決まっている文書（定型文書）の作成として扱いました。\n' + lacks.join('\n') + '\nこのため今回は文書を作らず、欠けているものを示します。空欄を埋め、目的に記載事項を書き足して、もう一度実行してください。';
+    head = 'この起案は、書く項目が決まっている文書（定型文書）の作成として扱いました。\n' + lacks.join('\n') + (g['理由'] ? '\n（関所の見立て：' + g['理由'] + '）' : '') + '\n文書の作成に進みます。入力に無い事実は推測で埋めず、文書の中で「未確定（確認中）」として扱います。';
   } else if (g['判定'] === '進行') {
     head = '起案者は当事者の問題が見える位置に立ち、出口も決着のつく地点として置けています。出口から逆算して構想します。';
   } else {
@@ -1638,7 +1638,7 @@ function revClearScreen(){
 }
 function revBlast(){
   const k = revClientKey(); const n = (revAll()[k] || []).length;
-  if (!confirm('【爆破】「' + k + '」の起案を白紙に戻します。\n\n・保存済みの提案 ' + n + ' 件を消します\n・入力欄と出力をすべて消します\n・起案基礎情報は残します\n\n元には戻せません。よろしいですか。')) return;
+  if (!confirm('【爆破】「' + k + '」の起案を白紙に戻します。\n\n・保存済みの提案 ' + n + ' 件を消します\n・入力欄（ベース資料を含む）と出力をすべて消します\n・起案基礎情報は残します\n\n元には戻せません。よろしいですか。')) return;
   let reason = '';
   try { reason = prompt('的外れだった理由を一言残してください（任意）。次の起案の踏み台として、この端末に記録します。', '') || ''; } catch(e) {}
   const items = (revAll()[k] || []).slice().sort(revOrder);
@@ -1793,6 +1793,7 @@ async function run() {
   if (!purpose) { alert('達成したい目的を入力してください'); return; }
   if (!situation) { alert('起案者の立ち位置を入力してください'); return; }
   if (!input) { alert('起案内容を入力してください'); return; }
+  if (!reference && /ベース資料/.test(input) && !confirm('起案内容に「ベース資料」とありますが、ベース資料の欄が空です。\n画面を開き直すと、数値解析ロボから流し込んだ数字は消えます。\n\nこのまま実行しますか？（「キャンセル」で止めて、ロボから流し込み直せます）')) return;
   let combinedInput = input;
   if (reference) {
     combinedInput = input + '\n\n【ベース資料】\n' + reference;
@@ -1851,7 +1852,7 @@ async function run() {
            : '解決提案へ進むには、出力の最後の「そろったときの姿」にある内容を当事者から取り、起案基礎情報とベース資料に反映して保存し、もう一度実行してください。')
         + (gate ? '\n\n（参考：AIによる確認）\n' + gateText(gate) : '');
     } else {
-      mode = (gate && gate['判定'] === '進行') ? 'normal' : 'hearing';
+      mode = (gate && (gate['判定'] === '進行' || gate['起案の種類'] === '定型文書の作成')) ? 'normal' : 'hearing';  /* 2026-12-06：定型文書（報告書など）は関所で止めず作成へ進む。欠けている事実は文書の中で未確定として扱う */
       gateOut = gateText(gate);
     }
     if (rev) {

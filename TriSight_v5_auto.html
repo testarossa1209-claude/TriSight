@@ -716,6 +716,7 @@ function tsGoBack(){
       <div class="kb-bar" style="margin-top:6px">
         <button type="button" class="reference-toggle-btn" id="kbToggleBtn" onclick="kbToggle()" style="margin:0">📋 起案基礎情報を開く</button>
         <label style="font-size:0.78rem;color:#ccc">クライアント：<select id="kbSel" onchange="kbSelect()" style="background:#0a0a18;color:var(--text);border:1px solid var(--border);padding:3px 6px"></select></label>
+        <label class="kb-file" title="コンサル契約の際に作った企業基礎情報のファイル（.json）を選ぶと、その会社をクライアントとして登録します">＋ 会社を登録（企業基礎情報から）<input type="file" id="kbRegFile" accept=".json,application/json" style="display:none" onchange="kbRegisterFromCompany(this)"></label>
       </div>
       <div class="kb-status" id="kbStatus"></div>
       <div class="kb-panel" id="kbPanel">
@@ -731,7 +732,6 @@ function tsGoBack(){
         <div class="kb-note" id="kbHistory">まだ保存されていません。</div>
         <div class="kb-bar">
           <button type="button" onclick="kbSave()">この端末に保存</button>
-          <button type="button" onclick="kbNew()">新しいクライアント</button>
           <button type="button" onclick="kbExport()">ファイルに書き出す</button>
           <label class="kb-file">ファイルから読み込む<input type="file" id="kbFile" accept=".json,application/json" style="display:none" onchange="kbImport(this)"></label>
           <button type="button" onclick="kbDelete()">このクライアントを消す</button>
@@ -839,7 +839,7 @@ function tsGoBack(){
   <div class="wf-footer">© 2026 合同会社トライサイト　TriSight® is a registered trademark.</div>
 </div>
 <!-- 2026-10-27：版の表示は実行前の画面でも見えるよう、開いた時点で画面本体（body）のいちばん下へ移す（宏史さんの指摘「一番下にスクロールしても版は表示されていません」。結果の区画の中に閉じていない区画があり、置き場所だけでは外に出せないため） -->
-<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-11-27-01</span>（AI連携オプション）</div>
+<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-06-01</span>（AI連携オプション）</div>
 <script>document.addEventListener('DOMContentLoaded',function(){var v=document.getElementById('verLabel');if(v&&v.parentElement)document.body.appendChild(v.parentElement);});</script>
 
 <script>
@@ -1359,6 +1359,52 @@ function kbCompanyImport(inp){
       if (!j || typeof j !== 'object' || !j['会社']) { alert('企業基礎情報のファイルではありません（「会社」の項目がありません）。'); inp.value=''; return; }
       KB_COMPANY = j; kbShowCompany();
       alert('企業基礎情報を添えました。「この端末に保存」を押すと、このクライアントに保存されます。');
+    } catch(e) { alert('ファイルを読み取れませんでした。'); }
+    inp.value = '';
+  };
+  rd.readAsText(file, 'utf-8');
+}
+/* 企業基礎情報（コンサル契約の際に作るファイル）から、クライアントを一度で登録する（2026-12-06） */
+function kbRegisterFromCompany(inp){
+  const file = inp.files && inp.files[0]; if (!file) return;
+  const rd = new FileReader();
+  rd.onload = function(){
+    try {
+      const j = JSON.parse(rd.result);
+      const c = (j && j['会社']) || null;
+      if (!c) { alert('企業基礎情報のファイルではありません（「会社」の項目がありません）。'); inp.value=''; return; }
+      const name = String(c['法人名_正式名称'] || c['名称'] || c['法人名'] || c['会社名'] || '').replace(/（実演用サンプル）/g,'').trim();
+      if (!name) { alert('企業基礎情報に会社の名称がありません。'); inp.value=''; return; }
+      const all = kbAllSheets();
+      const now = kbNow();
+      let rec = all[name]; const existed = !!rec;
+      if (rec) {
+        rec.company = j;
+        rec.saved = now; rec.history = (rec.history || []).concat([now]).slice(-30);
+      } else {
+        const a = { q3: name, q4: '顧問契約先' };
+        // 起案者（Q1・Q2）は、この端末で最後に保存したクライアントの記入を引き継ぐ
+        let last = null;
+        Object.keys(all).forEach(function(k){ const r = all[k]; if (r && r.answers && (!last || String(r.saved||'') > String(last.saved||''))) last = r; });
+        if (last) ['q1_name','q1_role','q2'].forEach(function(k){ if (last.answers[k]) a[k] = last.answers[k]; });
+        // 業種（Q6）：企業基礎情報の大分類から
+        const ind = String((j['事業'] && j['事業']['業種_大分類']) || '').trim();
+        if (ind) { const sec = KB_SECS.map(function(x){ return x[1]; }).reduce(function(p,q){ return p.concat(q); }, []).filter(function(q){ return q.key === 'q6'; })[0];
+          const hit = sec && (sec.opts || []).filter(function(o){ return o.replace(/^[A-Z] /,'') === ind; })[0]; if (hit) a.q6 = hit; }
+        // 拠点（Q7）：支社等の所在地の有無から
+        const br = c['支社等所在地_都道府県'];
+        if (Array.isArray(br)) { a.q7_multi = br.length ? '多拠点展開している' : '多拠点展開していない';
+          const prefs = [c['本店所在地_都道府県']].concat(br).filter(function(x){ return x; });
+          if (prefs.length) a.q7_pref = prefs.filter(function(x,i){ return prefs.indexOf(x) === i; }).join('、'); }
+        rec = { answers: a, company: j, saved: now, history: [now] };
+      }
+      all[name] = rec;
+      if (!kbPutSheets(all)) { inp.value=''; return; }
+      try { localStorage.setItem(KB_SEL_KEY, name); } catch(e){}
+      kbRefresh(); kbLoadRecord(rec);
+      if (typeof revRefresh === 'function') revRefresh();
+      const p = document.getElementById('kbPanel'); if (p && !p.classList.contains('visible')) kbToggle();
+      if (existed) alert('「' + name + '」は登録済みのため、企業基礎情報だけを新しいファイルに差し替えました。設問の答えはそのまま残しています。'); else alert('「' + name + '」をクライアントとして登録しました。\n\n会社の名称・業種・拠点と企業基礎情報は入れてあります。\n★必須の設問に答えて「この端末に保存」を押すと、解決提案まで進めます。');
     } catch(e) { alert('ファイルを読み取れませんでした。'); }
     inp.value = '';
   };

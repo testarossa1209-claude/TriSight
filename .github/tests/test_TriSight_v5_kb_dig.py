@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
-"""トライサイト本体 2026-12-07-03 の試験（起案基礎情報の段の作り直し）
+"""トライサイト本体 2026-12-07-04 の試験（起案基礎情報の段の作り直し）
 TriSight_v5.html と TriSight_v5_auto.html の両方で確かめる。
 ① 起案基礎情報の欄がまばら（経営陣・現場職員の言葉なし、出口なし）でも、段は「問題の洗い出し」になる
 ② 状態欄に「答えるまで解決提案には進みません」が出ない。★はQ4・Q6・Q12の3つだけ
 ③ あずさに洗い出しの指示が渡り、知識の段階（Q9）で書き方を変える指示・五里霧中の指示が渡らない
 ④ なぎさに「出口の候補は候補のまま扱う」指示が渡る
-⑤ 参考の欄（AIによる確認）に、旧い段の進め方の文（そろったときの姿・もう一度実行）が出ず、あずさにも渡らない"""
+⑤ 参考の欄（AIによる確認）に、旧い段の進め方の文（そろったときの姿・もう一度実行）が出ず、あずさにも渡らない
+⑥ 起案基礎情報を使わないときも、起案者が「外から見ている」ことを理由に止めず、問題の洗い出しで進む"""
 import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import Screen, run
@@ -19,7 +20,7 @@ SHEET = {"試験の介護会社": {"answers": {
     "q3": "試験の介護会社", "q4": "顧問契約先", "q6": "P 医療、福祉",
     "q9": "E 知識なし", "q12": ["当事者の資料を見た"]}, "saved": "2026-12-07 09:00", "history": []}}
 
-async def one(p, name):
+async def one(p, name, use_kb=True):
     s = Screen(); got = {'azusa': '', 'azusa_in': '', 'nagisa': ''}
     async def anth(route):
         b = json.loads(route.request.post_data or '{}')
@@ -47,6 +48,9 @@ async def one(p, name):
         await pg.evaluate("(function(){var g=document.getElementById('openGate'); if(g) g.remove(); document.documentElement.className=document.documentElement.className.replace(/\\s*openLocked/g,'');})()")
         await pg.evaluate("localStorage.setItem('trisight_kian_sheets', %s); localStorage.setItem('trisight_kian_current','試験の介護会社');" % json.dumps(json.dumps(SHEET, ensure_ascii=False), ensure_ascii=False))
         await pg.evaluate("startWorkflow()"); await pg.wait_for_timeout(500)
+        if not use_kb:
+            await pg.evaluate("localStorage.setItem('trisight_kian_current',''); kbRefresh(); kbSelect();")
+            return await run_no_kb(pg, s, name, got)
         await pg.evaluate("kbRefresh(); kbSelect();")
         # ② 状態欄と★
         st = await pg.evaluate("document.getElementById('kbStatus').textContent")
@@ -90,9 +94,33 @@ async def one(p, name):
     finally:
         await s.close()
 
+async def run_no_kb(pg, s, name, got):
+    try:
+        sel = await pg.evaluate("document.getElementById('kbSel').value")
+        assert sel == '', name + '：起案基礎情報を外せていません'
+        await pg.evaluate("""(function(){
+          document.getElementById('purpose').value='試験の介護会社の離職を減らす';
+          document.getElementById('situation').value='試験のコンサル会社（外から見ている）';
+          document.getElementById('input').value='職員が続かない。原因は分からない。';
+        })()""")
+        await pg.click('#btn')
+        for _ in range(60):
+            if got['azusa']: break
+            await pg.wait_for_timeout(500)
+        az = got['azusa']
+        assert 'トライサイトの仕事は、入力された事実から問題を洗い出し' in az, name + '：起案基礎情報なしで、あずさに洗い出しの指示が渡っていません'
+        g = await pg.evaluate("document.getElementById('outG').innerText")
+        assert '問題の洗い出し' in g and 'そろったときの姿' not in g and 'もう一度実行してください' not in g, name + '：起案基礎情報なしで、起案者の立ち位置を理由に止めています：' + g[:120]
+        assert 'そろったときの姿' not in got['azusa_in'], name + '：起案基礎情報なしで、あずさに旧い進め方の文が渡っています'
+        await s.shot('#outG', name.replace('.html', '') + '_nokb_dig_gate.png')
+        assert not s.errs, name + '：画面で誤りが出ました：' + ' / '.join(s.errs[:3])
+    finally:
+        await s.close()
+
 async def test(p):
     for name in ('TriSight_v5.html', 'TriSight_v5_auto.html'):
         await one(p, name)
+        await one(p, name, use_kb=False)
 
 if __name__ == '__main__':
     sys.exit(run(test))

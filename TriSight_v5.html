@@ -829,7 +829,7 @@ function tsGoBack(){
   <div class="wf-footer">© 2026 合同会社トライサイト　TriSight® is a registered trademark.</div>
 </div>
 <!-- 2026-10-27：版の表示は実行前の画面でも見えるよう、開いた時点で画面本体（body）のいちばん下へ移す（宏史さんの指摘「一番下にスクロールしても版は表示されていません」。結果の区画の中に閉じていない区画があり、置き場所だけでは外に出せないため） -->
-<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-07-03</span></div>
+<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-07-04</span></div>
 <script>document.addEventListener('DOMContentLoaded',function(){var v=document.getElementById('verLabel');if(v&&v.parentElement)document.body.appendChild(v.parentElement);});</script>
 
 <script>
@@ -1836,6 +1836,11 @@ async function run() {
         + (mode === 'normal' ? '定型文書の作成のため、起案基礎情報の段は当てず、起案内容に沿って作ります。'
            : '起案内容とベース資料の事実から問題を洗い出し、出口の候補と施策を出します。')
         + (gate ? '\n\n（参考：AIによる確認）\n' + gateText(gate, true) : '');
+    } else if (gate && gate['起案の種類'] !== '定型文書の作成') {
+      /* 2026-12-07-04：起案基礎情報が無くても、起案者（コンサル側）の知識・立ち位置で止めない。入力の事実から問題を洗い出す */
+      mode = 'dig';
+      gateOut = '起案基礎情報は使っていません。起案内容とベース資料の事実から問題を洗い出し、出口の候補と施策を出します。\n'
+        + '・提案の段階：' + KB_MODE_NAME[mode] + '\n\n（参考：AIによる確認）\n' + gateText(gate, true);
     } else {
       mode = (gate && gate['判定'] === '進行') ? 'normal' : 'hearing';
       gateOut = gateText(gate);

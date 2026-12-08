@@ -72,7 +72,7 @@ function tsGoBack(){
 </script>
 
 <div class="demo-head"><img src="TriSight_logo_registered_trimmed.png" alt="TriSight"><h1>トライゲイト 実演：Web申請の画面を、初めて見ても埋める</h1></div>
-<div class="mihon">この画面は実演用の見本です。実在する事務局の申請画面ではありません（令和8年度の公募要領に出てくる項目を並べて作った見本です）。会社は実演用ダミー「久富交通株式会社」、金額・期間は実演用の仮の値です。送信しても、どこにも届きません。</div>
+<div class="mihon">この画面は実演用の見本です。実在する事務局の申請画面ではありません（令和8年度の公募要領に出てくる項目を並べて作った見本です）。埋める中身は、右で選んだ申請の素です（見本の「久富交通株式会社」は実演用ダミーで、金額・期間は仮の値です）。送信しても、どこにも届きません。</div>
 
 <div class="wrap">
 <form class="form" id="f" onsubmit="return false" autocomplete="off">
@@ -136,7 +136,8 @@ function tsGoBack(){
 
 <aside class="panel" id="panel">
   <h3>トライゲイト</h3>
-  <div class="who">申請の素：久富交通株式会社（実演用ダミー）</div>
+  <div class="who">申請の素：<select id="motoSel" style="font:inherit;font-size:12.5px;max-width:100%"></select></div>
+  <div class="sub2" id="motoInfo" style="margin:0 0 10px"></div>
   <button type="button" class="go" id="go">トライゲイトで埋める</button>
   <div class="st" id="st">この申請画面を、トライゲイトは前もって覚えていません。ボタンを押すと、AIがその場で欄を読み、申請の素から埋めます。</div>
   <div class="res" id="res"></div>
@@ -153,10 +154,13 @@ function tsGoBack(){
    トライゲイトが「前もって覚えずに」その場で読み、申請の素（会社の情報・計画・金額・書類）から埋める。
    欄の対応はAI（中継 /api/gate の form_fill）が決める。この画面には欄と中身の対応を書いていない。
    同意・誓約の欄は印を付けずご本人に残す。送信は見本のため、どこにも送らない。 */
-const TRIJITSUEN_VERSION = '2026-12-05-01';
+const TRIJITSUEN_VERSION = '2026-12-08-01';
+/* 2026-12-08（宏史さんの決定・12/18 笛木氏への動画）：申請の素を、トライゲイトの右の引き出し「申請の素」に預けたもの（端末の tg_shinsei_moto）から読む。
+   トライゲイトの「この申請の素でWeb申請の画面を埋める（実演）」で開くと、その申請の素を選んだ状態で開く（?moto=）。
+   預けたものが無ければ、これまでの固定の見本で動く。添付は、書類集めの一覧で「そろった」にした書類だけを付け、そろっていない書類は埋めた後に知らせる */
 /* 2026-12-05：端末の札（TriDevice.js）を読み込む。無いと中継が「古い版の画面」として止める */
 const GATE = "https://trisight-relay.vercel.app/api/gate?p=trigate";
-const MATERIAL = {
+const BUILTIN = {
   "会社": { "法人名_正式名称": "久富交通株式会社", "法人名_フリガナ": "ヒサドミコウツウカブシキガイシャ", "法人番号": "0000000000000",
     "本店所在地_郵便番号": "2520000", "本店所在地_都道府県": "神奈川県", "本店所在地_市区町村": "相模原市", "本店所在地_番地以下": "中央区見本町1-2-3",
     "代表者_役職": "代表取締役", "代表者_氏名": "見本 太郎", "連絡先_電話番号": "042-000-0000", "連絡先_メールアドレス": "info@example.jp",
@@ -171,7 +175,33 @@ const MATERIAL = {
   "書類": [ "運送事業許可証の写し.pdf", "見積書_A自動車販売.pdf", "見積書_B自動車販売.pdf", "通帳の写し.pdf" ]
 };
 const $ = id => document.getElementById(id);
-document.getElementById("soPre").textContent = JSON.stringify(MATERIAL, null, 1);
+let MATERIAL = BUILTIN, MOTO = null;
+function motos(){ try{ const a = JSON.parse(localStorage.getItem("tg_shinsei_moto") || "[]"); return Array.isArray(a) ? a.filter(m => m && m.id) : []; }catch(_){ return []; } }
+/* 申請の素から、AIに渡す中身を作る（書類は「そろった」ものだけ） */
+function toMaterial(m){
+  const mat = Object.assign({}, m.material || {});
+  const items = (m.items || []).filter(x => x && x.内容 && !x.ご本人).map(x => ({ 区分: x.区分, 項目: x.項目, 内容: x.内容 }));
+  if(items.length) mat["預かっている欄と中身"] = items;
+  mat["書類"] = (m.docs || []).filter(d => d && d.状態 === "そろった" && d.ファイル名).map(d => d.ファイル名);
+  return mat;
+}
+function pickMoto(id){
+  MOTO = motos().find(m => m.id === id) || null;
+  MATERIAL = MOTO ? toMaterial(MOTO) : BUILTIN;
+  $("soPre").textContent = JSON.stringify(MATERIAL, null, 1);
+  if(MOTO){
+    const docs = MOTO.docs || [], left = docs.filter(d => d.状態 !== "そろった").length;
+    $("motoInfo").textContent = (MOTO.basis || "") + "／預かっている欄 " + (MOTO.items || []).filter(x => x.内容).length + "か所／書類・作業 全" + docs.length + "点・あと" + left + "点";
+  }else $("motoInfo").textContent = "トライゲイトに預けた申請の素がないため、画面の中の固定の見本で動きます。";
+}
+(function(){
+  const sel = $("motoSel"), a = motos(), want = new URLSearchParams(location.search).get("moto") || "";
+  sel.innerHTML = a.map(m => '<option value="' + String(m.id).replace(/"/g, "&quot;") + '">' + String(m.company + "／" + m.program).replace(/[<>&]/g, "") + "</option>").join("")
+    + '<option value="">固定の見本（久富交通株式会社・実演用ダミー）</option>';
+  sel.value = a.some(m => m.id === want) ? want : (a[0] ? a[0].id : "");
+  pickMoto(sel.value);
+  sel.addEventListener("change", () => { pickMoto(sel.value); resetForm(); });
+})();
 
 /* 画面の欄を読む（名札・種類・選択肢・必須）。欄の意味はここでは決めない */
 function readFields(){
@@ -282,9 +312,11 @@ $("go").addEventListener("click", async () => {
   left.forEach(h => $(h.id).classList.add("need"));
   const firstNeed = left[0] && $(left[0].id); if(firstNeed) firstNeed.scrollIntoView({ block: "center", behavior: "smooth" });
   $("st").innerHTML = '<b style="color:var(--ok)">' + n + "か所を埋め、書類を" + nf + "点添付しました（緑の枠）。</b>";
+  const notYet = MOTO ? (MOTO.docs || []).filter(d => d && d.状態 !== "そろった") : [];
   $("res").innerHTML = (left.length ? "<b>ご本人が行うこと（オレンジの点線の枠）</b><ul>" + left.map(h => "<li>" + String(h.label || h.id).replace(/[<>&]/g, "") + "：" + String(h.reason || "").replace(/[<>&]/g, "") + "</li>").join("") + "</ul>" : "")
+    + (notYet.length ? "<b>まだそろっていない書類・作業（申請の素の書類集めの一覧より）</b><ul>" + notYet.map(d => "<li>" + String(d.名前 + "：" + d.状態 + (d.依頼先 ? "（" + d.依頼先 + "）" : "") + (d.予定日 ? "・そろう予定 " + String(d.予定日).replace(/^(\d{4})-0?(\d{1,2})-0?(\d{1,2})$/, "$1年$2月$3日") : "")).replace(/[<>&]/g, "") + "</li>").join("") + "</ul>" : "")
     + "<div style=\"margin-top:6px\">中身を確かめて、いちばん下の「送信」を押せば申請は終わりです。</div>";
-  speak("全部埋めました。" + (left.length ? "残りは、同意の欄など" + left.length + "か所だけです。" : "") + "中身を確かめて、送信を押してください。");
+  speak("全部埋めました。" + (left.length ? "残りは、同意の欄など" + left.length + "か所だけです。" : "") + (notYet.length ? "まだそろっていない書類が" + notYet.length + "点あります。" : "") + "中身を確かめて、送信を押してください。");
 });
 $("btnSend").addEventListener("click", () => {
   const m = $("msg"); m.style.display = "block";

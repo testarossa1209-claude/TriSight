@@ -7056,7 +7056,9 @@ window.tsSyncBanner = function(msg){
       rh += body(false);
       rh += '<div style="margin-top:8px"><button type="button" class="rbtn tsAppWebPrint" style="margin:0 6px 0 0;background:#1f7a4a">一覧を印刷する</button>'
         + '<button type="button" class="rbtn tsAppWebSave" style="background:#fff;color:var(--ink);border:1px solid var(--ink)">一覧を保存する（Excelで開けます）</button>'
-        + (xForms.length ? '<button type="button" class="rbtn tsAppWebFiles" style="margin-left:6px;background:#1f5aa6">添付する申請書類を保存する（ファイル一式）</button>' : "") + "</div>"
+        + (xForms.length ? '<button type="button" class="rbtn tsAppWebFiles" style="margin-left:6px;background:#1f5aa6">添付する申請書類を保存する（ファイル一式）</button>' : "")
+        /* 2026-12-08：この一覧を申請の素として預ける（右の引き出し「申請の素」。事務局が決まり申請画面が出たら、預けた中身から埋める） */
+        + '<button type="button" class="rbtn tsAppMoto" style="margin-left:6px;background:#1f7a4a">申請の素として預ける</button>' + "</div>"
         + (xForms.length ? '<div style="font-size:12px;color:var(--muted);margin-top:4px">保存したファイル一式（ZIP）を開き、中の申請書を申請システムの交付申請フォームに添付してください。添付する前に、中身をご本人が確かめてください。</div>' : "")
         + '<div style="font-size:12px;color:var(--muted);margin-top:4px">「写す」を押すと、その欄の内容が写し取られます。申請システムの欄に貼り付けてください。</div>';
       res.innerHTML = rh;
@@ -7081,6 +7083,13 @@ window.tsSyncBanner = function(msg){
         a.download = "Web申請_打ち込む内容_" + String(title || "制度").replace(/[\\/:*?"<>|]/g, "").slice(0, 40) + ".csv";
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      });
+      const mb = res.querySelector(".tsAppMoto");
+      if(mb) mb.addEventListener("click", () => {
+        if(!window.tgMoto){ mb.textContent = "預けられませんでした（画面を開き直してください）"; return; }
+        window.tgMoto.fromWeb({ title: title, rows: rows, att: att });
+        mb.textContent = "預けました（右の「申請の素」で書類集めを続けます）";
+        window.tgMoto.open();
       });
       const fb = res.querySelector(".tsAppWebFiles");
       if(fb) fb.addEventListener("click", async () => {
@@ -9635,7 +9644,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-12-04-01';   /* 2026-12-04-01：あずさの伴走（左下の「あずさに聞く」・画面に出ているボタンだけを案内・申請書を作るの段階が変わると次の一手を知らせる）／金額の候補のため要領の別表・上限額の資料を先に読む／詳細の中の文・計画書作成窓が右端で切れる崩れを直す（宏史さんの決定・指摘） */     /* 2026-12-03-10：申請書を作るで、AIの答えのデータが2つに分かれていたり後ろに文が付いていたりすると止まっていたのを直す（宏史さんがUD補助金で発生） */     /* 2026-12-03-09：一覧の「何に使える」と判定の札（審査・採択枠あり等）の間に空の行ができて崩れていたのを直す／詳細の中身が表の幅を押し広げ、一覧と詳細の幅が揃わなかったのを直す（詳細は表の幅に合わせて折り返す）／広い画面（1460以上）では中身の幅を最大1240まで広げる（宏史さんの指摘） */     /* 2026-12-03-08：画面を開き直した後の一覧にも「何に使える」を出す（発掘結果の控えに一言紹介を足す）／発掘後の読み上げで、案件名の括弧の中身を読まない（宏史さんの指摘）／07の取りこぼしの直し。判定の札（審査・採択枠あり等）を付けるときに案件名の欄を組み直す処理で「何に使える」が消えていた。行に持たせて組み直しでも残す */   /* 2026-12-03-07：一覧の案件名の下に「何に使える：（制度の一言紹介）」を1行出す（宏史さんの要望。UDタクシーの車両補助が「バリアフリー化設備等整備事業」の名前では分からないため） */   /* 2026-12-03-06：A方式（宏史さんの決定）。様式をデータで作りWebで添付して出す制度（例＝UDタクシー補助金＝バリアフリー化設備等整備事業）に対応：拡張子の無い様式のリンク・ZIPの様式一式を拾って開く／ほかの事業名の様式は外す／書き込んだ様式のファイル一式と、打ち込む一覧・添付書類の一覧を一緒に出す */   /* 2026-12-03-05：国交省から受け取った直後に締切日の過ぎた制度を外す処理が残っていたのを止めた（04の取りこぼし。令和8年度のUDタクシー補助金が一覧に出なかった） */   /* 2026-12-03-04：応募期間が終わった制度（締切日が過ぎたもの・予算到達で終えたもの）を一覧から外さず、「受付終了／来年度に向けた事前準備」の札を付けてだけ出す（全タク役員会の要求「国交省の制度をとにかく表示」。基礎情報の「受付中のみ」は見なくなった）。詳細に「受付の状況」、申請書を作るに「今年度の様式」の一言を足した */   /* 2026-12-03-03：「申請書を作る」で紙の様式が無い制度（事務局の申請システム＝Webで申請する制度）に、申請システムに打ち込む内容の一覧と添付書類の一覧を作る形を足した（公式ページに申請システムの案内があれば自動で切り替え、無ければ「Web申請の一覧を作る」ボタン）。公募要領を当社で取り寄せて読む。様式が見つからないとき理由の行が空のまま終わっていた不具合を直した。指示文は中継（gate.js の app_web） */   /* 2026-12-03-02：①発掘が終わったら、あずさの声で件数と上位3件を読み上げる（入・切のスイッチと「読み上げを止める」。トライトークから開いた発掘・夜の自動発掘では読まない） ②発掘結果に「受給計画書を作る」を足した。一覧と企業基礎情報からAIが計画データを作り、計画書の画面（補足資料のレーダーチャート付き）でそのまま開ける。指示文は中継（gate.js の plan_make） */   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-12-08-01';   /* 2026-12-08-01：右の引き出し「申請の素」を足した（公募が出る前に、前年度の公募要領から割り出した申請画面の欄と中身を会社・制度ごとに預かる。Web申請の一覧の「申請の素として預ける」で預ける。実演用の見本＝久富交通株式会社）。書類集めの伴走（添付書類とAIが代われないご本人の作業を一つの一覧にし、全何点・あと何点、未着手／外部に依頼済み／そろった、依頼先、そろう予定日、予定日の近い順・過ぎたら赤）。あずさが申請の素の一覧を読んで次の一手を案内する。「この申請の素でWeb申請の画面を埋める（実演）」で実演ページを開く（宏史さんの決定・12/18笛木氏への動画のため） */     /* 2026-12-04-01：あずさの伴走（左下の「あずさに聞く」・画面に出ているボタンだけを案内・申請書を作るの段階が変わると次の一手を知らせる）／金額の候補のため要領の別表・上限額の資料を先に読む／詳細の中の文・計画書作成窓が右端で切れる崩れを直す（宏史さんの決定・指摘） */     /* 2026-12-03-10：申請書を作るで、AIの答えのデータが2つに分かれていたり後ろに文が付いていたりすると止まっていたのを直す（宏史さんがUD補助金で発生） */     /* 2026-12-03-09：一覧の「何に使える」と判定の札（審査・採択枠あり等）の間に空の行ができて崩れていたのを直す／詳細の中身が表の幅を押し広げ、一覧と詳細の幅が揃わなかったのを直す（詳細は表の幅に合わせて折り返す）／広い画面（1460以上）では中身の幅を最大1240まで広げる（宏史さんの指摘） */     /* 2026-12-03-08：画面を開き直した後の一覧にも「何に使える」を出す（発掘結果の控えに一言紹介を足す）／発掘後の読み上げで、案件名の括弧の中身を読まない（宏史さんの指摘）／07の取りこぼしの直し。判定の札（審査・採択枠あり等）を付けるときに案件名の欄を組み直す処理で「何に使える」が消えていた。行に持たせて組み直しでも残す */   /* 2026-12-03-07：一覧の案件名の下に「何に使える：（制度の一言紹介）」を1行出す（宏史さんの要望。UDタクシーの車両補助が「バリアフリー化設備等整備事業」の名前では分からないため） */   /* 2026-12-03-06：A方式（宏史さんの決定）。様式をデータで作りWebで添付して出す制度（例＝UDタクシー補助金＝バリアフリー化設備等整備事業）に対応：拡張子の無い様式のリンク・ZIPの様式一式を拾って開く／ほかの事業名の様式は外す／書き込んだ様式のファイル一式と、打ち込む一覧・添付書類の一覧を一緒に出す */   /* 2026-12-03-05：国交省から受け取った直後に締切日の過ぎた制度を外す処理が残っていたのを止めた（04の取りこぼし。令和8年度のUDタクシー補助金が一覧に出なかった） */   /* 2026-12-03-04：応募期間が終わった制度（締切日が過ぎたもの・予算到達で終えたもの）を一覧から外さず、「受付終了／来年度に向けた事前準備」の札を付けてだけ出す（全タク役員会の要求「国交省の制度をとにかく表示」。基礎情報の「受付中のみ」は見なくなった）。詳細に「受付の状況」、申請書を作るに「今年度の様式」の一言を足した */   /* 2026-12-03-03：「申請書を作る」で紙の様式が無い制度（事務局の申請システム＝Webで申請する制度）に、申請システムに打ち込む内容の一覧と添付書類の一覧を作る形を足した（公式ページに申請システムの案内があれば自動で切り替え、無ければ「Web申請の一覧を作る」ボタン）。公募要領を当社で取り寄せて読む。様式が見つからないとき理由の行が空のまま終わっていた不具合を直した。指示文は中継（gate.js の app_web） */   /* 2026-12-03-02：①発掘が終わったら、あずさの声で件数と上位3件を読み上げる（入・切のスイッチと「読み上げを止める」。トライトークから開いた発掘・夜の自動発掘では読まない） ②発掘結果に「受給計画書を作る」を足した。一覧と企業基礎情報からAIが計画データを作り、計画書の画面（補足資料のレーダーチャート付き）でそのまま開ける。指示文は中継（gate.js の plan_make） */   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;
@@ -10953,6 +10962,198 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
   window.addEventListener('storage', function(e){ if(pn.classList.contains('open') && /^(tritask_inbox|tritask_grants|tritime_mgmt|tg_kettei|tg_kessai|trisight_dig_company)$/.test(e.key || '')) render(); });
 })();
 </script>
+<!-- 2026-12-08（宏史さんの決定：12/18 笛木氏に見せる「事務局が決まる前に必要な情報を預かっておき、どんなWeb申請画面が出ても欠けずに即座に埋める」流れ）：申請の素の引き出し
+     ・申請の素＝公募が出る前に、前年度の公募要領から割り出した「申請画面に出てくる欄」と、その中身（会社・計画・金額・期間）を、会社と制度ごとに預かっておくもの。
+       置き場は端末の tg_shinsei_moto（実演ページ TriJitsuen.html と同じ置き場を読む）
+     ・預け方は二つ。①「申請書を作る」で作ったWeb申請の一覧（打ち込む内容・添付書類）を「申請の素として預ける」ボタンで預ける
+       ②実演用の見本（久富交通株式会社・UDタクシー導入・令和9年度の予測）を「見本を入れる」で入れる
+     ・書類集めの伴走（2026-12-04の宏史さんの指示）：添付書類と、AIが代われないご本人の作業（見積書の取得・職員研修・会社謄本の取得・会社情報の入力・GビズIDの取得など）を一つの一覧にし、
+       見出しの横に全何点・あと何点、1点ごとに「未着手／外部に依頼済み／そろった」、依頼先、そろう予定日を持たせ、予定日の近い順に並べる（ミニトライタイム）。
+       途中で閉じても端末に残る。予定日を過ぎたものは赤で出す
+     ・「あずさに次の一手を聞く」で、あずさがこの一覧を読んで次にやることを案内する（あずさの伴走の窓を開いて聞く）
+     ・「この申請の素でWeb申請の画面を埋める（実演）」で実演ページを開き、預けた中身から埋める。作成・提出はご本人 -->
+<style>
+  #tgMotoTab{position:fixed;right:0;top:20%;z-index:9997;writing-mode:vertical-rl;background:#1f7a4a;color:#fff;border:none;border-radius:10px 0 0 10px;padding:14px 8px;font:inherit;font-size:13px;letter-spacing:.1em;cursor:pointer;box-shadow:var(--shadow)}
+  #tgMoto{position:fixed;top:0;right:0;bottom:0;width:min(640px,96vw);background:var(--surface,#fff);z-index:10001;box-shadow:-6px 0 24px rgba(22,33,58,.18);transform:translateX(105%);transition:transform .2s;display:flex;flex-direction:column}
+  #tgMoto.open{transform:none}
+  #tgMoto header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+  #tgMoto header b{font-size:15px;color:var(--ink)}
+  #tgMoto header button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 14px;cursor:pointer}
+  #tgMotoBody{overflow:auto;padding:12px 16px;font-size:13px;color:var(--ink)}
+  #tgMotoBody .it{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px}
+  #tgMotoBody .it h4{margin:0 0 4px;font-size:14px}
+  #tgMotoBody .note{color:var(--muted);font-size:12px;line-height:1.6}
+  #tgMotoBody .cnt{display:inline-block;font-size:12px;font-weight:bold;border-radius:999px;padding:1px 10px;margin-left:6px;background:#fff4e0;color:#8a5a00;border:1px solid #e8c17a}
+  #tgMotoBody .cnt.ok{background:#e6f4ea;color:#1e6b34;border-color:#8fc9a0}
+  #tgMotoBody table{border-collapse:collapse;width:100%;margin-top:4px}
+  #tgMotoBody th,#tgMotoBody td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top;font-size:12.5px}
+  #tgMotoBody th{background:#f2f6f3;font-weight:600}
+  #tgMotoBody tr.done td{color:#6b6b6b;background:#fafbfa}
+  #tgMotoBody tr.over td.due{color:var(--fix,#b42318);font-weight:bold}
+  #tgMotoBody select,#tgMotoBody input[type=text],#tgMotoBody input[type=date]{font:inherit;font-size:12.5px;padding:2px 4px;border:1px solid #afb8c1;border-radius:4px;max-width:100%}
+  #tgMotoBody input[type=text]{width:9em}
+  #tgMotoBody .mb{font:inherit;font-size:12.5px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;margin:4px 6px 0 0}
+  #tgMotoBody .mb.go{background:#1f7a4a;color:#fff;border-color:#1f7a4a;font-weight:bold}
+  #tgMotoBody .mb.az{background:#1f5aa6;color:#fff;border-color:#1f5aa6}
+  #tgMotoBody .kind{font-size:11px;border-radius:999px;padding:0 6px;border:1px solid #c9d6ea;background:#eef4fc;color:#1f5aa6;white-space:nowrap}
+  #tgMotoBody .kind.w{border-color:#e8c17a;background:#fff4e0;color:#8a5a00}
+  #tgMotoBody details summary{cursor:pointer;margin-top:6px}
+  @media print{#tgMotoTab,#tgMoto{display:none!important}}
+</style>
+<button type="button" id="tgMotoTab" aria-controls="tgMoto">申請の素</button>
+<aside id="tgMoto" aria-label="申請の素"><header><b>申請の素（公募が出る前に預かっておく中身）</b><button type="button" id="tgMotoClose">閉じる</button></header><div id="tgMotoBody"></div></aside>
+<script>
+(function(){
+  var KEY = 'tg_shinsei_moto';
+  var ST = ['未着手', '外部に依頼済み', 'そろった'];
+  function lj(k, d){ try{ var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; }catch(e){ return d; } }
+  function esc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function ymd(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function jd(s){ var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? (+m[1]) + '年' + (+m[2]) + '月' + (+m[3]) + '日' : ''; }
+  function norm(s){ return String(s || '').replace(/[\s　]/g, ''); }
+  function all(){ var a = lj(KEY, []); return Array.isArray(a) ? a.filter(function(m){ return m && m.id; }) : []; }
+  function put(a){ try{ localStorage.setItem(KEY, JSON.stringify(a)); return true; }catch(e){ alert('申請の素を保存できませんでした（端末の保存容量）。'); return false; } }
+  function curCo(){ var c = lj('trisight_dig_company', null); return String((c && c['会社'] && c['会社']['名称']) || '').trim(); }
+  function left(m){ return (m.docs || []).filter(function(d){ return d.状態 !== 'そろった'; }).length; }
+  /* 申請の素を1件しまう（同じ会社・同じ制度なら、書類の状態・依頼先・予定日を引き継いで差し替える） */
+  function upsert(m){
+    var a = all(), i = -1;
+    a.forEach(function(x, k){ if(x.id === m.id || (norm(x.company) === norm(m.company) && norm(x.program) === norm(m.program))) i = k; });
+    if(i >= 0){
+      var old = a[i], byName = {};
+      (old.docs || []).forEach(function(d){ byName[norm(d.名前)] = d; });
+      (m.docs || []).forEach(function(d){ var o = byName[norm(d.名前)]; if(o){ d.状態 = o.状態; d.依頼先 = o.依頼先; d.予定日 = o.予定日; d.ファイル名 = d.ファイル名 || o.ファイル名; } });
+      (old.docs || []).forEach(function(d){ if(!(m.docs || []).some(function(x){ return norm(x.名前) === norm(d.名前); })) (m.docs = m.docs || []).push(d); });
+      m.id = old.id; m.created = old.created;
+      a[i] = m;
+    }else a.push(m);
+    put(a);
+    return m.id;
+  }
+  /* ① 申請書を作るで作ったWeb申請の一覧から預ける（TriGate本体の tsAppWebMake から呼ぶ） */
+  function fromWeb(o){
+    var co = lj('trisight_dig_company', null), c = (co && co['会社']) || {};
+    var now = new Date().toISOString();
+    var m = { id: 'moto_' + Date.now(), company: String(c['名称'] || o.company || '（会社名なし）'), program: String(o.title || '（制度名なし）'),
+      basis: '公募要領から割り出した申請画面の欄（' + jd(ymd(new Date())) + 'に作成）', created: now, updated: now,
+      material: { '会社': c },
+      items: (o.rows || []).map(function(r){ var v = String(r['打ち込む内容'] || '').trim(); return { 区分: String(r['区分'] || ''), 項目: String(r['項目'] || ''), 内容: v, ご本人: !!(r['ご本人'] || !v) }; }),
+      docs: (o.att || []).map(function(a){ return { 名前: String(a['書類'] || ''), 種類: '書類', 用意する人: String(a['用意する人'] || 'ご本人'), 状態: '未着手', 依頼先: '', 予定日: '', 注意: String(a['注意'] || '') }; }) };
+    return upsert(m);
+  }
+  /* ② 実演用の見本（久富交通株式会社・実演用ダミー）。項目は令和8年度の公募要領（バリアフリー化設備等整備事業）の交付申請に出てくる項目を並べたもの。金額・期間・計画は実演用の仮の値 */
+  function sample(){
+    var t = new Date(), d = function(n){ var x = new Date(t.getTime()); x.setDate(x.getDate() + n); return ymd(x); };
+    var co = { '法人名_正式名称': '久富交通株式会社', '法人名_フリガナ': 'ヒサドミコウツウカブシキガイシャ', '法人番号': '0000000000000',
+      '本店所在地_郵便番号': '2520000', '本店所在地_都道府県': '神奈川県', '本店所在地_市区町村': '相模原市', '本店所在地_番地以下': '中央区見本町1-2-3',
+      '代表者_役職': '代表取締役', '代表者_氏名': '見本 太郎', '連絡先_電話番号': '042-000-0000', '連絡先_メールアドレス': 'info@example.jp',
+      '連絡先_担当者名': '見本 花子', '事業者区分': '一般乗用旅客自動車運送事業者（タクシー事業者）' };
+    var plan = [ 'UDタクシーを2台導入し、高齢者・障害者・車いす利用者の移動の利便性を高める',
+      '地域の高齢化が進み、車いすのまま乗れるタクシーの配車依頼に応えきれていない',
+      '乗務員に、車いす利用者の乗降介助と接遇の研修を行う',
+      '目標：UDタクシーの配車件数を月40件にする（実演用の仮の値）' ];
+    var I = function(k, n, v, me){ return { 区分: k, 項目: n, 内容: v || '', ご本人: !!me }; };
+    var m = { id: 'moto_sample_hisadomi', company: '久富交通株式会社（実演用ダミー）', program: 'バリアフリー化設備等整備事業（UDタクシーの導入）令和9年度',
+      basis: '令和8年度の公募要領から割り出した予測（令和9年度の事務局と申請画面は未定）', created: t.toISOString(), updated: t.toISOString(), sample: true,
+      material: { '会社': co, '申請する補助': '福祉タクシー（UDタクシー）の導入', '計画': plan, '計画期間': { '開始': '令和9年6月', '終了': '令和10年1月' },
+        '金額（実演用の仮の値）': { '導入台数': 2, '補助対象経費_税抜': 6600000, '補助金申請額': 2200000 } },
+      items: [ I('申請者情報', '法人名（正式名称・フリガナ）', '久富交通株式会社／ヒサドミコウツウカブシキガイシャ'), I('申請者情報', '法人番号（13桁）', '0000000000000'),
+        I('申請者情報', '本店所在地（郵便番号・都道府県・市区町村・番地）', '252-0000 神奈川県相模原市中央区見本町1-2-3'), I('申請者情報', '代表者の役職・氏名', '代表取締役 見本 太郎'),
+        I('申請者情報', '電話番号・メールアドレス・担当者', '042-000-0000／info@example.jp／見本 花子'), I('申請区分', '事業者区分', '一般乗用旅客自動車運送事業者'),
+        I('申請区分', '補助メニュー', '福祉タクシーの導入（UDタクシーを含む）'), I('事業計画', '事業の目的・必要性', plan[1] + '。' + plan[0] + '。'),
+        I('事業計画', '定量的な目標及び効果', plan[3]), I('事業計画', '事業の内容', plan[0] + '。' + plan[2] + '。'), I('事業計画', '計画期間', '令和9年6月〜令和10年1月'),
+        I('経費', '導入台数', '2台'), I('経費', '補助対象経費（税抜）', '6,600,000円（実演用の仮の値）'), I('経費', '補助金申請額', '2,200,000円（実演用の仮の値）'),
+        I('アカウント', 'GビズIDプライムでのログイン', '', true), I('同意・誓約', '暴力団排除・虚偽がないことの誓約', '', true) ],
+      docs: [
+        { 名前: '旅客自動車運送事業の許可証の写し', 種類: '書類', 用意する人: 'ご本人', 状態: 'そろった', 依頼先: '', 予定日: d(-10), ファイル名: '運送事業許可証の写し.pdf' },
+        { 名前: '通帳の写し（振込先口座）', 種類: '書類', 用意する人: 'ご本人', 状態: 'そろった', 依頼先: '', 予定日: d(-10), ファイル名: '通帳の写し.pdf' },
+        { 名前: '見積書（1者目）', 種類: '書類', 用意する人: '外部（自動車販売会社）', 状態: '外部に依頼済み', 依頼先: 'A自動車販売', 予定日: d(12), ファイル名: '見積書_A自動車販売.pdf' },
+        { 名前: '見積書（2者目）', 種類: '書類', 用意する人: '外部（自動車販売会社）', 状態: '外部に依頼済み', 依頼先: 'B自動車販売', 予定日: d(17), ファイル名: '見積書_B自動車販売.pdf' },
+        { 名前: '履歴事項全部証明書（会社謄本）の取得', 種類: '作業', 用意する人: 'ご本人（法務局）', 状態: '未着手', 依頼先: '', 予定日: d(38), ファイル名: '履歴事項全部証明書.pdf' },
+        { 名前: 'GビズIDプライムの取得', 種類: '作業', 用意する人: 'ご本人（代表者）', 状態: '未着手', 依頼先: '', 予定日: d(54), ファイル名: '' },
+        { 名前: '乗務員の乗降介助・接遇研修の実施計画', 種類: '作業', 用意する人: 'ご本人', 状態: '未着手', 依頼先: '', 予定日: d(82), ファイル名: '' },
+        { 名前: '企業基礎情報（会社情報）の入力', 種類: '作業', 用意する人: 'ご本人', 状態: 'そろった', 依頼先: '', 予定日: d(-14), ファイル名: '' } ] };
+    return upsert(m);
+  }
+  /* 書類集めの一覧の要約（あずさ・実演ページにも渡す） */
+  function summary(m){
+    var t0 = ymd(new Date()), docs = (m.docs || []).slice().sort(byDue), out = [];
+    out.push('【申請の素】' + m.company + '／' + m.program + '（' + (m.basis || '') + '）');
+    out.push('預かっている欄 ' + (m.items || []).filter(function(x){ return x.内容; }).length + '／' + (m.items || []).length + 'か所（ご本人が書く欄：' + ((m.items || []).filter(function(x){ return x.ご本人; }).map(function(x){ return x.項目; }).join('、') || 'なし') + '）');
+    out.push('添付書類・ご本人の作業 全' + docs.length + '点・あと' + left(m) + '点');
+    docs.forEach(function(d){ out.push('・' + d.名前 + '（' + d.種類 + '・' + (d.用意する人 || '') + '）：' + d.状態 + (d.依頼先 ? '・依頼先 ' + d.依頼先 : '') + (d.予定日 ? '・そろう予定 ' + jd(d.予定日) + (d.状態 !== 'そろった' && d.予定日 < t0 ? '（予定日を過ぎています）' : '') : '・予定日未定')); });
+    return out.join('\n');
+  }
+  function byDue(p, q){ return ((p.状態 === 'そろった') - (q.状態 === 'そろった')) || String(p.予定日 || '9999').localeCompare(String(q.予定日 || '9999')); }
+  var showOther = false;
+  function card(m){
+    var t0 = ymd(new Date()), docs = (m.docs || []).map(function(d, i){ return { d: d, i: i }; }).sort(function(a, b){ return byDue(a.d, b.d); });
+    var nItem = (m.items || []).length, nFill = (m.items || []).filter(function(x){ return x.内容; }).length, n = (m.docs || []).length, l = left(m);
+    var h = '<div class="it" data-id="' + esc(m.id) + '"><h4>' + esc(m.program) + '</h4><div class="note">' + esc(m.company) + '／' + esc(m.basis || '') + '</div>';
+    h += '<div style="margin-top:8px;font-weight:bold">① 預かっている欄<span class="cnt' + (nFill === nItem ? ' ok' : '') + '">' + nFill + '／' + nItem + 'か所</span></div>';
+    h += '<details><summary class="note">欄と中身を見る（申請画面に出てくると割り出した欄）</summary><table><tr><th>区分</th><th>項目</th><th>預かっている中身</th></tr>'
+      + (m.items || []).map(function(x){ return '<tr><td style="white-space:nowrap">' + esc(x.区分) + '</td><td>' + esc(x.項目) + '</td><td>' + (x.ご本人 ? '<span style="color:var(--fix,#b42318);font-weight:bold">ご本人が行います</span>' + (x.内容 ? '<br>' + esc(x.内容) : '') : esc(x.内容)) + '</td></tr>'; }).join('') + '</table></details>';
+    h += '<div style="margin-top:10px;font-weight:bold">② そろえる書類・ご本人の作業<span class="cnt' + (l ? '' : ' ok') + '">全' + n + '点・あと' + l + '点</span></div>';
+    h += '<div class="note">AIが代われない作業です。そろう予定日の近い順に並べています。途中で閉じても、この端末に残ります。</div>';
+    h += '<table><tr><th>書類・作業</th><th>状態</th><th>依頼先</th><th>そろう予定日</th></tr>' + docs.map(function(o){
+      var d = o.d, over = d.状態 !== 'そろった' && d.予定日 && d.予定日 < t0;
+      return '<tr class="' + (d.状態 === 'そろった' ? 'done' : '') + (over ? ' over' : '') + '"><td><span class="kind' + (d.種類 === '作業' ? ' w' : '') + '">' + esc(d.種類 || '書類') + '</span> ' + esc(d.名前) + '<div class="note">' + esc(d.用意する人 || '') + (d.注意 ? '：' + esc(d.注意) : '') + '</div></td>'
+        + '<td><select data-k="状態" data-i="' + o.i + '">' + ST.map(function(s){ return '<option' + (s === d.状態 ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td>'
+        + '<td><input type="text" data-k="依頼先" data-i="' + o.i + '" value="' + esc(d.依頼先 || '') + '" placeholder="外部に頼んだ先"></td>'
+        + '<td class="due"><input type="date" data-k="予定日" data-i="' + o.i + '" value="' + esc(d.予定日 || '') + '">' + (over ? '<div>予定日を過ぎています</div>' : '') + '</td></tr>';
+    }).join('') + '</table>';
+    h += '<div style="margin-top:8px"><button type="button" class="mb go" data-act="fill">この申請の素でWeb申請の画面を埋める（実演）</button>'
+      + '<button type="button" class="mb az" data-act="azusa">あずさに次の一手を聞く</button>'
+      + '<button type="button" class="mb" data-act="del">この申請の素を消す</button></div></div>';
+    return h;
+  }
+  function render(){
+    var box = document.getElementById('tgMotoBody'), a = all(), co = curCo();
+    var mine = co ? a.filter(function(m){ return norm(m.company).indexOf(norm(co)) === 0; }) : a, other = co ? a.filter(function(m){ return mine.indexOf(m) < 0; }) : [];
+    var h = '<p class="note" style="margin-top:0">公募が出る前に、前の年度の公募要領から、申請画面に出てくる欄を割り出して中身を預かっておきます。事務局が決まり申請画面が公開されたら、どんな形の画面でも、預かった中身から即座に埋められます。'
+      + '預け方：制度の詳細の「申請書を作る」でWeb申請の一覧ができたら、「申請の素として預ける」を押します。</p>';
+    h += mine.length ? mine.map(card).join('') : '<p>' + (co ? esc(co) + 'の申請の素は、まだありません。' : '申請の素は、まだありません。') + '</p>';
+    if(other.length) h += '<details' + (showOther ? ' open' : '') + ' id="tgMotoOther"><summary class="note">ほかの会社の申請の素（' + other.length + '件）</summary>' + other.map(card).join('') + '</details>';
+    if(!a.some(function(m){ return m.sample; })) h += '<div style="margin-top:6px"><button type="button" class="mb" data-act="sample">見本を入れる（久富交通株式会社・実演用ダミー）</button></div>';
+    h += '<p class="note">申請書類を作成して提出するのはご本人です。トライゲイトは、ご本人が用意した中身を預かり、申請画面に写す道具です。同意・誓約の欄と送信は、ご本人が行います。</p>';
+    box.innerHTML = h;
+  }
+  function find(el){ var it = el.closest('.it'); var id = it && it.getAttribute('data-id'); var a = all(); return { a: a, m: a.filter(function(m){ return m.id === id; })[0] }; }
+  var body = document.getElementById('tgMotoBody');
+  body.addEventListener('change', function(ev){
+    var el = ev.target, k = el.getAttribute && el.getAttribute('data-k'); if(!k) return;
+    var f = find(el); if(!f.m) return;
+    var d = f.m.docs[+el.getAttribute('data-i')]; if(!d) return;
+    d[k] = el.value; f.m.updated = new Date().toISOString();
+    put(f.a); render();
+  });
+  body.addEventListener('toggle', function(ev){ if(ev.target && ev.target.id === 'tgMotoOther') showOther = ev.target.open; }, true);
+  body.addEventListener('click', function(ev){
+    var b = ev.target.closest && ev.target.closest('button[data-act]'); if(!b) return;
+    var act = b.getAttribute('data-act');
+    if(act === 'sample'){ sample(); render(); return; }
+    var f = find(b); if(!f.m) return;
+    if(act === 'fill'){ window.open('TriJitsuen.html?moto=' + encodeURIComponent(f.m.id), '_blank'); return; }
+    if(act === 'azusa'){
+      if(typeof window.tgAzusaAsk === 'function') window.tgAzusaAsk('申請の素「' + f.m.program + '」の書類集めで、次に何をすればいいですか？');
+      return;
+    }
+    if(act === 'del'){
+      if(!confirm('「' + f.m.program + '」の申請の素を消します。預けた中身と書類集めの記録も消えます。消しますか？')) return;
+      put(f.a.filter(function(m){ return m.id !== f.m.id; })); render();
+    }
+  });
+  var tab = document.getElementById('tgMotoTab'), pn = document.getElementById('tgMoto');
+  tab.addEventListener('click', function(){ render(); pn.classList.add('open'); tab.style.display = 'none'; });
+  document.getElementById('tgMotoClose').addEventListener('click', function(){ pn.classList.remove('open'); tab.style.display = ''; });
+  window.addEventListener('storage', function(e){ if(pn.classList.contains('open') && (e.key === KEY || e.key === 'trisight_dig_company')) render(); });
+  /* ほかの処理から使う口：申請書を作るの「申請の素として預ける」、あずさの画面の読み取り */
+  window.tgMoto = { fromWeb: fromWeb, summary: summary, all: all,
+    openState: function(){ if(!pn.classList.contains('open')) return ''; var co = curCo(); return all().filter(function(m){ return !co || norm(m.company).indexOf(norm(co)) === 0; }).map(summary).join('\n\n'); },
+    open: function(){ render(); pn.classList.add('open'); tab.style.display = 'none'; } };
+})();
+</script>
 <!-- 2026-11-30（宏史さんの発案）：自動発掘登録会社一覧の引き出し
      ・メイン画面に「自動発掘：「〇〇」が登録されています（いま選んでいる会社とは別）」と出て、選んでいる会社と別の名前が並び混乱のもとになっていた。
        登録会社の表示・登録・解除を、この右の引き出しへ移す（登録・解除は、これまでの「自動発掘の登録」の画面をこの中に開く）
@@ -11080,6 +11281,8 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
       if(!t || t.length > 60 || seenB[t]) return;
       seenB[t] = 1; btns.push(t);
     });
+    /* 2026-12-08：右の引き出し「申請の素」を開いているときは、書類集めの一覧（全何点・あと何点・状態・予定日）も渡す */
+    try{ var mst = window.tgMoto && window.tgMoto.openState(); if(mst) out.push("【開いている申請の素（書類集めの一覧）】\n" + clip(mst, 3000)); }catch(_){}
     out.push("【画面に出ているボタンの名前（案内してよいのはこれだけ）】\n" + btns.slice(0, 60).join(" ／ "));
     return out.join("\n\n");
   }
@@ -11198,6 +11401,12 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
     box.querySelector(".tgazMic").addEventListener("click", listen);
   }
   window.tgAzusaScreenState = screenState;
+  /* 2026-12-08：申請の素の「あずさに次の一手を聞く」から、窓を開いて聞く */
+  window.tgAzusaAsk = function(text){
+    if(!box) return;
+    box.style.display = "block"; parts().catch(function(){}); watch();
+    send(text);
+  };
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
 })();
 </script>

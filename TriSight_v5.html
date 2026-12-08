@@ -694,7 +694,7 @@ function tsGoBack(){
           <div style="font-weight:600;color:#1a3050;font-size:14px">数値解析ロボ</div>
           <div style="font-size:12px;color:#6a7280;margin-top:2px">税理士発行PDFから数値を自動抽出し、ベース資料欄に流し込みます</div>
         </div>
-        <button onclick="window.location.href='https://testarossa1209-claude.github.io/TriSight/TriSight_NumericParser_v3.html'"
+        <button onclick="tsOpenRobo()"
                 style="background:#1a3050;color:white;border:none;padding:10px 20px;font-family:inherit;font-size:13px;letter-spacing:0.1em;cursor:pointer">
           数値解析ロボを起動
         </button>
@@ -829,7 +829,7 @@ function tsGoBack(){
   <div class="wf-footer">© 2026 合同会社トライサイト　TriSight® is a registered trademark.</div>
 </div>
 <!-- 2026-10-27：版の表示は実行前の画面でも見えるよう、開いた時点で画面本体（body）のいちばん下へ移す（宏史さんの指摘「一番下にスクロールしても版は表示されていません」。結果の区画の中に閉じていない区画があり、置き場所だけでは外に出せないため） -->
-<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-07-05</span></div>
+<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-08-01</span></div>
 <script>document.addEventListener('DOMContentLoaded',function(){var v=document.getElementById('verLabel');if(v&&v.parentElement)document.body.appendChild(v.parentElement);});</script>
 
 <script>
@@ -933,6 +933,17 @@ async function tsCallOpenAI(role, messages, errLabel){
   }
   throw lastErr;
 }
+/* 2026-12-08-01：なぎさが上限で切れたとき、上限をどこで使ったかを出力の末尾に記録する（宏史さんの指摘「再確認の無限ループがでたんじゃないの？」）。
+   画面に出る文字の量と、AIが使った量の差を見れば、画面に出ない部分（考える過程など）で使い切ったかが分かる。原因を確かめてから直すための記録 */
+function tsCutNote(j, t, cap){
+  try {
+    var u = (j && j.usage) || {};
+    var kinds = {};
+    (j.content || []).forEach(function(c){ var k = (c && c.type) || '不明'; kinds[k] = (kinds[k] || 0) + 1; });
+    var parts = Object.keys(kinds).map(function(k){ return k + '×' + kinds[k]; }).join('、') || '不明';
+    return '\n【上限の内訳（原因を確かめるための記録）】出力の上限 ' + (cap || '不明') + '／AIが使った出力の量 ' + (u.output_tokens != null ? u.output_tokens : '不明') + '／画面に出た文字 ' + String(t || '').length + '字／答えの部品 ' + parts + '／モデル ' + (j.model || '不明');
+  } catch (e) { return ''; }
+}
 /* Anthropicの口：失敗・空の答えなら前のモデルで呼び直す */
 async function tsCallAnthropic(role, system, user, temperature){
   const cfg = TS_MODELS[role];
@@ -948,7 +959,7 @@ async function tsCallAnthropic(role, system, user, temperature){
     if (r.status === 401){ tsAuthFail(401); throw new Error('認証コードが合いません'); }
     if (r.ok){
       let t = '';
-      try{ const j = await r.json(); t = (j.content || []).map(function(c){ return c && c.text || ''; }).join(''); if (t && j.stop_reason === 'max_tokens') t += '\n\n（出力が上限で途切れました。この先は表示されていません）'; }catch(_){ t = ''; }
+      try{ const j = await r.json(); t = (j.content || []).map(function(c){ return c && c.text || ''; }).join(''); if (t && j.stop_reason === 'max_tokens') t += '\n\n（出力が上限で途切れました。この先は表示されていません）' + tsCutNote(j, t, body.max_tokens); }catch(_){ t = ''; }
       if (t && t.trim()){ window.TS_AI_USED[role] = { model: model, fellBack: i > 0 }; tsModelLine(); return t; }
       lastErr = new Error('空の答えが返りました（' + model + '）');
     } else {
@@ -2051,7 +2062,21 @@ function openStandard() {
 <style>.ai-lamp{display:inline-block;width:12px;height:12px;border-radius:50%;background:#555;margin-right:6px;vertical-align:middle;transition:background 0.5s}.ai-lamp.on{background:#00e676;box-shadow:0 0 8px #00e676}.ai-status{margin-top:8px;font-size:0.85em;color:#aaa}.ai-status-text.done{color:#00e676}</style><script>window.addEventListener('DOMContentLoaded',function(){var l=['lamp-azusa','lamp-nagisa','lamp-tsukasa'],t=['status-azusa','status-nagisa','status-tsukasa'];l.forEach(function(id,i){setTimeout(function(){var a=document.getElementById(id),b=document.getElementById(t[i]);if(a)a.classList.add('on');if(b){b.textContent='起動完了';b.classList.add('done')}},800*(i+1))})});</script>
 <script>
 // === TriSight 数値解析ロボ連携：起動時自動流し込み ===
-window.addEventListener('DOMContentLoaded', function() {
+/* 2026-12-08-01：数値解析ロボを別のタブで開く（宏史さん「本体を開いて、数値解析ロボ情報が必要の場合は開いている本体に数値情報を追加する形」）。
+   本体の画面はそのまま残し、ロボが解析を終えて書き込んだ時点で、開いている本体のベース資料欄へ入れる。
+   ポップアップが止められたときだけ、従来どおり画面ごとロボへ移る */
+function tsOpenRobo(){
+  var w = null;
+  try { w = window.open('TriSight_NumericParser_v3.html', 'tsRobo'); } catch (e) { w = null; }
+  if (!w) { window.location.href = 'TriSight_NumericParser_v3.html'; return; }
+  try { w.focus(); } catch (e) {}
+}
+window.addEventListener('storage', function(e) {
+  /* ロボは「中身」→「時刻」の順に書くので、時刻が書かれた時点で受け取る */
+  if (e && e.key === 'trisight_parser_output_at' && e.newValue) tsApplyParserOutput();
+});
+window.addEventListener('DOMContentLoaded', function() { tsApplyParserOutput(); });
+function tsApplyParserOutput() {
   try {
     var parserOutput = localStorage.getItem('trisight_parser_output');
     var parserAt = Number(localStorage.getItem('trisight_parser_output_at') || 0);
@@ -2078,7 +2103,7 @@ window.addEventListener('DOMContentLoaded', function() {
   } catch (e) {
     console.error('数値解析ロボ連携エラー:', e);
   }
-});
+}
 </script>
       <script>
 /* ---- トライタイムの売上資料を読み込む（2026-10-27・宏史さんの指示「トライサイト側に資料が入るとより具体的な施策立案が可能になります」）----

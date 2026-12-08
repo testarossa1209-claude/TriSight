@@ -638,9 +638,10 @@ function tsGoBack(){
         <option value="proposal">提案書</option>
         <option value="research">調査報告書</option>
         <option value="monthly">月次経営報告書</option>
+        <option value="annual">年次総括報告書</option>
       </select>
       <input type="text" id="clientName" value="" placeholder="提出先名">
-      <input type="text" id="clientPeriod" placeholder="対象期間（月次経営報告書は数値の対象月 例：令和8年4月分。提案書・調査報告書は空欄で可）">
+      <input type="text" id="clientPeriod" placeholder="対象期間（月次経営報告書は数値の対象月 例：令和8年4月分。年次総括報告書は期 例：第13期（令和7年10月1日〜令和8年9月30日）。提案書・調査報告書は空欄で可）">
       <input type="text" id="clientNo" placeholder="報告書番号（例：No.010）※保存するファイル名に使います">
       <input type="date" id="clientDate">
       <select id="clientPlan">
@@ -718,7 +719,7 @@ function tsGoBack(){
         <tr id="infoPeriodRow"><td>対象期間</td><td id="infoPeriod"></td></tr>
         <tr><td>分析手法</td><td>TriSight® 三身一体型AIワークフロー（あずさ・なぎさ・つかさ）</td></tr>
         <tr><td>結論抽出AI</td><td>つかさ（評価AI / OpenAI gpt-4o）</td></tr>
-        <tr><td>発行元</td><td contenteditable="true">合同会社トライサイト 代表 野木君江</td></tr>
+        <tr><td>発行元</td><td contenteditable="true">合同会社トライサイト 代表社員 野木君江</td></tr>
         <tr><td>担当コンサルタント</td><td contenteditable="true">野木宏史（合同会社トライサイト 主任コンサルタント）</td></tr>
       </tbody></table>
     </div>
@@ -859,7 +860,7 @@ function tsGoBack(){
 
 <!-- ─────── エクスポートバー ─────── -->
 <div class="export-bar">
-  <span style="font-size:11px;opacity:.75;margin-right:8px">版 <span id="verLabel">2026-11-27-01</span></span>
+  <span style="font-size:11px;opacity:.75;margin-right:8px">版 <span id="verLabel">2026-12-08-01</span></span>
   <button class="btn btn-primary" onclick="saveToMaster()">📁 正本フォルダへ保存</button>
   <button class="btn btn-secondary" onclick="printReport()">🖨 印刷 / PDF保存</button>
   <button class="btn btn-secondary" onclick="downloadHTML()">💾 HTML保存</button>
@@ -908,6 +909,20 @@ const TS_TYPES = {
       next_action: '実行の手順（200-400文字。誰が何をいつまでにするかを箇条書きで）'
     }
   },
+  /* 2026-12-08-01：年次総括報告書（宏史さん「第13期の最後の総括報告書」）。
+     数値の表は数値解析ロボではなく、起案内容の【年間数値表】【部門別年間表】からコードが転記する（決算書の確定値を使うため） */
+  annual: {
+    label: 'ANNUAL REPORT', title: '年次総括報告書', file: '年次総括報告書', figures: true, sec4: false,
+    h3: '3. 年間実績データ（前期比較）',
+    heads: { sec2: '総括の要旨', sec5: '総括の内容', sec6: 'リスクと未確定事項', sec7: '次期への申し送り' },
+    purpose: '1年間の経営成績・財政状態と主な出来事を総括する年次総括報告書',
+    fields: {
+      summary: '総括の要旨（300-450文字。1年間の業績の要点と主な出来事を先に書く。数値は入力テキストの確定値のみ使用）',
+      ai_findings: '総括の内容（1000-1800文字。入力テキストの記載事項ごとに、事実と評価を整理する。金額・日付は入力テキストにあるものだけを使い、入力にない数字を作らない）',
+      risk_assessment: 'リスクと未確定事項（200-400文字。確定していない事項と、その確かめ先を書く）',
+      next_action: '次期への申し送り（200-400文字。入力テキストで次期に扱うとされた事項を、誰が何をいつまでにするかの箇条書きで。入力にない目標や施策は作らない）'
+    }
+  },
   research: {
     label: 'RESEARCH REPORT', title: '調査報告書', file: '調査報告書', figures: false,
     heads: { sec2: '調査の要旨', sec5: '調査の結果', sec6: '留意点と未確認事項', sec7: '今後の対応' },
@@ -931,9 +946,10 @@ function applyReportType(){
   document.querySelectorAll('.tsDocTitle').forEach(function(el){ el.textContent = t.title; });
   document.getElementById('infoType').textContent = t.title;
   document.getElementById('box_sec3').style.display = t.figures ? '' : 'none';
-  document.getElementById('box_sec4').style.display = t.figures ? '' : 'none';
+  document.getElementById('box_sec4').style.display = (t.figures && t.sec4 !== false) ? '' : 'none';
+  var h3 = document.querySelector('#box_sec3 h2'); if (h3) h3.textContent = t.h3 || '3. 月次実績データ（部門別損益）';
   // 章番号：月次は 1〜7、提案書・調査報告書は 1〜5
-  const n = t.figures ? { sec2: 2, sec5: 5, sec6: 6, sec7: 7 } : { sec2: 2, sec5: 3, sec6: 4, sec7: 5 };
+  const n = (t.figures && t.sec4 !== false) ? { sec2: 2, sec5: 5, sec6: 6, sec7: 7 } : (t.figures ? { sec2: 2, sec5: 4, sec6: 5, sec7: 6 } : { sec2: 2, sec5: 3, sec6: 4, sec7: 5 });
   ['sec2','sec5','sec6','sec7'].forEach(function(k){
     document.getElementById('h_' + k).textContent = n[k] + '. ' + t.heads[k];
   });
@@ -1259,6 +1275,8 @@ window.addEventListener('DOMContentLoaded', function(){
     const saved = localStorage.getItem('trisight_output');
     if(saved){
       document.getElementById('txtInput').value = saved;
+      window.TS_PAYLOAD = saved;
+      if(/【年間数値表】/.test(saved)){ document.getElementById('reportType').value = 'annual'; }
       // ── 決定論的転記：ベース資料（数値ロボ出力）から対象月のみ抽出・整形してセクション3へ ──
       // AIを経由しないため、数値の欠落・改変・生成は構造的に発生しない
       // 対象月より後の月の数値は報告書に出さない（時点限定）
@@ -1300,6 +1318,7 @@ window.addEventListener('DOMContentLoaded', function(){
   window.renderSec3 = function(){
     const el = document.getElementById('sec3figures');
     if(!el) return;
+    if(tsType() === TS_TYPES.annual){ el.innerHTML = tsAnnualHtml(); return; }
     const c = window.tsCtx();
     if(!c) return;
     if(c.idx < 0){
@@ -1347,11 +1366,45 @@ window.addEventListener('DOMContentLoaded', function(){
       html += '<tr><td><b>合計</b></td><td style="text-align:right"><b>' + total.toLocaleString() + '</b></td></tr></tbody></table>';
       const sales = window.tsRow(raw,'売上高計');
       if(sales){ const d = total - sales[idx];
-        if(d !== 0) html += '<div style="margin-top:4px;font-size:11px;color:var(--gray)">※試算表売上（' + sales[idx].toLocaleString() + '円）との差額' + (d>0?'+':'▲') + Math.abs(d).toLocaleString() + '円。差額の内訳は本文の記載による。</div>'; }
+        /* 2026-12-08-01：差額の内訳を決めつけない。起案内容に「差額の内訳：…」の行があればそれを、無ければ未確認と書く */
+        if(d !== 0){ const why = (pay.match(/^差額の内訳[：:]\s*(.+)$/m) || [])[1];
+          html += '<div style="margin-top:4px;font-size:11px;color:var(--gray)">※試算表売上（' + sales[idx].toLocaleString() + '円）との差額' + (d>0?'+':'▲') + Math.abs(d).toLocaleString() + '円。' + (why ? '差額の内訳：' + why : '差額の内訳は本報告書の作成時点では確認していない。') + '</div>'; } }
     }
     html += '<div style="margin-top:6px;font-size:11px;color:var(--gray)">※ 本欄の数値は数値解析ロボの抽出データおよび起案内容の確定値からコードが機械的に転記・算出したものであり、AIによる生成は含まれない。</div>';
     el.innerHTML = html;
     if(window.renderSec4) window.renderSec4();
+  };
+
+  // ── 2026-12-08-01 セクション3（年次総括報告書）：起案内容の表の欄から決定論で転記 ──
+  // 書式：【年間数値表】の下に「・売上高：103,520,796円／前期113,558,931円」を1行ずつ（前期は省略可）。空行か次の【】で欄が終わる
+  function tsAnnualRows(pay, name){
+    const m = pay.match(new RegExp('【' + name + '】[^\\n]*\\n([\\s\\S]*?)(?=\\n\\s*\\n|\\n【|$)'));
+    if(!m) return null;
+    const rows = [];
+    const num = x => x == null ? null : (/^[▲△\-]/.test(x) ? -1 : 1) * parseInt(x.replace(/[▲△\-,]/g, ''), 10);
+    for(const l of m[1].split('\n')){
+      const r = l.match(/^・(.+?)[：:]\s*([▲△\-]?[\d,]+)円(?:\s*[／\/]\s*前期\s*([▲△\-]?[\d,]+)円)?/);
+      if(r) rows.push([r[1].trim(), num(r[2]), num(r[3])]);
+    }
+    return rows;
+  }
+  function tsAnnualTable(rows, cap){
+    let h = '<div style="margin-top:10px;font-size:11px;color:var(--gray)">' + cap + '</div>';
+    h += '<table class="data-table"><thead><tr><th>科目</th><th>当期（円）</th><th>前期（円）</th><th>前期差（円）</th><th>前期比</th></tr></thead><tbody>';
+    for(const [nm, cur, prev] of rows){
+      h += '<tr><td>' + nm + '</td><td style="text-align:right">' + tsNum(cur) + '</td><td style="text-align:right">' + (prev===null?'-':tsNum(prev)) + '</td><td style="text-align:right">' + (prev===null?'-':tsNum(cur-prev)) + '</td><td style="text-align:right">' + tsPct(cur, prev) + '</td></tr>';
+    }
+    return h + '</tbody></table>';
+  }
+  window.tsAnnualHtml = function(){
+    const pay = window.TS_PAYLOAD || (document.getElementById('txtInput') || {}).value || '';
+    const a = tsAnnualRows(pay, '年間数値表');
+    if(!a || !a.length) return '（起案内容に【年間数値表】の欄がありません。「・売上高：103,520,796円／前期113,558,931円」の形で1行ずつ書くと、ここに表が出ます。本欄は手動で編集可能です）';
+    let h = tsAnnualTable(a, '年間の数値（起案内容【年間数値表】より）');
+    const d = tsAnnualRows(pay, '部門別年間表');
+    if(d && d.length) h += tsAnnualTable(d, '部門別（起案内容【部門別年間表】より）');
+    h += '<div style="margin-top:6px;font-size:11px;color:var(--gray)">※ 本欄の数値は起案内容の表の欄からコードが機械的に転記・算出したものであり、AIによる生成は含まれない。</div>';
+    return h;
   };
 
   // ── セクション4：費用構造分析（全自動計算） ──
@@ -1389,7 +1442,8 @@ window.addEventListener('DOMContentLoaded', function(){
   // クライアント情報の変更を表紙に即時反映
   const cp = document.getElementById('clientPeriod');
   if(cp){ cp.addEventListener('input', function(){ if(window.renderSec3) window.renderSec3(); }); }
-  if(window.TS_BASE_RAW) window.renderSec3();
+  if(window.TS_BASE_RAW || tsType() === TS_TYPES.annual) window.renderSec3();
+  document.getElementById('reportType').addEventListener('change', function(){ if(window.renderSec3) window.renderSec3(); });
   ['reportType','clientName','clientPeriod','clientDate','clientPlan'].forEach(id => {
     document.getElementById(id).addEventListener('input', syncCoverInfo);
     document.getElementById(id).addEventListener('change', syncCoverInfo);

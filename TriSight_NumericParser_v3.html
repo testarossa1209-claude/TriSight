@@ -274,7 +274,9 @@ parseBtn.addEventListener('click', async () => {
     // 戻るボタン表示
     returnSection.classList.add('show');
 
-    showStatus('解析完了。「TriSight本体に戻る」を押すと、ベース資料欄に自動流し込みされます', 'success');
+    showStatus(tsFromTab()
+      ? '解析完了。開いているTriSight本体のベース資料欄に流し込みました。「TriSight本体に戻る」を押すと、このタブを閉じて本体に戻ります'
+      : '解析完了。「TriSight本体に戻る」を押すと、ベース資料欄に自動流し込みされます', 'success');
 
   } catch (err) {
     showStatus('エラー: ' + err.message, 'error');
@@ -284,8 +286,18 @@ parseBtn.addEventListener('click', async () => {
   }
 });
 
+/* 2026-12-08-01：本体の「数値解析ロボを起動」から別のタブで開かれたとき（開いた本体が残っているとき）は、
+   本体の画面を開き直さず、このタブを閉じて本体へ戻る。本体は書き込みを受けて、ベース資料欄へ自動で入れている */
+function tsFromTab(){
+  try { return !!(window.opener && !window.opener.closed && window.name === 'tsRobo'); } catch (e) { return false; }
+}
 returnBtn.addEventListener('click', () => {
-  // localStorageに既に書き込み済み、v5本体へ遷移
+  if (tsFromTab()) {
+    try { window.opener.focus(); } catch (e) {}
+    window.close();
+    return;
+  }
+  // 別のタブで開かれていないとき（直接開いた等）は、従来どおりv5本体へ遷移（localStorageに書き込み済み）
   window.location.href = V5_URL;
 });
 

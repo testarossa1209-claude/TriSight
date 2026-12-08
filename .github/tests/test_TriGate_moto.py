@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """トライゲイトの右の引き出し「申請の素」と書類集めの伴走、実演ページが申請の素から埋めることの試験（2026-12-08・宏史さんの決定＝12/18 笛木氏への動画）
+・「申請の素」のつまみの上に他の物が乗っていない（2026-12-08-02：右上の「いまの状況」の枠に隠れていた）
 ・「見本を入れる」で、久富交通株式会社（実演用ダミー）の申請の素が入り、預かっている欄と「全8点・あと5点」が出る
 ・書類の状態を「そろった」に変えると「あと4点」に減り、そろう予定日を過ぎた行は赤（tr.over）になる
 ・Web申請の一覧から預ける口（tgMoto.fromWeb）で、同じ会社・同じ制度を預け直しても、書類の状態を引き継ぐ
@@ -43,7 +44,9 @@ async def test(p):
         await pg.goto('http://127.0.0.1:%d/TriGate.html' % port); await pg.wait_for_timeout(1500)
         if await pg.query_selector('#ogGo'):
             await pg.click('#ogGo'); await pg.wait_for_timeout(2500)
-        await pg.click('#tgMotoTab', force=True); await pg.wait_for_timeout(400)
+        top = await pg.evaluate("(function(){ var r = document.getElementById('tgMotoTab').getBoundingClientRect(); var e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e ? (e.id || String(e.className) || e.tagName) : ''; })()")
+        assert top == 'tgMotoTab', '「申請の素」のつまみの上に別の物が乗っていて押せません：' + str(top)
+        await pg.click('#tgMotoTab'); await pg.wait_for_timeout(400)
         assert await pg.evaluate("document.getElementById('tgMoto').classList.contains('open')"), '「申請の素」の引き出しが開きません'
         await pg.click('#tgMotoBody [data-act=sample]'); await pg.wait_for_timeout(300)
         it = '#tgMotoBody .it[data-id=moto_sample_hisadomi]'

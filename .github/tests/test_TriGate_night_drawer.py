@@ -31,7 +31,7 @@ async def one(b, port, reg, query):
     await pg.goto('http://127.0.0.1:%d/TriGate.html%s' % (port, query))
     await pg.wait_for_function("window.tsBoxReady !== undefined", timeout=20000)
     await pg.evaluate("window.tsBoxReady.then(function(){})"); await pg.wait_for_timeout(2500)
-    main = await pg.evaluate("(function(){ var t = document.body.cloneNode(true); var n = t.querySelector('#tgNight'); if(n) n.remove(); return t.innerText; })()")
+    main = await pg.evaluate("(function(){ var t = document.body.cloneNode(true); var n = t.querySelector('#tgNight'); if(n) n.remove(); t.querySelectorAll('script,style').forEach(function(x){ x.remove(); }); return t.innerText; })()")
     shown = await pg.evaluate("!document.getElementById('tgNightTab').hidden && getComputedStyle(document.getElementById('tgNightTab')).display !== 'none'")
     lst = ''
     if shown:

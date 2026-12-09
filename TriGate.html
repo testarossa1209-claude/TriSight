@@ -9697,7 +9697,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-12-10-01';   /* 2026-12-10-01：申請の素のカードの「あずさに次の一手を聞く」で、そのカードの書類集めの一覧を必ずあずさへ渡す（見本の久富交通株式会社が「ほかの会社」の側にあると、一覧が渡らず「必要書類をまだ確かめていません」と答えていた）。2026-12-08-02：獲得実績を会社ごと・決算期の年度ごとに出す（宏史さんの決定）。実績に「会社」を持たせ、「この会社の実績」は「診断する会社」で選んでいる会社の分だけ（会社の記録が無いこれまでの実績はノア・コーポレーション合同会社の分）。年度は企業基礎情報の決算期で区切り、数字は今月・今年度・前年度・累計、内訳は今年度の実績・前年度実績・それより前の表に分ける。右上の「いまの状況」も、選んでいる会社の今年度の実績と、その会社の案件だけを出す。「申請の素」のつまみが「いまの状況」の枠に隠れて押せなかったのを、左端へ移して直す */     /* 2026-12-08-01：右の引き出し「申請の素」を足した（公募が出る前に、前年度の公募要領から割り出した申請画面の欄と中身を会社・制度ごとに預かる。Web申請の一覧の「申請の素として預ける」で預ける。実演用の見本＝久富交通株式会社）。書類集めの伴走（添付書類とAIが代われないご本人の作業を一つの一覧にし、全何点・あと何点、未着手／外部に依頼済み／そろった、依頼先、そろう予定日、予定日の近い順・過ぎたら赤）。あずさが申請の素の一覧を読んで次の一手を案内する。「この申請の素でWeb申請の画面を埋める（実演）」で実演ページを開く（宏史さんの決定・12/18笛木氏への動画のため） */     /* 2026-12-04-01：あずさの伴走（左下の「あずさに聞く」・画面に出ているボタンだけを案内・申請書を作るの段階が変わると次の一手を知らせる）／金額の候補のため要領の別表・上限額の資料を先に読む／詳細の中の文・計画書作成窓が右端で切れる崩れを直す（宏史さんの決定・指摘） */     /* 2026-12-03-10：申請書を作るで、AIの答えのデータが2つに分かれていたり後ろに文が付いていたりすると止まっていたのを直す（宏史さんがUD補助金で発生） */     /* 2026-12-03-09：一覧の「何に使える」と判定の札（審査・採択枠あり等）の間に空の行ができて崩れていたのを直す／詳細の中身が表の幅を押し広げ、一覧と詳細の幅が揃わなかったのを直す（詳細は表の幅に合わせて折り返す）／広い画面（1460以上）では中身の幅を最大1240まで広げる（宏史さんの指摘） */     /* 2026-12-03-08：画面を開き直した後の一覧にも「何に使える」を出す（発掘結果の控えに一言紹介を足す）／発掘後の読み上げで、案件名の括弧の中身を読まない（宏史さんの指摘）／07の取りこぼしの直し。判定の札（審査・採択枠あり等）を付けるときに案件名の欄を組み直す処理で「何に使える」が消えていた。行に持たせて組み直しでも残す */   /* 2026-12-03-07：一覧の案件名の下に「何に使える：（制度の一言紹介）」を1行出す（宏史さんの要望。UDタクシーの車両補助が「バリアフリー化設備等整備事業」の名前では分からないため） */   /* 2026-12-03-06：A方式（宏史さんの決定）。様式をデータで作りWebで添付して出す制度（例＝UDタクシー補助金＝バリアフリー化設備等整備事業）に対応：拡張子の無い様式のリンク・ZIPの様式一式を拾って開く／ほかの事業名の様式は外す／書き込んだ様式のファイル一式と、打ち込む一覧・添付書類の一覧を一緒に出す */   /* 2026-12-03-05：国交省から受け取った直後に締切日の過ぎた制度を外す処理が残っていたのを止めた（04の取りこぼし。令和8年度のUDタクシー補助金が一覧に出なかった） */   /* 2026-12-03-04：応募期間が終わった制度（締切日が過ぎたもの・予算到達で終えたもの）を一覧から外さず、「受付終了／来年度に向けた事前準備」の札を付けてだけ出す（全タク役員会の要求「国交省の制度をとにかく表示」。基礎情報の「受付中のみ」は見なくなった）。詳細に「受付の状況」、申請書を作るに「今年度の様式」の一言を足した */   /* 2026-12-03-03：「申請書を作る」で紙の様式が無い制度（事務局の申請システム＝Webで申請する制度）に、申請システムに打ち込む内容の一覧と添付書類の一覧を作る形を足した（公式ページに申請システムの案内があれば自動で切り替え、無ければ「Web申請の一覧を作る」ボタン）。公募要領を当社で取り寄せて読む。様式が見つからないとき理由の行が空のまま終わっていた不具合を直した。指示文は中継（gate.js の app_web） */   /* 2026-12-03-02：①発掘が終わったら、あずさの声で件数と上位3件を読み上げる（入・切のスイッチと「読み上げを止める」。トライトークから開いた発掘・夜の自動発掘では読まない） ②発掘結果に「受給計画書を作る」を足した。一覧と企業基礎情報からAIが計画データを作り、計画書の画面（補足資料のレーダーチャート付き）でそのまま開ける。指示文は中継（gate.js の plan_make） */   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-12-10-02';   /* 2026-12-10-02（宏史さんの決定）：申請の素に、会社の共通書類（会社謄本・印鑑証明書・許可証の写し・通帳の写し・GビズID）を会社ごとに一度だけ記録する形（取得日・原本の保管場所・写し、取り直したら前の分は「旧」）、補助金ごとの期限（発行から何か月以内・出所）と申請予定日での判定（合わなければその補助金だけ「取り直しが必要」）、書類のフォルダ（会社が選んだフォルダに会社ごと・補助金ごとのフォルダを作り、写しと記録を置く。同じフォルダを選んだPCどうしで記録が同じになる・当社には送らない）を足した。あずさは「そろった」の書類を聞き直さず、取り直しと写しの保存を案内する。2026-12-10-01：2026-12-10-01：申請の素のカードの「あずさに次の一手を聞く」で、そのカードの書類集めの一覧を必ずあずさへ渡す（見本の久富交通株式会社が「ほかの会社」の側にあると、一覧が渡らず「必要書類をまだ確かめていません」と答えていた）。2026-12-08-02：獲得実績を会社ごと・決算期の年度ごとに出す（宏史さんの決定）。実績に「会社」を持たせ、「この会社の実績」は「診断する会社」で選んでいる会社の分だけ（会社の記録が無いこれまでの実績はノア・コーポレーション合同会社の分）。年度は企業基礎情報の決算期で区切り、数字は今月・今年度・前年度・累計、内訳は今年度の実績・前年度実績・それより前の表に分ける。右上の「いまの状況」も、選んでいる会社の今年度の実績と、その会社の案件だけを出す。「申請の素」のつまみが「いまの状況」の枠に隠れて押せなかったのを、左端へ移して直す */     /* 2026-12-08-01：右の引き出し「申請の素」を足した（公募が出る前に、前年度の公募要領から割り出した申請画面の欄と中身を会社・制度ごとに預かる。Web申請の一覧の「申請の素として預ける」で預ける。実演用の見本＝久富交通株式会社）。書類集めの伴走（添付書類とAIが代われないご本人の作業を一つの一覧にし、全何点・あと何点、未着手／外部に依頼済み／そろった、依頼先、そろう予定日、予定日の近い順・過ぎたら赤）。あずさが申請の素の一覧を読んで次の一手を案内する。「この申請の素でWeb申請の画面を埋める（実演）」で実演ページを開く（宏史さんの決定・12/18笛木氏への動画のため） */     /* 2026-12-04-01：あずさの伴走（左下の「あずさに聞く」・画面に出ているボタンだけを案内・申請書を作るの段階が変わると次の一手を知らせる）／金額の候補のため要領の別表・上限額の資料を先に読む／詳細の中の文・計画書作成窓が右端で切れる崩れを直す（宏史さんの決定・指摘） */     /* 2026-12-03-10：申請書を作るで、AIの答えのデータが2つに分かれていたり後ろに文が付いていたりすると止まっていたのを直す（宏史さんがUD補助金で発生） */     /* 2026-12-03-09：一覧の「何に使える」と判定の札（審査・採択枠あり等）の間に空の行ができて崩れていたのを直す／詳細の中身が表の幅を押し広げ、一覧と詳細の幅が揃わなかったのを直す（詳細は表の幅に合わせて折り返す）／広い画面（1460以上）では中身の幅を最大1240まで広げる（宏史さんの指摘） */     /* 2026-12-03-08：画面を開き直した後の一覧にも「何に使える」を出す（発掘結果の控えに一言紹介を足す）／発掘後の読み上げで、案件名の括弧の中身を読まない（宏史さんの指摘）／07の取りこぼしの直し。判定の札（審査・採択枠あり等）を付けるときに案件名の欄を組み直す処理で「何に使える」が消えていた。行に持たせて組み直しでも残す */   /* 2026-12-03-07：一覧の案件名の下に「何に使える：（制度の一言紹介）」を1行出す（宏史さんの要望。UDタクシーの車両補助が「バリアフリー化設備等整備事業」の名前では分からないため） */   /* 2026-12-03-06：A方式（宏史さんの決定）。様式をデータで作りWebで添付して出す制度（例＝UDタクシー補助金＝バリアフリー化設備等整備事業）に対応：拡張子の無い様式のリンク・ZIPの様式一式を拾って開く／ほかの事業名の様式は外す／書き込んだ様式のファイル一式と、打ち込む一覧・添付書類の一覧を一緒に出す */   /* 2026-12-03-05：国交省から受け取った直後に締切日の過ぎた制度を外す処理が残っていたのを止めた（04の取りこぼし。令和8年度のUDタクシー補助金が一覧に出なかった） */   /* 2026-12-03-04：応募期間が終わった制度（締切日が過ぎたもの・予算到達で終えたもの）を一覧から外さず、「受付終了／来年度に向けた事前準備」の札を付けてだけ出す（全タク役員会の要求「国交省の制度をとにかく表示」。基礎情報の「受付中のみ」は見なくなった）。詳細に「受付の状況」、申請書を作るに「今年度の様式」の一言を足した */   /* 2026-12-03-03：「申請書を作る」で紙の様式が無い制度（事務局の申請システム＝Webで申請する制度）に、申請システムに打ち込む内容の一覧と添付書類の一覧を作る形を足した（公式ページに申請システムの案内があれば自動で切り替え、無ければ「Web申請の一覧を作る」ボタン）。公募要領を当社で取り寄せて読む。様式が見つからないとき理由の行が空のまま終わっていた不具合を直した。指示文は中継（gate.js の app_web） */   /* 2026-12-03-02：①発掘が終わったら、あずさの声で件数と上位3件を読み上げる（入・切のスイッチと「読み上げを止める」。トライトークから開いた発掘・夜の自動発掘では読まない） ②発掘結果に「受給計画書を作る」を足した。一覧と企業基礎情報からAIが計画データを作り、計画書の画面（補足資料のレーダーチャート付き）でそのまま開ける。指示文は中継（gate.js の plan_make） */   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;
@@ -11065,6 +11065,16 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
   #tgMotoBody .kind{font-size:11px;border-radius:999px;padding:0 6px;border:1px solid #c9d6ea;background:#eef4fc;color:#1f5aa6;white-space:nowrap}
   #tgMotoBody .kind.w{border-color:#e8c17a;background:#fff4e0;color:#8a5a00}
   #tgMotoBody details summary{cursor:pointer;margin-top:6px}
+  #tgMotoBody .kyo{margin:0;padding:4px 8px;border-left:3px solid #8fc9a0;background:#f4faf6;font-size:12px;line-height:1.9}
+  #tgMotoBody tr.sub td{border-top:none;padding-top:0}
+  #tgMotoBody tr.sub .mb.cp{margin:4px 0 2px}
+  #tgMotoBody .kyo input[type=text]{width:10em}
+  #tgMotoBody .ng{color:var(--fix,#b42318);font-weight:bold;font-size:12px;margin-top:2px}
+  #tgMotoBody .ngst{color:var(--fix,#b42318);font-weight:bold}
+  #tgMotoBody tr.ngrow td{background:#fff5f4}
+  #tgMotoBody .fd{border:1px dashed #afb8c1;border-radius:8px;padding:6px 10px;margin:0 0 10px;font-size:12.5px;line-height:1.7}
+  #tgMotoBody .fd.on{border-style:solid;border-color:#8fc9a0;background:#f4faf6}
+  #tgMotoBody input[type=number]{font:inherit;font-size:12.5px;padding:2px 4px;border:1px solid #afb8c1;border-radius:4px}
   @media print{#tgMotoTab,#tgMoto{display:none!important}}
 </style>
 <button type="button" id="tgMotoTab" aria-controls="tgMoto">申請の素</button>
@@ -11080,9 +11090,124 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
   function jd(s){ var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? (+m[1]) + '年' + (+m[2]) + '月' + (+m[3]) + '日' : ''; }
   function norm(s){ return String(s || '').replace(/[\s　]/g, ''); }
   function all(){ var a = lj(KEY, []); return Array.isArray(a) ? a.filter(function(m){ return m && m.id; }) : []; }
-  function put(a){ try{ localStorage.setItem(KEY, JSON.stringify(a)); return true; }catch(e){ alert('申請の素を保存できませんでした（端末の保存容量）。'); return false; } }
+  function put(a){ try{ localStorage.setItem(KEY, JSON.stringify(a)); folderSave(); return true; }catch(e){ alert('申請の素を保存できませんでした（端末の保存容量）。'); return false; } }
   function curCo(){ var c = lj('trisight_dig_company', null); return String((c && c['会社'] && c['会社']['名称']) || '').trim(); }
   function left(m){ return (m.docs || []).filter(function(d){ return d.状態 !== 'そろった'; }).length; }
+  /* ---- 2026-12-10（宏史さんの決定）：会社の共通書類・補助金ごとの期限・書類のフォルダ ----
+     ・会社謄本・印鑑証明書・許可証の写し・通帳の写し・GビズIDは、どの補助金でも使う会社の共通情報。会社ごとに一度だけ記録し（取得日・原本の保管場所・写し）、
+       その会社のどの申請の素からも同じ記録を見る。一度取れば、ほかの補助金で取り直しを聞かれない
+     ・GビズIDは書類ではなくログインのためのID。「取得済み」だけを記録し、IDやパスワードは記録しない
+     ・補助金ごとに「発行から何か月以内」の決まりがあれば、その申請の素の行に書く（出所＝公募要領の該当箇所も書く）。申請予定日と照らして合わなければ、
+       その補助金の行だけ「取り直しが必要」にする。共通の記録（取得日）は消さない（決まりの緩いほかの補助金では使えるため）
+     ・取り直して取得日を書き換えたら、前の取得日と写しのファイル名は「旧」として残す（前の申請で何を出したかを後から確かめるため）
+     ・書類のフォルダ（任意）：会社が選んだフォルダ（Googleドライブで同期しているフォルダ等）に、会社ごと・補助金ごとのフォルダを作り、
+       写しと記録（書類集めの記録.json／共通書類の記録.json）を置く。同じフォルダを選んだPCどうしで、記録が同じになる。当社の中継には送らない */
+  var KEY_K = 'tg_kyotsu_shorui';
+  var KYO = [
+    { key: 'tohon', 名前: '履歴事項全部証明書（会社謄本）', re: /履歴事項|謄本/, file: true },
+    { key: 'inkan', 名前: '印鑑証明書', re: /印鑑証明/, file: true },
+    { key: 'kyoka', 名前: '事業の許可証の写し', re: /許可証/, file: true },
+    { key: 'tsucho', 名前: '通帳の写し（振込先口座）', re: /通帳/, file: true },
+    { key: 'gbiz', 名前: 'GビズIDプライム', re: /Gビズ|gBiz/i, file: false } ];
+  function kyoDef(k){ return KYO.filter(function(x){ return x.key === k; })[0] || null; }
+  function linkOf(d){ if(d.共通 === '') return ''; if(d.共通) return d.共通; var f = KYO.filter(function(x){ return x.re.test(String(d.名前 || '')); })[0]; return f ? f.key : ''; }
+  function kAll(){ var o = lj(KEY_K, {}); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; }
+  function kPut(o){ try{ localStorage.setItem(KEY_K, JSON.stringify(o)); }catch(e){} folderSave(); }
+  function kCo(company){ var o = kAll(), c = o[norm(company)]; return (c && c.docs) ? c : { company: company, updated: '', docs: {} }; }
+  function kSet(company, key, patch){
+    var o = kAll(), id = norm(company), c = o[id] && o[id].docs ? o[id] : { company: company, updated: '', docs: {} };
+    var r = c.docs[key] || {};
+    if(patch.取得日 && r.取得日 && patch.取得日 !== r.取得日){
+      (r.旧 = r.旧 || []).push({ 取得日: r.取得日, ファイル名: r.ファイル名 || '' });   /* 取り直し：前の取得日と写しは「旧」として残す */
+      if(patch.ファイル名 === undefined) r.ファイル名 = '';
+    }
+    Object.keys(patch).forEach(function(k){ r[k] = patch[k]; });
+    c.docs[key] = r; c.company = company; c.updated = new Date().toISOString(); o[id] = c; kPut(o);
+  }
+  function addMonths(s, n){ var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m) return ''; var d = new Date(+m[1], +m[2] - 1 + (+n), +m[3]); return ymd(d); }
+  /* 共通書類につながる行の、この補助金での状態（期限の判定を含む） */
+  function effK(m, d){
+    var k = linkOf(d); if(!k) return null;
+    var r = kCo(m.company).docs[k] || null, base = m.申請予定日 || ymd(new Date());
+    var out = { key: k, def: kyoDef(k), r: r, base: base, ng: false, limit: '' };
+    if(!r || !(r.取得日 || r.済)) return out;
+    var mo = parseInt(d.期限月, 10);
+    if(mo > 0 && r.取得日){ out.limit = addMonths(r.取得日, mo); out.ng = out.limit < base; }
+    return out;
+  }
+  /* 共通の記録と期限の判定を、申請の素の行の状態へ写す（実演ページなど、ほかの読み手も同じ状態を見るため） */
+  function syncLinked(a){
+    var ch = false;
+    a.forEach(function(m){ (m.docs || []).forEach(function(d){
+      var e = effK(m, d); if(!e || !e.r || !(e.r.取得日 || e.r.済)) return;
+      var st = e.ng ? '未着手' : 'そろった', fn = e.r.ファイル名 || d.ファイル名 || '';
+      if(d.状態 !== st || (e.r.ファイル名 && d.ファイル名 !== fn) || !!d.取り直し !== e.ng){ d.状態 = st; if(e.r.ファイル名) d.ファイル名 = fn; d.取り直し = e.ng; ch = true; }
+    }); });
+    return ch;
+  }
+  /* ---- 書類のフォルダ（共有フォルダ）---- */
+  var FD = { h: null, on: false, busy: false, msg: '' };
+  function fname(s){ return String(s || '').replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80) || '名前なし'; }
+  function fIdb(){ return new Promise(function(res, rej){ var q = indexedDB.open('tg_moto_folder', 1); q.onupgradeneeded = function(){ q.result.createObjectStore('h'); }; q.onsuccess = function(){ res(q.result); }; q.onerror = function(){ rej(q.error); }; }); }
+  async function fGet(){ try{ var db = await fIdb(); return await new Promise(function(res){ var r = db.transaction('h').objectStore('h').get('dir'); r.onsuccess = function(){ res(r.result || null); }; r.onerror = function(){ res(null); }; }); }catch(e){ return null; } }
+  async function fSet(h){ try{ var db = await fIdb(); await new Promise(function(res){ var t = db.transaction('h', 'readwrite'); t.objectStore('h').put(h, 'dir'); t.oncomplete = res; t.onerror = res; }); }catch(e){} }
+  async function fDir(parent, names){ var d = parent; for(var i = 0; i < names.length; i++) d = await d.getDirectoryHandle(fname(names[i]), { create: true }); return d; }
+  async function fWrite(dir, name, data){ var fh = await dir.getFileHandle(name, { create: true }); var w = await fh.createWritable(); await w.write(data); await w.close(); }
+  async function fRead(dir, name){ try{ var fh = await dir.getFileHandle(name); return JSON.parse(await (await fh.getFile()).text()); }catch(e){ return null; } }
+  function coDirName(company){ return String(company || '').replace(/（実演用ダミー）/, '_実演用ダミー'); }
+  /* フォルダの記録とこの端末の記録を合わせる（新しい方を残す） */
+  async function folderSync(){
+    if(!FD.on || !FD.h || FD.busy) return; FD.busy = true;
+    try{
+      var a = all(), byId = {}, k = kAll(), ch = false;
+      a.forEach(function(m){ byId[m.id] = m; });
+      for await (var cd of FD.h.values()){
+        if(cd.kind !== 'directory') continue;
+        for await (var sd of cd.values()){
+          if(sd.kind !== 'directory') continue;
+          if(sd.name === '共通書類'){
+            var kc = await fRead(sd, '共通書類の記録.json');
+            if(kc && kc.docs){ var id = norm(kc.company), lc = k[id]; if(!lc || String(kc.updated || '') > String(lc.updated || '')){ k[id] = kc; ch = true; } }
+            continue;
+          }
+          var fm = await fRead(sd, '書類集めの記録.json');
+          if(fm && fm.id){ var lm = byId[fm.id]; if(!lm || String(fm.updated || '') > String(lm.updated || '')){ byId[fm.id] = fm; ch = true; } }
+        }
+      }
+      if(ch){ try{ localStorage.setItem(KEY_K, JSON.stringify(k)); localStorage.setItem(KEY, JSON.stringify(Object.keys(byId).map(function(i){ return byId[i]; }))); }catch(e){} }
+      await folderWriteAll();
+      FD.msg = '';
+    }catch(e){ FD.msg = '書類のフォルダを読めませんでした：' + (e && e.message ? e.message : e); }
+    FD.busy = false;
+    if(pn && pn.classList.contains('open')) render();
+  }
+  async function folderWriteAll(){
+    if(!FD.on || !FD.h) return;
+    var a = all(), k = kAll();
+    for(var i = 0; i < a.length; i++){ var m = a[i]; var d = await fDir(FD.h, [coDirName(m.company), m.program]); await fWrite(d, '書類集めの記録.json', JSON.stringify(m, null, 1)); }
+    var ids = Object.keys(k);
+    for(var j = 0; j < ids.length; j++){ var c = k[ids[j]]; var cd = await fDir(FD.h, [coDirName(c.company), '共通書類']); await fWrite(cd, '共通書類の記録.json', JSON.stringify(c, null, 1)); }
+  }
+  var fTimer = 0;
+  function folderSave(){ if(!FD.on) return; clearTimeout(fTimer); fTimer = setTimeout(function(){ folderWriteAll().catch(function(e){ FD.msg = '書類のフォルダに書き込めませんでした：' + (e && e.message ? e.message : e); }); }, 400); }
+  async function folderConnect(){
+    if(!('showDirectoryPicker' in window)){ FD.msg = 'このブラウザは書類のフォルダに対応していません（Chrome・Edgeで開いてください）。記録はこの端末の中に残ります。'; render(); return; }
+    try{ var h = await window.showDirectoryPicker({ id: 'trigate-moto', mode: 'readwrite' }); await fSet(h); FD.h = h; FD.on = true; await folderSync(); }catch(e){ /* 選ぶのをやめた */ }
+    render();
+  }
+  async function folderRestore(){
+    var h = await fGet(); if(!h) return;
+    FD.h = h;
+    try{ if(await h.queryPermission({ mode: 'readwrite' }) === 'granted'){ FD.on = true; await folderSync(); } }catch(e){}
+  }
+  /* 写しを入れる：補助金ごとの書類は補助金のフォルダへ、共通書類は会社の「共通書類」フォルダへ（取り直しでも前の写しは消さない） */
+  async function putCopy(m, d, file){
+    var k = linkOf(d), dir = await fDir(FD.h, [coDirName(m.company), k ? '共通書類' : m.program]);
+    var name = fname(file.name);
+    try{ await dir.getFileHandle(name); var dot = name.lastIndexOf('.'); name = (dot > 0 ? name.slice(0, dot) : name) + '_' + ymd(new Date()) + (dot > 0 ? name.slice(dot) : ''); }catch(e){}
+    await fWrite(dir, name, file);
+    return name;
+  }
   /* 申請の素を1件しまう（同じ会社・同じ制度なら、書類の状態・依頼先・予定日を引き継いで差し替える） */
   function upsert(m){
     var a = all(), i = -1;
@@ -11141,15 +11266,23 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
         { 名前: 'GビズIDプライムの取得', 種類: '作業', 用意する人: 'ご本人（代表者）', 状態: '未着手', 依頼先: '', 予定日: d(54), ファイル名: '' },
         { 名前: '乗務員の乗降介助・接遇研修の実施計画', 種類: '作業', 用意する人: 'ご本人', 状態: '未着手', 依頼先: '', 予定日: d(82), ファイル名: '' },
         { 名前: '企業基礎情報（会社情報）の入力', 種類: '作業', 用意する人: 'ご本人', 状態: 'そろった', 依頼先: '', 予定日: d(-14), ファイル名: '' } ] };
+    /* 見本の会社の共通書類（許可証の写し・通帳の写しは取得済み。会社謄本・GビズIDはまだ） */
+    if(!kCo(m.company).docs.kyoka) kSet(m.company, 'kyoka', { 取得日: d(-10), 保管場所: '本社の書類棚（実演用）', ファイル名: '運送事業許可証の写し.pdf' });
+    if(!kCo(m.company).docs.tsucho) kSet(m.company, 'tsucho', { 取得日: d(-10), 保管場所: '本社の金庫（実演用）', ファイル名: '通帳の写し.pdf' });
     return upsert(m);
   }
   /* 書類集めの一覧の要約（あずさ・実演ページにも渡す） */
   function summary(m){
     var t0 = ymd(new Date()), docs = (m.docs || []).slice().sort(byDue), out = [];
-    out.push('【申請の素】' + m.company + '／' + m.program + '（' + (m.basis || '') + '）');
+    out.push('【申請の素】' + m.company + '／' + m.program + '（' + (m.basis || '') + '）' + (m.申請予定日 ? '・申請予定日 ' + jd(m.申請予定日) : ''));
     out.push('預かっている欄 ' + (m.items || []).filter(function(x){ return x.内容; }).length + '／' + (m.items || []).length + 'か所（ご本人が書く欄：' + ((m.items || []).filter(function(x){ return x.ご本人; }).map(function(x){ return x.項目; }).join('、') || 'なし') + '）');
     out.push('添付書類・ご本人の作業 全' + docs.length + '点・あと' + left(m) + '点');
-    docs.forEach(function(d){ out.push('・' + d.名前 + '（' + d.種類 + '・' + (d.用意する人 || '') + '）：' + d.状態 + (d.依頼先 ? '・依頼先 ' + d.依頼先 : '') + (d.予定日 ? '・そろう予定 ' + jd(d.予定日) + (d.状態 !== 'そろった' && d.予定日 < t0 ? '（予定日を過ぎています）' : '') : '・予定日未定')); });
+    docs.forEach(function(d){ var e = effK(m, d), kx = '';
+      if(e){ kx = e.def.file ? '［会社の共通書類' + (e.r && e.r.取得日 ? '・' + jd(e.r.取得日) + '取得' : '・未取得') + (e.r && e.r.保管場所 ? '・原本：' + e.r.保管場所 : '') + (e.r && e.r.ファイル名 ? '・写し保存済み' : '') + '］'
+          : '［会社の共通情報' + (e.r && e.r.済 ? '・取得済み' : '・未取得') + '］';
+        if(d.期限月) kx += '［この補助金の期限：発行から' + d.期限月 + 'か月以内' + (d.期限出所 ? '（出所：' + d.期限出所 + '）' : '（出所未記入）') + '］';
+        if(e.ng) kx += '［取り直しが必要：' + jd(e.r.取得日) + '取得の分は' + jd(e.limit) + 'で期限切れ・判定の基準日 ' + jd(e.base) + '］'; }
+      out.push('・' + d.名前 + kx + '（' + d.種類 + '・' + (d.用意する人 || '') + '）：' + (e && e.ng ? '取り直しが必要' : d.状態) + (d.依頼先 ? '・依頼先 ' + d.依頼先 : '') + (d.予定日 ? '・そろう予定 ' + jd(d.予定日) + (d.状態 !== 'そろった' && d.予定日 < t0 ? '（予定日を過ぎています）' : '') : '・予定日未定')); });
     return out.join('\n');
   }
   function byDue(p, q){ return ((p.状態 === 'そろった') - (q.状態 === 'そろった')) || String(p.予定日 || '9999').localeCompare(String(q.予定日 || '9999')); }
@@ -11158,17 +11291,33 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
     var t0 = ymd(new Date()), docs = (m.docs || []).map(function(d, i){ return { d: d, i: i }; }).sort(function(a, b){ return byDue(a.d, b.d); });
     var nItem = (m.items || []).length, nFill = (m.items || []).filter(function(x){ return x.内容; }).length, n = (m.docs || []).length, l = left(m);
     var h = '<div class="it" data-id="' + esc(m.id) + '"><h4>' + esc(m.program) + '</h4><div class="note">' + esc(m.company) + '／' + esc(m.basis || '') + '</div>';
+    h += '<div class="note" style="margin-top:4px">申請する予定の日（書類の期限の判定に使います）：<input type="date" data-m="申請予定日" value="' + esc(m.申請予定日 || '') + '">' + (m.申請予定日 ? '' : '（未入力のときは今日で判定します）') + '</div>';
     h += '<div style="margin-top:8px;font-weight:bold">① 預かっている欄<span class="cnt' + (nFill === nItem ? ' ok' : '') + '">' + nFill + '／' + nItem + 'か所</span></div>';
     h += '<details><summary class="note">欄と中身を見る（申請画面に出てくると割り出した欄）</summary><table><tr><th>区分</th><th>項目</th><th>預かっている中身</th></tr>'
       + (m.items || []).map(function(x){ return '<tr><td style="white-space:nowrap">' + esc(x.区分) + '</td><td>' + esc(x.項目) + '</td><td>' + (x.ご本人 ? '<span style="color:var(--fix,#b42318);font-weight:bold">ご本人が行います</span>' + (x.内容 ? '<br>' + esc(x.内容) : '') : esc(x.内容)) + '</td></tr>'; }).join('') + '</table></details>';
     h += '<div style="margin-top:10px;font-weight:bold">② そろえる書類・ご本人の作業<span class="cnt' + (l ? '' : ' ok') + '">全' + n + '点・あと' + l + '点</span></div>';
     h += '<div class="note">AIが代われない作業です。そろう予定日の近い順に並べています。途中で閉じても、この端末に残ります。</div>';
     h += '<table><tr><th>書類・作業</th><th>状態</th><th>依頼先</th><th>そろう予定日</th></tr>' + docs.map(function(o){
-      var d = o.d, over = d.状態 !== 'そろった' && d.予定日 && d.予定日 < t0;
-      return '<tr class="' + (d.状態 === 'そろった' ? 'done' : '') + (over ? ' over' : '') + '"><td><span class="kind' + (d.種類 === '作業' ? ' w' : '') + '">' + esc(d.種類 || '書類') + '</span> ' + esc(d.名前) + '<div class="note">' + esc(d.用意する人 || '') + (d.注意 ? '：' + esc(d.注意) : '') + '</div></td>'
-        + '<td><select data-k="状態" data-i="' + o.i + '">' + ST.map(function(s){ return '<option' + (s === d.状態 ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td>'
+      var d = o.d, over = d.状態 !== 'そろった' && d.予定日 && d.予定日 < t0, e = effK(m, d), kx = '';
+      if(e){
+        var r = e.r || {};
+        kx = '<div class="kyo"><b>会社の共通' + (e.def.file ? '書類' : '情報') + '</b>（' + esc(e.def.名前) + '・どの補助金でも同じ記録を使います）';
+        if(e.def.file && (r.取得日 || d.状態 === 'そろった')){
+          kx += '<br>取得日 <input type="date" class="kd" data-kk="取得日" data-i="' + o.i + '" value="' + esc(r.取得日 || '') + '">'
+            + '　原本の保管場所 <input type="text" data-kk="保管場所" data-i="' + o.i + '" value="' + esc(r.保管場所 || '') + '" placeholder="例：本社の書類棚">';
+          if(r.ファイル名) kx += '<br>写し：' + esc(r.ファイル名);
+          if((r.旧 || []).length) kx += '<br>旧：' + r.旧.map(function(x){ return jd(x.取得日) + '取得' + (x.ファイル名 ? '（' + esc(x.ファイル名) + '）' : ''); }).join('、');
+        }else if(!e.def.file && r.済){ kx += '<br>取得済み（IDとパスワードは記録しません）'; }
+        if(e.def.file) kx += '<br>この補助金の期限：発行から <input type="number" min="1" max="24" style="width:3.5em" data-k="期限月" data-i="' + o.i + '" value="' + esc(d.期限月 || '') + '"> か月以内　出所 <input type="text" style="width:12em" data-k="期限出所" data-i="' + o.i + '" value="' + esc(d.期限出所 || '') + '" placeholder="公募要領の該当箇所">';
+        if(e.ng) kx += '<div class="ng">取り直しが必要です（' + jd(r.取得日) + '取得の分は' + jd(e.limit) + 'で期限が切れます。判定の基準日 ' + jd(e.base) + '）。取り直したら、取得日を新しい日付に書き換えてください。</div>';
+        kx += '</div>';
+      }
+      var cp = (FD.on && (!e || e.def.file)) ? '<button type="button" class="mb cp" data-act="copy" data-i="' + o.i + '">写しを入れる</button>' + (!e && d.写し ? '<span class="note">保存済み：' + esc(d.写し) + '</span>' : '') : '';
+      return '<tbody class="dg"><tr class="' + (d.状態 === 'そろった' ? 'done' : '') + (over ? ' over' : '') + (e && e.ng ? ' ngrow' : '') + '"><td><span class="kind' + (d.種類 === '作業' ? ' w' : '') + '">' + esc(d.種類 || '書類') + '</span> ' + esc(d.名前) + '<div class="note">' + esc(d.用意する人 || '') + (d.注意 ? '：' + esc(d.注意) : '') + '</div></td>'
+        + '<td>' + (e && e.ng ? '<span class="ngst">取り直しが必要</span>' : '<select data-k="状態" data-i="' + o.i + '">' + ST.map(function(s){ return '<option' + (s === d.状態 ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>') + '</td>'
         + '<td><input type="text" data-k="依頼先" data-i="' + o.i + '" value="' + esc(d.依頼先 || '') + '" placeholder="外部に頼んだ先"></td>'
-        + '<td class="due"><input type="date" data-k="予定日" data-i="' + o.i + '" value="' + esc(d.予定日 || '') + '">' + (over ? '<div>予定日を過ぎています</div>' : '') + '</td></tr>';
+        + '<td class="due"><input type="date" data-k="予定日" data-i="' + o.i + '" value="' + esc(d.予定日 || '') + '">' + (over ? '<div>予定日を過ぎています</div>' : '') + '</td></tr>'
+        + ((kx || cp) ? '<tr class="sub' + (d.状態 === 'そろった' ? ' done' : '') + '"><td colspan="4">' + kx + cp + '</td></tr>' : '') + '</tbody>';
     }).join('') + '</table>';
     h += '<div style="margin-top:8px"><button type="button" class="mb go" data-act="fill">この申請の素でWeb申請の画面を埋める（実演）</button>'
       + '<button type="button" class="mb az" data-act="azusa">あずさに次の一手を聞く</button>'
@@ -11177,9 +11326,13 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
   }
   function render(){
     var box = document.getElementById('tgMotoBody'), a = all(), co = curCo();
+    if(syncLinked(a)) put(a);
     var mine = co ? a.filter(function(m){ return norm(m.company).indexOf(norm(co)) === 0; }) : a, other = co ? a.filter(function(m){ return mine.indexOf(m) < 0; }) : [];
     var h = '<p class="note" style="margin-top:0">公募が出る前に、前の年度の公募要領から、申請画面に出てくる欄を割り出して中身を預かっておきます。事務局が決まり申請画面が公開されたら、どんな形の画面でも、預かった中身から即座に埋められます。'
       + '預け方：制度の詳細の「申請書を作る」でWeb申請の一覧ができたら、「申請の素として預ける」を押します。</p>';
+    h += '<div class="fd' + (FD.on ? ' on' : '') + '"><b>書類のフォルダ</b>：' + (FD.on ? '接続済み' + (FD.h && FD.h.name ? '（' + esc(FD.h.name) + '）' : '') + '。会社ごと・補助金ごとのフォルダに、書類の写しと記録を置いています。同じフォルダを選んだPCどうしで記録が同じになります。'
+        : (FD.h ? '前に選んだフォルダ（' + esc(FD.h.name || '') + '）への許可が必要です。' : '未設定です。記録はこの端末の中だけに残ります。') + '会社のPCの中のフォルダ（Googleドライブで同期しているフォルダなど）を選ぶと、書類の写しを補助金ごとのフォルダに置け、複数のPCで同じ記録を見られます。当社には送りません。')
+      + '<br><button type="button" class="mb" data-act="folder">' + (FD.on ? 'フォルダを変更する' : (FD.h ? 'フォルダへのアクセスを許可' : '書類のフォルダを選ぶ')) + '</button>' + (FD.msg ? '<div class="ng">' + esc(FD.msg) + '</div>' : '') + '</div>';
     h += mine.length ? mine.map(card).join('') : '<p>' + (co ? esc(co) + 'の申請の素は、まだありません。' : '申請の素は、まだありません。') + '</p>';
     if(other.length) h += '<details' + (showOther ? ' open' : '') + ' id="tgMotoOther"><summary class="note">ほかの会社の申請の素（' + other.length + '件）</summary>' + other.map(card).join('') + '</details>';
     if(!a.some(function(m){ return m.sample; })) h += '<div style="margin-top:6px"><button type="button" class="mb" data-act="sample">見本を入れる（久富交通株式会社・実演用ダミー）</button></div>';
@@ -11188,19 +11341,62 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
   }
   function find(el){ var it = el.closest('.it'); var id = it && it.getAttribute('data-id'); var a = all(); return { a: a, m: a.filter(function(m){ return m.id === id; })[0] }; }
   var body = document.getElementById('tgMotoBody');
+  /* 2026-12-10：入力欄を移ったときに描き直すと、移った先の欄が描き直しで消え、打った文字が入らなかった。
+     描き直しを一呼吸遅らせ、そのとき入力中の欄（同じカード・同じ行・同じ項目）へ戻す */
+  function rerender(){
+    setTimeout(function(){
+      var ae = document.activeElement, sig = null;
+      if(ae && body.contains(ae) && ae.closest && ae.closest('.it')){
+        sig = { id: ae.closest('.it').getAttribute('data-id'), sel: ['data-i', 'data-k', 'data-kk', 'data-m', 'data-act'].map(function(n){ var v = ae.getAttribute(n); return v == null ? '' : '[' + n + '="' + v + '"]'; }).join(''), tag: ae.tagName.toLowerCase() };
+        try{ sig.s = ae.selectionStart; sig.e = ae.selectionEnd; }catch(_){}
+      }
+      render();
+      if(sig && sig.sel){
+        var it = body.querySelector('.it[data-id="' + sig.id + '"]'), el = it && it.querySelector(sig.tag + sig.sel);
+        if(el){ el.focus(); try{ if(sig.s != null) el.setSelectionRange(sig.s, sig.e); }catch(_){} }
+      }
+    }, 0);
+  }
   body.addEventListener('change', function(ev){
-    var el = ev.target, k = el.getAttribute && el.getAttribute('data-k'); if(!k) return;
+    var el = ev.target; if(!el.getAttribute) return;
+    if(el.type === 'file') return;
+    var mk = el.getAttribute('data-m'), kk = el.getAttribute('data-kk'), k = el.getAttribute('data-k'); if(!k && !kk && !mk) return;
     var f = find(el); if(!f.m) return;
+    if(mk){ f.m[mk] = el.value; f.m.updated = new Date().toISOString(); put(f.a); rerender(); return; }
     var d = f.m.docs[+el.getAttribute('data-i')]; if(!d) return;
+    var lk = linkOf(d);
+    if(kk && lk){ var pt = {}; pt[kk] = el.value; kSet(f.m.company, lk, pt); rerender(); return; }
     d[k] = el.value; f.m.updated = new Date().toISOString();
-    put(f.a); render();
+    /* 共通書類の行を「そろった」にしたら、会社の共通の記録へ（取得日は今日を入れ、あとで直せる。GビズIDは取得済みだけ） */
+    if(k === '状態' && lk){
+      var def = kyoDef(lk);
+      if(el.value === 'そろった') kSet(f.m.company, lk, def.file ? { 取得日: (kCo(f.m.company).docs[lk] || {}).取得日 || ymd(new Date()) } : { 済: true });
+      else if(!def.file) kSet(f.m.company, lk, { 済: false });
+    }
+    put(f.a); rerender();
   });
   body.addEventListener('toggle', function(ev){ if(ev.target && ev.target.id === 'tgMotoOther') showOther = ev.target.open; }, true);
   body.addEventListener('click', function(ev){
     var b = ev.target.closest && ev.target.closest('button[data-act]'); if(!b) return;
     var act = b.getAttribute('data-act');
     if(act === 'sample'){ sample(); render(); return; }
+    if(act === 'folder'){ if(FD.h && !FD.on){ FD.h.requestPermission({ mode: 'readwrite' }).then(function(r){ if(r === 'granted'){ FD.on = true; folderSync(); } else render(); }).catch(function(){ folderConnect(); }); } else folderConnect(); return; }
     var f = find(b); if(!f.m) return;
+    if(act === 'copy'){
+      var di = +b.getAttribute('data-i'), dd = f.m.docs[di]; if(!dd || !FD.on) return;
+      var inp = document.createElement('input'); inp.type = 'file';
+      inp.addEventListener('change', async function(){
+        var file = inp.files && inp.files[0]; if(!file) return;
+        try{
+          var nm = await putCopy(f.m, dd, file), lk = linkOf(dd), a2 = all(), m2 = a2.filter(function(x){ return x.id === f.m.id; })[0], d2 = m2 && m2.docs[di];
+          if(lk){ var r = kCo(f.m.company).docs[lk] || {}; kSet(f.m.company, lk, { ファイル名: nm, 取得日: r.取得日 || ymd(new Date()) }); }
+          else if(d2){ d2.写し = nm; d2.ファイル名 = nm; d2.状態 = 'そろった'; m2.updated = new Date().toISOString(); put(a2); }
+          FD.msg = '';
+        }catch(e){ FD.msg = '写しを保存できませんでした：' + (e && e.message ? e.message : e); }
+        render();
+      });
+      inp.click(); return;
+    }
     if(act === 'fill'){ window.open('TriJitsuen.html?moto=' + encodeURIComponent(f.m.id), '_blank'); return; }
     if(act === 'azusa'){
       /* 2026-12-10：押したカードの書類集めの一覧を、必ずあずさへ渡す（「診断する会社」と別の会社のカードでも渡す） */
@@ -11213,13 +11409,17 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
     }
   });
   var tab = document.getElementById('tgMotoTab'), pn = document.getElementById('tgMoto');
-  tab.addEventListener('click', function(){ render(); pn.classList.add('open'); tab.style.display = 'none'; });
+  tab.addEventListener('click', function(){ render(); pn.classList.add('open'); tab.style.display = 'none'; folderSync(); });
+  folderRestore();
   document.getElementById('tgMotoClose').addEventListener('click', function(){ pn.classList.remove('open'); tab.style.display = ''; });
   window.addEventListener('storage', function(e){ if(pn.classList.contains('open') && (e.key === KEY || e.key === 'trisight_dig_company')) render(); });
   /* ほかの処理から使う口：申請書を作るの「申請の素として預ける」、あずさの画面の読み取り */
   window.tgMoto = { fromWeb: fromWeb, summary: summary, all: all,
     openState: function(){ if(!pn.classList.contains('open')) return ''; var co = curCo(); return all().filter(function(m){ return !co || norm(m.company).indexOf(norm(co)) === 0; }).map(summary).join('\n\n'); },
-    open: function(){ render(); pn.classList.add('open'); tab.style.display = 'none'; } };
+    open: function(){ render(); pn.classList.add('open'); tab.style.display = 'none'; },
+    /* 書類のフォルダを、選び直しの画面を通さずに使う口（試験・他画面から。渡すのはフォルダの持ち手） */
+    useFolder: async function(h){ FD.h = h; FD.on = !!h; if(h) await folderSync(); render(); },
+    kyotsu: function(company){ return kCo(company); } };
 })();
 </script>
 <!-- 2026-11-30（宏史さんの発案）：自動発掘登録会社一覧の引き出し
@@ -11362,7 +11562,10 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
     + "押す場所を案内するときは、【画面に出ているボタンの名前】にある名前だけを「」で示してください。そこに無いボタンや画面は案内しないでください。"
     + "画面に書かれていないこと（金額・期限・要件・必要書類）は推測で言わず、画面のどこを見ればよいか、または公式ページ・事務局で確かめるよう案内してください。"
     + "申請書の作成者はご本人です。あなたは書類を代わりに作らず、押す場所・用意する物・確かめる点を案内します。"
-    + "添付書類や、ご本人が書く欄が画面に出ているときは、それを1つずつ挙げて「お手元にありますか」と確かめてください。"
+    + "添付書類や、ご本人が書く欄が画面に出ているときは、それを1つずつ挙げて「お手元にありますか」と確かめてください。ただし、書類集めの一覧で「そろった」になっている書類は、もう聞かないでください。"
+    + "「取り直しが必要」と出ている書類は、取得日と期限を添えて取り直しを案内し、取り直したら一覧の取得日を新しい日付に書き換えるよう伝えてください。"
+    + "書類が取れたと聞いたら、一覧の状態を「そろった」にし、会社の共通書類なら取得日と原本の保管場所を書き、「写しを入れる」で写しを保存するよう案内してください（「写しを入れる」が画面に無いときは「書類のフォルダを選ぶ」から）。"
+    + "GビズIDのIDやパスワードは聞かず、書かせないでください。"
     + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。";
   function add(who, text, cls){
     if(!logEl) return;

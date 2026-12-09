@@ -5,6 +5,7 @@
 ・書類の状態を「そろった」に変えると「あと4点」に減り、そろう予定日を過ぎた行は赤（tr.over）になる
 ・Web申請の一覧から預ける口（tgMoto.fromWeb）で、同じ会社・同じ制度を預け直しても、書類の状態を引き継ぐ
 ・あずさに渡す画面の読み取りに、開いている申請の素の一覧が入る
+・カードの「あずさに次の一手を聞く」で、そのカードの一覧が必ずあずさに渡る（2026-12-10：別の会社のカードだと渡っていなかった）
 ・「この申請の素でWeb申請の画面を埋める（実演）」で実演ページが開き、その申請の素を選んだ状態になる。
   中継には「そろった」書類だけが渡り、埋めた後に、そろっていない書類・作業が出る
 中継は試験の側で答える。トライゲイトは file:// で開くと本番へ飛ぶ作りのため、手元の http で開く。"""
@@ -61,6 +62,13 @@ async def test(p):
             os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'TriGate_moto.png'))
         st = await pg.evaluate('window.tgAzusaScreenState()')
         assert '【開いている申請の素' in st and 'あと4点' in st, 'あずさに申請の素の一覧が渡っていません'
+        # 2026-12-10：カードの「あずさに次の一手を聞く」は、引き出しを閉じても・選んでいる会社と別でも、そのカードの一覧を渡す
+        await pg.click(it + ' [data-act=azusa]'); await pg.wait_for_timeout(300)
+        await pg.click('#tgMotoClose'); await pg.wait_for_timeout(200)
+        st = await pg.evaluate('window.tgAzusaScreenState()')
+        assert '【開いている申請の素' not in st, '引き出しを閉じても開いている一覧として渡っています'
+        assert '【いま聞かれている申請の素' in st and '久富交通株式会社' in st and 'あと4点' in st, 'カードから聞いたとき、そのカードの書類集めの一覧があずさに渡っていません'
+        await pg.click('#tgMotoTab'); await pg.wait_for_timeout(300)
         # Web申請の一覧から預ける→預け直し
         web = "window.tgMoto.fromWeb({title:'試験の制度', rows:[{'区分':'申請者','項目':'法人名','打ち込む内容':'X社'},{'区分':'計画','項目':'目的','打ち込む内容':''}], att:[{'書類':'見積書','用意する人':'外部'}]})"
         await pg.evaluate(web)

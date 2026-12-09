@@ -98,6 +98,14 @@ async def test(p):
         assert '試験の補助金B' in a and k['docs'].get('tohon', {}).get('取得日') == newd, 'フォルダから記録が戻りません：%r %r' % (a, k)
         if SHOTS:
             await pg.screenshot(path=os.path.join(SHOTS, 'TriGate_kyotsu_folder.png'))
+        # 2026-12-10-03：前の版で「そろった」にした共通書類（共通の記録が無いもの）は、共通の記録へ引き継ぐ
+        await pg.evaluate("localStorage.setItem('tg_kyotsu_shorui','{}'); localStorage.setItem('tg_shinsei_moto', JSON.stringify([{id:'old1',company:'旧版の会社',program:'補助金X',docs:[{名前:'通帳の写し',種類:'書類',状態:'そろった'}],items:[]},{id:'old2',company:'旧版の会社',program:'補助金Y',docs:[{名前:'通帳の写し（振込先口座）',種類:'書類',状態:'未着手'}],items:[]}]));")
+        await pg.evaluate("window.tgMoto.useFolder(null)"); await pg.wait_for_timeout(300)
+        k = await pg.evaluate("window.tgMoto.kyotsu('旧版の会社')")
+        y = await pg.evaluate("window.tgMoto.all().filter(function(m){return m.id==='old2'})[0].docs[0].状態")
+        assert k['docs'].get('tsucho', {}).get('済') and y == 'そろった', '前の版で「そろった」にした書類が共通の記録へ引き継がれず、別の補助金で聞き直しになります：%r %r' % (k, y)
+        s = await pg.evaluate("window.tgMoto.summary(window.tgMoto.all().filter(function(m){return m.id==='old2'})[0])")
+        assert '取得済み（取得日は未記入）' in s, '取得日の無い引き継ぎが、あずさに伝わりません：%s' % s
         assert not errs, '画面の中で誤りが出ました：%r' % errs
     finally:
         await b.close(); srv.shutdown()

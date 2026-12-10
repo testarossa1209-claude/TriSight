@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """トライゲイトの「受給計画書を作る」と、発掘後の読み上げの試験（2026-12-03・宏史さんの決定 12/2）
-・発掘結果があると「受給計画書を作る」が出る。押すと、一覧を6件ずつに分けて判定エンジン（plan_make）へ頼み、
+・発掘結果があると「受給計画書を作る」が出る。押すと、一覧を3件ずつ（2026-12-11-01で6件から変更）に分けて判定エンジン（plan_make）へ頼み、
   答えを1つの計画データに合わせて端末に置く（triplan_last）。宛先は選んでいる会社。確認待ちは同じ項目を1つにまとめる
 ・「できた計画書を開く」で計画書の画面が開き、補足資料（レーダーチャート）まで出る
 ・読み上げ：件数と上位3件の文を、あずさの声（Google Sulafat）で中継の /api/tts に頼む。スイッチを切ると頼まない
@@ -82,13 +82,14 @@ async def test(p):
         await pg.wait_for_function("() => /受給計画書を作りました|古い版|できませんでした|読み込まれていない/.test(document.getElementById('digPlanMsg').innerText)", timeout=20000)
         msg = await pg.inner_text('#digPlanMsg')
         assert '受給計画書を作りました' in msg, '計画書ができていません：' + msg
-        assert len(CALLS['plan']) == 2, '8件を6件ずつ（2回）に分けて頼んでいません：%d回' % len(CALLS['plan'])
-        assert [len(c['items']) for c in CALLS['plan']] == [6, 2], '分け方が違います'
+        assert len(CALLS['plan']) == 3, '8件を3件ずつ（3回）に分けて頼んでいません：%d回' % len(CALLS['plan'])
+        assert sorted(len(c['items']) for c in CALLS['plan']) == [2, 3, 3], '分け方が違います'
         assert '神奈川県' in json.dumps(CALLS['plan'][0].get('company', {}), ensure_ascii=False), '企業基礎情報が渡っていません'
-        assert '国土交通省' in CALLS['plan'][0]['items'][0]['text'] and 'mlit.go.jp/test/1.html' in CALLS['plan'][0]['items'][0]['text'], '制度の掲載元・URLが渡っていません'
+        first = [c for c in CALLS['plan'] if c['items'][0]['id'] == 'mlit-t1'][0]
+        assert '国土交通省' in first['items'][0]['text'] and 'mlit.go.jp/test/1.html' in first['items'][0]['text'], '制度の掲載元・URLが渡っていません'
         plan = json.loads(await pg.evaluate("localStorage.getItem('triplan_last')"))
         assert plan['宛先']['会社名'] == CO and '代表取締役' in plan['宛先']['代表者'], '宛先が違います：' + json.dumps(plan['宛先'], ensure_ascii=False)
-        assert len(plan['制度']) == 6 and len(plan['来期候補']) == 2, '答えを合わせた件数が違います'
+        assert len(plan['制度']) == 5 and len(plan['来期候補']) == 3, '答えを合わせた件数が違います'
         assert len(plan['確認待ち']) == 1, '同じ確認待ちを1つにまとめていません'
         assert plan['様式'] == '受給計画データ' and plan['計画番号'].startswith('TG-'), '計画データの見出しが違います'
         # できた計画書を開く → 補足資料まで出る

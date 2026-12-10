@@ -5,7 +5,7 @@
 中継（判定エンジン）は試験の側で答える。製品の画面は変えない。試験の会社は架空。"""
 import sys, os, json, threading, http.server, socketserver, functools, io, wave
 sys.path.insert(0, os.path.dirname(__file__))
-from tt_helper import run, ROOT
+from tt_helper import run, ROOT, SHOTS
 
 CO = "試験運輸株式会社"
 COMPANY = {"様式版": "3.0", "会社": {"名称": CO, "法人名_正式名称": CO, "代表者_役職": "代表取締役", "代表者_氏名": "試験 一郎",
@@ -87,6 +87,10 @@ async def test(p):
         kept = json.loads(await pg.evaluate("localStorage.getItem('triplan_parts')") or 'null')
         assert kept and len(kept.get('got', {})) == 2, '届いた回の答えが端末に残っていません'
         assert not await pg.evaluate("localStorage.getItem('triplan_last')"), '全部そろう前に計画データを作っています'
+        if SHOTS:
+            os.makedirs(SHOTS, exist_ok=True)
+            await pg.locator('#digPlanMsg').scroll_into_view_if_needed()
+            await pg.screenshot(path=os.path.join(SHOTS, 'TriGate_plan_resume.png'))
         n1 = len(CALLS['plan']); FAIL = False
         await pg.click('#digPlanBtn')
         await pg.wait_for_function("() => /受給計画書を作りました/.test(document.getElementById('digPlanMsg').innerText)", timeout=20000)

@@ -13,7 +13,7 @@ COMPANY = {"様式版": "3.0", "会社": {"名称": CO, "法人名_正式名称"
 ROWS = [{"id": "mlit-t%d" % i, "title": "試験の補助金%d（令和8年度）" % i, "ts_source": "国土交通省",
          "subsidy_max_limit": 1000000, "acceptance_end_datetime": "2026-12-25T17:00:00", "target_area_search": "全国",
          "front_subsidy_detail_page_url": "https://www.mlit.go.jp/test/%d.html" % i} for i in range(1, 9)]
-META = {'relay_version': '2026-12-01-01', 'read_version': 'r2', 'model': 'claude-sonnet-4-6'}
+META = {'relay_version': '2026-12-12-02', 'read_version': 'r2', 'model': 'claude-sonnet-4-6'}
 CALLS = {'plan': [], 'tts': []}
 FAIL = True
 

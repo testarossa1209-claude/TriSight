@@ -27,7 +27,7 @@ DETAIL = {"id": "mlit-bftest", "title": "令和8年度 交通DX・GX補助金（
           "target_area_search": "全国", "target_area_detail": "", "acceptance_start_datetime": None, "acceptance_end_datetime": None,
           "application_guidelines": [], "outline_of_grant": [], "application_form": [],
           "ts_guidelines": [{"url": "https://www.kotsu-dxgx-hojo.go.jp/files/koubo.pdf", "label": "公募要領", "name": "koubo.pdf"}]}
-META = {'relay_version': '2026-12-01-01', 'read_version': 'r2', 'model': 'claude-sonnet-4-6'}
+META = {'relay_version': '2026-12-12-02', 'read_version': 'r2', 'model': 'claude-sonnet-4-6'}
 ASKED = {'fetched': []}
 PLAN = {"plan": [{"text": "UDタクシーを2台導入する", "rec": True}], "amounts": [{"label": "標準", "total": 1200000, "request": 600000, "basis": "上限額"}], "amount_note": ""}
 WEB = {"申請方法": "特設Webサイトでアカウント登録のうえ、交付申請フォームから申請する。",

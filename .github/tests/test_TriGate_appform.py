@@ -78,7 +78,7 @@ def make_pdf():
     out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
     return out
 
-META = {'relay_version': '2026-12-01-01', 'read_version': 'r2', 'model': 'claude-sonnet-4-6'}
+META = {'relay_version': '2026-12-12-02', 'read_version': 'r2', 'model': 'claude-sonnet-4-6'}
 PLAN = {"plan": [{"text": "配車システムを導入し、待ち時間を短くする", "rec": True},
                  {"text": "乗務員の二種免許の取得を支える", "rec": True},
                  {"text": "高齢者の通院の足を確保する", "rec": False}],

@@ -23,7 +23,7 @@ DETAIL = {"id": "mlit-webtest", "title": "試験の補助金（Web申請）", "n
           "target_area_search": "全国", "target_area_detail": "", "acceptance_start_datetime": None, "acceptance_end_datetime": None,
           "application_guidelines": [], "outline_of_grant": [], "application_form": [],
           "ts_guidelines": [{"url": "https://www.mlit.go.jp/test/koubo.pdf", "label": "公募要領", "name": "koubo.pdf"}]}
-META = {'relay_version': '2026-12-01-01', 'read_version': 'r2', 'model': 'claude-sonnet-4-6'}
+META = {'relay_version': '2026-12-12-02', 'read_version': 'r2', 'model': 'claude-sonnet-4-6'}
 ASKED = {}
 PLAN = {"plan": [{"text": "事故防止コンサルティングを受ける", "rec": True}, {"text": "乗務員の研修を行う", "rec": False}],
         "amounts": [{"label": "標準", "total": 900000, "request": 300000, "basis": "補助率1/3"}], "amount_note": ""}

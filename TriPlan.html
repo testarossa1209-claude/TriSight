@@ -28,6 +28,7 @@
   ・2026-11-22-11：「ひとことで」をAIアドバイスの欄から外し、左端の制度の欄（制度名・発出元・簡易詳細ボタンの下の余白）へ移した（宏史さん「ひとことでは制度の余白に。AIアドバイスが少し短くなる」）
   ・2026-11-22-16：一覧（今期・来期）のページを詰めて組み、1ページに2件ほど入るようにした。紙からはみ出す分は、頭と足の付いた次のページへ表の見出しごと送り、ページ番号を振り直す。印刷のときは開いている簡易詳細を閉じてから印刷する（宏史さん「3pと4pは紙がもったいない」「5pと6pは説明が途中で切れている」）
   ・2026-11-30-01（宏史さんの指示・相模原観光交通様の版22の件）：計画書で制度を「見送り」「使えない」「対象外」と書かない仕組みにした。
+  ・2026-12-12-02（宏史さんの指示）：「判断を入れて保存する」で、最初の1回に選んだ保存の元のフォルダの中へ会社ごとのフォルダを自動で作って保存する（「保存先のフォルダを選び直す」で変えられる。対応しないブラウザはダウンロードのフォルダへ）。
   ・2026-12-12-01（宏史さんの指摘）：言い回しの点検を、決める段階で目に入る所だけにし、赤い帯から作り手向けの小さな灰色の1行に変えた（注意・判断材料など制度の決まりの説明は点検しない）。
   ・2026-12-03-01（宏史さんの決定 12/2・着手 12/3）：補足資料のページを足した。制度ごとに5つの観点（取りやすさ・締切の早さ・金額のうまみ・書類量・受給までの期間、各1〜5点、5が御社にとって良い方）のレーダーチャートを並べる（データの『採点』）。相模原観光交通様の補足資料はなぎさが会話で作っていたものを、計画書の画面で出せるようにした。トライゲイトの「受給計画書を作る」で作った計画データは、この画面を開くとそのまま読み込まれる
     最後のページの「今回は見送る制度・次年度に回す制度」を「今は条件が合わない制度と、使えるようにする道筋」に改め、
@@ -149,9 +150,10 @@ function tsGoBack(){
 })();
 </script>
 <div class="bar">
-  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-12-12-01</span></span>
+  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-12-12-02</span></span>
   <label class="btn main">受給計画データを読み込む<input type="file" id="file" accept=".json,application/json" style="display:none"></label>
   <button class="btn" id="save" type="button">判断を入れて保存する</button>
+  <button class="btn" id="saveDir" type="button" style="font-size:11.5px;padding:3px 10px;color:#5f6b7a" title="判断を入れて保存するときの保存の元のフォルダを選び直します">保存先のフォルダを選び直す</button>
   <button class="btn" id="print" type="button">印刷する</button>
   <a class="btn" href="TriGate.html" style="text-decoration:none">トライゲイトへ戻る</a>
   <span class="msg" id="msg"></span>
@@ -461,12 +463,49 @@ function tsGoBack(){
     r.readAsText(f, 'utf-8');
     this.value = '';
   });
-  $('save').addEventListener('click', function(){
-    if(!P){ $('msg').textContent = '先に受給計画データを読み込んでください。'; return; }
-    var name = String(P['宛先']['会社名']).replace(/[\\/:*?"<>|\s]/g, '').replace(/^株式会社|株式会社$/g, '') + '_受給計画.json';
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(P, null, 1)], {type:'application/json'})); a.download = name;
+  /* 2026-12-12-02（宏史さんの指示「判断を入れて保存するを押したら、会社の専用フォルダを自動で作れないか」）：
+     最初の1回だけ保存の元にするフォルダを選んでもらい（例：SSDの「全タク関係」）、以後は押すたびにその中へ会社ごとのフォルダを作って計画データを書く。
+     選んだフォルダはこの端末のブラウザに覚えさせる（IndexedDB）。フォルダに対応しないブラウザ・選ぶのをやめたときは、これまでどおりダウンロードのフォルダへ落とす。
+     トライゲイトの「申請の素」の書類のフォルダ（2026-12-10-02）と同じ作り。クライアントが直接使う場合は、保存の元のフォルダを最初に作ることを使い方案内に書く（宏史さんの指示） */
+  function sfIdb(){ return new Promise(function(res, rej){ var q = indexedDB.open('triplan_save_folder', 1); q.onupgradeneeded = function(){ q.result.createObjectStore('h'); }; q.onsuccess = function(){ res(q.result); }; q.onerror = function(){ rej(q.error); }; }); }
+  async function sfGet(){ try{ var db = await sfIdb(); return await new Promise(function(res){ var r = db.transaction('h').objectStore('h').get('dir'); r.onsuccess = function(){ res(r.result || null); }; r.onerror = function(){ res(null); }; }); }catch(e){ return null; } }
+  async function sfSet(h){ try{ var db = await sfIdb(); await new Promise(function(res){ var t = db.transaction('h', 'readwrite'); if(h) t.objectStore('h').put(h, 'dir'); else t.objectStore('h').delete('dir'); t.oncomplete = res; t.onerror = res; }); }catch(e){} }
+  function sfName(x){ return String(x || '').replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80) || '会社名なし'; }
+  async function sfPick(){ var h = await window.showDirectoryPicker({ id: 'triplan-save', mode: 'readwrite' }); await sfSet(h); return h; }
+  async function sfReady(h){
+    if(!h) return false;
+    try{ if((await h.queryPermission({ mode: 'readwrite' })) === 'granted') return true; return (await h.requestPermission({ mode: 'readwrite' })) === 'granted'; }catch(e){ return false; }
+  }
+  function saveDownload(name, data){
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type:'application/json'})); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    $('msg').textContent = '「' + name + '」を保存しました。ダウンロードのフォルダから、SSDの同じ名前のファイルに上書きしてください。';
+  }
+  $('save').addEventListener('click', async function(){
+    if(!P){ $('msg').textContent = '先に受給計画データを読み込んでください。'; return; }
+    var co = String(P['宛先']['会社名'] || '');
+    var name = co.replace(/[\\/:*?"<>|\s]/g, '').replace(/^株式会社|株式会社$/g, '') + '_受給計画.json';
+    var data = JSON.stringify(P, null, 1);
+    if(!('showDirectoryPicker' in window)){
+      saveDownload(name, data);
+      $('msg').textContent = '「' + name + '」をダウンロードのフォルダに保存しました（このブラウザは会社のフォルダを自動で作れません。Chrome・Edgeで開くと作れます）。'; return;
+    }
+    try{
+      var h = await sfGet();
+      if(!h){ $('msg').textContent = '最初の1回だけ、保存の元にするフォルダを選んでください。その中に会社ごとのフォルダを自動で作ります。'; h = await sfPick(); }
+      if(!(await sfReady(h))){ h = await sfPick(); if(!(await sfReady(h))) throw new Error('フォルダへの書き込みが許可されませんでした'); }
+      var dir = await h.getDirectoryHandle(sfName(co), { create: true });
+      var fh = await dir.getFileHandle(name, { create: true }); var w = await fh.createWritable(); await w.write(data); await w.close();
+      $('msg').textContent = '「' + h.name + '」の中の「' + sfName(co) + '」フォルダに「' + name + '」を保存しました（同じ名前のファイルは上書きしました）。';
+    }catch(e){
+      if(e && e.name === 'AbortError'){ $('msg').textContent = 'フォルダを選ぶのをやめたため、保存していません。'; return; }
+      saveDownload(name, data);
+      $('msg').textContent = '会社のフォルダに書けなかったため、ダウンロードのフォルダに「' + name + '」を保存しました（理由：' + (e && e.message ? e.message : e) + '）。';
+    }
+  });
+  $('saveDir').addEventListener('click', async function(){
+    if(!('showDirectoryPicker' in window)){ $('msg').textContent = 'このブラウザは保存先のフォルダを選べません（Chrome・Edgeで開いてください）。'; return; }
+    try{ var h = await sfPick(); $('msg').textContent = '保存の元のフォルダを「' + h.name + '」にしました。次の「判断を入れて保存する」から、この中に会社ごとのフォルダを作ります。'; }
+    catch(e){ $('msg').textContent = 'フォルダを選ぶのをやめました（保存先は変わっていません）。'; }
   });
   $('print').addEventListener('click', function(){ var k; for(k in OPEN){ if(OPEN[k]){ OPEN = {}; render(); break; } } window.print(); });
   P = lj(KEY, null); render();

@@ -91,6 +91,8 @@ async def test(p):
         assert plan['宛先']['会社名'] == CO and '代表取締役' in plan['宛先']['代表者'], '宛先が違います：' + json.dumps(plan['宛先'], ensure_ascii=False)
         assert len(plan['制度']) == 5 and len(plan['来期候補']) == 3, '答えを合わせた件数が違います'
         assert len(plan['確認待ち']) == 1, '同じ確認待ちを1つにまとめていません'
+        # 2026-12-12-01：「はじめに」は1回目の答えの文でなく、まとめた後の件数から組み立てる（一覧と食い違っていた件）
+        assert '今期に取りに行く予定の候補 5件' in plan['はじめに'] and '来期に取りに行く予定の候補 3件' in plan['はじめに'] and '試験のはじめに' not in plan['はじめに'], '「はじめに」がまとめた後の件数になっていません：' + plan['はじめに']
         assert plan['様式'] == '受給計画データ' and plan['計画番号'].startswith('TG-'), '計画データの見出しが違います'
         # できた計画書を開く → 補足資料まで出る
         async with ctx.expect_page() as np:

@@ -28,6 +28,7 @@
   ・2026-11-22-11：「ひとことで」をAIアドバイスの欄から外し、左端の制度の欄（制度名・発出元・簡易詳細ボタンの下の余白）へ移した（宏史さん「ひとことでは制度の余白に。AIアドバイスが少し短くなる」）
   ・2026-11-22-16：一覧（今期・来期）のページを詰めて組み、1ページに2件ほど入るようにした。紙からはみ出す分は、頭と足の付いた次のページへ表の見出しごと送り、ページ番号を振り直す。印刷のときは開いている簡易詳細を閉じてから印刷する（宏史さん「3pと4pは紙がもったいない」「5pと6pは説明が途中で切れている」）
   ・2026-11-30-01（宏史さんの指示・相模原観光交通様の版22の件）：計画書で制度を「見送り」「使えない」「対象外」と書かない仕組みにした。
+  ・2026-12-12-01（宏史さんの指摘）：言い回しの点検を、決める段階で目に入る所だけにし、赤い帯から作り手向けの小さな灰色の1行に変えた（注意・判断材料など制度の決まりの説明は点検しない）。
   ・2026-12-03-01（宏史さんの決定 12/2・着手 12/3）：補足資料のページを足した。制度ごとに5つの観点（取りやすさ・締切の早さ・金額のうまみ・書類量・受給までの期間、各1〜5点、5が御社にとって良い方）のレーダーチャートを並べる（データの『採点』）。相模原観光交通様の補足資料はなぎさが会話で作っていたものを、計画書の画面で出せるようにした。トライゲイトの「受給計画書を作る」で作った計画データは、この画面を開くとそのまま読み込まれる
     最後のページの「今回は見送る制度・次年度に回す制度」を「今は条件が合わない制度と、使えるようにする道筋」に改め、
     列を「いま条件が合わない点／使えるようにする道筋（どの事業計画と組み合わせれば使えるか）／準備する時期」にした。載せる制度が無ければ表を出さず「お約束ごと」だけにする。
@@ -148,7 +149,7 @@ function tsGoBack(){
 })();
 </script>
 <div class="bar">
-  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-12-03-01</span></span>
+  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-12-12-01</span></span>
   <label class="btn main">受給計画データを読み込む<input type="file" id="file" accept=".json,application/json" style="display:none"></label>
   <button class="btn" id="save" type="button">判断を入れて保存する</button>
   <button class="btn" id="print" type="button">印刷する</button>
@@ -405,21 +406,31 @@ function tsGoBack(){
     paginate();
     wordCheck();
   }
-  /* 2026-11-30-01（宏史さんの指示）：計画データの中に、制度を「見送り」「使えない」「対象外」と読める書き方が残っていたら、
-     画面の上に赤い帯で知らせる（印刷には出ない）。進める／見送るのボタンは御社のご判断の欄なので数えない */
+  /* 2026-11-30-01（宏史さんの指示）：計画データの中に、制度を「見送り」「使えない」「対象外」と読める書き方が残っていたら知らせる。
+     2026-12-12-01（宏史さんの指摘「見ただけでやる気をそぐ表示」「決めてもいないのに、決めたときに必要な形にする必要がありますか」）：
+     ①点検するのは、決める段階で目に入る所（制度名・使い道・金額の見込み・御社の当てはまり・AIアドバイスの整えること／理由／ひとこと／札、はじめに）だけにした。
+       注意・判断材料・ご準備・流れ・時系列・出所・確認待ち・約束ごとは、制度の決まりの説明（例「交付決定前の発注は対象外」）や、進めると決めた後の情報なので点検しない。
+     ②赤い帯をやめ、作り手向けの小さな灰色の1行（押すと中身が開く）にした。お客様が画面を見ても目立たない。印刷には出ない（従来どおり） */
   function wordCheck(){
     var bad = /(見送|使えない|使わない|対象外|対象にならない|取れない|不可)/, hits = [];
-    (function walk(v, path){
-      if(v == null) return;
-      if(typeof v === 'string'){ if(bad.test(v)) hits.push(path + '：' + v.slice(0, 60)); return; }
-      if(Array.isArray(v)){ v.forEach(function(x, i){ walk(x, path); }); return; }
-      if(typeof v === 'object') Object.keys(v).forEach(function(k){ if(k === '見送り') return; walk(v[k], path ? path + '＞' + k : k); });
-    })(P, '');
+    var pick = function(path, v){ if(typeof v === 'string' && bad.test(v)) hits.push(path + '：' + v.slice(0, 60)); };
+    pick('はじめに', P['はじめに']);
+    arr(P['制度']).concat(arr(P['来期候補'])).forEach(function(g){
+      var nm = String(g['名称'] || '').slice(0, 20);
+      ['名称', '使い道', '金額の見込み', '御社の当てはまり'].forEach(function(k){ pick(nm + '＞' + k, g[k]); });
+      var ad = g['AIアドバイス'] || {};
+      arr(ad['整えること']).forEach(function(x){ pick(nm + '＞整えること', x); });
+      pick(nm + '＞理由', ad['理由']);
+      var hk = ad['ひとこと'] || {};
+      pick(nm + '＞ひとこと', hk['見出し']); pick(nm + '＞ひとこと', hk['文']);
+      arr(ad['評価']).forEach(function(x){ pick(nm + '＞札', x && x['語']); });
+    });
     var b = $('wordWarn');
-    if(!b){ b = document.createElement('div'); b.id = 'wordWarn'; b.className = 'noprint'; b.style.cssText = 'margin:8px 0;padding:8px 12px;border:2px solid #b42318;background:#fdecea;color:#7a1a12;font-size:13px;font-weight:700;display:none'; $('out').parentNode.insertBefore(b, $('out')); }
-    if(!hits.length){ b.style.display = 'none'; b.textContent = ''; return; }
+    if(!b){ b = document.createElement('details'); b.id = 'wordWarn'; b.className = 'noprint'; b.style.cssText = 'margin:4px 0;font-size:11.5px;color:#868e96;display:none'; $('out').parentNode.insertBefore(b, $('out')); }
+    if(!hits.length){ b.style.display = 'none'; b.innerHTML = ''; return; }
     b.style.display = 'block';
-    b.innerHTML = '計画書に、制度を「見送り」「使えない」「対象外」と読める書き方が ' + hits.length + ' か所あります。「今は条件が合わない → どうすれば使えるか → その時期に準備する」の形に直してください。<br><span style="font-weight:400">' + hits.slice(0, 8).map(esc).join('<br>') + '</span>';
+    b.innerHTML = '<summary style="cursor:pointer">作り手向けの点検：言い回しを見直したい所が ' + hits.length + ' か所あります</summary>'
+      + '<div style="padding:4px 0 4px 14px;line-height:1.7">' + hits.slice(0, 12).map(esc).join('<br>') + '</div>';
   }
 
   $('out').addEventListener('click', function(ev){

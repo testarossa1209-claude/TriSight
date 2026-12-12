@@ -23,7 +23,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '2026-10-19-01';
+  var VERSION = '2026-12-12-01';
   var K_SHOW = 'trigate_show_marked';   /* 印の付いた案件を見せるか（この端末） */
   var K_AMT = 'trigate_amount_check';   /* 額を確かめた結果（案件ごと） */
   var K_WEB = 'trisight_dig_web_items'; /* 手元の控え（画面と同じ鍵） */
@@ -176,7 +176,9 @@
     applying = true;
     try {
       var show = localStorage.getItem(K_SHOW) === '1';
-      var rows = [].slice.call(out.querySelectorAll('tr[data-id]'));
+      /* 2026-12-12-01（宏史さんの画面で発覚）：畳んだ置き場（「受付が終わった案件」「前回までに拾った案件」の <details> の中）の行まで隠していたため、
+         開いても見出しだけの空の表に見えていた。畳んだ置き場は、開いた人が中身を見るためのものなので、印で隠す対象から外す */
+      var rows = [].slice.call(out.querySelectorAll('tr[data-id]')).filter(function (row) { return !row.closest('details'); });
       var hidden = 0;
       rows.forEach(function (row) {
         var id = row.dataset.id || '', ms = marksOf(row);

@@ -2,7 +2,8 @@
 """受給計画書（TriPlan 2026-11-30-01）の書き方の試験（宏史さんの指示「制度を『見送り』『使えない』『対象外』と書かない」）
 ① 載せる「条件が合わない制度」が無い計画：最後のページは「お約束ごと」だけ。「見送る制度」の表も言葉も出ない
 ② 載せる制度がある計画：「今は条件が合わない制度と、使えるようにする道筋」の表で、いまの条件・使える道筋・準備する時期が出る
-③ 計画データに「対象外」等の言葉が残っていると、画面の上に赤い帯で知らせる（無ければ出ない）
+③ 決める段階で目に入る欄（御社の当てはまり・AIアドバイス等）に「対象外」等の言葉が残っていると、作り手向けの小さな灰色の1行で知らせる（無ければ出ない）
+④ 2026-12-12-01：「注意」「判断材料」「前提」にある制度の決まりの説明（例「交付決定前の発注は対象外」）は数えない（宏史さん「見ただけでやる気をそぐ表示」）
 試験の計画データは架空の会社。"""
 import sys, os, json, copy
 sys.path.insert(0, os.path.dirname(__file__))
@@ -35,10 +36,17 @@ async def test(p):
         assert '今は条件が合わない制度と、使えるようにする道筋' in last and '来期の車両入れ替えの計画と組み合わせる' in last and '来期の受付の前' in last, '②新しい表になっていません：' + last[:300]
         assert '見送る制度' not in last, '②「見送る制度」の見出しが残っています'
         # ③
-        P3 = copy.deepcopy(BASE); P3['計画番号'] = 'TEST-W3'; P3['前提'] = ['試験の車両部分は対象外']
+        P3 = copy.deepcopy(BASE); P3['計画番号'] = 'TEST-W3'; P3['制度'][0]['御社の当てはまり'] = '試験の車両部分は対象外'
         await load(pg, P3)
-        w = await pg.evaluate("(function(){ var b = document.getElementById('wordWarn'); return b && b.style.display === 'block' ? b.innerText : ''; })()")
-        assert '対象外' in w, '③「対象外」が残っているのに赤い帯が出ません'
+        w = await pg.evaluate("(function(){ var b = document.getElementById('wordWarn'); return b && b.style.display === 'block' ? [b.tagName, b.innerText, getComputedStyle(b).color] : null; })()")
+        assert w and '作り手向けの点検' in w[1] and '1 か所' in w[1], '③決める段階の欄に「対象外」が残っているのに知らせが出ません'
+        assert w[0] == 'DETAILS' and 'rgb(134, 142, 150)' == w[2], '③知らせが赤い帯のままです（灰色の小さな1行にする）：' + str(w)
+        # ④
+        P4 = copy.deepcopy(BASE); P4['計画番号'] = 'TEST-W4'; P4['前提'] = ['試験の車両部分は対象外']
+        P4['制度'][0]['注意'] = ['交付決定前の発注は補助対象外です']; P4['制度'][0]['判断材料'] = {'御社の負担': '補助対象外の部分は御社負担'}
+        await load(pg, P4)
+        shown = await pg.evaluate("(function(){ var b = document.getElementById('wordWarn'); return !!(b && b.style.display === 'block'); })()")
+        assert not shown, '④注意・判断材料・前提にある制度の決まりの説明まで数えています'
         assert not s.errs, '画面の中で誤り：' + ' / '.join(s.errs[:3])
     finally:
         await s.close()

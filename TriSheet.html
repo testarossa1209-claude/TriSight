@@ -100,7 +100,7 @@ pre.out{white-space:pre-wrap;font-size:12px;font-family:var(--font-mono);backgro
     <div style="font-size:20px;font-weight:500">基本情報シート</div>
   </div>
   <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">発行：合同会社トライサイト</div>
-  <div style="font-size:11px;color:var(--text-muted);margin-top:2px">版 <span id="verLabel">2026-11-27-01</span> <span id="verMsg"></span></div>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:2px">版 <span id="verLabel">2026-12-13-01</span> <span id="verMsg"></span></div>
   <div style="border-top:1px solid var(--border-strong);margin:8px 0 12px"></div>
   <!-- 2026-10-19：認証コードで端末どうし共有する（宏史さんの指示）。印を付けた端末だけが共有する。部品は TriSheetSync.js -->
   <div id="tssBox" style="margin:0 0 12px;padding:10px 12px;border:0.5px solid var(--border-accent);border-radius:var(--radius);background:var(--surface-1);font-size:13px">
@@ -177,6 +177,15 @@ const IND20='A 農業、林業|B 漁業|C 鉱業、採石業、砂利採取業|D
 const YN='適用あり|適用なし';
 const F=(k,l,t,o,n,x)=>({k,l,t,o,n,x:x||''});
 const T=(l,t,o,n,x)=>F(l,l,t,o,n,x);
+/* 2026-12-13（宏史さんの指示「会社都合退職は会社の重要な情報。基礎情報に必ず載せる。期限が終われば自動で消す」）：
+   会社都合の離職は、キャリアアップ助成金（正社員化・障害者正社員化）・特定求職者雇用開発助成金・人材開発支援助成金（人材育成支援）を
+   「起点の日（転換日・雇入れ日・計画届の提出日）の前日から起算して6か月前の日」以後に離職させていると対象外にする（各支給要領）。
+   起点の日を今日にしても掛からなくなった日＝期限切れとして、書き出し・読み込みのたびに自動で外す。トライゲイトも同じ計算で読む。 */
+function ksYmd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function ksParse(x){const m=String(x||'').trim().match(/^(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})日?$/);if(!m)return null;const d=new Date(+m[1],+m[2]-1,+m[3]);return (d.getMonth()===+m[2]-1)?d:null;}
+function ks6Before(d){const y=d.getFullYear(),mo=d.getMonth()-6,day=d.getDate();const last=new Date(y,mo+1,0).getDate();return new Date(y,mo,Math.min(day,last));}
+function ksEarliest(rd){let x=new Date(rd.getFullYear(),rd.getMonth(),rd.getDate()+1);for(let i=0;i<400;i++){const prev=new Date(x.getFullYear(),x.getMonth(),x.getDate()-1);if(ks6Before(prev)>rd)return x;x=new Date(x.getFullYear(),x.getMonth(),x.getDate()+1);}return x;}
+function ksAlive(list,today){today=today||new Date();const t=new Date(today.getFullYear(),today.getMonth(),today.getDate());return [].concat(list||[]).map(ksParse).filter(Boolean).filter(d=>ksEarliest(d)>t).sort((a,b)=>a-b).map(ksYmd);}
 const CARD=[
  {g:'法人'},T('法人名','text',null,null,'kanasrc'),T('法人名フリガナ','text',null,'法人名を入力すると自動で入ります。違っていれば直せます','kana'),T('法人番号','hbox',null,'13桁。1桁ずつ入れると次のマスへ進みます。まとめて貼り付けることもできます'),
  T('法人形態','rad','株式会社|合同会社|合名会社|合資会社|有限会社|一般社団法人|一般財団法人|社会福祉法人|医療法人|NPO法人|個人事業主|その他'),
@@ -206,6 +215,7 @@ const GATE=[
  {g:'経営の文脈'},T('今後の計画','area'),T('経営上の優先課題','area',null,'1行に1つずつ'),T('今後1年で予定している投資や取組','area',null,'1行に1つずつ'),T('過去の申請実績','area',null,'1行に1件ずつ。無ければ空欄のままで構いません','opt'),T('申請できない・したくない条件','area',null,null,'opt'),
  {g:'除外条件の宣言'},
  T('労働保険の適用事業所である','rad','はい|いいえ'),T('重大な労働関係法令の違反がない','rad','はい|いいえ'),T('労働紛争が係属していない','rad','はい|いいえ'),T('反社会的勢力に該当しない','rad','はい|いいえ'),
+ T('会社都合の離職の日','area',null,'必ず記入。直近6か月以内に会社都合（解雇・退職勧奨など）で離職させた日を、1行に1日ずつ（例：2026-09-30）。無ければ「なし」。雇用関係助成金の一部は、この日から6か月ほど申請できません。期限を過ぎた日は自動で消えます'),
  {g:'申請事務'},T('手続代行者の住所','text'),T('手続代行者の法人名','text'),T('振込口座：金融機関名','text'),T('振込口座：支店名','text'),T('振込口座：預金種別','sel','普通|当座'),T('振込口座：口座番号','text'),T('振込口座：名義人（カナ）','text')
 ];
 const SITE=[
@@ -274,7 +284,7 @@ const LAYOUT={
  'トライゲイト':[
   {g:'事業'},[['業種（該当するもの）',12]],[['取り扱う設備・技術',12]],[['主要事業',6],['サービス提供エリア',6]],[['事業内容',12]],[['進出予定地域',12]],
   {g:'探し方・経営の文脈'},[['探索キーワード',6],['案件名の除外キーワード',6]],[['今後の計画',12]],[['経営上の優先課題',6],['今後1年で予定している投資や取組',6]],[['過去の申請実績',6],['申請できない・したくない条件',6]],
-  {g:'除外条件の宣言'},[['労働保険の適用事業所である',6],['重大な労働関係法令の違反がない',6]],[['労働紛争が係属していない',6],['反社会的勢力に該当しない',6]],
+  {g:'除外条件の宣言'},[['労働保険の適用事業所である',6],['重大な労働関係法令の違反がない',6]],[['労働紛争が係属していない',6],['反社会的勢力に該当しない',6]],[['会社都合の離職の日',12]],
   {g:'申請事務'},[['手続代行者の法人名',4],['手続代行者の住所',8]],[['振込口座：金融機関名',4],['振込口座：支店名',4],['振込口座：預金種別',4]],[['振込口座：口座番号',4],['振込口座：名義人（カナ）',8]]]
 };
 const KB_MAP=SITE.filter(f=>f.k&&/^q/.test(f.k)).map(f=>[f.k,f.k]);
@@ -925,6 +935,8 @@ function buildJSON(v,plan,offices,today,base){
     const decl={};
     [['労働保険適用事業所','労働保険の適用事業所である'],['重大な労働関係法令違反なし','重大な労働関係法令の違反がない'],['労働紛争係属なし','労働紛争が係属していない'],['反社会的勢力非該当','反社会的勢力に該当しない']]
       .forEach(([k,l])=>{const a=g(l);decl[k]=a===''?null:a==='はい';});
+    {const raw=g('会社都合の離職の日').trim();const alive=ksAlive(raw.split(/[\n、,，\s]+/).filter(Boolean));
+     decl['会社都合の離職日']=alive;decl['会社都合の離職なし']=raw===''?null:alive.length===0;}
     out['会社']['除外条件宣言']=decl;
     const gear=arr('取り扱う設備・技術');
     out['事業']={
@@ -1018,6 +1030,7 @@ function readJSON(j){
   const d=c['除外条件宣言']||{};
   [['労働保険適用事業所','労働保険の適用事業所である'],['重大な労働関係法令違反なし','重大な労働関係法令の違反がない'],['労働紛争係属なし','労働紛争が係属していない'],['反社会的勢力非該当','反社会的勢力に該当しない']]
     .forEach(([k,l])=>{if(d[k]!=null)v[l]=d[k]?'はい':'いいえ';});
+  {const alive=ksAlive(d['会社都合の離職日']);if(alive.length)v['会社都合の離職の日']=alive.join('\n');else if(d['会社都合の離職なし']!=null||(d['会社都合の離職日']||[]).length)v['会社都合の離職の日']='なし';}
   const big=b['業種_大分類'];
   if(big){const hit=IND20.split('|').find(x=>x.slice(2)===big||x.slice(2).replace(/、/g,'，')===big||x.slice(2).replace(/，/g,'、')===big.replace(/，/g,'、'));if(hit)v['業種（大分類）']=hit;}
   set('業種（該当するもの）',b['業種_該当するもの']);set('主要事業',b['事業目的_主要事業']);
@@ -1339,7 +1352,7 @@ function loadIntoView(org){
 function startNewOrg(){pending=newOrg();loadIntoView(pending);mode='full';chg=new Set();}
 
 /* ---- 初回登録／更新登録 ---- */
-const YEARLY=['従業員数（合計）','うち正社員','うち非常勤','職員名簿','雇用保険','社会保険','資本金','今後の計画','経営上の優先課題','今後1年で予定している投資や取組','過去の申請実績','申請できない・したくない条件','探索キーワード','案件名の除外キーワード','労働保険の適用事業所である','重大な労働関係法令の違反がない','労働紛争が係属していない','反社会的勢力に該当しない','__offices','__rew'];
+const YEARLY=['従業員数（合計）','うち正社員','うち非常勤','職員名簿','雇用保険','社会保険','資本金','今後の計画','経営上の優先課題','今後1年で予定している投資や取組','過去の申請実績','申請できない・したくない条件','探索キーワード','案件名の除外キーワード','労働保険の適用事業所である','重大な労働関係法令の違反がない','労働紛争が係属していない','反社会的勢力に該当しない','会社都合の離職の日','__offices','__rew'];
 const CHG=[
   ['法人名・法人番号・法人形態・決算期',['法人名','法人名フリガナ','法人番号','法人形態','法人種別','設立年月日','決算期']],
   ['代表者・担当者',['代表者の役職','代表者の氏名','代表者のフリガナ','担当者の役職','担当者の氏名','担当者のフリガナ']],

@@ -23,7 +23,9 @@
     triplan: ['受給計画書（トライプラン）', 'TriPlan.html'],
     trirobo: ['トライロボ（利用解説書）', 'TriRobo.html'],
     tricare_asm: ['トライケア（アセスメント）', 'TriCare_Assessment.html'],
-    report_business: ['ビジネス報告書', 'TriSight_Report_Business.html']
+    report_business: ['ビジネス報告書', 'TriSight_Report_Business.html'],
+    numrobo: ['数値解析ロボ（数字の窓口）', 'TriSight_NumericParser_v3.html'],
+    patriot: ['H&Nパトリオット', 'HN_Patriot.html']
   };
   var FILE2KEY = {}; Object.keys(NAMES).forEach(function (k) { FILE2KEY[NAMES[k][1].toLowerCase()] = k; });
   var here = (location.pathname.split('/').pop() || 'index.html').toLowerCase();

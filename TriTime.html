@@ -466,7 +466,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline">版 <span id="verLabel">2026-12-06-01</span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline">版 <span id="verLabel">2026-12-13-01</span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -1399,7 +1399,7 @@ function tsPortalAsk(){
 
   <div class="card" id="cardPg">
     <h2>この月の施策と、実績の売上</h2>
-    <p class="lead">上の「計算する月」の施策を書いておく欄です。「集計する」を押すと、その月に取り込んだ看護記録を訪問の消化として数え（看護記録1件＝訪問1件）、実績の売上と、上の「目標の売上」に対する達成率を出します。施策と集計の結果は、下の月次の売上資料と、親機トライサイトへ送る文章にも入ります。</p>
+    <p class="lead">上の「計算する月」の施策を書いておく欄です。「集計する」を押すと、その月に取り込んだ看護記録を訪問の消化として数え（看護記録1件＝訪問1件）、実績の売上と、上の「目標の売上」に対する達成率を出します。施策と集計の結果は、下の月次の売上資料と、数値解析ロボへ送る文章（数値解析ロボから親機トライサイトへ入ります）にも入ります。</p>
     <label class="f" for="pg_text">この月の施策（目標に届かせるために何をするか）</label>
     <textarea id="pg_text" placeholder="例：空き枠の多い木曜の午後に、新しい患者さんを入れる"></textarea>
     <div class="btns"><button class="btn sub" id="pg_save">施策を保存する</button><button class="btn" id="pg_calc">集計する</button><span class="muted" id="pg_msg"></span></div>
@@ -1438,9 +1438,9 @@ function tsPortalAsk(){
   <div class="card" id="cardSr">
     <h2>月次の売上資料（経営陣向け）</h2>
     <p class="lead">月ごとの数字を保存して並べ、経営陣の評価と施策を立てる材料にします。月が替わって最初にこの画面を開いたとき、前の月の数字を自動で保存します（この画面を使い始める前の月は保存しません）。月の途中の数字を残したいときや、看護記録を取り込んだあとに保存し直したいときは、「この月の数字を保存する」を押します（上の「計算する月」の月を、上書きで保存します）。</p>
-    <div class="btns"><button class="btn" id="sr_save">この月の数字を保存する</button><button class="btn sub" id="sr_print">資料を印刷する</button><button class="btn amber" id="sr_send">親機トライサイトへ送る</button><button class="btn sub" id="sr_out">数字を書き出す（別の端末の親機で読み込む用）</button><span class="muted" id="sr_msg"></span></div>
-    <div class="btns" style="margin-top:4px"><label><input type="checkbox" id="sr_hide" checked> 親機へ渡すとき、職員の名前を伏せる（職員A・B…に置き換え）</label></div>
-    <p class="muted">「親機トライサイトへ送る」は、保存した月（と、まだ保存していない「計算する月」）の数字を文章にまとめ、親機の「ベース資料」の欄へ流し込みます。親機ではベース資料がAIの提供元へ送られるため、最初は職員の名前を伏せる設定にしています。別の端末の親機で使うときは「数字を書き出す」で出したファイルを、親機の「ベース資料」の「トライタイムの売上資料を読み込む」で読み込みます。</p>
+    <div class="btns"><button class="btn" id="sr_save">この月の数字を保存する</button><button class="btn sub" id="sr_print">資料を印刷する</button><button class="btn amber" id="sr_send">数値解析ロボへ送る</button><button class="btn sub" id="sr_out">数字を書き出す（別の端末の数値解析ロボで読み込む用）</button><span class="muted" id="sr_msg"></span></div>
+    <div class="btns" style="margin-top:4px"><label><input type="checkbox" id="sr_hide" checked> 数値解析ロボへ渡すとき、職員の名前を伏せる（職員A・B…に置き換え）</label></div>
+    <p class="muted">「数値解析ロボへ送る」は、保存した月（と、まだ保存していない「計算する月」）の数字を数値解析ロボへ渡します。数値解析ロボは数字を保管庫に入れて照合し、親機トライサイトの「ベース資料」の欄へ流し込みます（2026-12-13：数字が親機に入る口を数値解析ロボの1本にまとめました）。親機ではベース資料がAIの提供元へ送られるため、最初は職員の名前を伏せる設定にしています。別の端末で使うときは「数字を書き出す」で出したファイルを、その端末の数値解析ロボに入れます。</p>
     <p class="muted">「資料を印刷する」は、A4横で、保存した月の推移（12か月まで）・「計算する月」の要点・職員ごとの数字を1枚にまとめます。</p>
     <div class="tbl-scroll" id="sr_list"></div>
   </div>
@@ -8120,16 +8120,21 @@ function srText(hide){
   });
   return t;
 }
+/* 2026-12-13-01（宏史さんの指摘「時間管理システムのトライタイムがトライサイトに数値情報を提出するのはただ単に複雑ルートを作っただけ」）：
+   売上の数字は親機へ直接は送らず、数値解析ロボへ送る。数値解析ロボが保管庫に入れて照合し、親機のベース資料へ流し込む */
 $('sr_send').addEventListener('click', function(){
-  var t = srText($('sr_hide').checked);
+  var hide = $('sr_hide').checked, t = srText(hide);
   if(!t){ $('sr_msg').textContent = '送る数字がありません。職員と計算する月を入れてください。'; return; }
+  var S = srOf(), m = $('md_month').value, months = {};
+  Object.keys(S).forEach(function(k){ months[k] = S[k]; });
+  if(m && !S[m]){ var x = srMake(m); if(x){ x.live = true; months[m] = x; } }
+  var nums = {};
+  Object.keys(months).forEach(function(k){ var x = months[k]; nums[k] = { month:x.month, live:!!x.live, goal:x.goal, sModel:x.sModel, sPlan:x.sPlan, sFc:x.sFc, sAct:x.sAct, actDone:x.actDone }; });
   try{
-    localStorage.setItem('trisight_parser_output', t);
-    localStorage.setItem('trisight_parser_output_at', String(Date.now()));
-    localStorage.setItem('trisight_parser_output_src', 'トライタイム（月次の売上資料）');
-  }catch(e){ $('sr_msg').textContent = 'この端末に一時的に置けませんでした。「数字を書き出す」で出したファイルを、親機の「ベース資料」で読み込んでください。'; return; }
-  window.open('TriSight_v5.html', '_blank');
-  $('sr_msg').textContent = '親機トライサイト（本体）を開き、「ベース資料」の欄へ流し込みました。30分以内にAI連携オプションを開いた場合も、そちらに入ります（一度きり）。';
+    localStorage.setItem('trisight_numhub_inbox', JSON.stringify({ at:Date.now(), data:{ app:'TriTime', kind:'salesReport', dept:D().name, made:nowLocal(), hidden:hide, text:t, months:nums } }));
+  }catch(e){ $('sr_msg').textContent = 'この端末に一時的に置けませんでした。「数字を書き出す」で出したファイルを、数値解析ロボに入れてください。'; return; }
+  window.open('TriSight_NumericParser_v3.html', '_blank');
+  $('sr_msg').textContent = '数値解析ロボを開き、数字を渡しました。数値解析ロボで照合したうえで、親機トライサイトの「ベース資料」の欄へ流し込みます。';
 });
 
 $('sr_out').addEventListener('click', function(){

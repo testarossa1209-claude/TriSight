@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <script src="TriDevice.js"></script>
+<script src="TriNumHub.js"></script>
 <script>
 /* 2026-10-30：開くときの関所（宏史さんの指示「住所を打てば誰でも開ける仕様はなくしてください。最初に開くときだけで問題ありません」）。
    この端末で一度、契約にトライサイトが含まれる認証コードを確かめるまでは、画面の中身を出さない。
@@ -89,6 +90,19 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   .preview-table td.label { text-align: left; background: #fafaf7; }
   .return-section { background: #f1f8f4; border: 2px solid var(--success); padding: 24px; margin-bottom: 24px; text-align: center; display: none; }
   .return-section.show { display: block; }
+  /* 2026-12-13-01：数字の保管庫（全システムの数字の窓口）と照合 */
+  .hub-section { background: var(--paper); border: 1px solid var(--border); margin-bottom: 24px; padding: 18px 20px; }
+  .hub-title { font-size: 15px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+  .hub-lead { font-size: 12.5px; color: var(--muted); line-height: 1.7; margin-bottom: 10px; }
+  .hub-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .hub-table th, .hub-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+  .hub-table th { background: #f4f1ea; color: var(--navy); font-weight: 700; }
+  .hub-table input { font-family: inherit; font-size: 12.5px; width: 100%; box-sizing: border-box; padding: 3px 5px; border: 1px solid var(--border); }
+  .hub-table button { font-family: inherit; font-size: 12px; padding: 3px 10px; margin: 2px 2px 2px 0; border: 1px solid var(--border); background: #fff; cursor: pointer; }
+  .chk { margin: 4px 0; padding: 8px 12px; font-size: 13px; line-height: 1.6; }
+  .chk.ng { background: #fbeceb; color: #b3261e; border-left: 4px solid #b3261e; }
+  .chk.warn { background: #fdf4e0; color: #7a5600; border-left: 4px solid #c9a84c; }
+  .chk.ok { background: #e9f4ec; color: #1f6d3a; border-left: 4px solid #2d6a4f; }
   .return-message { font-size: 14px; color: var(--success); margin-bottom: 16px; font-weight: 600; }
 </style>
 <style>html.openLocked body>*:not(#openGate){display:none!important}html.openLocked body>#openGate{display:flex!important}</style>
@@ -135,9 +149,9 @@ function tsGoBack(){
 
   <div class="drop-zone" id="dropZone">
     <div class="drop-icon">▼</div>
-    <div class="drop-text">月次推移PDFをここにドラッグ＆ドロップ</div>
-    <div class="drop-hint">またはクリックしてファイルを選択（顧問税理士から送付される月次推移損益計算書）</div>
-    <input type="file" id="fileInput" accept=".pdf" style="display:none">
+    <div class="drop-text">月次推移PDF、またはトライタイムの売上資料のファイルをここにドラッグ＆ドロップ</div>
+    <div class="drop-hint">またはクリックしてファイルを選択（顧問税理士から送付される月次推移損益計算書／トライタイムの「数字を書き出す」で出したファイル）</div>
+    <input type="file" id="fileInput" accept=".pdf,.json,application/json" style="display:none">
     <div class="file-info" id="fileInfo"></div>
   </div>
 
@@ -168,8 +182,15 @@ function tsGoBack(){
     <div id="previewBody"></div>
   </div>
 
+  <div class="hub-section" id="hubSection">
+    <div class="hub-title">数字の保管庫と照合</div>
+    <div class="hub-lead">トライサイトの各システムが使う数字は、この数値解析ロボで受け取り、出所と受け取った日時を付けてここに残します（この端末のこのブラウザの中だけ）。受け取るたびに、H&amp;Nパトリオットと同じ決まりで数字を照合します。</div>
+    <div id="hubCheck"></div>
+    <div style="overflow-x:auto;margin-top:10px"><table class="hub-table" id="hubList"></table></div>
+  </div>
+
   <div class="footer">
-    TriSight® 数値解析ロボ Ver 2.0  ／  合同会社トライサイト
+    TriSight® 数値解析ロボ Ver 2.0  ／  版 <span id="verLabel">2026-12-13-01</span>  ／  合同会社トライサイト
   </div>
 
 </div>
@@ -205,8 +226,9 @@ function showStatus(msg, type) {
 
 function handleFile(file) {
   if (!file) return;
+  if (/\.json$/i.test(file.name) || file.type === 'application/json') { readJsonFile(file); return; }
   if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-    showStatus('PDFファイルのみ対応しています', 'error');
+    showStatus('月次推移のPDFか、トライタイムの「数字を書き出す」で出したファイルを入れてください', 'error');
     return;
   }
   currentFile = file;
@@ -263,16 +285,8 @@ parseBtn.addEventListener('click', async () => {
     }
 
     renderPreview(extractedData);
-    const formatted = formatForAI(extractedData);
-    resultText.value = formatted;
-    resultSection.style.display = 'block';
-
-    // localStorage書き込み（自動連携）
-    localStorage.setItem(STORAGE_KEY, formatted);
-    localStorage.setItem(STORAGE_KEY + '_at', String(Date.now()));
-
-    // 戻るボタン表示
-    returnSection.classList.add('show');
+    const rec = TriNumHub.add(plRecord(extractedData, formatForAI(extractedData), currentFile.name));
+    sendToMain(rec);
 
     showStatus(tsFromTab()
       ? '解析完了。開いているTriSight本体のベース資料欄に流し込みました。「TriSight本体に戻る」を押すと、このタブを閉じて本体に戻ります'
@@ -381,7 +395,7 @@ function parseMonthlyTrend(text) {
       ? parseInt(dataNums[result.months.length].replace(/,/g, ''), 10)
       : monthValues.reduce((a, b) => a + b, 0);
 
-    result.rows.push({ label, monthValues, total });
+    result.rows.push({ label, monthValues, total, hasTotal: dataNums.length > result.months.length });
   }
 
   return result;
@@ -500,6 +514,88 @@ function formatRowsTable(rows, months) {
   });
   return out;
 }
+
+/* ===== 2026-12-13-01：数字の窓口（宏史さんの決定「数値解析ロボはすべてのトライサイトシステムで利用する数値情報を一元管理」）=====
+   ・PDF・トライタイム・ほかのシステムの数字を、ここで受け取って保管庫（TriNumHub.js）に入れる
+   ・本体（トライサイト親機）のベース資料へ入れるのは、この数値解析ロボだけ
+   ・受け取るたびに照合し、指摘はこの画面と本体への文章の末尾に出す（照合の決まりはH&Nパトリオットと同じ部品） */
+function plRecord(d, text, fname) {
+  const items = [], sums = [];
+  d.rows.forEach(r => {
+    r.monthValues.forEach((v, i) => items.push({ metric: r.label, month: d.months[i], value: v }));
+    if (r.hasTotal) sums.push({ metric: r.label, total: r.total, sum: r.monthValues.reduce((a, b) => a + b, 0) });
+  });
+  const sales = d.rows.find(r => r.label.includes('売上高計')) || d.rows.find(r => r.label.includes('売上高'));
+  if (sales) sales.monthValues.forEach((v, i) => items.push({ metric: '売上高', month: d.months[i], value: v }));
+  (d.bsRows || []).forEach(r => r.monthValues.forEach((v, i) => items.push({ metric: '貸借対照表：' + r.label, month: d.months[i], value: v })));
+  return { app: 'NumericParser', kind: 'monthlyPL', src: '月次推移PDF（' + fname + '）', company: d.companyName || '', scope: '会社全体',
+    title: (d.companyName || '') + ' ' + (d.docType || '月次推移'), text: text, items: items, sums: sums };
+}
+function checkNote(rec) {
+  const mine = TriNumHub.check().filter(x => x.rid === rec.id);
+  if (!mine.length) return '';
+  return '\n--- 数値解析ロボの照合（' + mine.length + '件） ---\n' + mine.map(x => '※' + x.kind + '：' + x.msg).join('\n') + '\n※上の数字は、確かめるまで結論の根拠にしないでください。\n';
+}
+/* 本体（親機）のベース資料へ入れる。本体は「時刻」が書かれた時点で受け取る（中身→出所→時刻の順に書く） */
+function sendToMain(rec) {
+  const text = rec.text + checkNote(rec);
+  resultText.value = text;
+  resultSection.style.display = 'block';
+  try {
+    localStorage.setItem(STORAGE_KEY, text);
+    if (rec.kind === 'monthlyPL') localStorage.removeItem(STORAGE_KEY + '_src');
+    else localStorage.setItem(STORAGE_KEY + '_src', '数値解析ロボ（' + rec.src + '）');
+    localStorage.setItem(STORAGE_KEY + '_at', String(Date.now()));
+  } catch (e) { showStatus('この端末に一時的に置けませんでした。「クリップボードにコピー」で本体のベース資料に貼ってください', 'error'); }
+  returnSection.classList.add('show');
+  hubRender();
+}
+/* トライタイムの売上資料など、システムから来た数字を受け取る */
+function takeData(d, how) {
+  if (!d || typeof d !== 'object') { showStatus('受け取った中身を読めませんでした', 'error'); return; }
+  let rec;
+  if (d.app === 'TriTime' && d.kind === 'salesReport') {
+    if (!d.text) { showStatus('このファイルには文章が入っていません。トライタイムを新しい版にして、書き出し直してください', 'error'); return; }
+    rec = TriNumHub.add(TriNumHub.fromTriTime(d));
+  } else if (d.kind === 'numbers') {
+    rec = TriNumHub.add(Object.assign({ src: (d.app || '不明なシステム') }, d));
+  } else { showStatus('数値解析ロボで受け取れる形ではありません（トライタイムの「数字を書き出す」で出したファイル等）', 'error'); return; }
+  sendToMain(rec);
+  showStatus(rec.src + 'の数字を' + how + '受け取り、保管庫に入れました。' + (tsFromTab() ? '開いているTriSight本体のベース資料欄にも流し込みました' : '「TriSight本体に戻る」を押すと、ベース資料欄に流し込まれます'), 'success');
+}
+function readJsonFile(file) {
+  const r = new FileReader();
+  r.onload = () => { let d = null; try { d = JSON.parse(r.result); } catch (e) {} takeData(d, 'ファイルから'); };
+  r.readAsText(file);
+}
+function takeInbox() { const d = TriNumHub.take(); if (d) takeData(d, ''); }
+window.addEventListener('storage', e => { if (e && e.key === TriNumHub.INBOX && e.newValue) takeInbox(); });
+
+function hubEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function hubRender() {
+  const recs = TriNumHub.all(), chk = TriNumHub.check(recs);
+  document.getElementById('hubCheck').innerHTML = !recs.length ? '<div class="chk warn">保管庫はまだ空です。</div>'
+    : chk.length ? chk.map(x => '<div class="chk ' + x.level + '"><b>' + hubEsc(x.kind) + '</b>　' + hubEsc(x.msg) + '</div>').join('')
+    : '<div class="chk ok">照合した結果、食い違いはありません（保管中 ' + recs.length + '件）。これは数字が正しいことを示すものではありません。</div>';
+  let t = '<tr><th>受け取った日時</th><th>出所</th><th>会社</th><th>部署など</th><th>数字の数</th><th></th></tr>';
+  recs.slice().reverse().forEach(r => {
+    t += '<tr><td>' + hubEsc(r.at) + '</td><td>' + hubEsc(r.src) + '</td>' +
+      '<td><input data-co="' + r.id + '" value="' + hubEsc(r.company) + '" placeholder="会社名">' + (r.companyGuess ? '<div style="font-size:11px;color:#9a6b00">保管庫の決算の会社から当てはめました。違えば直してください</div>' : '') + '</td>' +
+      '<td>' + hubEsc(r.scope) + '</td><td>' + r.items.length + '</td>' +
+      '<td><button data-send="' + r.id + '">本体へ送る</button><button data-del="' + r.id + '">消す</button></td></tr>';
+  });
+  document.getElementById('hubList').innerHTML = recs.length ? t : '';
+}
+document.getElementById('hubList').addEventListener('change', e => {
+  const id = e.target.getAttribute('data-co'); if (id) { TriNumHub.setCompany(id, e.target.value); hubRender(); }
+});
+document.getElementById('hubList').addEventListener('click', e => {
+  const s = e.target.getAttribute('data-send'), d = e.target.getAttribute('data-del');
+  if (s) { const r = TriNumHub.all().find(x => x.id === s); if (r) { sendToMain(r); showStatus(r.src + 'の数字を、本体のベース資料欄へ送りました', 'success'); } }
+  if (d && confirm('この記録を保管庫から消します。元には戻せません。よろしいですか？')) { TriNumHub.remove(d); hubRender(); }
+});
+hubRender();
+takeInbox();
 
 copyBtn.addEventListener('click', async () => {
   try {

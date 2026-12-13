@@ -73,6 +73,7 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   footer .r{color:var(--gold)}
 </style>
 <script src="TriEngines.js"></script>
+<script src="TriNumHub.js"></script>
 <style>html.openLocked body>*:not(#openGate){display:none!important}html.openLocked body>#openGate{display:flex!important}</style>
 </head>
 <body>
@@ -169,7 +170,24 @@ function tsGoBack(){
     </div>
   </section>
 
-  <footer>© 2026 合同会社トライサイト ／ TriSight<span class="r">®</span> コモンエンジン ／ <span id="ver"></span></footer>
+  <!-- 2026-12-13-01（宏史さんの決定）：数字の照合。数値解析ロボの保管庫（全システムの数字の窓口）を1か所だけ見て、数字の食い違いを出す。
+       判定規則（版R1）の運びの照合とは別の働きで、規則には手を入れていない -->
+  <section class="step" id="numSec">
+    <h2><span class="n">6</span>数字の照合（数値解析ロボの保管庫）</h2>
+    <div class="body">
+      <p class="note">トライサイトの各システムの数字は、数値解析ロボが受け取り、出所と日時を付けて保管庫に入れています。ここでは各システムを回らず、その保管庫だけを見て食い違いを出します（この端末のこのブラウザの保管庫）。見る決まりは、①月次推移の書類で各月の合計と累計の欄が合うか ②部署の売上（実績）が同じ月の会社全体の売上高を上回っていないか ③同じ数字を前に受け取った値と違っていないか、の3つです。</p>
+      <div class="meter">
+        <div class="box"><div class="k">保管中の記録</div><div class="v" id="nN"></div></div>
+        <div class="box" id="nBoxNg"><div class="k">食い違い</div><div class="v" id="nNg"></div></div>
+        <div class="box"><div class="k">値の変化</div><div class="v" id="nWarn"></div></div>
+      </div>
+      <div id="numOut"></div>
+      <div class="scroll" style="margin-top:12px"><table id="numTbl"></table></div>
+      <div class="row"><button type="button" class="btn" id="numRe">照合し直す</button><a class="btn" href="TriSight_NumericParser_v3.html" style="text-decoration:none">数値解析ロボを開く</a></div>
+    </div>
+  </section>
+
+  <footer>© 2026 合同会社トライサイト ／ TriSight<span class="r">®</span> コモンエンジン ／ <span id="ver"></span> ／ 版 <span id="verLabel">2026-12-13-01</span></footer>
 </div>
 
 <script>
@@ -265,7 +283,23 @@ function tsGoBack(){
   var lo=0, s='<tr><th>逸脱量 D</th><th>効力を削る割合</th></tr>';
   R.stages.forEach(function(g){ var hi=g.upTo; s+='<tr><td>'+(hi==='∞'?'D≧'+lo:(lo===0?'D＜'+hi:lo+'≦D＜'+hi))+'</td><td>'+g.rate+'％</td></tr>'; lo=hi; });
   $('stageTbl').innerHTML=s;
-  $('ver').textContent='H&Nパトリオット 実験機 v0.1 ／ 判定規則 版'+P.rulesVersion+' ／ 窓口 '+TriEngines.version;
+  /* 数字の照合（6） */
+  function numRender(){
+    var recs=TriNumHub.all(), c=TriNumHub.check(recs);
+    var ng=c.filter(function(x){ return x.level==='ng'; }), wn=c.filter(function(x){ return x.level!=='ng'; });
+    $('nN').textContent=recs.length; $('nNg').textContent=ng.length; $('nWarn').textContent=wn.length;
+    $('nBoxNg').classList.toggle('hot',ng.length>0);
+    $('numOut').innerHTML = !recs.length ? '<div class="none">保管庫はまだ空です。数値解析ロボで数字を受け取ると、ここで照合できます。</div>'
+      : c.length ? '<div class="scroll"><table><tr><th>区分</th><th>中身</th></tr>'+c.map(function(x){ return '<tr><td><b style="color:'+(x.level==='ng'?'var(--ng)':'var(--warn)')+'">'+esc(x.kind)+'</b></td><td>'+esc(x.msg)+'</td></tr>'; }).join('')+'</table></div>'
+      : '<div class="none">照合した結果、食い違いはありません。これは数字が正しいことを示すものではありません。</div>';
+    var t='<tr><th>受け取った日時</th><th>出所</th><th>会社</th><th>部署など</th><th>数字の数</th></tr>';
+    recs.slice().reverse().forEach(function(r){ t+='<tr><td>'+esc(r.at)+'</td><td>'+esc(r.src)+'</td><td>'+esc(r.company||'―')+'</td><td>'+esc(r.scope||'―')+'</td><td>'+r.items.length+'</td></tr>'; });
+    $('numTbl').innerHTML=recs.length?t:'';
+  }
+  $('numRe').onclick=numRender;
+  window.addEventListener('storage',function(e){ if(e&&e.key===TriNumHub.KEY) numRender(); });
+  numRender();
+  $('ver').textContent='H&Nパトリオット 実験機 v0.2 ／ 判定規則 版'+P.rulesVersion+' ／ 窓口 '+TriEngines.version;
   renderLog();
 })();
 </script>

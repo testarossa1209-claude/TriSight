@@ -692,7 +692,7 @@ function tsGoBack(){
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
         <div>
           <div style="font-weight:600;color:#1a3050;font-size:14px">数値解析ロボ</div>
-          <div style="font-size:12px;color:#6a7280;margin-top:2px">税理士発行PDFから数値を自動抽出し、ベース資料欄に流し込みます</div>
+          <div style="font-size:12px;color:#6a7280;margin-top:2px">税理士発行PDFやトライタイムの売上資料の数字を受け取って照合し、ベース資料欄に流し込みます</div>
         </div>
         <button onclick="tsOpenRobo()"
                 style="background:#1a3050;color:white;border:none;padding:10px 20px;font-family:inherit;font-size:13px;letter-spacing:0.1em;cursor:pointer">
@@ -751,7 +751,7 @@ function tsGoBack(){
         <div class="reference-title">▌ベース資料</div>
         <div class="reference-note">既存の運営規定・契約書・会員情報など、起案に関連するベース資料をコピペで貼付してください。AIの処理時に起案文と統合してAIに送信されます。</div>
         <textarea id="referenceInput" placeholder="ベース資料をここに貼り付けてください。"></textarea>
-        <div class="reference-note" style="margin-top:6px"><label class="kb-file">トライタイムの売上資料を読み込む<input type="file" accept=".json,application/json" style="display:none" onchange="trTimeImport(this)"></label> <span id="trTimeMsg"></span></div>
+        <!-- 2026-12-13-01：トライタイムの売上の数字をファイルで読む口を外した（宏史さんの決定。数字が本体に入る口は数値解析ロボの1本。トライタイムのファイルは数値解析ロボで読み込む） -->
       </div>
       <div class="rev-box" id="revSection">
         <div class="input-title" style="margin-bottom:4px">▌修正（前回の提案をもとに作り直す）</div>
@@ -829,7 +829,7 @@ function tsGoBack(){
   <div class="wf-footer">© 2026 合同会社トライサイト　TriSight® is a registered trademark.</div>
 </div>
 <!-- 2026-10-27：版の表示は実行前の画面でも見えるよう、開いた時点で画面本体（body）のいちばん下へ移す（宏史さんの指摘「一番下にスクロールしても版は表示されていません」。結果の区画の中に閉じていない区画があり、置き場所だけでは外に出せないため） -->
-<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-08-01</span></div>
+<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-13-01</span></div>
 <script>document.addEventListener('DOMContentLoaded',function(){var v=document.getElementById('verLabel');if(v&&v.parentElement)document.body.appendChild(v.parentElement);});</script>
 
 <script>
@@ -2105,26 +2105,7 @@ function tsApplyParserOutput() {
   }
 }
 </script>
-      <script>
-/* ---- トライタイムの売上資料を読み込む（2026-10-27・宏史さんの指示「トライサイト側に資料が入るとより具体的な施策立案が可能になります」）----
-   トライタイムの「数字を書き出す」で出したファイル（app=TriTime・kind=salesReport）の文章を、ベース資料の欄の末尾に足す */
-function trTimeImport(inp){
-  var f = inp.files && inp.files[0]; if(!f) return;
-  var r = new FileReader();
-  r.onload = function(){
-    try{
-      var d = JSON.parse(r.result);
-      if(!d || d.app !== 'TriTime' || d.kind !== 'salesReport'){ alert('トライタイムの「数字を書き出す」で出したファイルではありません。'); return; }
-      if(!d.text){ alert('このファイルには文章が入っていません。トライタイムを新しい版にして、書き出し直してください。'); return; }
-      var ref = document.getElementById('referenceInput'), sec = document.getElementById('referenceSection');
-      ref.value = (ref.value.trim() ? ref.value.replace(/\s+$/, '') + '\n\n' : '') + d.text;
-      if(sec && !sec.classList.contains('visible')) toggleReference();
-      var m = document.getElementById('trTimeMsg'); if(m) m.textContent = '読み込みました（' + (d.dept || '') + '・' + String(d.made || '').replace('T', ' ') + ' に書き出したもの' + (d.hidden ? '・職員の名前は伏せてあります' : '・職員の名前が入っています') + '）。';
-    }catch(e){ alert('ファイルを読めませんでした。'); }
-  };
-  r.readAsText(f); inp.value = '';
-}
-</script>
+      
       <!-- ===== ② TriVoice 音声入力（本体あずさ欄・素通しモード）ここから ===== -->
 <script src="TriVoiceEngine.js"></script>
 <style>

@@ -114,6 +114,77 @@
     return out;
   }
 
+  /* ===== 2026-12-14-01：保管庫の分け方（宏史さんの指摘「保管場所が分かり難い傾向にあります。もっと、明確に分類できるように」）=====
+     会社 → 部署など → 出所 の3段に分け、同じ出所は最新の1件だけを表に出し、前の受け取りは畳む。
+     照合の指摘は、その会社の段の中に出す。数値解析ロボとH&Nパトリオットは、この同じ表示を使う */
+  function srcKind(r) { return r.app === 'NumericParser' ? '月次推移PDF' : r.app === 'TriTime' ? 'トライタイム（月次の売上資料）' : (r.app || r.src || '出所不明'); }
+  function summary(r) {
+    var ms = r.items.map(function (x) { return x.month; }).filter(function (m) { return /^\d{4}-\d{2}$/.test(m); }).sort();
+    var mt = [], seen = {};
+    r.items.forEach(function (x) { if (x.metric.indexOf('貸借対照表：') === 0 || seen[x.metric]) return; seen[x.metric] = 1; mt.push(x.metric); });
+    if (mt.indexOf('売上高') > 0) { mt.splice(mt.indexOf('売上高'), 1); mt.unshift('売上高'); }
+    return { months: ms.length ? (ms[0] === ms[ms.length - 1] ? ms[0] : ms[0] + '〜' + ms[ms.length - 1]) : '―',
+      metrics: mt.length ? mt.slice(0, 3).join('、') + (mt.length > 3 ? ' ほか' + (mt.length - 3) + '項目' : '') : '―' };
+  }
+  function groups(recs, chk) {
+    recs = recs || all(); chk = chk || check(recs);
+    var byId = {}, cs = {}, order = [];
+    recs.forEach(function (r) { byId[r.id] = r; });
+    /* 新旧は保管庫に入った順で決める（受け取った日時は分までなので、同じ分の記録の新旧が分からないため） */
+    recs.forEach(function (r, i) {
+      var c = r.company || '', k = srcKind(r), sc = r.scope || '（部署の記載なし）';
+      if (!cs[c]) { cs[c] = { company: c, issues: [], scopes: {}, last: -1 }; order.push(c); }
+      var g = cs[c]; g.last = i;
+      g.scopes[sc] = g.scopes[sc] || {}; (g.scopes[sc][k] = g.scopes[sc][k] || []).push(r);
+    });
+    chk.forEach(function (x) { var r = byId[x.rid]; var c = r ? (r.company || '') : ''; if (cs[c]) cs[c].issues.push(x); });
+    return order.map(function (c) { return cs[c]; }).sort(function (a, b) {
+      if (!a.company !== !b.company) return a.company ? -1 : 1; return b.last - a.last; })
+      .map(function (g) {
+        var names = Object.keys(g.scopes).sort(function (a, b) { return a === '会社全体' ? -1 : b === '会社全体' ? 1 : a < b ? -1 : 1; });
+        return { company: g.company, issues: g.issues, scopes: names.map(function (sc) {
+          return { scope: sc, srcs: Object.keys(g.scopes[sc]).sort().map(function (k) {
+            var l = g.scopes[sc][k].slice().reverse();
+            return { kind: k, latest: l[0], older: l.slice(1) }; }) }; }) };
+      });
+  }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var CSS = '.nh-co{border:1px solid #d8d2c4;margin:0 0 14px;background:#fff}.nh-coh{background:#1a3050;color:#fff;padding:8px 12px;font-weight:700;font-size:14px}' +
+    '.nh-coh small{font-weight:400;margin-left:10px;color:#e8dfc8}.nh-in{padding:8px 10px}.nh-t{width:100%;border-collapse:collapse;font-size:12.5px}' +
+    '.nh-t th,.nh-t td{border:1px solid #e0dacd;padding:6px 8px;text-align:left;vertical-align:top}.nh-t th{background:#f4f1ea;color:#1a3050}' +
+    '.nh-sc{background:#faf8f3;font-weight:700;color:#1a3050}.nh-t input{font:inherit;width:100%;box-sizing:border-box;padding:3px 5px;border:1px solid #d8d2c4}' +
+    '.nh-t button{font:inherit;font-size:12px;padding:3px 10px;margin:2px 2px 2px 0;border:1px solid #d8d2c4;background:#fff;cursor:pointer}' +
+    '.nh-iss{margin:0 0 8px;padding:7px 10px;font-size:12.5px;line-height:1.6}.nh-iss.ng{background:#fbeceb;color:#b3261e;border-left:4px solid #b3261e}' +
+    '.nh-iss.warn{background:#fdf4e0;color:#7a5600;border-left:4px solid #c9a84c}.nh-old summary{cursor:pointer;color:#1a3050;font-size:12px}.nh-file{font-size:11px;color:#7a7f88}';
+  /* 分けた表を作る。edit=真のとき（数値解析ロボ）は会社名の入力と「本体へ送る」「消す」を付ける */
+  function html(recs, opt) {
+    opt = opt || {};
+    if (!document.getElementById('nhCss')) { var st = document.createElement('style'); st.id = 'nhCss'; st.textContent = CSS; document.head.appendChild(st); }
+    var gs = groups(recs);
+    var row = function (r, first) {
+      var sm = summary(r);
+      return '<td>' + esc(r.at) + (r.app === 'NumericParser' ? '<div class="nh-file">' + esc(r.src) + '</div>' : '') + '</td><td>' + esc(sm.months) + '</td><td>' + esc(sm.metrics) + '</td>' +
+        (opt.edit ? '<td><input data-co="' + r.id + '" value="' + esc(r.company) + '" placeholder="会社名">' + (r.companyGuess ? '<div class="nh-file" style="color:#9a6b00">保管庫の決算の会社から当てはめました。違えば直してください</div>' : '') + '</td>' +
+          '<td><button data-send="' + r.id + '">本体へ送る</button><button data-del="' + r.id + '">消す</button></td>' : '');
+    };
+    var head = '<tr><th>出所</th><th>最新の受け取り</th><th>対象の月</th><th>主な指標</th>' + (opt.edit ? '<th>会社名</th><th></th>' : '') + '</tr>';
+    return gs.map(function (g) {
+      var n = 0; g.scopes.forEach(function (s) { s.srcs.forEach(function (x) { n += 1 + x.older.length; }); });
+      var t = '';
+      g.scopes.forEach(function (s) {
+        t += '<tr><td class="nh-sc" colspan="' + (opt.edit ? 6 : 4) + '">' + esc(s.scope) + '</td></tr>';
+        s.srcs.forEach(function (x) {
+          t += '<tr><td>' + esc(x.kind) + '</td>' + row(x.latest) + '</tr>';
+          if (x.older.length) t += '<tr><td></td><td colspan="' + (opt.edit ? 5 : 3) + '"><details class="nh-old"><summary>前の受け取り（' + x.older.length + '件）</summary><table class="nh-t" style="margin-top:6px">' +
+            x.older.map(function (r) { return '<tr>' + row(r) + '</tr>'; }).join('') + '</table></details></td></tr>';
+        });
+      });
+      return '<div class="nh-co"><div class="nh-coh">' + esc(g.company || '会社名なし（会社名を入れてください）') + '<small>記録 ' + n + '件・指摘 ' + g.issues.length + '件</small></div><div class="nh-in">' +
+        g.issues.map(function (x) { return '<div class="nh-iss ' + x.level + '"><b>' + esc(x.kind) + '</b>　' + esc(x.msg) + '</div>'; }).join('') +
+        '<div style="overflow-x:auto"><table class="nh-t">' + head + t + '</table></div></div></div>';
+    }).join('');
+  }
+
   window.TriNumHub = { KEY: KEY, INBOX: INBOX, all: all, add: add, setCompany: setCompany, remove: remove, clear: clear,
-    put: put, take: take, fromTriTime: fromTriTime, check: check, month: month };
+    put: put, take: take, fromTriTime: fromTriTime, check: check, month: month, groups: groups, summary: summary, html: html };
 })();

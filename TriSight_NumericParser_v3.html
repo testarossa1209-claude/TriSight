@@ -184,13 +184,13 @@ function tsGoBack(){
 
   <div class="hub-section" id="hubSection">
     <div class="hub-title">数字の保管庫と照合</div>
-    <div class="hub-lead">トライサイトの各システムが使う数字は、この数値解析ロボで受け取り、出所と受け取った日時を付けてここに残します（この端末のこのブラウザの中だけ）。受け取るたびに、H&amp;Nパトリオットと同じ決まりで数字を照合します。</div>
+    <div class="hub-lead">トライサイトの各システムが使う数字は、この数値解析ロボで受け取り、出所と受け取った日時を付けてここに残します（この端末のこのブラウザの中だけ）。受け取るたびに、H&amp;Nパトリオットと同じ決まりで数字を照合します。<br>保管庫は「会社 → 部署など → 出所」の順に分けて並べます。同じ出所は最新の受け取りだけを出し、前の受け取りは「前の受け取り」を押すと開きます。照合の指摘は、その会社の欄の中に出します。</div>
     <div id="hubCheck"></div>
-    <div style="overflow-x:auto;margin-top:10px"><table class="hub-table" id="hubList"></table></div>
+    <div id="hubList" style="margin-top:10px"></div>
   </div>
 
   <div class="footer">
-    TriSight® 数値解析ロボ Ver 2.0  ／  版 <span id="verLabel">2026-12-13-01</span>  ／  合同会社トライサイト
+    TriSight® 数値解析ロボ Ver 2.0  ／  版 <span id="verLabel">2026-12-14-01</span>  ／  合同会社トライサイト
   </div>
 
 </div>
@@ -574,20 +574,15 @@ window.addEventListener('storage', e => { if (e && e.key === TriNumHub.INBOX && 
 function hubEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function hubRender() {
   const recs = TriNumHub.all(), chk = TriNumHub.check(recs);
+  /* 2026-12-14-01：指摘は会社ごとの欄の中に出す。上には全体の件数だけを出す */
   document.getElementById('hubCheck').innerHTML = !recs.length ? '<div class="chk warn">保管庫はまだ空です。</div>'
-    : chk.length ? chk.map(x => '<div class="chk ' + x.level + '"><b>' + hubEsc(x.kind) + '</b>　' + hubEsc(x.msg) + '</div>').join('')
+    : chk.length ? '<div class="chk ' + (chk.some(x => x.level === 'ng') ? 'ng' : 'warn') + '">照合の指摘が ' + chk.length + '件あります。下の会社ごとの欄の中に出しています（保管中 ' + recs.length + '件）。</div>'
     : '<div class="chk ok">照合した結果、食い違いはありません（保管中 ' + recs.length + '件）。これは数字が正しいことを示すものではありません。</div>';
-  let t = '<tr><th>受け取った日時</th><th>出所</th><th>会社</th><th>部署など</th><th>数字の数</th><th></th></tr>';
-  recs.slice().reverse().forEach(r => {
-    t += '<tr><td>' + hubEsc(r.at) + '</td><td>' + hubEsc(r.src) + '</td>' +
-      '<td><input data-co="' + r.id + '" value="' + hubEsc(r.company) + '" placeholder="会社名">' + (r.companyGuess ? '<div style="font-size:11px;color:#9a6b00">保管庫の決算の会社から当てはめました。違えば直してください</div>' : '') + '</td>' +
-      '<td>' + hubEsc(r.scope) + '</td><td>' + r.items.length + '</td>' +
-      '<td><button data-send="' + r.id + '">本体へ送る</button><button data-del="' + r.id + '">消す</button></td></tr>';
-  });
-  document.getElementById('hubList').innerHTML = recs.length ? t : '';
+  document.getElementById('hubList').innerHTML = TriNumHub.html(recs, { edit: true });
 }
 document.getElementById('hubList').addEventListener('change', e => {
-  const id = e.target.getAttribute('data-co'); if (id) { TriNumHub.setCompany(id, e.target.value); hubRender(); }
+  /* 入力欄を離れる最中に表を描き直すと画面が誤りを出すため、離れ終わってから描き直す（2026-12-14-01） */
+  const id = e.target.getAttribute('data-co'); if (id) { TriNumHub.setCompany(id, e.target.value); setTimeout(hubRender, 0); }
 });
 document.getElementById('hubList').addEventListener('click', e => {
   const s = e.target.getAttribute('data-send'), d = e.target.getAttribute('data-del');
@@ -596,6 +591,8 @@ document.getElementById('hubList').addEventListener('click', e => {
 });
 hubRender();
 takeInbox();
+/* 2026-12-14-01：書き込んだ直後に開いた画面には、受け取り口の中身がすぐには見えないことがある（ブラウザの中の受け渡しの時間差）。1秒後と3秒後にもう一度見る */
+setTimeout(takeInbox, 1000); setTimeout(takeInbox, 3000);
 
 copyBtn.addEventListener('click', async () => {
   try {

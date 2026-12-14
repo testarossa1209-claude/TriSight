@@ -475,7 +475,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline">版 <span id="verLabel">2026-12-14-04</span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-15-01</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -8945,7 +8945,7 @@ var MN_GUIDE = [
     ['登録の順番', '①「名簿・設定」で職員を入れる →②「名簿・設定」の「勤務の決まり」を確かめる →③「利用者登録」で利用者さんを入れる →④右端の「仮スケジュール表」の「予定を組み直す」でAIに組ませて直し、「この内容で予定を確定する」で週間予定にする →⑤毎日は「予定」タブで見る。'],
     ['画面の行き来', '上に並ぶタブ（予定・利用者登録・キャンセル受付 …）で画面を切り替えます。右端の縦長のつまみ（仮スケジュール表・対照表・２名体制）と左端のつまみ（使い方・お知らせ・ご要望）は、いまの画面のまま横に開く引き出しです。'],
     ['使う部署', 'いちばん上の「使う部署」のボタンで、訪問看護部・訪問介護部などを切り替えます。部署ごとに利用者さん・予定・記録が分かれます。'],
-    ['新しい版にする', '画面の上の「版 ◯◯」の右にある「最新の版に更新」を押します。新しい版が出ると、上に「新しい版が公開されています」と出ます。']
+    ['新しい版にする', '画面の上の「最新の版に更新」を押します。新しい版が出ると、上に「新しい版が公開されています」と出ます。']
   ]],
   ['2. 職員の登録（名簿・設定）', [
     ['職員を入れる', '「名簿・設定」タブの「職員」の枠で、名前・所属・職種・常勤／非常勤を入れて「追加する」。直すときは一覧の「直す」。'],
@@ -9711,7 +9711,7 @@ function verCheck(){
   fetch('version.json?t=' + Date.now(), { cache:'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
     if(j && j.tritime && j.tritime !== $('verLabel').textContent && j.tritime !== verShown){
       verShown = j.tritime;
-      $('verNotice').innerHTML = '<div class="note">新しい版が公開されています（' + esc(j.tritime) + '）。<button type="button" class="btn" id="verNoticeGo" style="margin-left:8px">最新の版に更新</button></div>';
+      $('verNotice').innerHTML = '<div class="note">新しい版が公開されています。<button type="button" class="btn" id="verNoticeGo" style="margin-left:8px">最新の版に更新</button></div>';
       $('verNoticeGo').addEventListener('click', ttReload);
     }
   }).catch(function(){});

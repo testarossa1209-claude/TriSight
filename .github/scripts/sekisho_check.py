@@ -4,7 +4,10 @@
   2026-11-02 足した（宏史さんの指摘「結局、私の盲判の作業だけ」）：
   5 動かす試験：.github/tests/test_*.py を全部、試し用のブラウザで実際に動かす（4本ずつ同時。落ちた分はもう一度流し、2回とも落ちたら止める）
   2026-12-03 改め（宏史さん「とにかく無駄な時間を作らないようにしてくれ」）：5 で全部を流すのをやめ、
-    この申請で変えた画面を実際に開く試験だけを流す（選び方は pick_tests）。共通の部品（*.js・点検の仕組み・試験の道具）を変えたときは全部流す
+    この申請で変えた画面を実際に開く試験だけを流す（選び方は pick_tests）。
+  2026-12-14 改め（宏史さん「やらなくてもいい試験をわざわざ遠回りしてやるな」）：5 で流すのは、
+    この申請で足した・直した試験（.github/tests/test_*.py）だけにする。変えた画面の試験・その画面を開く試験は流さない。
+    共通の部品（*.js・点検の仕組み・試験の道具）を変えたときや、変えたファイルが分からないときも、全部は流さない
   6 試験の無い画面の変更は止める：この申請で変えた画面（*.html）に、test_画面名_*.py が1つも無ければ止める
 三の関所＝宏史さんの確認：申請の本文の印3つ（一行はやめた）
   2026-11-02 足した：「画面の写し」（なぎさが動かして撮った写し）の欄。写しが無い申請は、印がそろっても通さない。
@@ -142,29 +145,15 @@ def run_one(f):
 
 RETRIED = []
 
-ALL_TRIGGER = re.compile(r'^([^/]+\.js|\.github/scripts/.*|\.github/workflows/.*|\.github/tests/(?!test_)[^/]+\.py)$')
-
-def mentions(src, fn):
-    """試験が画面 fn を開いているか。代わりの中身を返して済ませるだけの行（route(）は数えない"""
-    body = '\n'.join(l for l in src.splitlines() if 'route(' not in l)
-    return re.search(r'(?<![A-Za-z0-9_.])' + re.escape(fn) + r'(?![A-Za-z0-9_])', body) is not None
-
 def pick_tests(changed, fs, read):
-    """2026-12-03：流す試験を選ぶ。changed＝この申請で変えたファイル（None＝分からない→全部）。
-    共通の部品を変えた申請は全部。それ以外は、変えた画面の名前の試験・その画面を開く試験・変えた試験そのもの"""
-    if changed is None or any(ALL_TRIGGER.match(c) for c in changed):
-        return list(fs)
-    htmls = [c for c in changed if re.match(r'^[^/]+\.html$', c)]
-    tests = set(os.path.basename(c) for c in changed if c.startswith('.github/tests/test_'))
-    out = []
-    for f in fs:
-        b = os.path.basename(f)
-        if b in tests or any(b.startswith('test_%s_' % h[:-5]) for h in htmls):
-            out.append(f); continue
-        src = read(f)
-        if any(mentions(src, h) for h in htmls):
-            out.append(f)
-    return out
+    """2026-12-14 改め：流す試験を選ぶ。changed＝この申請で変えたファイル（None＝分からない）。
+    この申請で足した・直した試験（.github/tests/test_*.py）だけを返す。
+    画面だけを変えた申請・共通の部品や点検の仕組みを変えた申請・changed が None や空のときは [] を返す（全部は流さない）。
+    read は呼び出し側との形を合わせるために残している（使わない）"""
+    if not changed:
+        return []
+    tests = set(os.path.basename(c) for c in changed if re.match(r'^\.github/tests/test_[^/]+\.py$', c))
+    return [f for f in fs if os.path.basename(f) in tests]
 
 RAN = []
 

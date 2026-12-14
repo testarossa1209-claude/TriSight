@@ -4,7 +4,7 @@
 ・押すと確かめの問いが出て、「いいえ」なら何も起きない
 ・「はい」なら、控えを使わない形（?v=）で開き直す
 ・version.json の版が画面より新しいとき、知らせの帯にも同じボタンが出る
-・2026-12-15：版の行（「版 ◯◯」）は印の無い端末では見えないが、「最新の版に更新」ボタンは見える。知らせの帯に版の番号は入れない"""
+・2026-12-15：版の行（「版 ◯◯」）と「最新の版に更新」ボタンは、どの端末でも見える（朝の#313の出し分けは宏史さんの決定でやめた）。知らせの帯に版の番号は入れない"""
 import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import Screen, run, IPAD
@@ -14,7 +14,7 @@ async def test(p):
     try:
         vl = await pg.inner_text('.verline')
         assert '最新の版に更新' in vl, '版の行に「最新の版に更新」ボタンがありません'
-        assert await pg.is_visible('#verReload') and not await pg.is_visible('#verLabel'), '印の無い端末で「最新の版に更新」ボタンが見えないか、版の番号が見えています'
+        assert await pg.is_visible('#verReload') and await pg.is_visible('#verLabel'), '「最新の版に更新」ボタンか、版の番号が見えていません'
         if os.environ.get('SHOTS'): await s.shot('.verline', 'TriTime_reload_button.png')
         url0 = pg.url
         await pg.click('#verReload'); await pg.wait_for_timeout(500)

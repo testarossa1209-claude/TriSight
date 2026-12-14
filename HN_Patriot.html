@@ -175,19 +175,19 @@ function tsGoBack(){
   <section class="step" id="numSec">
     <h2><span class="n">6</span>数字の照合（数値解析ロボの保管庫）</h2>
     <div class="body">
-      <p class="note">トライサイトの各システムの数字は、数値解析ロボが受け取り、出所と日時を付けて保管庫に入れています。ここでは各システムを回らず、その保管庫だけを見て食い違いを出します（この端末のこのブラウザの保管庫）。見る決まりは、①月次推移の書類で各月の合計と累計の欄が合うか ②部署の売上（実績）が同じ月の会社全体の売上高を上回っていないか ③同じ数字を前に受け取った値と違っていないか、の3つです。</p>
+      <p class="note">トライサイトの各システムの数字は、数値解析ロボが受け取り、出所と日時を付けて保管庫に入れています。ここでは各システムを回らず、その保管庫だけを見て食い違いを出します（この端末のこのブラウザの保管庫）。見る決まりは、①月次推移の書類で各月の合計と累計の欄が合うか ②部署の売上（実績）が同じ月の会社全体の売上高を上回っていないか ③同じ数字を前に受け取った値と違っていないか、の3つです。保管庫は「会社 → 部署など → 出所」の順に分けて並べ、照合の指摘はその会社の欄の中に出します。</p>
       <div class="meter">
         <div class="box"><div class="k">保管中の記録</div><div class="v" id="nN"></div></div>
         <div class="box" id="nBoxNg"><div class="k">食い違い</div><div class="v" id="nNg"></div></div>
         <div class="box"><div class="k">値の変化</div><div class="v" id="nWarn"></div></div>
       </div>
       <div id="numOut"></div>
-      <div class="scroll" style="margin-top:12px"><table id="numTbl"></table></div>
+      <div id="numTbl" style="margin-top:12px"></div>
       <div class="row"><button type="button" class="btn" id="numRe">照合し直す</button><a class="btn" href="TriSight_NumericParser_v3.html" style="text-decoration:none">数値解析ロボを開く</a></div>
     </div>
   </section>
 
-  <footer>© 2026 合同会社トライサイト ／ TriSight<span class="r">®</span> コモンエンジン ／ <span id="ver"></span> ／ 版 <span id="verLabel">2026-12-13-01</span></footer>
+  <footer>© 2026 合同会社トライサイト ／ TriSight<span class="r">®</span> コモンエンジン ／ <span id="ver"></span> ／ 版 <span id="verLabel">2026-12-14-01</span></footer>
 </div>
 
 <script>
@@ -290,11 +290,9 @@ function tsGoBack(){
     $('nN').textContent=recs.length; $('nNg').textContent=ng.length; $('nWarn').textContent=wn.length;
     $('nBoxNg').classList.toggle('hot',ng.length>0);
     $('numOut').innerHTML = !recs.length ? '<div class="none">保管庫はまだ空です。数値解析ロボで数字を受け取ると、ここで照合できます。</div>'
-      : c.length ? '<div class="scroll"><table><tr><th>区分</th><th>中身</th></tr>'+c.map(function(x){ return '<tr><td><b style="color:'+(x.level==='ng'?'var(--ng)':'var(--warn)')+'">'+esc(x.kind)+'</b></td><td>'+esc(x.msg)+'</td></tr>'; }).join('')+'</table></div>'
-      : '<div class="none">照合した結果、食い違いはありません。これは数字が正しいことを示すものではありません。</div>';
-    var t='<tr><th>受け取った日時</th><th>出所</th><th>会社</th><th>部署など</th><th>数字の数</th></tr>';
-    recs.slice().reverse().forEach(function(r){ t+='<tr><td>'+esc(r.at)+'</td><td>'+esc(r.src)+'</td><td>'+esc(r.company||'―')+'</td><td>'+esc(r.scope||'―')+'</td><td>'+r.items.length+'</td></tr>'; });
-    $('numTbl').innerHTML=recs.length?t:'';
+      : c.length ? '' : '<div class="none">照合した結果、食い違いはありません。これは数字が正しいことを示すものではありません。</div>';
+    /* 2026-12-14-01：会社 → 部署など → 出所 に分けて出す（指摘は会社の欄の中）。数値解析ロボと同じ表示 */
+    $('numTbl').innerHTML=TriNumHub.html(recs);
   }
   $('numRe').onclick=numRender;
   window.addEventListener('storage',function(e){ if(e&&e.key===TriNumHub.KEY) numRender(); });

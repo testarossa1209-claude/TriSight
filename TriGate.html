@@ -7652,6 +7652,13 @@ window.tsSyncBanner = function(msg){
           const file = b.dataset.url
             ? await tsFetchGuidelineFile({ url: b.dataset.url, name: b.dataset.name })
             : await tsFetchGuidelineFile({ id: b.dataset.id, field: b.dataset.field, idx: b.dataset.idx });
+          /* 2026-12-15-02：このPDFは、この詳細の制度のもの（読み取った中身を、同じ制度のカードへまとめるため） */
+          {
+            const baseRow = (tr && tr.classList.contains("digdetail")) ? tr.previousElementSibling : tr;
+            const sid = baseRow && baseRow.dataset ? baseRow.dataset.id : "";
+            const cur = window.tgBanso && window.tgBanso.state ? window.tgBanso.state() : null;
+            window.__tgReadNext = sid ? Object.assign({ srcId: sid }, (cur && cur.srcId === sid) ? { cardId: cur.cardId } : {}) : null;
+          }
           await tsSendToReader(file);
           if(note) note.textContent = "読み取り欄に入れました（" + file.name + "）。下の「読み取る」を押してください。";
         }catch(err){
@@ -8059,6 +8066,8 @@ window.tsSyncBanner = function(msg){
       return;
     }
     hideErr(); outEl.style.display="none";
+    /* 2026-12-15-02：入ったPDFに、待っていた結び付け（詳細の公募要領のボタン・伴走）を付ける。無ければ外す */
+    tgReadBind = window.__tgReadNext || null; window.__tgReadNext = null;
     fileName=f.name; pdfBase64=""; isImagePdf=false;
     $("dropTitle").textContent="読み込み中…";
     $("dropSub").textContent=f.name;
@@ -8179,13 +8188,39 @@ window.tsSyncBanner = function(msg){
   let __lastSentId = null; // 自動送信済みレコードのID（後から修正する際の上書き対象）
 
   // 判定完了時に自動でTriTaskへ送る（AIの出力を人が転送する作業は発生しない）
+  /* 2026-12-15-02（宏史さんの決定）：読み取り欄に入っている公募要領が、どの発掘の詳細の制度のものかの結び付け。
+     結び付くのは次の2つだけ（推測で別の制度を結び付けない）：
+       ・詳細の公募要領のボタン（取り寄せて読み取る）で入れたPDF … その詳細の制度
+       ・「この補助金を取る」の伴走の途中で、次に入れたPDF … 伴走している制度（あずさが「STEP 2に入れてください」と案内したもの）
+     window.__tgReadNext に置いた結び付けは、次に読み取り欄へ入ったPDFにだけ付く。別のPDFを入れ直すと外れる */
+  let tgReadBind = null;
+  function tgFindMergeCard(list, code, co){
+    const b = tgReadBind; if(!b || !Array.isArray(list)) return -1;
+    const okCode = x => !x.auth_code || !code || x.auth_code === code;
+    const okCo = x => !x.company_name || !co || String(x.company_name).replace(/[\s　]/g, "") === String(co).replace(/[\s　]/g, "");
+    let i = b.cardId ? list.findIndex(x => x && x.id === b.cardId && okCode(x) && okCo(x)) : -1;
+    if(i < 0 && b.srcId) i = list.findIndex(x => x && x.src_id === b.srcId && okCode(x) && okCo(x));
+    return i;
+  }
+
+  // 判定完了時に自動でTriTaskへ送る（AIの出力を人が転送する作業は発生しない）
   function autoSendToTask(d){
     let __authCode = "";
     try{ __authCode = localStorage.getItem('trisight_access_code') || ""; }catch(e){ __authCode = ""; }
     __lastSentId = null;
+    /* 2026-12-15-02：結び付いた制度のカード（「この補助金を取る」「TriForm へ送る」で作ったもの）が受け渡し箱にあれば、新しいカードを作らずそこへまとめる */
+    let mergeId = null;
+    try{
+      const l = JSON.parse(localStorage.getItem("tritask_inbox") || "[]");
+      const co = JSON.parse(localStorage.getItem("trisight_dig_company") || "null");
+      const i = tgFindMergeCard(l, __authCode, (co && co["会社"] && co["会社"]["名称"]) || "");
+      if(i >= 0) mergeId = l[i].id;
+    }catch(_){ mergeId = null; }
     // 2026-08-20 廉価版でも自動連携する（親機との差は TriForm の型による分解に置く）
-    const card = doSendToTask(d, null);
+    const card = doSendToTask(d, null, mergeId);
     if(card) __lastSentId = card.id;
+    /* まとめたときは、獲得スケジュールの「公募要領を読み取って獲得の予定表を作る」と同じ処理で、いま読み取った結果から予定表（工程）を作る（読み直さない） */
+    if(card && mergeId && card.id === mergeId){ try{ if(window.tgSch && window.tgSch.applyRead) window.tgSch.applyRead(card.id, d); }catch(_){} }
   }
 
   $("taskBtn").addEventListener("click", openSendReview);
@@ -8265,7 +8300,8 @@ window.tsSyncBanner = function(msg){
   }
 
   // d＝送信する内容。existingId を渡すと新規作成ではなく既存レコードを上書きする（後からの修正用）
-  function doSendToTask(d, existingId){
+  // mergeId（2026-12-15-02）＝新しく作らず、読み取った中身をまとめる先のカード（詳細から作った同じ制度のカード）
+  function doSendToTask(d, existingId, mergeId){
     let __authCode = "";
     try{ __authCode = localStorage.getItem('trisight_access_code') || ""; }catch(e){ __authCode = ""; }
     /* 2026-08-28：廉価版でも受信箱を動かす（2026-08-20の決定。親機との差は TriForm に置く）。
@@ -8278,10 +8314,31 @@ window.tsSyncBanner = function(msg){
       __companyName = (__co && __co["会社"] && __co["会社"]["名称"]) || "";
     }catch(e){ __companyName = ""; }
 
-    let card = null, idx = -1;
+    let card = null, idx = -1, mi = -1;
     if(existingId){ idx = list.findIndex(x => x.id === existingId); }
+    if(idx < 0 && mergeId){ mi = list.findIndex(x => x && x.id === mergeId); }
 
-    if(idx >= 0){
+    if(idx < 0 && mi >= 0){
+      /* 2026-12-15-02：まとめる。id・発掘の制度のid・会社・制度名・進み・工程（tt_）などは前のまま残し、読み取った中身だけを入れる。
+         決裁の印（tg_kessai）と支給決定通知書の受領日（tg_kettei）はカードのidで持つため、そのまま残る。
+         締切はトライタスクが文字列で読むため、前のカードに無いときだけ、読み取った締切を日付の文字にして入れる */
+      const old = list[mi];
+      const dl = (Array.isArray(old.deadlines) && old.deadlines.length) ? old.deadlines
+        : (d.deadlines || []).map(x => (x && typeof x === "object") ? String(x.date_iso || x.date_text || "") : String(x || "")).filter(Boolean);
+      card = Object.assign({}, old, {
+        issuer: d.issuer || old.issuer || "",
+        summary: d.summary || old.summary || "",
+        deadlines: dl,
+        reverse_tasks: d.reverse_tasks || [],
+        required_documents: d.required_documents || [],
+        verify_items: d.verify_items || [],
+        contact: d.contact || old.contact || "",
+        source_text: srcTextForTask(),
+        guideline_read: true,
+        updated_at: new Date().toISOString()
+      });
+      list[mi] = card;
+    }else if(idx >= 0){
       // 既存レコードの内容を更新（人が確認・修正した場合はhuman_reviewedをtrueに）
       card = Object.assign({}, list[idx], {
         program_name: d.program_name || "（名称不明）",
@@ -9877,7 +9934,10 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-12-15-01';   /* 2026-12-15-01（宏史さんが承認）：①上の段を「受給計画書を開く」だけにした。「TriSight ファミリーへ」（ご契約にトライサイトが含まれる端末だけ）・「TriTask で進捗を管理する」（ご契約にトライタスクが含まれる端末だけ）・「使い方（トライサイトロボ）」は、左の端の「よろず」（仮の名前）の引き出しへ移した。
+  const TRIGATE_VERSION = '2026-12-15-02';   /* 2026-12-15-02（宏史さんの決定）：公募要領を STEP 2 で読み取ると、受け渡し箱に別のカードができ、「この補助金を取る」で取ると決まったカードとは別に、同じ制度が獲得スケジュールの「決裁待ち」に並んでいた。
+     読み取ったPDFが、詳細の公募要領のボタンで入れたものか、「この補助金を取る」の伴走の途中で入れたものなら、その制度のカード（「この補助金を取る」「TriForm へ送る」で作ったもの）へまとめる（決裁の印・受領日は残る）。
+     まとめたときは、獲得スケジュールの「公募要領を読み取って獲得の予定表を作る」と同じ処理で、読み取った結果から予定表（工程）も作る（読み直さない）。結び付かない読み取りは、これまでどおり新しいカードを作る。
+     2026-12-15-01（宏史さんが承認）：①上の段を「受給計画書を開く」だけにした。「TriSight ファミリーへ」（ご契約にトライサイトが含まれる端末だけ）・「TriTask で進捗を管理する」（ご契約にトライタスクが含まれる端末だけ）・「使い方（トライサイトロボ）」は、左の端の「よろず」（仮の名前）の引き出しへ移した。
      「予定表（トライタイム）」は、獲得スケジュールの引き出しのいちばん上の「カレンダーで見る（予定表）」へ移した。
      ②発掘の詳細のいちばん上に「この補助金を取る」を置いた。押すと獲得スケジュールの「取ると決まった」と同じ印（tg_kessai の go）を付け、あずさが声と光る枠で、公募要領の保存→STEP 2 へ入れる→読み取りの結果と獲得の予定表づくりまで案内する。
      2026-12-14-03：上の段に「予定表（トライタイム）」を足した。押すと、診断する会社の予定だけを、トライタイムの予定表（TriTimeCal.html・見るだけ）で開く（宏史さんの指示「予定表が、どのシステムでもトライタイムを利用して開ける・利用できるようにする」）。
@@ -10413,7 +10473,11 @@ window.tsSyncBanner = function(msg){
     [].forEach.call(document.querySelectorAll('.tgGlow'), function(x){ x.classList.remove('tgGlow'); });
     if(el){ el.classList.add('tgGlow'); if(el.scrollIntoView) el.scrollIntoView({ behavior:'smooth', block:'center' }); }
   }
-  function end(){ S = null; glow(null); bar.style.display = 'none'; if(window.tsAzusaStop) window.tsAzusaStop(); }
+  function end(){
+    /* 2026-12-15-02：伴走を終えたら、伴走が待っていた読み取りの結び付けも外す（まだPDFが入っていないとき） */
+    if(S && window.__tgReadNext && window.__tgReadNext.cardId === S.cardId) window.__tgReadNext = null;
+    S = null; glow(null); bar.style.display = 'none'; if(window.tsAzusaStop) window.tsAzusaStop();
+  }
   /* 詳細の「公募要領」の欄（dt の次の dd） */
   function guideDd(box){
     var dts = box ? box.querySelectorAll('dt') : [];
@@ -10447,6 +10511,8 @@ window.tsSyncBanner = function(msg){
     start: function(o){
       end();
       S = { cardId:o.cardId, srcId:o.srcId, name:o.name || '', step:1, away:false };
+      /* 2026-12-15-02：伴走の途中で次に読み取り欄へ入れるPDFは、この制度のもの（読み取った中身を、このカードへまとめる） */
+      window.__tgReadNext = { srcId:o.srcId, cardId:o.cardId };
       var btn = o.box ? o.box.querySelector('button[data-act="guide"],button[data-act="findguide"]') : null;
       if(btn){ glow(btn); say('公募要領を押して、PDFを保存してください。'); return; }
       glow(guideDd(o.box));
@@ -10476,7 +10542,7 @@ window.tsSyncBanner = function(msg){
       say(t, (card && card.tt_source === 'youryou' ? '' : '<button type="button" data-bs="sch">獲得スケジュールを開く</button>') + '<button type="button" class="go" data-bs="cal">カレンダーで見る（予定表）</button>');
     },
     end: end,
-    state: function(){ return S ? { step:S.step, cardId:S.cardId } : null; }
+    state: function(){ return S ? { step:S.step, cardId:S.cardId, srcId:S.srcId } : null; }
   };
 })();
 </script>
@@ -11357,6 +11423,18 @@ window.tsOpenYoteihyo = function(){
     out.forEach(function(s, i){ if(!used[s.id] && old.some(function(x){ return x && x.id === s.id; })) s.id = 'y' + (n + i + 1) + 'n'; });
     return { steps:out, due:due };
   }
+  /* 読み取った結果を、カードの工程（tt_steps）に入れて置く。2026-12-15-02：STEP 2 で読み取った中身を同じ制度のカードへまとめたときも、この処理を使う（読み直さない） */
+  function yrApply(id, d){
+    var f = yrCard(id); if(!f) throw new Error('この制度のカードが受け渡し箱に見つかりません。');
+    var card = Object.assign({}, f.list[f.idx]), r = yrSteps(card, d);
+    if(!r.steps.length) throw new Error('公募要領から工程も必要書類も読み取れませんでした。PDFが公募要領かどうかをお確かめください。');
+    card.tt_steps = r.steps; card.tt_source = 'youryou'; card.tt_read_at = new Date().toISOString();
+    if(Array.isArray(d.required_documents) && d.required_documents.length) card.required_documents = d.required_documents;
+    if(Array.isArray(d.verify_items)) card.verify_items = d.verify_items;
+    if(!(card.deadlines || []).length && r.due) card.deadlines = [ymd(r.due)];
+    f.list[f.idx] = card;
+    localStorage.setItem(f.key, JSON.stringify(f.list));
+  }
   async function yrRun(id, file){
     var st = YR[id] = YR[id] || {}; st.busy = true; st.msg = '公募要領を読み取っています…（しばらくかかります）'; render();
     try{
@@ -11370,15 +11448,7 @@ window.tsOpenYoteihyo = function(){
         st.msg = '公募要領を読み取っています…（しばらくかかります）'; render();
       }
       var d = await yrRead(file);
-      var f = yrCard(id); if(!f) throw new Error('この制度のカードが受け渡し箱に見つかりません。');
-      var card = Object.assign({}, f.list[f.idx]), r = yrSteps(card, d);
-      if(!r.steps.length) throw new Error('公募要領から工程も必要書類も読み取れませんでした。PDFが公募要領かどうかをお確かめください。');
-      card.tt_steps = r.steps; card.tt_source = 'youryou'; card.tt_read_at = new Date().toISOString();
-      if(Array.isArray(d.required_documents) && d.required_documents.length) card.required_documents = d.required_documents;
-      if(Array.isArray(d.verify_items)) card.verify_items = d.verify_items;
-      if(!(card.deadlines || []).length && r.due) card.deadlines = [ymd(r.due)];
-      f.list[f.idx] = card;
-      localStorage.setItem(f.key, JSON.stringify(f.list));
+      yrApply(id, d);
       delete YR[id];
     }catch(e){
       st.msg = '読み取れませんでした：' + String(e && e.message ? e.message : e);
@@ -11494,7 +11564,8 @@ window.tsOpenYoteihyo = function(){
   var tab = document.getElementById('tgSchTab'), pn = document.getElementById('tgSch');
   tab.addEventListener('click', function(){ render(); pn.classList.add('open'); tab.style.display = 'none'; });
   /* 2026-12-15-01：ほかの処理から使う口（発掘の詳細の「この補助金を取る」と、あずさの伴走） */
-  window.tgSch = { setKessai: setKessai, open: function(){ render(); pn.classList.add('open'); tab.style.display = 'none'; } };
+  window.tgSch = { setKessai: setKessai, open: function(){ render(); pn.classList.add('open'); tab.style.display = 'none'; },
+    applyRead: function(id, d){ yrApply(id, d); if(pn.classList.contains('open')) render(); } };   /* 2026-12-15-02 */
   /* 開いたまま「診断する会社」を切り替えたら描き直す（2026-11-21-04） */
   setInterval(function(){ if(pn.classList.contains('open') && curCo() !== lastCo) render(); }, 1000);
   document.getElementById('tgSchClose').addEventListener('click', function(){ pn.classList.remove('open'); tab.style.display = ''; });

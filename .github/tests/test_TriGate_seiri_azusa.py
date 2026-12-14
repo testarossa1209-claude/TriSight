@@ -10,11 +10,14 @@
   読み取りが終わると結果の件数と次にすることが出て、獲得スケジュールの「公募要領を読み取って獲得の予定表を作る」が光り、
   最後の「カレンダーで見る（予定表）」が予定表を開く
 ⑤画面の中で誤りが出ない
+⑥（2026-12-15-02）「この補助金を取る」→公募要領を STEP 2 で読み取る、で同じ制度のカードが1枚のまま（読み取った中身と予定表が入る）、go が残り、決裁待ちに並ばない。
+  まとめる先が無い制度（「この補助金を取る」を押していない詳細の公募要領）を読み取ると、これまでどおり新しいカードになる
 トライゲイトは file:// で開くと本番へ飛ぶ作りのため、手元の http で開く（開き方は test_TriGate_sch_close.py と同じ）。中継は page.route で答える。試験の会社・制度は架空。"""
 import sys, os, json, urllib.parse
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import run, SHOTS
 from test_TriTimeCal_kyotsu import serve, page, CORS
+from test_TriGate_bansou import make_pdf, META
 
 CO = '架空整理商事株式会社'
 COMPANY = {"様式版": "3.0", "会社": {"名称": CO, "本店所在地_都道府県": "東京都"}, "事業": {"業種_大分類": "運輸業、郵便業"}}
@@ -25,6 +28,11 @@ DETAIL = {"id": "mlit-seiritest", "title": "令和8年度 架空の整理補助�
           "application_guidelines": [], "outline_of_grant": [], "application_form": [],
           "ts_guidelines": [{"url": "https://www.example.invalid/kakuu/koubo.pdf", "label": "公募要領", "name": "koubo.pdf"}]}
 SHOT_DIR = lambda n: os.path.join(SHOTS, n)
+READ = {"program_name": "令和8年度 架空の整理補助金（一般型）", "issuer": "架空の役所", "summary": "架空の要約",
+        "deadlines": [{"label": "申請締切", "date_text": "2027年1月29日", "date_iso": "2027-01-29", "is_absolute": True, "type": "必着"}],
+        "reverse_tasks": [{"due_text": "2027年1月15日", "action": "架空の見積書をそろえる（御社）", "must_verify": False},
+                          {"due_text": "2027年1月22日", "action": "架空の申請書を作る", "must_verify": False}],
+        "required_documents": [{"name": "架空の賃金台帳"}], "verify_items": [], "contact": ""}
 
 def init(marks=False):
     v = json.dumps(json.dumps(COMPANY, ensure_ascii=False), ensure_ascii=False)
@@ -37,6 +45,21 @@ def init(marks=False):
                           "localStorage.removeItem('trisight_portal_ok'); localStorage.removeItem('trisight_open_tritask');"))
 
 async def open_gate(pg, url):
+    async def fetchdoc(route):
+        if route.request.method == 'OPTIONS':
+            await route.fulfill(status=204, headers=CORS); return
+        import base64
+        await route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps({'base64': base64.b64encode(make_pdf()).decode(), 'name': 'koubo.pdf'}))
+    async def gate(route):
+        if route.request.method == 'OPTIONS':
+            await route.fulfill(status=204, headers=CORS); return
+        q = {}
+        try: q = json.loads(route.request.post_data or '{}')
+        except Exception: q = {}
+        body = dict(META, text=json.dumps(READ, ensure_ascii=False)) if q.get('task') == 'read' else {'portal': True, 'ok': True, 'items': [], 'records': []}
+        await route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps(body, ensure_ascii=False))
+    await pg.route('**/api/fetchdoc*', fetchdoc)
+    await pg.route('**/api/gate*', gate)
     async def mlit(route):
         if route.request.method == 'OPTIONS':
             await route.fulfill(status=204, headers=CORS); return
@@ -113,7 +136,7 @@ async def test(p):
         assert msg == '保存したPDFを、STEP 2に入れてください。', '②の文が違います：' + msg
         if SHOTS:
             await pg.screenshot(path=SHOT_DIR('4_step2.png'))
-        # ③ 読み取りが終わったとき（画面に出る結果と同じものを渡す）
+        # ③ まだ予定表の無いカードで読み取りが終わったとき（画面に出る結果と同じものを渡す。読み取り欄で読まずに伴走の文だけを確かめる）
         await pg.evaluate("""() => window.tgBanso.onRead({ program_name: '令和8年度 架空の整理補助金（一般型）',
             deadlines: [{ label: '申請締切', date_text: '2027年1月29日', date_iso: '2027-01-29', is_absolute: true }],
             reverse_tasks: [{ action: '架空の見積書をそろえる' }, { action: '架空の申請書を作る' }], required_documents: [{ name: '架空の賃金台帳' }] })""")
@@ -127,6 +150,29 @@ async def test(p):
         assert await pg.evaluate("document.querySelector('%s').classList.contains('tgGlow')" % sel), '「公募要領を読み取って獲得の予定表を作る」が光りません'
         if SHOTS:
             await pg.screenshot(path=SHOT_DIR('5_kakutoku_schedule.png'))
+        await pg.click('#tgSchClose'); await pg.wait_for_timeout(300)
+        # ⑥ 詳細の公募要領のボタンで取り寄せ、STEP 2 で読み取る → 同じ制度のカードへまとまる
+        await pg.click('#digOut button[data-act="guide"]')
+        await pg.wait_for_function("() => document.getElementById('dropTitle').textContent.indexOf('koubo.pdf') >= 0", timeout=15000)
+        await pg.wait_for_function("() => !document.getElementById('go').disabled", timeout=15000)
+        await pg.click('#go')
+        await pg.wait_for_function("() => document.getElementById('resultBar').style.display === 'flex'", timeout=20000); await pg.wait_for_timeout(500)
+        inbox = await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')")
+        assert len(inbox) == 1 and inbox[0]['id'] == cid, '読み取ると別のカードができています：%s' % [(c.get('id'), c.get('program_name')) for c in inbox]
+        c0 = inbox[0]
+        assert c0.get('src_id') == 'mlit-seiritest' and c0.get('company_name') == CO, 'まとめた先のカードの id・会社が変わっています：%s' % c0
+        assert [t.get('action') for t in c0.get('reverse_tasks', [])] == ['架空の見積書をそろえる（御社）', '架空の申請書を作る'] and c0.get('guideline_read') is True, '読み取った中身がカードに入っていません：%s' % c0.get('reverse_tasks')
+        assert c0.get('tt_source') == 'youryou' and len(c0.get('tt_steps') or []) == 3, '読み取った結果から予定表（工程）ができていません：%s' % c0.get('tt_steps')
+        ks = await pg.evaluate("JSON.parse(localStorage.getItem('tg_kessai') || '{}')")
+        assert ks.get(cid) == 'go', 'まとめた後に「取ると決まった」の印が消えています：%s' % ks
+        msg = await pg.inner_text('#tgBansoMsg')
+        assert msg.endswith('この制度の獲得の予定表は、もうできています。カレンダーで見るで確かめてください。'), '読み取り後の文が違います：' + msg
+        await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(500)
+        sch = await pg.inner_text('#tgSchBody')
+        assert '決裁待ち（' not in sch and sch.count('令和8年度 架空の整理補助金') == 1, '同じ制度が決裁待ちに並んでいるか、二重に出ています：' + sch
+        if SHOTS:
+            await pg.screenshot(path=SHOT_DIR('7_yomitori_matome.png'))
+        await pg.click('#tgSchClose'); await pg.wait_for_timeout(300)
         assert not errs, '画面の中で誤り：%s' % errs
         await pg.click('#tgBansoNext button[data-bs="cal"]'); await pg.wait_for_url('**/TriTimeCal.html?co=*', timeout=8000)
         assert urllib.parse.unquote(pg.url.split('co=')[1]) == CO, '伴走の「カレンダーで見る（予定表）」で会社が渡っていません：' + pg.url
@@ -135,6 +181,19 @@ async def test(p):
         # ② 印のある端末 ／ ③ 獲得スケジュールの「カレンダーで見る（予定表）」
         pg, errs = await page(b, init(True), w=1400, h=950)
         await open_gate(pg, base + 'TriGate.html')
+        # ⑥ まとめる先が無い制度（「この補助金を取る」を押していない詳細）の公募要領を読み取る → これまでどおり新しいカード
+        await pg.evaluate("""() => { const o = document.getElementById('digOut'); o.style.display = 'block';
+          o.innerHTML = '<table><tbody><tr data-id="mlit-seiritest" data-title="令和8年度 架空の整理補助金"><td>架空の整理補助金</td><td></td><td></td><td></td><td><button class="rbtn" data-act="detail">詳細</button></td></tr></tbody></table>'; }""")
+        await pg.click('#digOut button[data-act="detail"]')
+        await pg.wait_for_selector('#digOut button[data-act="guide"]', timeout=15000)
+        await pg.click('#digOut button[data-act="guide"]')
+        await pg.wait_for_function("() => !document.getElementById('go').disabled", timeout=15000)
+        await pg.click('#go')
+        await pg.wait_for_function("() => (JSON.parse(localStorage.getItem('tritask_inbox') || '[]')).length >= 1", timeout=20000)
+        inbox = await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')")
+        assert len(inbox) == 1 and not inbox[0].get('src_id') and inbox[0].get('program_name') == READ['program_name'], 'まとめる先が無いのに、新しいカードになっていません：%s' % inbox
+        ks = await pg.evaluate("JSON.parse(localStorage.getItem('tg_kessai') || '{}')")
+        assert not ks.get(inbox[0]['id']), 'まとめる先が無い読み取りに、取ると決まった印が付いています：%s' % ks
         await pg.click('#tgYzTab'); await pg.wait_for_timeout(400)
         assert await pg.is_visible('#yzFam') and await pg.is_visible('#yzTask') and await pg.is_visible('#yzRobo'), '契約の印があるのに、ファミリーかトライタスクが出ません'
         if SHOTS:

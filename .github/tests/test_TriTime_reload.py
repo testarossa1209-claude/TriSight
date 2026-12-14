@@ -3,7 +3,8 @@
 ・版の行に「最新の版に更新」ボタンがある
 ・押すと確かめの問いが出て、「いいえ」なら何も起きない
 ・「はい」なら、控えを使わない形（?v=）で開き直す
-・version.json の版が画面より新しいとき、知らせの帯にも同じボタンが出る"""
+・version.json の版が画面より新しいとき、知らせの帯にも同じボタンが出る
+・2026-12-15：版の行（「版 ◯◯」）は印の無い端末では見えないが、「最新の版に更新」ボタンは見える。知らせの帯に版の番号は入れない"""
 import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import Screen, run, IPAD
@@ -13,6 +14,7 @@ async def test(p):
     try:
         vl = await pg.inner_text('.verline')
         assert '最新の版に更新' in vl, '版の行に「最新の版に更新」ボタンがありません'
+        assert await pg.is_visible('#verReload') and not await pg.is_visible('#verLabel'), '印の無い端末で「最新の版に更新」ボタンが見えないか、版の番号が見えています'
         if os.environ.get('SHOTS'): await s.shot('.verline', 'TriTime_reload_button.png')
         url0 = pg.url
         await pg.click('#verReload'); await pg.wait_for_timeout(500)
@@ -48,7 +50,8 @@ async def test(p):
         await pg.route('**/version.json*', newer)
         await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(1500)
         txt = await pg.inner_text('#verNotice')
-        assert '2099-01-01-01' in txt and await pg.query_selector('#verNoticeGo'), '開いたあとに出た新しい版を、画面に戻ったときに知らせていません：' + txt
+        assert '新しい版が公開されています' in txt and await pg.query_selector('#verNoticeGo'), '開いたあとに出た新しい版を、画面に戻ったときに知らせていません：' + txt
+        assert '2099-01-01-01' not in txt, '知らせの帯に版の番号が入っています（2026-12-15：版の番号はユーザーには出さない）：' + txt
         await s.shot('#verNotice', 'TriTime_vercheck_notice.png')
         assert not s.errs, '画面の中で誤りが出ました：' + s.errs[0]
     finally:

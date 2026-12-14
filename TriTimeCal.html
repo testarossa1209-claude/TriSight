@@ -9,7 +9,7 @@
 <!--
   TriTimeCal.html — トライタイム 予定表（2026-12-14 新設・宏史さんの指示「予定表が、どのシステムでもトライタイムを利用して開ける・利用できるようにする」）
   ・トライゲイト・受給計画書・トライサイト本体の「予定表（トライタイム）」のボタンから開く。会社は ?co=会社名 で受け取る。
-    会社が分からないとき（?co が無いとき）は、会社を選ぶ欄を出す。
+    会社が分からないとき（?co が無いとき）は、端末にある会社が1社だけならその会社を開き、2社以上なら会社を選ぶ欄を出す（2026-12-14-02）。
   ・その会社の分だけを、トライタイムの予定表の共通の部品（TriTimeCal.js）で月のカレンダーに出す。
     予定は受け渡し箱のカードのうち決裁の印が go のもの（工程 tt_steps と申請締切）。入金の見込みは載せない。
   ・エンドユーザー仕様（クライアントが見るもの）。当社の内部の予定（トライタイムの josei の済・届いていない・送った・宛先、あずさの下書き、
@@ -54,7 +54,7 @@ function tsGoBack(){
 })();
 </script>
 <div class="bar">
-  <img src="TriSight_icon_512.png" alt="TriSight®"><b>トライタイム 予定表</b><span class="ver">版 <span id="verLabel">2026-12-14-01</span></span>
+  <img src="TriSight_icon_512.png" alt="TriSight®"><b>トライタイム 予定表</b><span class="ver">版 <span id="verLabel">2026-12-14-02</span></span>
 </div>
 <div class="wrap">
   <div class="card" id="coBox"></div>
@@ -88,8 +88,11 @@ function tsGoBack(){
   }
   function show(){
     if(!co){
-      /* 会社が分からないときは、会社を選ぶ欄を出す（選ぶまでカレンダーは出さない） */
+      /* 会社が分からないときは、会社を選ぶ欄を出す（選ぶまでカレンダーは出さない）。
+         2026-12-14-02：端末にある会社が1社だけなら、聞かずにその会社の予定表を開く（宏史さんの指摘「エンドユーザーが利用している場合、自社以外はない」）。
+         選ぶ欄を出すのは、2社以上ある端末（当社の端末など）だけ */
       var cs = C.companies();
+      if(cs.length === 1){ co = cs[0]; show(); return; }
       $('coBox').innerHTML = '<div class="co">どの会社の予定表を出しますか</div>' +
         (cs.length ? '<label>会社：<select id="coSel"><option value="">（選んでください）</option>' + cs.map(function(c){ return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') + '</select></label>'
                    : '<p class="note">この端末には、まだ予定がありません。受給計画書で「進める」にした制度の予定が、ここに出ます。</p>');

@@ -16,6 +16,7 @@
     trisight_auto: ['トライサイト AI連携オプション', 'TriSight_v5_auto.html'],
     trigate: ['トライゲイト', 'TriGate.html'],
     tritime: ['トライタイム', 'TriTime.html'],
+    tritimecal: ['トライタイム 予定表', 'TriTimeCal.html'],
     tritalk: ['トライトーク', 'TriTalk.html'],
     tritask: ['トライタスク', 'TriTask.html'],
     triform: ['トライフォーム', 'TriForm.html'],

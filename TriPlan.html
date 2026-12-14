@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <script src="TriDevice.js"></script>
+<script src="TriTimeCal.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>受給計画書 — TriSight®</title>
@@ -31,6 +32,9 @@
   ・2026-12-14-02（宏史さんの要求）：「時系列」の次に「いつまでに何をするか（カレンダー）」のページを足した。トライタイムの野木画面の「野木の予定（1か月）」と同じ月のカレンダーで、
     「進める」にした制度の工程（受け渡し箱のカードの tt_steps。トライゲイトで公募要領を読み取った日ごとの工程があればそれ、無ければ月単位の工程）と申請締切を、
     【御社】【当社】【締切】の札で日の枠に置く。クライアントが「いつまでに何をするか」を目で見るため（野木画面は宏史さんにしか見えない）。入金の見込みと「済」などの状態は出さない。1か月を1ページ（A4横）に収める
+  ・2026-12-14-03（宏史さんの指示「予定表が、どのシステムでもトライタイムを利用して開ける・利用できるようにする」）：カレンダーのページの予定の集め方と描き方を、
+    トライタイムの予定表の共通の部品（TriTimeCal.js）に移した（見た目と印刷の決まりは変えない）。上の帯に「予定表（トライタイム）」のボタンを足し、
+    押すと計画データの宛先の会社の予定だけを、トライタイムの予定表（TriTimeCal.html・見るだけ）で開く
   ・2026-12-14-01（宏史さんの指示）：「進める」にした制度の時系列とご準備いただくことを、トライタイムの月の予定に載せる工程（tt_steps）として受け渡す（あずさが進み具合を点検し、クライアント宛ての連絡の下書きを作るため）
   ・2026-12-12-02（宏史さんの指示）：「判断を入れて保存する」で、最初の1回に選んだ保存の元のフォルダの中へ会社ごとのフォルダを自動で作って保存する（「保存先のフォルダを選び直す」で変えられる。対応しないブラウザはダウンロードのフォルダへ）。
   ・2026-12-12-01（宏史さんの指摘）：言い回しの点検を、決める段階で目に入る所だけにし、赤い帯から作り手向けの小さな灰色の1行に変えた（注意・判断材料など制度の決まりの説明は点検しない）。
@@ -121,22 +125,7 @@
   body.measure .dec .pr{display:block}
   .rdg{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm 8mm;margin-top:4mm}
   .rdc{border:1px solid #d6dbe6;border-radius:6px;padding:3mm 4mm}
-  /* 2026-12-14-02：いつまでに何をするか（カレンダー）。1か月を1ページ（A4横）に収めるため、日の枠の高さを週の数で決めて固定し（中身が多くても枠は伸ばさない）、
-     札は2つまで。3つ以上あるときは、5週までの月は2つ・6週の月は1つと「ほか○件」 */
-  table.cal{table-layout:fixed;font-size:10px}
-  table.cal th{text-align:center;padding:2px;font-size:10.5px}
-  table.cal th.sun,table.cal td.sun .dn{color:#b0203a}
-  table.cal th.sat,table.cal td.sat .dn{color:#2b5ea8}
-  table.cal td{padding:1px 2px}
-  table.cal .cb{overflow:hidden}
-  table.cal td.out{background:#f7f8fb}
-  table.cal .dn{font-size:10px;font-weight:bold;line-height:1.2}
-  table.cal .cc{display:block;font-size:8.5px;line-height:1.25;border-radius:3px;padding:1px 3px;margin:1px 0;max-height:calc(2.5em + 2px);overflow:hidden;border:1px solid}
-  table.cal .cc.on{background:#fff4e0;border-color:#e8c17a;color:#6b4500}
-  table.cal .cc.us{background:#e8f0fb;border-color:#a9c1e6;color:#1f3f73}
-  table.cal .cc.dl{background:#fdeef1;border-color:#e6a3b0;color:#8a1830;font-weight:bold}
-  table.cal .more{font-size:8.5px;color:var(--muted)}
-  .calkey span{display:inline-block;font-size:10.5px;border:1px solid;border-radius:3px;padding:0 6px;margin-right:6px}
+  /* 2026-12-14-02：いつまでに何をするか（カレンダー）。1か月を1ページ（A4横）に収める見た目は、2026-12-14-03からトライタイムの予定表の共通の部品（TriTimeCal.js）が持つ */
   @media print{
     @page{size:A4 landscape;margin:0}
     body{background:#fff}
@@ -170,11 +159,12 @@ function tsGoBack(){
 })();
 </script>
 <div class="bar">
-  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-12-14-02</span></span>
+  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-12-14-03</span></span>
   <label class="btn main">受給計画データを読み込む<input type="file" id="file" accept=".json,application/json" style="display:none"></label>
   <button class="btn" id="save" type="button">判断を入れて保存する</button>
   <button class="btn" id="saveDir" type="button" style="font-size:11.5px;padding:3px 10px;color:#5f6b7a" title="判断を入れて保存するときの保存の元のフォルダを選び直します">保存先のフォルダを選び直す</button>
   <button class="btn" id="print" type="button">印刷する</button>
+  <button class="btn" id="yoteihyo" type="button" title="この計画書の会社の予定を、トライタイムの予定表で開きます">予定表（トライタイム）</button>
   <a class="btn" href="TriGate.html" style="text-decoration:none">トライゲイトへ戻る</a>
   <span class="msg" id="msg"></span>
 </div>
@@ -431,44 +421,25 @@ function tsGoBack(){
       '<h2>2. いつ何をするか（制度ごとの予定）</h2>' + tl +
       '<p class="note warn">入金の時期は予想です。支給の時期は審査をする行政側で決まり、遅れることがあります。資金調達の1番目にはせず、別途、資金調達をお考えください。支給決定通知書が届いた後は、通知書の受領日から1か月以内を目安に入金の見込みを確定させます（当社の目安）。</p>', ++n);
     /* 2026-12-14-02（宏史さんの要求）：いつまでに何をするか（カレンダー）。工程は受け渡し箱のカード（cardId で引き当て）の tt_steps、無ければ計画データから作る工程（ttSteps）。
-       工程のある月から締切の月まで、1か月を1ページで並べる（月曜はじまり）。入金の見込みと、済などの状態（トライタイム側のもの）は出さない */
+       工程のある月から締切の月まで、1か月を1ページで並べる（月曜はじまり）。入金の見込みと、済などの状態（トライタイム側のもの）は出さない
+       2026-12-14-03（宏史さんの指示「予定表が、どのシステムでもトライタイムを利用して開ける・利用できるようにする」）：
+       予定の集め方と月のカレンダーの描き方を、トライタイムの予定表の共通の部品（TriTimeCal.js）に移した。見た目と印刷の決まりは変えない。
+       締切は計画データの締切（日まで分かるもの）を先に使い、無ければカードの締切。来期の候補の締切は（見込み） */
     if(GO.length){
-      var inb = lj('tritask_inbox', []), cev = {}, cmin = '', cmax = '';
+      var inb = lj('tritask_inbox', []);
       if(!Array.isArray(inb)) inb = [];
-      var cput = function(d, o){ if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; (cev[d] = cev[d] || []).push(o); if(!cmin || d < cmin) cmin = d; if(!cmax || d > cmax) cmax = d; };
-      GO.forEach(function(g){
-        var cd = inb.filter(function(x){ return x && x.id === cardId(g); })[0], sts = (cd && Array.isArray(cd.tt_steps)) ? cd.tt_steps : ttSteps(g), nm = g['名称'] || '';
-        sts.forEach(function(st){ if(st && st.due) cput(st.due, { k:st.who === '御社' ? 'on' : 'us', w:st.who === '御社' ? '御社' : '当社', nm:nm, t:String(st.title || '') + (st.est ? '（見込み）' : '') }); });
-        var dr = ttDate(g['締切'] || g['獲得スケジュールの締切']) || null, dl = (dr && dr.day) ? ttYmd(dr.d) : '';
-        if(!dl && cd) arr(cd.deadlines).forEach(function(x){ var r = ttDate(x); if(r && r.day && !dl) dl = ttYmd(r.d); });
-        if(dl) cput(dl, { k:'dl', w:'締切', nm:nm, t:'申請締切' + (K.indexOf(g) >= 0 ? '（見込み）' : '') });
+      var ccards = GO.map(function(g){
+        var cd = inb.filter(function(x){ return x && x.id === cardId(g); })[0] || {}, dr = ttDate(g['締切'] || g['獲得スケジュールの締切']);
+        return { program_name:g['名称'] || '', company_name:co, tt_steps:Array.isArray(cd.tt_steps) ? cd.tt_steps : ttSteps(g),
+          deadlines:(dr && dr.day) ? [ttYmd(dr.d)] : arr(cd.deadlines), est:K.indexOf(g) >= 0 };
       });
-      if(cmin){
-        var WD = ['月', '火', '水', '木', '金', '土', '日'], cy = +cmin.slice(0, 4), cm = +cmin.slice(5, 7) - 1, ey = +cmax.slice(0, 4), em = +cmax.slice(5, 7) - 1, guard2 = 0;
-        while((cy < ey || (cy === ey && cm <= em)) && guard2++ < 36){
-          var f1 = new Date(cy, cm, 1), lead = (f1.getDay() + 6) % 7, last = new Date(cy, cm + 1, 0).getDate(), cells = [], i2;
-          for(i2 = 0; i2 < lead; i2++) cells.push(null);
-          for(i2 = 1; i2 <= last; i2++) cells.push(i2);
-          while(cells.length % 7) cells.push(null);
-          var rows = '', wk = cells.length / 7, rh = wk >= 6 ? 19 : 22;
-          for(i2 = 0; i2 < cells.length; i2 += 7){
-            rows += '<tr>' + cells.slice(i2, i2 + 7).map(function(dn, j){
-              var wc = j === 5 ? ' sat' : j === 6 ? ' sun' : '';
-              if(dn == null) return '<td class="out' + wc + '"><div class="cb" style="height:' + rh + 'mm"></div></td>';
-              var key = ttYmd(new Date(cy, cm, dn)), L = (cev[key] || []).slice().sort(function(a, b){ return (a.k === 'dl' ? 0 : 1) - (b.k === 'dl' ? 0 : 1); });
-              var sh = L.length <= 2 ? L.length : (wk >= 6 ? 1 : 2);
-              return '<td class="' + wc.trim() + '"><div class="cb" style="height:' + rh + 'mm"><div class="dn">' + dn + '</div>' + L.slice(0, sh).map(function(x){ return '<span class="cc ' + x.k + '">【' + esc(x.w) + '】' + esc(x.nm) + '：' + esc(x.t) + '</span>'; }).join('') +
-                (L.length > sh ? '<div class="more">ほか' + (L.length - sh) + '件</div>' : '') + '</div></td>';
-            }).join('') + '</tr>';
-          }
-          html += page('補助金・助成金 受給計画書　いつまでに何をするか（カレンダー）',
-            '<h2 style="margin-top:4px">' + cy + '年' + (cm + 1) + '月</h2>' +
-            '<table class="cal"><tr>' + WD.map(function(w, j){ return '<th' + (j === 5 ? ' class="sat"' : j === 6 ? ' class="sun"' : '') + '>' + w + '</th>'; }).join('') + '</tr>' + rows + '</table>' +
-            '<p class="note calkey" style="margin:4px 0 0"><span style="background:#fff4e0;border-color:#e8c17a;color:#6b4500">【御社】御社にお願いする作業</span><span style="background:#e8f0fb;border-color:#a9c1e6;color:#1f3f73">【当社】当社が行う作業</span><span style="background:#fdeef1;border-color:#e6a3b0;color:#8a1830">【締切】申請締切</span>' +
-            '日付は、申請締切に間に合わせるため当社が逆算した日です。公募要領を読み取る前の制度は、月の末日などの目安の日に置いています。入金の見込みはこの表には載せていません。</p>', ++n);
-          cm++; if(cm > 11){ cm = 0; cy++; }
-        }
-      }
+      var cev = TriTimeCal.fromCards(ccards), cmap = TriTimeCal.byDay(cev);
+      TriTimeCal.months(cev).forEach(function(mo){
+        html += page('補助金・助成金 受給計画書　いつまでに何をするか（カレンダー）',
+          '<h2 style="margin-top:4px">' + mo.y + '年' + (mo.m + 1) + '月</h2>' + TriTimeCal.month(mo.y, mo.m, cmap, { fit:true }) +
+          '<p class="note ttcKey" style="margin:4px 0 0">' + TriTimeCal.legend() +
+          '日付は、申請締切に間に合わせるため当社が逆算した日です。公募要領を読み取る前の制度は、月の末日などの目安の日に置いています。入金の見込みはこの表には載せていません。</p>', ++n);
+      });
     }
     /* 3ページ目以降：制度ごと */
     GO.forEach(function(g){
@@ -607,6 +578,8 @@ function tsGoBack(){
     catch(e){ $('msg').textContent = 'フォルダを選ぶのをやめました（保存先は変わっていません）。'; }
   });
   $('print').addEventListener('click', function(){ var k; for(k in OPEN){ if(OPEN[k]){ OPEN = {}; render(); break; } } window.print(); });
+  /* 2026-12-14-03：トライタイムの予定表（見るだけ）を、計画データの宛先の会社で開く。計画データが無いときは、予定表の画面で会社を選ぶ */
+  $('yoteihyo').addEventListener('click', function(){ var c = P && P['宛先'] ? String(P['宛先']['会社名'] || '') : ''; location.href = 'TriTimeCal.html' + (c ? '?co=' + encodeURIComponent(c) : ''); });
   P = lj(KEY, null); render();
 })();
 </script>

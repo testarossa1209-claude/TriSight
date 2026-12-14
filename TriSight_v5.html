@@ -708,6 +708,8 @@ function tsGoBack(){
         <button type="button" class="reference-toggle-btn" id="kbToggleBtn" onclick="kbToggle()" style="margin:0">📋 起案基礎情報を開く</button>
         <label style="font-size:0.78rem;color:#ccc">クライアント：<select id="kbSel" onchange="kbSelect()" style="background:#0a0a18;color:var(--text);border:1px solid var(--border);padding:3px 6px"></select></label>
         <label class="kb-file" title="コンサル契約の際に作った企業基礎情報のファイル（.json）を選ぶと、その会社をクライアントとして登録します">＋ 会社を登録（企業基礎情報から）<input type="file" id="kbRegFile" accept=".json,application/json" style="display:none" onchange="kbRegisterFromCompany(this)"></label>
+        <!-- 2026-12-14-01（宏史さんの指示「予定表が、どのシステムでもトライタイムを利用して開ける・利用できるようにする」）：選んでいるクライアントの予定だけを、トライタイムの予定表（見るだけ）で開く -->
+        <button type="button" class="reference-toggle-btn" id="yoteihyoBtn" onclick="openYoteihyo()" style="margin:0" title="選んでいるクライアントの予定を、トライタイムの予定表で開きます">📅 予定表（トライタイム）</button>
       </div>
       <div class="kb-status" id="kbStatus"></div>
       <div class="kb-panel" id="kbPanel">
@@ -829,7 +831,7 @@ function tsGoBack(){
   <div class="wf-footer">© 2026 合同会社トライサイト　TriSight® is a registered trademark.</div>
 </div>
 <!-- 2026-10-27：版の表示は実行前の画面でも見えるよう、開いた時点で画面本体（body）のいちばん下へ移す（宏史さんの指摘「一番下にスクロールしても版は表示されていません」。結果の区画の中に閉じていない区画があり、置き場所だけでは外に出せないため） -->
-<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-13-01</span></div>
+<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-14-01</span></div>
 <script>document.addEventListener('DOMContentLoaded',function(){var v=document.getElementById('verLabel');if(v&&v.parentElement)document.body.appendChild(v.parentElement);});</script>
 
 <script>
@@ -1429,6 +1431,18 @@ function kbRegisterFromCompany(inp){
     inp.value = '';
   };
   rd.readAsText(file, 'utf-8');
+}
+/* 2026-12-14-01：トライタイムの予定表（TriTimeCal.html）を、本体が持っている会社で開く。
+   会社は、起案基礎情報に添えた企業基礎情報の会社の名称（受け渡し箱のカードの会社名と同じ名前の付け方）、無ければクライアントの欄で選んでいる名前。
+   どちらも無いときは、予定表の画面で会社を選ぶ */
+function openYoteihyo(){
+  let c = '';
+  try {
+    const k = (KB_COMPANY && KB_COMPANY['会社']) || {};
+    c = String(k['名称'] || k['法人名'] || k['会社名'] || '').replace(/（実演用サンプル）/g,'').trim();
+    if (!c) { const sel = document.getElementById('kbSel'); c = (sel && sel.value) ? String(sel.value).trim() : ''; }
+  } catch(e) {}
+  location.href = 'TriTimeCal.html' + (c ? '?co=' + encodeURIComponent(c) : '');
 }
 function kbCompanyClear(){ KB_COMPANY = null; kbShowCompany(); }
 function kbActive(){

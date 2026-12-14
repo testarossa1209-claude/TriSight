@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="TriDevice.js"></script>
+<script src="TriTimeCal.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>トライタイム 予定表 — TriSight®</title>
+<!--
+  TriTimeCal.html — トライタイム 予定表（2026-12-14 新設・宏史さんの指示「予定表が、どのシステムでもトライタイムを利用して開ける・利用できるようにする」）
+  ・トライゲイト・受給計画書・トライサイト本体の「予定表（トライタイム）」のボタンから開く。会社は ?co=会社名 で受け取る。
+    会社が分からないとき（?co が無いとき）は、会社を選ぶ欄を出す。
+  ・その会社の分だけを、トライタイムの予定表の共通の部品（TriTimeCal.js）で月のカレンダーに出す。
+    予定は受け渡し箱のカードのうち決裁の印が go のもの（工程 tt_steps と申請締切）。入金の見込みは載せない。
+  ・エンドユーザー仕様（クライアントが見るもの）。当社の内部の予定（トライタイムの josei の済・届いていない・送った・宛先、あずさの下書き、
+    背中押しの予定、ほかの会社の分）は出さない。全部の会社を出すコンサルタント仕様は、トライタイムの野木画面のまま。
+  ・トライタイムを契約していない場合の簡易表示（2026-11-09の決定）に合わせ、見るだけ。トライタイムのログイン・合言葉・部署の仕組みには触れない。
+-->
+<style>
+  :root{--ink:#16213a;--line:#d7dce6;--muted:#5b6478;--bg:#f4f6fa}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif;font-size:14px;line-height:1.7}
+  .bar{background:#fff;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .bar img{width:30px;height:30px}
+  .bar b{font-size:16px}
+  .bar .ver{font-size:12px;color:var(--muted)}
+  .wrap{max-width:1180px;margin:14px auto;padding:0 14px}
+  .card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(22,33,58,.08);padding:14px 16px;margin-bottom:14px}
+  .btn{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 14px;cursor:pointer;color:var(--ink)}
+  .co{font-size:17px;font-weight:bold}
+  .nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+  .nav h2{font-size:18px;margin:0 10px 0 0}
+  .note{font-size:12px;color:var(--muted)}
+  select{font:inherit;font-size:14px;padding:4px 8px}
+</style>
+</head>
+<body>
+<div id="tsBackBar" data-guard="0" style="padding:8px 16px 4px;box-sizing:border-box;text-align:left;width:100%;align-self:stretch"><button type="button" onclick="tsGoBack()" title="ひとつ前に開いていた画面へ戻ります" style="font-family:inherit;font-size:13px;line-height:1.4;color:#1f2328;background:#ffffff;border:1px solid #afb8c1;border-radius:999px;padding:4px 14px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12)">‹ 前のページに戻る</button></div>
+<style>@media print{#tsBackBar{display:none !important}}</style>
+<script>
+function tsGoBack(){
+  var b=document.getElementById("tsBackBar");
+  if(b&&b.getAttribute("data-guard")==="1"){
+    var typed=[].some.call(document.querySelectorAll("textarea,input[type=text],input:not([type])"),function(e){return e.value&&e.value.trim();});
+    if(typed&&!confirm("この画面に入力した内容は保存されていません。前のページに戻ると消えます。戻りますか？"))return;
+  }
+  var r="";try{r=document.referrer?new URL(document.referrer).origin:"";}catch(e){}
+  if(history.length>1&&r===location.origin){history.back();}else{location.href="index.html";}
+}
+/* 前の画面が無いとき（直接開いたときなど）は、ボタン自体を出さない（全画面共通・2026-11-06） */
+(function(){
+  var r="",rp="";try{if(document.referrer){var u=new URL(document.referrer);r=u.origin;rp=u.pathname;}}catch(e){}
+  if(!(history.length>1&&r===location.origin)||rp===location.pathname){var b=document.getElementById("tsBackBar");if(b)b.style.display="none";}
+})();
+</script>
+<div class="bar">
+  <img src="TriSight_icon_512.png" alt="TriSight®"><b>トライタイム 予定表</b><span class="ver">版 <span id="verLabel">2026-12-14-01</span></span>
+</div>
+<div class="wrap">
+  <div class="card" id="coBox"></div>
+  <div class="card" id="calBox" style="display:none">
+    <div class="nav">
+      <h2 id="monTitle"></h2>
+      <button type="button" class="btn" id="prevMon">‹ 前の月</button>
+      <button type="button" class="btn" id="thisMon">今月</button>
+      <button type="button" class="btn" id="nextMon">次の月 ›</button>
+      <span class="note" id="monList"></span>
+    </div>
+    <div id="cal"></div>
+    <p class="note ttcKey" id="calKey" style="margin:8px 0 0"></p>
+    <p class="note" style="margin:4px 0 0">日付は、申請締切に間に合わせるため当社が逆算した日です。公募要領を読み取る前の制度は、月の末日などの目安の日に置いています。入金の見込みはこの表には載せていません。この画面は見るだけの予定表です。</p>
+  </div>
+</div>
+<script>
+(function(){
+  'use strict';
+  function $(i){ return document.getElementById(i); }
+  function esc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  var C = window.TriTimeCal, co = '', MON = null, EV = [], MAP = {};
+  try{ co = String(new URLSearchParams(location.search).get('co') || '').trim(); }catch(e){ co = ''; }
+  function draw(){
+    var y = MON.getFullYear(), m = MON.getMonth(), k = y + '-' + (m < 9 ? '0' : '') + (m + 1);
+    $('monTitle').textContent = y + '年' + (m + 1) + '月';
+    $('cal').innerHTML = C.month(y, m, MAP, {});
+    var ms = C.months(EV).filter(function(x){ var kk = x.y + '-' + (x.m < 9 ? '0' : '') + (x.m + 1); return EV.some(function(e){ return e.d.slice(0, 7) === kk; }); });
+    $('monList').textContent = ms.length ? '予定のある月：' + ms.map(function(x){ return x.y + '年' + (x.m + 1) + '月'; }).join('、') : '';
+    $('calBox').setAttribute('data-month', k);
+  }
+  function show(){
+    if(!co){
+      /* 会社が分からないときは、会社を選ぶ欄を出す（選ぶまでカレンダーは出さない） */
+      var cs = C.companies();
+      $('coBox').innerHTML = '<div class="co">どの会社の予定表を出しますか</div>' +
+        (cs.length ? '<label>会社：<select id="coSel"><option value="">（選んでください）</option>' + cs.map(function(c){ return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') + '</select></label>'
+                   : '<p class="note">この端末には、まだ予定がありません。受給計画書で「進める」にした制度の予定が、ここに出ます。</p>');
+      $('calBox').style.display = 'none';
+      var sel = $('coSel'); if(sel) sel.onchange = function(){ if(sel.value){ co = sel.value; show(); } };
+      return;
+    }
+    EV = C.collect({ company:co }); MAP = C.byDay(EV);
+    $('coBox').innerHTML = '<div class="co">' + esc(co) + ' 様の予定</div>' +
+      (EV.length ? '<p class="note" style="margin:2px 0 0">取りに行くと決まった補助金・助成金の、いつまでに何をするかの予定です。</p>'
+                 : '<p class="note" style="margin:2px 0 0">この会社の予定は、まだありません。受給計画書で「進める」にした制度の予定が、ここに出ます。</p>');
+    /* はじめに出す月：今月以降で予定のある最初の月。無ければ今月 */
+    var t = new Date(), t0 = t.getFullYear() + '-' + (t.getMonth() < 9 ? '0' : '') + (t.getMonth() + 1), f = EV.filter(function(e){ return e.d.slice(0, 7) >= t0; })[0];
+    MON = f ? new Date(+f.d.slice(0, 4), +f.d.slice(5, 7) - 1, 1) : new Date(t.getFullYear(), t.getMonth(), 1);
+    $('calKey').innerHTML = C.legend();
+    $('calBox').style.display = '';
+    draw();
+  }
+  $('prevMon').onclick = function(){ MON = new Date(MON.getFullYear(), MON.getMonth() - 1, 1); draw(); };
+  $('nextMon').onclick = function(){ MON = new Date(MON.getFullYear(), MON.getMonth() + 1, 1); draw(); };
+  $('thisMon').onclick = function(){ var t = new Date(); MON = new Date(t.getFullYear(), t.getMonth(), 1); draw(); };
+  show();
+})();
+</script>
+<script src="TriVersions.js"></script>
+</body>
+</html>

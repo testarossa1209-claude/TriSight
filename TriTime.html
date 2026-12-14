@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <script src="TriDevice.js"></script>
+<script src="TriTimeCal.js"></script>
 <meta charset="UTF-8">
 <script>
 /* ---- 実験機（2026-10-29・宏史さんの指示）----
@@ -288,8 +289,8 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   .npDay .npD{font-size:12px;font-weight:700}
   /* 2026-12-14-02：助成金・補助金の工程の札（受給計画書で進めた制度）。ドラッグでは動かさない */
   .npJs{display:block;width:100%;text-align:left;margin:3px 0;padding:3px 6px;border-radius:6px;background:#fff6e0;border:1px solid #e6c47a;font:inherit;font-size:11.5px;line-height:1.35;cursor:pointer;color:#5a3d00}
-  .npJs.us{background:#eef7ee;border-color:#a9cfa9;color:#24502a}
-  .npJs.dl{background:#fde8e8;border-color:#e2a3a3;color:#7a1f1f;cursor:default}
+  /* 2026-12-14-04：工程・締切の札の色（【御社】【当社】【締切】）は、トライタイムの予定表の共通の部品（TriTimeCal.js）が持つ。受給計画書のカレンダーと同じ色 */
+  .npJs.dl{cursor:default}
   .npJs.done{opacity:.55;text-decoration:line-through}
   .jsAzRow{border:1px solid #e3e6ea;border-radius:8px;padding:10px 12px;margin:10px 0;background:#fcfcfd}
   .jsAzRow textarea{width:100%;min-height:220px;font:inherit;font-size:13px;line-height:1.5;box-sizing:border-box}
@@ -474,7 +475,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline">版 <span id="verLabel">2026-12-14-03</span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline">版 <span id="verLabel">2026-12-14-04</span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -6651,10 +6652,15 @@ function jsCalMap(){
   jsEvents().forEach(function(x){ if(x.pay) return; (m[x.d] = m[x.d] || []).push(x); });
   return m;
 }
+/* 2026-12-14-04（宏史さんの指示「予定表が、どのシステムでもトライタイムを利用して開ける・利用できるようにする」）：
+   助成金・補助金の工程の札と締切の札は、トライタイムの予定表の共通の部品（TriTimeCal.js）の札で描く（受給計画書のカレンダー・予定表の画面と同じ色と【御社】【当社】【締切】の文字）。
+   野木画面はコンサルタント仕様のまま：全部の会社を出し、済の印と、押して済にする働きは残す。宏史さんの予定の札（ドラッグで動かす札）とキャリアアップの札は変えない */
 function jsCalChips(k){
   return (NP_JSC[k] || []).map(function(x){
-    if(x.step) return '<button type="button" class="npJs' + (x.step.us ? ' us' : '') + (x.done ? ' done' : '') + '" data-jscal="' + esc(x.step.cid) + '|' + esc(x.step.sid) + '" title="' + esc(x.done ? '押すと「未」に戻します' : '済にするときに押します') + '">' + (x.done ? '済　' : '') + esc(x.t) + '<br><small>' + esc(x.who) + '</small></button>';
-    return '<span class="npJs' + (x.dl ? ' dl' : '') + '">' + esc(x.t) + '<br><small>' + esc(x.who) + '</small></span>';
+    if(x.step) return TriTimeCal.chip({ k:x.step.us ? 'us' : 'on' }, { tag:'button', cls:'npJs', done:x.done, text:x.t, sub:x.who,
+      attrs:'data-jscal="' + esc(x.step.cid) + '|' + esc(x.step.sid) + '" title="' + esc(x.done ? '押すと「未」に戻します' : '済にするときに押します') + '"' });
+    if(x.dl) return TriTimeCal.chip({ k:'dl' }, { cls:'npJs', text:'【締切】' + x.t, sub:x.who });
+    return '<span class="npJs">' + esc(x.t) + '<br><small>' + esc(x.who) + '</small></span>';
   }).join('');
 }
 function jsCalWire(){

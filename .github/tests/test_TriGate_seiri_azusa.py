@@ -1,0 +1,154 @@
+# -*- coding: utf-8 -*-
+"""トライゲイトの画面の整理と「この補助金を取る」のあずさの伴走の試験（2026-12-15-01・宏史さんが承認）
+①上の段（題字の段）に残るリンクは「受給計画書を開く」だけ
+②左の端に「よろず」のつまみが出る。契約の印が無い端末では「TriSight ファミリーへ」「TriTask で進捗を管理する」が出ず、
+  印（trisight_portal_ok・trisight_open_tritask）がある端末では出る。「使い方（トライサイトロボ）」はいつも出る。
+  申請の素の引き出しと重なる幅の画面では、後から開いた方だけが残る
+③獲得スケジュールの「カレンダーで見る（予定表）」が TriTimeCal.html?co=会社 を開く
+④発掘の詳細の「この補助金を取る」を押すと、受け渡し箱にカードができて tg_kessai が go になり、公募要領のボタンが光る。
+  別のタブから戻ると STEP 2 の読み取り欄が光り「保存したPDFを、STEP 2に入れてください。」が出る（声は切）。
+  読み取りが終わると結果の件数と次にすることが出て、獲得スケジュールの「公募要領を読み取って獲得の予定表を作る」が光り、
+  最後の「カレンダーで見る（予定表）」が予定表を開く
+⑤画面の中で誤りが出ない
+トライゲイトは file:// で開くと本番へ飛ぶ作りのため、手元の http で開く（開き方は test_TriGate_sch_close.py と同じ）。中継は page.route で答える。試験の会社・制度は架空。"""
+import sys, os, json, urllib.parse
+sys.path.insert(0, os.path.dirname(__file__))
+from tt_helper import run, SHOTS
+from test_TriTimeCal_kyotsu import serve, page, CORS
+
+CO = '架空整理商事株式会社'
+COMPANY = {"様式版": "3.0", "会社": {"名称": CO, "本店所在地_都道府県": "東京都"}, "事業": {"業種_大分類": "運輸業、郵便業"}}
+DETAIL = {"id": "mlit-seiritest", "title": "令和8年度 架空の整理補助金", "name": "架空の整理補助金",
+          "front_subsidy_detail_page_url": "https://www.example.invalid/kakuu/page.html", "detail": "", "subsidy_catch_phrase": "",
+          "subsidy_max_limit": 1000000, "subsidy_rate": "1/2", "use_purpose": "", "industry": "", "target_number_of_employees": "",
+          "target_area_search": "全国", "target_area_detail": "", "acceptance_start_datetime": None, "acceptance_end_datetime": None,
+          "application_guidelines": [], "outline_of_grant": [], "application_form": [],
+          "ts_guidelines": [{"url": "https://www.example.invalid/kakuu/koubo.pdf", "label": "公募要領", "name": "koubo.pdf"}]}
+SHOT_DIR = lambda n: os.path.join(SHOTS, n)
+
+def init(marks=False):
+    v = json.dumps(json.dumps(COMPANY, ensure_ascii=False), ensure_ascii=False)
+    return ("(function(){ if(sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded','1');"
+            "localStorage.setItem('trisight_access_code','TEST'); localStorage.setItem('trisight_open_trigate','1'); localStorage.setItem('trisight_open_trigate_code','TEST');"
+            "localStorage.setItem('tg_yomiage','0'); localStorage.setItem('tg_azusa_voice','0');"
+            "localStorage.setItem('trisight_dig_company', %s); localStorage.setItem('trisight_dig_company_name', %s);"
+            "%s })();" % (v, json.dumps(CO, ensure_ascii=False),
+                          "localStorage.setItem('trisight_portal_ok','1'); localStorage.setItem('trisight_open_tritask','1');" if marks else
+                          "localStorage.removeItem('trisight_portal_ok'); localStorage.removeItem('trisight_open_tritask');"))
+
+async def open_gate(pg, url):
+    async def mlit(route):
+        if route.request.method == 'OPTIONS':
+            await route.fulfill(status=204, headers=CORS); return
+        await route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps({'result': [DETAIL]}, ensure_ascii=False))
+    await pg.route('**/api/mlit*', mlit)
+    await pg.goto(url); await pg.wait_for_timeout(1500)
+    if await pg.query_selector('#ogGo'):
+        await pg.click('#ogGo'); await pg.wait_for_timeout(2500)
+
+async def test(p):
+    srv, base = serve()
+    b = await p.chromium.launch(channel='chrome', args=['--no-sandbox'])
+    try:
+        # ① ② 印の無い端末
+        pg, errs = await page(b, init(False), w=1400, h=950)
+        await open_gate(pg, base + 'TriGate.html')
+        links = await pg.evaluate("[].map.call(document.querySelectorAll('header .masthead a'), function(a){ return a.textContent.trim(); })")
+        assert links == ['受給計画書を開く ›'], '上の段のリンクが「受給計画書を開く」だけになっていません：%s' % links
+        assert await pg.is_visible('#tgYzTab'), '左の端に「よろず」のつまみが出ません'
+        r1 = await pg.evaluate("[document.getElementById('tgMotoTab').getBoundingClientRect().bottom, document.getElementById('tgYzTab').getBoundingClientRect().top]")
+        assert r1[1] >= r1[0], '「よろず」のつまみが「申請の素」のつまみの下にありません：%s' % r1
+        if SHOTS:
+            os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=SHOT_DIR('1_ue_no_dan.png'), clip={'x': 0, 'y': 0, 'width': 1400, 'height': 420})
+        await pg.click('#tgYzTab'); await pg.wait_for_timeout(400)
+        assert await pg.is_visible('#yzRobo'), '「使い方（トライサイトロボ）」が出ません'
+        assert not await pg.is_visible('#yzFam') and not await pg.is_visible('#yzTask'), '契約の印が無いのに、ファミリーかトライタスクが出ています'
+        if SHOTS:
+            await pg.screenshot(path=SHOT_DIR('2_yorozu_shirushi_nashi.png'))
+        await pg.click('#tgYzClose'); await pg.wait_for_timeout(300)
+        # 重なる幅：申請の素を開いてから、よろずを開く → 申請の素が閉じる
+        await pg.set_viewport_size({'width': 900, 'height': 950}); await pg.wait_for_timeout(300)
+        await pg.click('#tgMotoTab'); await pg.wait_for_timeout(400)
+        await pg.click('#tgYzTab', force=True); await pg.wait_for_timeout(400)
+        st = await pg.evaluate("[document.getElementById('tgYz').classList.contains('open'), document.getElementById('tgMoto').classList.contains('open')]")
+        assert st == [True, False], '重なる幅で、よろずと申請の素が同時に開いています：%s' % st
+        await pg.click('#tgYzClose'); await pg.set_viewport_size({'width': 1400, 'height': 950}); await pg.wait_for_timeout(300)
+        await pg.click('#tgMotoTab'); await pg.wait_for_timeout(300); await pg.click('#tgYzTab', force=True); await pg.wait_for_timeout(400)
+        st = await pg.evaluate("[document.getElementById('tgYz').classList.contains('open'), document.getElementById('tgMoto').classList.contains('open')]")
+        assert st == [True, True], '広い画面で、よろずと申請の素を両方開けません：%s' % st
+        ov = await pg.evaluate("document.getElementById('tgYz').getBoundingClientRect().right <= document.getElementById('tgMoto').getBoundingClientRect().left + 1")
+        assert ov, '広い画面で、よろずと申請の素が重なっています'
+        await pg.click('#tgYzClose'); await pg.click('#tgMotoClose'); await pg.wait_for_timeout(300)
+
+        # ④ 詳細の「この補助金を取る」とあずさの伴走（声は切）
+        await pg.evaluate("""() => { const o = document.getElementById('digOut'); o.style.display = 'block';
+          o.innerHTML = '<table><tbody><tr data-id="mlit-seiritest" data-title="令和8年度 架空の整理補助金"><td>架空の整理補助金</td><td></td><td></td><td></td><td><button class="rbtn" data-act="detail">詳細</button></td></tr></tbody></table>'; }""")
+        await pg.click('#digOut button[data-act="detail"]')
+        await pg.wait_for_selector('#digOut button[data-act="take"]', timeout=15000)
+        first = await pg.evaluate("(function(){ var td = document.querySelector('#digOut tr.digdetail > td'); return td.firstElementChild.className; })()")
+        assert first == 'tgTakeBar', '「この補助金を取る」が詳細のいちばん上にありません：' + first
+        await pg.click('#digOut button[data-act="take"]'); await pg.wait_for_timeout(700)
+        inbox = await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')")
+        card = [c for c in inbox if c.get('src_id') == 'mlit-seiritest']
+        assert len(card) == 1 and card[0].get('company_name') == CO, '受け渡し箱にこの制度のカードができていません：%s' % inbox
+        cid = card[0]['id']
+        ks = await pg.evaluate("JSON.parse(localStorage.getItem('tg_kessai') || '{}')")
+        assert ks.get(cid) == 'go', '「取ると決まった」の印（tg_kessai の go）が付いていません：%s' % ks
+        assert await pg.evaluate("document.querySelector('#digOut button[data-act=\"guide\"]').classList.contains('tgGlow')"), '公募要領のボタンが光っていません'
+        msg = await pg.inner_text('#tgBansoMsg')
+        assert msg == '公募要領を押して、PDFを保存してください。', '①の文が違います：' + msg
+        assert await pg.is_visible('#tgBanso'), '声が切なのに、文字の帯が出ません'
+        if SHOTS:
+            await pg.screenshot(path=SHOT_DIR('3_kono_hojokin_wo_toru.png'))
+        # 同じ制度でもう一度押してもカードは増えない
+        await pg.click('#digOut button[data-act="take"]'); await pg.wait_for_timeout(500)
+        n = await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]').filter(function(c){ return c.src_id === 'mlit-seiritest'; }).length")
+        assert n == 1, 'もう一度押すとカードが増えます：%d' % n
+        # 別のタブへ行って戻る
+        await pg.evaluate("window.dispatchEvent(new Event('blur'))"); await pg.wait_for_timeout(100)
+        await pg.evaluate("window.dispatchEvent(new Event('focus'))"); await pg.wait_for_timeout(700)
+        assert await pg.evaluate("document.getElementById('drop').classList.contains('tgGlow')"), '戻っても STEP 2 の読み取り欄が光りません'
+        assert not await pg.evaluate("document.querySelector('#digOut button[data-act=\"guide\"]').classList.contains('tgGlow')"), '公募要領のボタンが光ったままです'
+        msg = await pg.inner_text('#tgBansoMsg')
+        assert msg == '保存したPDFを、STEP 2に入れてください。', '②の文が違います：' + msg
+        if SHOTS:
+            await pg.screenshot(path=SHOT_DIR('4_step2.png'))
+        # ③ 読み取りが終わったとき（画面に出る結果と同じものを渡す）
+        await pg.evaluate("""() => window.tgBanso.onRead({ program_name: '令和8年度 架空の整理補助金（一般型）',
+            deadlines: [{ label: '申請締切', date_text: '2027年1月29日', date_iso: '2027-01-29', is_absolute: true }],
+            reverse_tasks: [{ action: '架空の見積書をそろえる' }, { action: '架空の申請書を作る' }], required_documents: [{ name: '架空の賃金台帳' }] })""")
+        msg = await pg.inner_text('#tgBansoMsg')
+        want = '読み取りが終わりました。令和8年度 架空の整理補助金。申請締切は2027年1月29日。逆算タスクが2件、必要書類が1件、画面に出ています。次は、獲得スケジュールの「公募要領を読み取って獲得の予定表を作る」を押してください。'
+        assert msg == want, '③の文が違います：' + msg
+        await pg.click('#tgBansoNext button[data-bs="sch"]'); await pg.wait_for_timeout(800)
+        assert await pg.evaluate("document.getElementById('tgSch').classList.contains('open')"), '「獲得スケジュールを開く」で引き出しが開きません'
+        sel = '#tgSchBody [data-yr="%s"]' % cid
+        assert await pg.query_selector(sel), '取ると決まった制度に「公募要領を読み取って獲得の予定表を作る」が出ません'
+        assert await pg.evaluate("document.querySelector('%s').classList.contains('tgGlow')" % sel), '「公募要領を読み取って獲得の予定表を作る」が光りません'
+        if SHOTS:
+            await pg.screenshot(path=SHOT_DIR('5_kakutoku_schedule.png'))
+        assert not errs, '画面の中で誤り：%s' % errs
+        await pg.click('#tgBansoNext button[data-bs="cal"]'); await pg.wait_for_url('**/TriTimeCal.html?co=*', timeout=8000)
+        assert urllib.parse.unquote(pg.url.split('co=')[1]) == CO, '伴走の「カレンダーで見る（予定表）」で会社が渡っていません：' + pg.url
+        await pg.context.close()
+
+        # ② 印のある端末 ／ ③ 獲得スケジュールの「カレンダーで見る（予定表）」
+        pg, errs = await page(b, init(True), w=1400, h=950)
+        await open_gate(pg, base + 'TriGate.html')
+        await pg.click('#tgYzTab'); await pg.wait_for_timeout(400)
+        assert await pg.is_visible('#yzFam') and await pg.is_visible('#yzTask') and await pg.is_visible('#yzRobo'), '契約の印があるのに、ファミリーかトライタスクが出ません'
+        if SHOTS:
+            await pg.screenshot(path=SHOT_DIR('6_yorozu_shirushi_ari.png'))
+        await pg.click('#tgYzClose'); await pg.wait_for_timeout(300)
+        await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(400)
+        top = await pg.evaluate("document.getElementById('tgSchBody').firstElementChild.textContent.trim()")
+        assert top == 'カレンダーで見る（予定表）', '獲得スケジュールのいちばん上が「カレンダーで見る（予定表）」ではありません：' + top
+        assert not errs, '画面の中で誤り：%s' % errs
+        await pg.click('#tgSchCal'); await pg.wait_for_url('**/TriTimeCal.html?co=*', timeout=8000)
+        assert urllib.parse.unquote(pg.url.split('co=')[1]) == CO, '診断する会社が渡っていません：' + pg.url
+        await pg.context.close()
+    finally:
+        await b.close(); srv.shutdown()
+
+if __name__ == '__main__':
+    sys.exit(run(test))

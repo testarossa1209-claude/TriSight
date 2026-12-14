@@ -2,6 +2,8 @@
 """自動発掘登録会社一覧の引き出しの試験（2026-11-30・宏史さんの発案）
 ① 自動発掘に「ノア・コーポレーション合同会社」が登録され、選んでいる会社は見本交通株式会社の端末：
    メイン画面に別会社の名前が出ない。右に「自動発掘登録会社一覧」のつまみが出て、開くと一覧に登録会社が出る
+   （2026-12-15-03 宏史さんの決定：右の端のつまみは無くし、左の端の「その他の機能」の中のボタン「自動発掘登録会社一覧」から開く。
+    ①〜③の「つまみ」は、いまはその「その他の機能」の中のボタン。右の端につまみが無いことも見る）
 ② トライトークから開いた発掘の画面（?talkdig=）：つまみも別会社の名前も出ない
 ③ 登録が無く、プロ版でもない端末：つまみが出ない"""
 import sys, os, re, json, threading, http.server, socketserver, functools
@@ -31,11 +33,13 @@ async def one(b, port, reg, query):
     await pg.goto('http://127.0.0.1:%d/TriGate.html%s' % (port, query))
     await pg.wait_for_function("window.tsBoxReady !== undefined", timeout=20000)
     await pg.evaluate("window.tsBoxReady.then(function(){})"); await pg.wait_for_timeout(2500)
-    main = await pg.evaluate("(function(){ var t = document.body.cloneNode(true); var n = t.querySelector('#tgNight'); if(n) n.remove(); t.querySelectorAll('script,style').forEach(function(x){ x.remove(); }); return t.innerText; })()")
-    shown = await pg.evaluate("!document.getElementById('tgNightTab').hidden && getComputedStyle(document.getElementById('tgNightTab')).display !== 'none'")
+    main = await pg.evaluate("(function(){ var t = document.body.cloneNode(true); var n = t.querySelector('#tgNight'); if(n) n.remove(); var y = t.querySelector('#tgYz'); if(y) y.remove(); t.querySelectorAll('script,style').forEach(function(x){ x.remove(); }); return t.innerText; })()")
+    assert not await pg.query_selector('#tgNightTab'), '右の端に自動発掘登録会社一覧のつまみが残っています'
+    await pg.click('#tgYzTab'); await pg.wait_for_timeout(400)
+    shown = await pg.is_visible('#yzNight')
     lst = ''
     if shown:
-        await pg.click('#tgNightTab'); await pg.wait_for_timeout(800)
+        await pg.click('#yzNight'); await pg.wait_for_timeout(800)
         lst = await pg.inner_text('#tgNightList')
     await ctx.close()
     return main, shown, lst, errs

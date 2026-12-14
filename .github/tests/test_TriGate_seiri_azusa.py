@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 """トライゲイトの画面の整理と「この補助金を取る」のあずさの伴走の試験（2026-12-15-01・宏史さんが承認）
 ①上の段（題字の段）に残るリンクは「受給計画書を開く」だけ
-②左の端に「よろず」のつまみが出る。契約の印が無い端末では「TriSight ファミリーへ」「TriTask で進捗を管理する」が出ず、
-  印（trisight_portal_ok・trisight_open_tritask）がある端末では出る。「使い方（トライサイトロボ）」はいつも出る。
+②左の端に「その他の機能」のつまみが出る（2026-12-15-03 宏史さんの決定で名前を『その他の機能』に）。契約の印が無い端末では「TriSight ファミリーへ」「TriTask で進捗を管理する」が出ず、
+  印（trisight_portal_ok・trisight_open_tritask）がある端末では出る。「トライゲイトの使い方」はいつも出る。
+  （2026-12-15-03）「自動発掘登録会社一覧」は、プロ仕様の端末（中継がプロ版と答える）では「その他の機能」の中に出て、押すと一覧の窓が開き登録会社が出る。
+  エンドユーザーの端末（プロ版でなく登録も無い）では「その他の機能」の中にも出ない。どちらの端末でも右の端にはつまみが出ない。
   申請の素の引き出しと重なる幅の画面では、後から開いた方だけが残る
 ③獲得スケジュールの「カレンダーで見る（予定表）」が TriTimeCal.html?co=会社 を開く
 ④発掘の詳細の「この補助金を取る」を押すと、受け渡し箱にカードができて tg_kessai が go になり、公募要領のボタンが光る。
@@ -44,6 +46,16 @@ def init(marks=False):
                           "localStorage.setItem('trisight_portal_ok','1'); localStorage.setItem('trisight_open_tritask','1');" if marks else
                           "localStorage.removeItem('trisight_portal_ok'); localStorage.removeItem('trisight_open_tritask');"))
 
+async def plan(pg, pro):
+    """中継の「プロ版か」の答え（自動発掘登録会社一覧を出すかの判定に使う）"""
+    async def gem(route):
+        if route.request.method == 'OPTIONS':
+            await route.fulfill(status=204, headers=CORS); return
+        await route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps({'ok': True, 'pro': pro}))
+    await pg.route('**/api/gemini*', gem)
+
+RIGHT_NIGHT = "[].filter.call(document.querySelectorAll('body *'), function(e){ return !e.closest('#tgYz') && !e.closest('#tgNight') && e.children.length === 0 && e.offsetParent !== null && e.textContent.indexOf('自動発掘登録会社一覧') >= 0; }).length"
+
 async def open_gate(pg, url):
     async def fetchdoc(route):
         if route.request.method == 'OPTIONS':
@@ -75,32 +87,40 @@ async def test(p):
     try:
         # ① ② 印の無い端末
         pg, errs = await page(b, init(False), w=1400, h=950)
+        await plan(pg, False)
         await open_gate(pg, base + 'TriGate.html')
         links = await pg.evaluate("[].map.call(document.querySelectorAll('header .masthead a'), function(a){ return a.textContent.trim(); })")
         assert links == ['受給計画書を開く ›'], '上の段のリンクが「受給計画書を開く」だけになっていません：%s' % links
-        assert await pg.is_visible('#tgYzTab'), '左の端に「よろず」のつまみが出ません'
+        assert await pg.is_visible('#tgYzTab'), '左の端に「その他の機能」のつまみが出ません'
+        names = await pg.evaluate("[document.getElementById('tgYzTab').textContent.trim(), document.querySelector('#tgYz header b').textContent.trim(), document.getElementById('tgYz').getAttribute('aria-label')]")
+        assert names == ['その他の機能'] * 3, '左の引き出しの名前が「その他の機能」になっていません：%s' % names
+        assert 'よろず' not in await pg.evaluate("document.body.innerText + document.documentElement.outerHTML"), '画面かコードに「よろず」が残っています'
         r1 = await pg.evaluate("[document.getElementById('tgMotoTab').getBoundingClientRect().bottom, document.getElementById('tgYzTab').getBoundingClientRect().top]")
-        assert r1[1] >= r1[0], '「よろず」のつまみが「申請の素」のつまみの下にありません：%s' % r1
+        assert r1[1] >= r1[0], '「その他の機能」のつまみが「申請の素」のつまみの下にありません：%s' % r1
         if SHOTS:
             os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=SHOT_DIR('1_ue_no_dan.png'), clip={'x': 0, 'y': 0, 'width': 1400, 'height': 420})
         await pg.click('#tgYzTab'); await pg.wait_for_timeout(400)
-        assert await pg.is_visible('#yzRobo'), '「使い方（トライサイトロボ）」が出ません'
+        assert await pg.is_visible('#yzRobo'), '「トライゲイトの使い方」が出ません'
+        robo = await pg.evaluate("[document.getElementById('yzRobo').textContent.trim(), document.getElementById('yzRobo').getAttribute('href')]")
+        assert robo == ['トライゲイトの使い方 ›', 'TriRobo.html?s=trigate'], '「トライゲイトの使い方」の名前か開く先が違います：%s' % robo
         assert not await pg.is_visible('#yzFam') and not await pg.is_visible('#yzTask'), '契約の印が無いのに、ファミリーかトライタスクが出ています'
+        assert not await pg.is_visible('#yzNight'), 'エンドユーザーの端末の「その他の機能」に、自動発掘登録会社一覧が出ています'
+        assert await pg.evaluate(RIGHT_NIGHT) == 0 and not await pg.query_selector('#tgNightTab'), 'エンドユーザーの端末の右の端に、自動発掘登録会社一覧が出ています'
         if SHOTS:
-            await pg.screenshot(path=SHOT_DIR('2_yorozu_shirushi_nashi.png'))
+            await pg.screenshot(path=SHOT_DIR('2_sonota_enduser.png'))
         await pg.click('#tgYzClose'); await pg.wait_for_timeout(300)
-        # 重なる幅：申請の素を開いてから、よろずを開く → 申請の素が閉じる
+        # 重なる幅：申請の素を開いてから、その他の機能を開く → 申請の素が閉じる
         await pg.set_viewport_size({'width': 900, 'height': 950}); await pg.wait_for_timeout(300)
         await pg.click('#tgMotoTab'); await pg.wait_for_timeout(400)
         await pg.click('#tgYzTab', force=True); await pg.wait_for_timeout(400)
         st = await pg.evaluate("[document.getElementById('tgYz').classList.contains('open'), document.getElementById('tgMoto').classList.contains('open')]")
-        assert st == [True, False], '重なる幅で、よろずと申請の素が同時に開いています：%s' % st
+        assert st == [True, False], '重なる幅で、その他の機能と申請の素が同時に開いています：%s' % st
         await pg.click('#tgYzClose'); await pg.set_viewport_size({'width': 1400, 'height': 950}); await pg.wait_for_timeout(300)
         await pg.click('#tgMotoTab'); await pg.wait_for_timeout(300); await pg.click('#tgYzTab', force=True); await pg.wait_for_timeout(400)
         st = await pg.evaluate("[document.getElementById('tgYz').classList.contains('open'), document.getElementById('tgMoto').classList.contains('open')]")
-        assert st == [True, True], '広い画面で、よろずと申請の素を両方開けません：%s' % st
+        assert st == [True, True], '広い画面で、その他の機能と申請の素を両方開けません：%s' % st
         ov = await pg.evaluate("document.getElementById('tgYz').getBoundingClientRect().right <= document.getElementById('tgMoto').getBoundingClientRect().left + 1")
-        assert ov, '広い画面で、よろずと申請の素が重なっています'
+        assert ov, '広い画面で、その他の機能と申請の素が重なっています'
         await pg.click('#tgYzClose'); await pg.click('#tgMotoClose'); await pg.wait_for_timeout(300)
 
         # ④ 詳細の「この補助金を取る」とあずさの伴走（声は切）
@@ -180,6 +200,7 @@ async def test(p):
 
         # ② 印のある端末 ／ ③ 獲得スケジュールの「カレンダーで見る（予定表）」
         pg, errs = await page(b, init(True), w=1400, h=950)
+        await plan(pg, True)
         await open_gate(pg, base + 'TriGate.html')
         # ⑥ まとめる先が無い制度（「この補助金を取る」を押していない詳細）の公募要領を読み取る → これまでどおり新しいカード
         await pg.evaluate("""() => { const o = document.getElementById('digOut'); o.style.display = 'block';
@@ -196,9 +217,19 @@ async def test(p):
         assert not ks.get(inbox[0]['id']), 'まとめる先が無い読み取りに、取ると決まった印が付いています：%s' % ks
         await pg.click('#tgYzTab'); await pg.wait_for_timeout(400)
         assert await pg.is_visible('#yzFam') and await pg.is_visible('#yzTask') and await pg.is_visible('#yzRobo'), '契約の印があるのに、ファミリーかトライタスクが出ません'
+        # （2026-12-15-03）プロ仕様の端末：「その他の機能」の中に自動発掘登録会社一覧が出て、右の端には出ない
+        await pg.wait_for_function("() => !document.getElementById('yzNightIt').hidden", timeout=20000)
+        assert await pg.is_visible('#yzNight'), 'プロ仕様の端末の「その他の機能」に、自動発掘登録会社一覧が出ません'
+        assert await pg.evaluate(RIGHT_NIGHT) == 0 and not await pg.query_selector('#tgNightTab'), 'プロ仕様の端末の右の端に、自動発掘登録会社一覧のつまみが残っています'
         if SHOTS:
-            await pg.screenshot(path=SHOT_DIR('6_yorozu_shirushi_ari.png'))
-        await pg.click('#tgYzClose'); await pg.wait_for_timeout(300)
+            await pg.screenshot(path=SHOT_DIR('6_sonota_pro.png'))
+        await pg.click('#yzNight'); await pg.wait_for_timeout(800)
+        st = await pg.evaluate("[document.getElementById('tgNight').classList.contains('open'), document.getElementById('tgYz').classList.contains('open')]")
+        assert st == [True, False], '「自動発掘登録会社一覧」を押しても一覧の窓が開かないか、その他の機能が開いたままです：%s' % st
+        assert 'まだ登録されている会社はありません。' in await pg.inner_text('#tgNightList'), '一覧の窓に一覧が出ません'
+        await pg.click('#tgNightClose'); await pg.wait_for_timeout(300)
+        if SHOTS:
+            await pg.screenshot(path=SHOT_DIR('8_migi_no_hashi.png'))
         await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(400)
         top = await pg.evaluate("document.getElementById('tgSchBody').firstElementChild.textContent.trim()")
         assert top == 'カレンダーで見る（予定表）', '獲得スケジュールのいちばん上が「カレンダーで見る（予定表）」ではありません：' + top

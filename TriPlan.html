@@ -28,6 +28,7 @@
   ・2026-11-22-11：「ひとことで」をAIアドバイスの欄から外し、左端の制度の欄（制度名・発出元・簡易詳細ボタンの下の余白）へ移した（宏史さん「ひとことでは制度の余白に。AIアドバイスが少し短くなる」）
   ・2026-11-22-16：一覧（今期・来期）のページを詰めて組み、1ページに2件ほど入るようにした。紙からはみ出す分は、頭と足の付いた次のページへ表の見出しごと送り、ページ番号を振り直す。印刷のときは開いている簡易詳細を閉じてから印刷する（宏史さん「3pと4pは紙がもったいない」「5pと6pは説明が途中で切れている」）
   ・2026-11-30-01（宏史さんの指示・相模原観光交通様の版22の件）：計画書で制度を「見送り」「使えない」「対象外」と書かない仕組みにした。
+  ・2026-12-14-01（宏史さんの指示）：「進める」にした制度の時系列とご準備いただくことを、トライタイムの月の予定に載せる工程（tt_steps）として受け渡す（あずさが進み具合を点検し、クライアント宛ての連絡の下書きを作るため）
   ・2026-12-12-02（宏史さんの指示）：「判断を入れて保存する」で、最初の1回に選んだ保存の元のフォルダの中へ会社ごとのフォルダを自動で作って保存する（「保存先のフォルダを選び直す」で変えられる。対応しないブラウザはダウンロードのフォルダへ）。
   ・2026-12-12-01（宏史さんの指摘）：言い回しの点検を、決める段階で目に入る所だけにし、赤い帯から作り手向けの小さな灰色の1行に変えた（注意・判断材料など制度の決まりの説明は点検しない）。
   ・2026-12-03-01（宏史さんの決定 12/2・着手 12/3）：補足資料のページを足した。制度ごとに5つの観点（取りやすさ・締切の早さ・金額のうまみ・書類量・受給までの期間、各1〜5点、5が御社にとって良い方）のレーダーチャートを並べる（データの『採点』）。相模原観光交通様の補足資料はなぎさが会話で作っていたものを、計画書の画面で出せるようにした。トライゲイトの「受給計画書を作る」で作った計画データは、この画面を開くとそのまま読み込まれる
@@ -150,7 +151,7 @@ function tsGoBack(){
 })();
 </script>
 <div class="bar">
-  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-12-12-02</span></span>
+  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-12-14-01</span></span>
   <label class="btn main">受給計画データを読み込む<input type="file" id="file" accept=".json,application/json" style="display:none"></label>
   <button class="btn" id="save" type="button">判断を入れて保存する</button>
   <button class="btn" id="saveDir" type="button" style="font-size:11.5px;padding:3px 10px;color:#5f6b7a" title="判断を入れて保存するときの保存の元のフォルダを選び直します">保存先のフォルダを選び直す</button>
@@ -209,6 +210,41 @@ function tsGoBack(){
   /* ---- 判断（進める／見送る）＝獲得スケジュールとつなぐ ---- */
   function decs(){ var d = lj(DKEY, {}); return (d && typeof d === 'object') ? d : {}; }
   function cardId(g){ return 'TP-' + String(P['計画番号'] || 'plan') + '-' + String(g.id); }
+  /* 2026-12-14-01（宏史さんの指示「受給計画の中で作ったプランをカレンダーに落とし込み、書類の収集や書類作成が予定どおりか、あずさがチェックしてクライアントに指示を出す」）：
+     「進める」のときに、計画データの時系列とご準備いただくことを、トライタイムの月の予定に載せる工程（tt_steps）にして受け渡す。
+     ・時系列に日付まであればその日、月までならその月の末日。御社の作業は「書類をそろえ終える日」（締切の14日前。トライタイムで変えていればその日数）より後にしない
+     ・ご準備いただくことの書類は、書類をそろえ終える日が期限（御社の作業）
+     ・誰の作業か：やることの文に「御社」「ご準備」「ご提出」等があれば御社、無ければ当社
+     ・入金の行と、締切そのものの行（トライタイムが別に出す）は工程にしない
+     ・来期の候補は日程が見込みなので est（見込み）を付ける */
+  function ttDocsDays(){
+    var mg = lj('tritime_mgmt', []), j = Array.isArray(mg) ? mg.filter(function(x){ return x && x.id === 'josei' && !x.del; })[0] : null;
+    var n = j && j.cfg && j.cfg.tgDocs; return (n == null || isNaN(+n)) ? 14 : +n;
+  }
+  function ttYmd(d){ return d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate(); }
+  function ttDate(s){
+    var t = String(s || '').replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }), m;
+    if((m = t.match(/(20\d{2})\s*[-\/年.]\s*(\d{1,2})\s*[-\/月.]\s*(\d{1,2})/))) return { d:new Date(+m[1], +m[2] - 1, +m[3]), day:true };
+    if((m = t.match(/令和\s*(元|\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/))) return { d:new Date(2018 + (m[1] === '元' ? 1 : +m[1]), +m[2] - 1, +m[3]), day:true };
+    if((m = t.match(/(20\d{2})\s*[-\/年.]\s*(\d{1,2})/))) return { d:new Date(+m[1], +m[2], 0), day:false };   /* 月まで＝その月の末日 */
+    return null;
+  }
+  function ttSteps(g){
+    var est = arr(P['来期候補']).indexOf(g) >= 0, dueR = ttDate(g['締切'] || g['獲得スケジュールの締切']), due = dueR && dueR.day ? dueR.d : null;
+    var docs = due ? new Date(due.getFullYear(), due.getMonth(), due.getDate() - ttDocsDays()) : null, out = [], n = 0;
+    arr(g['時系列']).forEach(function(t){
+      if(!t || t['入金']) return;
+      var tx = String(t['内容'] || '').trim(); if(!tx || /^(申請)?締切$/.test(tx)) return;
+      var who = /御社|ご準備|ご用意|ご提出|ご確認|ご署名|ご押印|ご記入|ご返送/.test(tx) ? '御社' : '当社', r = ttDate(t['時期']), d = r ? r.d : null;
+      if(d && who === '御社' && docs && (!r.day || d > docs)) d = docs;
+      out.push({ id:'t' + (++n), title:tx, who:who, due:d ? ttYmd(d) : '', est:est, kind:'plan' });
+    });
+    arr(g['ご準備いただくこと']).forEach(function(x){
+      var tx = typeof x === 'string' ? x : String((x && (x.name || x['名称'])) || ''); if(!tx) return;
+      out.push({ id:'d' + (++n), title:tx, who:'御社', due:docs ? ttYmd(docs) : '', est:est, kind:'doc' });
+    });
+    return out;
+  }
   function setDecision(g, v, quiet){
     /* 判断は計画データの中にも書く（SSDのファイルが正本・2026-11-22-08） */
     P['判断'] = (P['判断'] && typeof P['判断'] === 'object') ? P['判断'] : {};
@@ -224,9 +260,13 @@ function tsGoBack(){
           id:id, created_at:new Date().toISOString(), source_product:'TriGate®', source_detail:'受給計画書（TriPlan）',
           auth_code:code, company_name:co, program_name:g['名称'], issuer:g['発出元'] || '', summary:g['使い道'] || '',
           deadlines:(g['締切'] || g['獲得スケジュールの締切']) ? [g['締切'] || g['獲得スケジュールの締切']] : [], reverse_tasks:[], required_documents:arr(g['ご準備いただくこと']), verify_items:[],
-          contact:'', amount_expected:null, status:'未着手', paid_confirmed_at:null
+          contact:'', amount_expected:null, status:'未着手', paid_confirmed_at:null, tt_steps:ttSteps(g)
         });
         sj('tritask_inbox', list);
+      }else{
+        /* 2026-12-14-01：前の版で進めたカードには工程（tt_steps）が無いので、ここで足す（ほかの中身は触らない） */
+        var ch = false; list.forEach(function(x){ if(x && x.id === id && !Array.isArray(x.tt_steps)){ x.tt_steps = ttSteps(g); ch = true; } });
+        if(ch) sj('tritask_inbox', list);
       }
       ks[id] = 'go';
     }else{

@@ -6,37 +6,14 @@
  *  ・いま開いている画面の版が最新でなければ、その行を赤字で「新しい版があります」と出す。
  *  ・画面の版の表示（id="verLabel"）の横に「版の一覧」ボタンを自動で付ける。
  *    表札のように一覧を画面に直接並べるときは、<div id="tvList"></div> を置けばそこに出る。
- *  ・2026-12-15（宏史さんの指示「開発側の人間は常にバージョンが最新である事を確認したいですが、ユーザーには必要ない情報」）：
- *    版の表示（verLabel の行）・「版の一覧」ボタン・表札の版の一覧は、当社の端末（印のある端末）でだけ出す。
- *    印の付け方：どの画面でもアドレスの末尾に ?ver=1 を付けて1回開く（localStorage の trisight_dev_ver に "1"）。?ver=0 で開くと消える。
- *    隠す範囲：verLabel から上へたどって最初に当たる data-tv-row・.verline・.vertag・.ver（無ければ verLabel の親）。表札は #tvList の section。
- *    要素は消さずに見えなくするだけ（版の照合は verLabel の textContent を読むため）。印刷のときは印があっても出さない。
+ *  ・版の表示（verLabel の行）・「版の一覧」ボタン・表札の版の一覧は、全員に出す。
+ *    2026-12-15 朝の申請#313で「印のある端末でだけ出す」出し分けを入れたが、同じ日に宏史さんの決定でやめた
+ *    （「いちいち版付・版無にする必要はない」「いま見ているものが何版かは知らないとならない」。アプリとして入れた窓では印が効かなかったため）。
+ *    各画面に残っている「当社の端末でだけ出す」の注記と data-tv-row の目印は、出し分けをやめたいまは何もしない。
  * ========================================================================== */
 (function () {
   'use strict';
   if (window.TriVersions) return;
-  /* 当社の端末の印（2026-12-15） */
-  var DEV_KEY = 'trisight_dev_ver';
-  function readDev() {
-    try {
-      var m = /[?&]ver=([01])(?:&|#|$)/.exec(location.search);
-      if (m) { if (m[1] === '1') localStorage.setItem(DEV_KEY, '1'); else localStorage.removeItem(DEV_KEY); }
-      return localStorage.getItem(DEV_KEY) === '1';
-    } catch (e) { return false; }
-  }
-  var dev = readDev();
-  (function () {
-    var st = document.createElement('style'); st.id = 'tvDevStyle';
-    st.textContent = 'html:not(.tv-dev) .tv-row{display:none!important}@media print{.tv-row,#tvBtn{display:none!important}}';
-    (document.head || document.documentElement).appendChild(st);
-    if (dev) document.documentElement.classList.add('tv-dev');
-  })();
-  function markRows() {
-    var lbl = document.getElementById('verLabel');
-    if (lbl) { var r = lbl.closest('[data-tv-row],.verline,.vertag,.ver') || lbl.parentElement; if (r && r !== document.body) r.classList.add('tv-row'); }
-    var inl = document.getElementById('tvList');
-    if (inl) (inl.closest('section') || inl).classList.add('tv-row');
-  }
   /* version.json の名前 → 画面での呼び名・開くファイル */
   var NAMES = {
     trisight: ['トライサイトシステム（本体）', 'TriSight_v5.html'],
@@ -113,13 +90,11 @@
     lbl.parentNode.insertBefore(b, lbl.nextSibling);
   }
   function start() {
-    markRows();
-    if (!dev) return;  /* 印の無い端末では、版の一覧を読みに行かない（見えないため） */
     addBtn();
     if (document.getElementById('tvList')) { load(); timer = setInterval(function () { if (document.visibilityState === 'visible') load(); }, 60000); }
     else load();
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && (document.getElementById('tvList') || (document.getElementById('tvPop') || {}).style && document.getElementById('tvPop').style.display === 'flex')) load(); });
   }
-  window.TriVersions = { open: open, load: load, dev: dev, version: '1.1' };
+  window.TriVersions = { open: open, load: load, version: '1.2' };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

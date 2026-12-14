@@ -43,12 +43,19 @@ READ_B = {"program_name": "架空の人材育成助成金", "issuer": "架空局
           "required_documents": ["出勤簿"], "verify_items": []}
 
 def make_pdf(path, tag):
-    from reportlab.pdfgen import canvas
-    c = canvas.Canvas(path)
-    for i in range(8):
-        c.drawString(50, 780 - i * 20, 'KAKUU YOURYOU %s line %d : this is a fictional guideline for the test only.' % (tag, i))
-    c.save()
-    return open(path, 'rb').read()
+    # 点検の環境に無い部品（reportlab）を使わず、文字の入った最小のPDFを手で組む（2026-12-14 機械の点検で落ちたため）
+    text = ''.join('BT /F1 11 Tf 50 %d Td (KAKUU YOURYOU %s line %d : this is a fictional guideline for the test only.) Tj ET\n' % (780 - i * 20, tag, i) for i in range(8)).encode('latin-1')
+    objs = [b'<< /Type /Catalog /Pages 2 0 R >>', b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+            b'<< /Length %d >>\nstream\n' % len(text) + text + b'endstream', b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+    out = b'%PDF-1.4\n'; offs = []
+    for i, o in enumerate(objs):
+        offs.append(len(out)); out += b'%d 0 obj\n' % (i + 1) + o + b'\nendobj\n'
+    x = len(out)
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(objs) + 1) + b''.join(b'%010d 00000 n \n' % o for o in offs)
+    out += b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, x)
+    open(path, 'wb').write(out)
+    return out
 
 def seed_js(inbox):
     return ("(function(){ if(sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded','1');"

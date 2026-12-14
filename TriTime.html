@@ -466,7 +466,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline">版 <span id="verLabel">2026-12-13-01</span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline">版 <span id="verLabel">2026-12-14-01</span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -1799,6 +1799,15 @@ var DOW = ['日','月','火','水','木','金','土'];
 var $ = function(id){ return document.getElementById(id); };
 
 function lj(k, d){ try{ var v = JSON.parse(localStorage.getItem(k)); return (v == null) ? d : v; }catch(e){ return d; } }
+/* 2026-12-14-01（宏史さん「経営企画から看護部が特におそい」）：部署を切り替えたときの描き直しで、利用者を1人探すたびに
+   名簿全体を端末から読み直していた（利用者×予定の掛け算で遅くなる。職員14人・利用者90人の試験用の記録で20秒）。
+   描き直しのあいだ（refreshAll）だけ、読んだ名簿・部署を覚えて使い回す。端末に書き込みがあったら、覚えたものはすべて捨てて読み直す */
+var MEMO = null;
+(function(){ var P = Storage.prototype, s0 = P.setItem, r0 = P.removeItem, c0 = P.clear;
+  P.setItem = function(){ if(MEMO) MEMO = {}; return s0.apply(this, arguments); };
+  P.removeItem = function(){ if(MEMO) MEMO = {}; return r0.apply(this, arguments); };
+  P.clear = function(){ if(MEMO) MEMO = {}; return c0.apply(this, arguments); }; })();
+function memo(k, f){ if(!MEMO) return f(); if(!Object.prototype.hasOwnProperty.call(MEMO, k)) MEMO[k] = f(); return MEMO[k]; }
 function sj(k, v){ localStorage.setItem(k, JSON.stringify(v)); }
 function uid(){ return 'TT-' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -1882,7 +1891,7 @@ function ssdCommit(){
   return { n:d.weekly.ch.length + d.weekly.rm.length + d.events.ch.filter(function(e){ return e.type === 'move' || e.type === 'work'; }).length + d.events.rm.length, pn:dr.pn || [] };
 }
 function raw(col){ if((col === 'weekly' || col === 'events') && ssdOn()) return SSD[col]; var a = lj(K[col], []); return Array.isArray(a) ? a : []; }
-function live(col){ return raw(col).filter(function(x){ return x && !x.del; }); }
+function live(col){ return memo('live|' + col + '|' + (ssdOn() ? 1 : 0), function(){ return raw(col).filter(function(x){ return x && !x.del; }); }).slice(); }
 function strip(o){ var c = {}; Object.keys(o || {}).forEach(function(k){ if(k !== 'upd' && k !== 'srv' && k !== 'del') c[k] = o[k]; }); return JSON.stringify(c); }
 function markDirty(col, id){ var s = lj(SYNC_KEY, {}); s.dirty = s.dirty || {}; (s.dirty[col] = s.dirty[col] || {})[id] = 1; sj(SYNC_KEY, s); }
 function saveCol(col, liveArr){
@@ -1932,7 +1941,7 @@ var DEPT_KEY = 'tritime_dept';
 var DEPT_OV = null;
 function visitDepts(){ return DEPTS.filter(function(d){ return d.kind === 'visit' && !d.paused; }); }
 function acrossDepts(fn){ var out = [], keep = DEPT_OV; try{ visitDepts().forEach(function(d){ DEPT_OV = d; (fn(d) || []).forEach(function(x){ out.push(x); }); }); } finally { DEPT_OV = keep; } return out; }
-function D(){ if(DEPT_OV) return DEPT_OV; var k = ''; try{ k = localStorage.getItem(DEPT_KEY) || ''; }catch(e){} return DEPTS.filter(function(d){ return d.k === k; })[0] || DEPTS[0]; }
+function D(){ if(DEPT_OV) return DEPT_OV; return memo('D', function(){ var k = ''; try{ k = localStorage.getItem(DEPT_KEY) || ''; }catch(e){} return DEPTS.filter(function(d){ return d.k === k; })[0] || DEPTS[0]; }); }
 /* 2026-10-27：基本情報シートの「管理部門」は、トライタイムでは経営企画事務職の画面で扱う（見る範囲も同じ） */
 function deptByName(n){ if(n === '管理部門') n = '経営企画事務職'; return DEPTS.filter(function(d){ return d.name === n; })[0] || null; }
 function deptOfNo(no){ var m = /^([a-z]+):/.exec(String(no || '')); if(!m) return DEPTS[0]; return DEPTS.filter(function(d){ return d.pfx === m[1] + ':'; })[0] || null; }
@@ -1950,7 +1959,7 @@ function dnn(no){ var n = nameOf(no); return dn(no) + (n ? '　' + n : ''); }   
 function keyNo(v){ v = String(v || '').trim(); return v ? D().pfx + v : ''; }       /* 画面の番号 → 内部の番号 */
 function selNo(id){ return keyNo($(id).value); }
 function allPatients(){ return live('patients'); }
-function patients(){ return allPatients().filter(function(p){ return inDept(p.no); }); }
+function patients(){ var d = D(); return memo('pts|' + d.k + '|' + (ssdOn() ? 1 : 0), function(){ return allPatients().filter(function(p){ return inDept(p.no, d); }); }).slice(); }
 function staff(){
   var a = live('staff'), pick = {};
   a.forEach(function(x){ if(!x.sheetId) return; var c = pick[x.sheetId]; if(!c || (String(x.id).indexOf('sh-') === 0 && String(c.id).indexOf('sh-') !== 0)) pick[x.sheetId] = x; });
@@ -2113,7 +2122,7 @@ function withLabel(v){
   return isTwoP(patient(v.no)) ? '2名・同行未定' : '';
 }
 function staffName(id){ if(TBD[id]) return '未定（' + TBD[id] + '）'; var s = raw('staff').filter(function(x){ return x.id === id; })[0]; return s ? s.name : ''; }
-function patient(no){ return patients().filter(function(p){ return p.no === no; })[0] || null; }
+function patient(no){ var d = D(); var m = memo('ptMap|' + d.k + '|' + (ssdOn() ? 1 : 0), function(){ var o = {}; patients().forEach(function(p){ if(!Object.prototype.hasOwnProperty.call(o, p.no)) o[p.no] = p; }); return o; }); return Object.prototype.hasOwnProperty.call(m, no) ? m[no] : null; }
 /* 2026-11-06（宏史さんの指示）：死亡・入院と契約の決まり
    ・死亡を選んだら一律で契約終了。終了日が空なら死亡日（入力の日）を終了日にする
    ・入院を選んだら契約は続くが「休止中」にし、予定表（週間予定・その日の訪問・モデルコース）に入れない
@@ -9321,6 +9330,9 @@ $('av_save').addEventListener('click', function(){
   refreshAll();
 });
 refreshAll = function(){ refreshAll0(); renderLeave(); renderWorkRule(); renderAttend(); avRender(); ssRender(); paRender(); osBadge(); };
+/* 2026-12-14-01：描き直し全体（出退勤の表なども含む）のあいだだけ、読んだ名簿・部署を覚えて使い回す（上の lj の注記） */
+var refreshAllM = refreshAll;
+refreshAll = function(){ if(MEMO) return refreshAllM(); MEMO = {}; try{ return refreshAllM(); } finally { MEMO = null; } };
 (function(){ var on = false; try{ on = localStorage.getItem(SS_KEY) === '1'; }catch(e){} if(on) ssOpen(true); })();
 
 nrScanLocal();

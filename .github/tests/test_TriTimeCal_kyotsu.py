@@ -3,8 +3,11 @@
 ・会社を渡して開くと、その会社の分だけを月のカレンダーで出す（決裁の印が go のカードの工程と申請締切。go でないカード・ほかの会社の分は出ない）
 ・エンドユーザー仕様：当社の内部の予定（トライタイムの josei の tgStep〔済〕・tgMail〔送った〕・tgCo〔宛先〕）と入金の見込みは出ない
 ・札は【御社】【当社】【締切】の色と文字（受給計画書のカレンダーと同じ色）
-・会社を渡さずに開くと、会社を選ぶ欄が出て、選ぶとその会社の分が出る
+・会社を渡さずに開くと、会社を選ぶ欄が出て、選ぶとその会社の分が出る（端末にある会社が2社以上のとき）。1社だけなら聞かずにその会社の分が出る（2026-12-14-02）
 ・画面の中で誤りが出ない
+・2026-12-15-01：カレンダーの上に、載っている案件が1件1行の箇条書きで出る（締切のある案件は申請締切、無い案件は最後の期日）。
+  切り替えボタン「すべて」「トライゲイトの補助金・助成金」「トライサイトの施策」で、箇条書きとカレンダーの両方がその分だけになる。
+  どの切り替えでも、当社の内部の予定とほかの会社の分は出ない
 試験の会社・制度は架空。ほかの試験（トライゲイト・受給計画書・トライサイト本体のボタン、野木画面）も、ここの準備を使う。"""
 import sys, os, json, datetime, urllib.parse, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
@@ -120,6 +123,16 @@ async def test(p):
         await check_only_a(pg, '会社を選んだとき')
         assert not errs, '予定表の画面の中で誤り（会社を選ぶとき）：%s' % errs
         await pg.context.close()
+        # 2b. 会社を渡さずに開き、端末にある会社が1社だけのとき（エンドユーザーの端末）：聞かずにその会社の予定表を開く（2026-12-14-02）
+        pg, errs = await page(b, seed_js(inbox=INBOX[:2], kessai={"TP-KY-A1": "go", "TP-KY-A2": "stop"}))
+        await pg.goto(base + 'TriTimeCal.html'); await pg.wait_for_timeout(800)
+        assert not await pg.query_selector('#coSel'), '会社が1社だけなのに、会社を選ぶ欄が出ています'
+        assert 'どの会社の予定表を出しますか' not in await pg.evaluate("document.body.innerText"), '会社が1社だけなのに「どの会社の予定表を出しますか」と聞いています'
+        if SHOTS:
+            await pg.screenshot(path=os.path.join(SHOTS, 'TriTimeCal_1sha.png'))
+        await check_only_a(pg, '会社が1社だけの端末で、会社を渡さずに開いたとき')
+        assert not errs, '予定表の画面の中で誤り（1社だけの端末）：%s' % errs
+        await pg.context.close()
         # 3. 予定の集め方（共通の部品）：会社とシステムで絞れる
         pg, errs = await page(b, seed_js())
         await pg.goto(base + 'TriTimeCal.html'); await pg.wait_for_timeout(500)
@@ -127,6 +140,41 @@ async def test(p):
             TriTimeCal.collect({ source:'トライサイト本体' }).length, TriTimeCal.collect({}).some(function(x){ return /入金/.test(x.t); })]""" % json.dumps(CO_A, ensure_ascii=False))
         assert r == [3, 6, 6, 0, False], '予定の集め方（会社・システムで絞る、go だけ、入金なし）が合いません：%s' % r
         assert not errs, '予定表の画面の中で誤り（集め方）：%s' % errs
+        await pg.context.close()
+        # 4. 切り替えボタンと箇条書き（2026-12-15-01）：トライゲイトの分とトライサイトの施策を、source_product で振り分ける
+        TS_A = card("TS-SESAKU-kya", CO_A, "架空の人材定着の施策", d(0), [{"id": "p1", "title": "架空の面談の仕組みを作る", "who": "当社", "due": d(30), "est": False, "kind": "plan"},
+                                                                 {"id": "p2", "title": "架空の職員アンケートを取る", "who": "御社", "due": d(50), "est": False, "kind": "plan"}], src='TriSight®', detail='トライサイト本体（施策）')
+        TS_A["deadlines"] = []
+        TS_B = card("TS-SESAKU-kyb", CO_B, "架空の物流の施策", d(0), [{"id": "p1", "title": "架空の配車表を見直す", "who": "当社", "due": d(31), "est": False, "kind": "plan"}], src='TriSight®', detail='トライサイト本体（施策）')
+        TS_B["deadlines"] = []
+        kes = dict(KESSAI); kes.update({"TS-SESAKU-kya": "go", "TS-SESAKU-kyb": "go"})
+        pg, errs = await page(b, seed_js(inbox=INBOX + [TS_A, TS_B], kessai=kes))
+        await pg.goto(base + 'TriTimeCal.html?co=' + urllib.parse.quote(CO_A)); await pg.wait_for_timeout(800)
+        jd = lambda s: '%d年%d月%d日' % (int(s[:4]), int(s[5:7]), int(s[8:10]))
+        rows = lambda: pg.evaluate("[].map.call(document.querySelectorAll('#caseList li'), function(e){ return e.innerText.replace(/\\s+/g, ' ').trim(); })")
+        on = await pg.evaluate("document.querySelector('#fltBox .btn.on').textContent")
+        assert on == 'すべて', '切り替えの既定が「すべて」になっていません：%s' % on
+        got = await rows()
+        assert got == ['・架空の設備助成金（トライゲイト） 申請締切 ' + jd(d(40)), '・架空の人材定着の施策（トライサイト） 最後の期日 ' + jd(d(50))], '箇条書き（すべて）が合いません：%s' % got
+        if SHOTS:
+            await pg.screenshot(path=os.path.join(SHOTS, 'TriTimeCal_subete.png'), full_page=True)
+        first, chips = await all_months(pg)
+        t = '\n'.join(x['t'] for x in chips)
+        assert '【当社】架空の人材定着の施策：架空の面談の仕組みを作る' in t and '【締切】架空の設備助成金：申請締切' in t, '「すべて」のカレンダーに両方の分が出ません：%s' % t
+        for flt, name, want_in, want_out in (('ts', 'トライサイトの施策', '架空の人材定着の施策', '架空の設備助成金'), ('tg', 'トライゲイトの補助金・助成金', '架空の設備助成金', '架空の人材定着の施策')):
+            await pg.click('#fltBox [data-flt=%s]' % flt); await pg.wait_for_timeout(200)
+            assert await pg.evaluate("document.querySelector('#fltBox .btn.on').textContent") == name, '「%s」を押しても、押した印が付きません' % name
+            got = await rows()
+            assert len(got) == 1 and want_in in got[0], '「%s」の箇条書きが合いません：%s' % (name, got)
+            if SHOTS and flt == 'ts':
+                await pg.screenshot(path=os.path.join(SHOTS, 'TriTimeCal_sesaku.png'), full_page=True)
+            first, chips = await all_months(pg)
+            t = '\n'.join(x['t'] for x in chips)
+            assert want_in in t and want_out not in t, '「%s」のカレンダーが、その分だけになっていません：%s' % (name, t)
+            whole = await pg.evaluate("document.body.innerText") + t
+            bad = [w for w in INTERNAL + ['架空の物流の施策', '架空の配車表'] if w in whole]
+            assert not bad, '「%s」で、当社の内部の予定かほかの会社の分が出ています：%s' % (name, bad)
+        assert not errs, '予定表の画面の中で誤り（切り替え）：%s' % errs
     finally:
         await b.close(); srv.shutdown()
 

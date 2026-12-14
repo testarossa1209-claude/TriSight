@@ -474,7 +474,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline">版 <span id="verLabel">2026-12-14-02</span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline">版 <span id="verLabel">2026-12-14-03</span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -646,7 +646,9 @@ function tsPortalAsk(){
 <!-- ===== 予定係 ===== -->
 <section class="tab on" id="tab-plan">
   <!-- 2026-12-14-02（宏史さんの指示）：受給計画書で進めた制度の工程のうち、期限を過ぎて「済」になっていないものを、いちばん上に出す。
-       ここでは届いたかどうかを人が答えるだけで、メールは出さない（印の押し忘れでクライアントへ催促が飛ばないように） -->
+       ここでは届いたかどうかを人が答えるだけで、メールは出さない（印の押し忘れでクライアントへ催促が飛ばないように）
+       2026-12-14-03（宏史さんが承認した施策）：トライゲイトで公募要領を読み取った制度は、受け渡し箱の工程が書類ごと・日ごとの工程に入れ替わっているので、それをそのまま使う。
+       まだ読み取っていない制度（月単位の時系列のまま）の工程が並ぶときは、読み取りを勧める1行を添える -->
   <div class="card" id="cardJsTodo" style="display:none;border:2px solid #d9a400">
     <div id="jsTodo"></div>
   </div>
@@ -6401,7 +6403,8 @@ function jsTgRead(){
     var c = []; (g.reverse_tasks || []).forEach(function(t){ if(t && t.due_text) c.push(t.due_text); }); (g.deadlines || []).forEach(function(d){ c.push(d); });
     var due = ''; c.forEach(function(x){ var d = jsParseDue(x); if(d && (!due || d < due)) due = d; });
     out.push({ id:String(g.id), name:g.program_name || '（名称不明）', company:g.company_name || '', issuer:g.issuer || '', due:due, dueText:c[0] ? String(c[0]) : '', status:g.status || '未着手', done:+g.steps_done || 0, total:+g.steps_total || 0,
-      steps:Array.isArray(g.tt_steps) ? g.tt_steps : [] });   /* 2026-12-14-02：受給計画書で進めたときの工程 */
+      steps:Array.isArray(g.tt_steps) ? g.tt_steps : [],   /* 2026-12-14-02：受給計画書で進めたときの工程 */
+      src:g.tt_source || '' });   /* 2026-12-14-03：'youryou'＝トライゲイトで公募要領を読み取って作った書類ごとの工程（月単位の時系列は入れ替え済み） */
   });
   return out;
 }
@@ -6615,6 +6618,8 @@ function jsTodoRender(){
     h += '<h3 style="margin:12px 0 4px;font-size:15px">「届いていない」と答えた工程（届いたら済にしてください）</h3><table>' +
       T.miss.map(function(x){ return '<tr><td>' + lbl(x) + '</td><td style="width:46%"><small>' + esc(JS_RULE.doc) + '</small><br><button class="btn small" data-jsst="done" data-jsk="' + k(x) + '">届いた・確かめて済にする</button></td></tr>'; }).join('') + '</table>';
   }
+  /* 2026-12-14-03：月単位の時系列のままの制度（まだ公募要領を読み取っていない）の工程が並んでいるときだけ、1行添える。メールは出さない */
+  if(T.late.concat(T.miss).some(function(x){ return x.g.src !== 'youryou'; })) h += '<p class="muted sm" style="margin:8px 0 0">公募要領を読み取ると、書類ごとの予定表になります（トライゲイトの獲得スケジュールの引き出しで読み取ってください）</p>';
   $('jsTodo').innerHTML = h;
   $('jsTodo').querySelectorAll('[data-jsk]').forEach(function(b){ b.onclick = function(){ var p = b.getAttribute('data-jsk').split('|'); jsStepSet(p[0], p[1], b.getAttribute('data-jsst')); jsRender(); if(NP_ON) npRender(); }; });
   var ae = document.activeElement; if(ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && $('jsAz').contains(ae)) return;   /* 下書きや宛先を入力している最中は描き直さない */

@@ -73,7 +73,7 @@ async def test(p):
         t1 = await pg.evaluate("document.querySelector('#out section.page').innerText")
         assert '試験のAI作業' in t1 and '試験の御社作業' in t1, '「進める」を押しても、次の一手（当社AI／御社）が出ません'
         assert '進めた場合の役割分担' in await pg.evaluate("document.getElementById('out').innerText"), '詳しいご案内に「進めた場合の役割分担」が出ていません'
-        n = await pg.evaluate("document.querySelectorAll('#out section.page').length")
+        n = await pg.evaluate("Array.prototype.filter.call(document.querySelectorAll('#out section.page'), function(e){ return e.dataset.title.indexOf('カレンダー') < 0; }).length")   # 2026-12-14-02：カレンダーのページ（月の数だけ）は数えない。カレンダーは test_TriPlan_calendar.py で確かめる
         assert n == 5, '「進める」1件のときのページ数が合いません（一覧・時系列・その制度の詳しいご案内・確認待ち・見送りとお約束ごとの5ページのはず）：%s' % n
         inbox = json.loads(await pg.evaluate("localStorage.getItem('tritask_inbox')") or '[]')
         card = [x for x in inbox if x.get('id') == 'TP-TEST-01-a']
@@ -117,7 +117,7 @@ async def test(p):
         await pg.click('button[data-id="k"][data-v="go"]'); await pg.wait_for_timeout(300)
         inbox = json.loads(await pg.evaluate("localStorage.getItem('tritask_inbox')") or '[]')
         ck = [x for x in inbox if x.get('id') == 'TP-TEST-01-k']
-        n = await pg.evaluate("document.querySelectorAll('#out section.page').length")
+        n = await pg.evaluate("Array.prototype.filter.call(document.querySelectorAll('#out section.page'), function(e){ return e.dataset.title.indexOf('カレンダー') < 0; }).length")
         assert n == 6, '来期候補を「進める」にしたときのページ数が合いません（時系列とその制度の詳しいご案内が増えて6のはず）：%s' % n
         assert ck and ck[0]['deadlines'] == ['2027-02-12'], '来期候補の「進める」で受け渡し箱に入りません'
         assert not s.errs, '画面の中で誤りが出ています：' + ' / '.join(s.errs)

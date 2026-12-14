@@ -9837,7 +9837,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-12-14-01';   /* 2026-12-14-01：獲得スケジュールの引き出しの上に、受給計画書の工程のやり残しの件数を出す */   /* 2026-12-13-01：国交省の制度を、中継が持つ補助対象事業者と企業基礎情報の事業で照らし、当たらないものに「事業外の可能性」の印を付けて計画書から外す（宏史さんの指示）。会社都合の離職で申請できない期間（いつから申請できるか）を、発掘の一覧と受給計画書に必ず出す（宏史さんの指示）。基本情報に記載が無いときは、入れるよう知らせる。2026-12-12-03：画面が期待する中継の版（TS_EXPECT.relay）を 2026-12-01-01 から 2026-12-12-02 へ合わせた（中継の版を上げたのに画面側を上げ忘れ、受給計画書を作る・発掘が「版が画面と合いません」で止まっていた）。2026-12-12-02：受給計画書の「前提」をAIの1回目の答えでなく企業基礎情報と発掘日から組み立てる（「いずれも受付終了済み」と書かれ今期の欄と食い違っていた）。確認待ちの頭の制度の内部の記号を制度名に置き換え、計画データの曜日を暦どおりに直す（12月25日を木曜と書いていた）。2026-12-12-01：受給計画書の「はじめに」を、分けて頼んだ答えの1回目だけからでなく、まとめた後の件数から組み立てる（一覧の今期の欄と食い違っていた）。印の部品（TriGateMarks.js 2026-12-12-01）が「受付が終わった案件」を開いたときの行まで隠し、空の表に見えていたのを直す。2026-12-11-01：受給計画書を作る処理が止まったまま待ち続ける不具合を直した（①答えの受け取り途中も5分で打ち切る ②1回に頼む件数を6件→3件 ③届いた分は残し、届かなかった分だけ頼み直す）。2026-12-10-03：02より前に「そろった」にした共通書類（許可証の写し・通帳の写し等）を、会社の共通の記録へ引き継ぐ（引き継がないと、同じ会社の別の補助金で聞き直しになっていた）。取得日は空のまま「取得済み（取得日は未記入）」と出し、あとで書ける。2026-12-10-02：2026-12-10-02（宏史さんの決定）：申請の素に、会社の共通書類（会社謄本・印鑑証明書・許可証の写し・通帳の写し・GビズID）を会社ごとに一度だけ記録する形（取得日・原本の保管場所・写し、取り直したら前の分は「旧」）、補助金ごとの期限（発行から何か月以内・出所）と申請予定日での判定（合わなければその補助金だけ「取り直しが必要」）、書類のフォルダ（会社が選んだフォルダに会社ごと・補助金ごとのフォルダを作り、写しと記録を置く。同じフォルダを選んだPCどうしで記録が同じになる・当社には送らない）を足した。あずさは「そろった」の書類を聞き直さず、取り直しと写しの保存を案内する。2026-12-10-01：2026-12-10-01：申請の素のカードの「あずさに次の一手を聞く」で、そのカードの書類集めの一覧を必ずあずさへ渡す（見本の久富交通株式会社が「ほかの会社」の側にあると、一覧が渡らず「必要書類をまだ確かめていません」と答えていた）。2026-12-08-02：獲得実績を会社ごと・決算期の年度ごとに出す（宏史さんの決定）。実績に「会社」を持たせ、「この会社の実績」は「診断する会社」で選んでいる会社の分だけ（会社の記録が無いこれまでの実績はノア・コーポレーション合同会社の分）。年度は企業基礎情報の決算期で区切り、数字は今月・今年度・前年度・累計、内訳は今年度の実績・前年度実績・それより前の表に分ける。右上の「いまの状況」も、選んでいる会社の今年度の実績と、その会社の案件だけを出す。「申請の素」のつまみが「いまの状況」の枠に隠れて押せなかったのを、左端へ移して直す */     /* 2026-12-08-01：右の引き出し「申請の素」を足した（公募が出る前に、前年度の公募要領から割り出した申請画面の欄と中身を会社・制度ごとに預かる。Web申請の一覧の「申請の素として預ける」で預ける。実演用の見本＝久富交通株式会社）。書類集めの伴走（添付書類とAIが代われないご本人の作業を一つの一覧にし、全何点・あと何点、未着手／外部に依頼済み／そろった、依頼先、そろう予定日、予定日の近い順・過ぎたら赤）。あずさが申請の素の一覧を読んで次の一手を案内する。「この申請の素でWeb申請の画面を埋める（実演）」で実演ページを開く（宏史さんの決定・12/18笛木氏への動画のため） */     /* 2026-12-04-01：あずさの伴走（左下の「あずさに聞く」・画面に出ているボタンだけを案内・申請書を作るの段階が変わると次の一手を知らせる）／金額の候補のため要領の別表・上限額の資料を先に読む／詳細の中の文・計画書作成窓が右端で切れる崩れを直す（宏史さんの決定・指摘） */     /* 2026-12-03-10：申請書を作るで、AIの答えのデータが2つに分かれていたり後ろに文が付いていたりすると止まっていたのを直す（宏史さんがUD補助金で発生） */     /* 2026-12-03-09：一覧の「何に使える」と判定の札（審査・採択枠あり等）の間に空の行ができて崩れていたのを直す／詳細の中身が表の幅を押し広げ、一覧と詳細の幅が揃わなかったのを直す（詳細は表の幅に合わせて折り返す）／広い画面（1460以上）では中身の幅を最大1240まで広げる（宏史さんの指摘） */     /* 2026-12-03-08：画面を開き直した後の一覧にも「何に使える」を出す（発掘結果の控えに一言紹介を足す）／発掘後の読み上げで、案件名の括弧の中身を読まない（宏史さんの指摘）／07の取りこぼしの直し。判定の札（審査・採択枠あり等）を付けるときに案件名の欄を組み直す処理で「何に使える」が消えていた。行に持たせて組み直しでも残す */   /* 2026-12-03-07：一覧の案件名の下に「何に使える：（制度の一言紹介）」を1行出す（宏史さんの要望。UDタクシーの車両補助が「バリアフリー化設備等整備事業」の名前では分からないため） */   /* 2026-12-03-06：A方式（宏史さんの決定）。様式をデータで作りWebで添付して出す制度（例＝UDタクシー補助金＝バリアフリー化設備等整備事業）に対応：拡張子の無い様式のリンク・ZIPの様式一式を拾って開く／ほかの事業名の様式は外す／書き込んだ様式のファイル一式と、打ち込む一覧・添付書類の一覧を一緒に出す */   /* 2026-12-03-05：国交省から受け取った直後に締切日の過ぎた制度を外す処理が残っていたのを止めた（04の取りこぼし。令和8年度のUDタクシー補助金が一覧に出なかった） */   /* 2026-12-03-04：応募期間が終わった制度（締切日が過ぎたもの・予算到達で終えたもの）を一覧から外さず、「受付終了／来年度に向けた事前準備」の札を付けてだけ出す（全タク役員会の要求「国交省の制度をとにかく表示」。基礎情報の「受付中のみ」は見なくなった）。詳細に「受付の状況」、申請書を作るに「今年度の様式」の一言を足した */   /* 2026-12-03-03：「申請書を作る」で紙の様式が無い制度（事務局の申請システム＝Webで申請する制度）に、申請システムに打ち込む内容の一覧と添付書類の一覧を作る形を足した（公式ページに申請システムの案内があれば自動で切り替え、無ければ「Web申請の一覧を作る」ボタン）。公募要領を当社で取り寄せて読む。様式が見つからないとき理由の行が空のまま終わっていた不具合を直した。指示文は中継（gate.js の app_web） */   /* 2026-12-03-02：①発掘が終わったら、あずさの声で件数と上位3件を読み上げる（入・切のスイッチと「読み上げを止める」。トライトークから開いた発掘・夜の自動発掘では読まない） ②発掘結果に「受給計画書を作る」を足した。一覧と企業基礎情報からAIが計画データを作り、計画書の画面（補足資料のレーダーチャート付き）でそのまま開ける。指示文は中継（gate.js の plan_make） */   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
+  const TRIGATE_VERSION = '2026-12-14-02';   /* 2026-12-14-02：獲得スケジュールの引き出しで、取ると決まった制度のうち逆算工程の無いもの（受給計画書の「進める」で作ったもの）に「公募要領を読み取って獲得の予定表を作る」を出す。読み取った逆算工程と必要書類を、月単位の時系列と置き換えてトライタイムの予定表・やり残し・あずさの下書きに載せる（宏史さんが承認した施策） */   /* 2026-12-14-01：獲得スケジュールの引き出しの上に、受給計画書の工程のやり残しの件数を出す */   /* 2026-12-13-01：国交省の制度を、中継が持つ補助対象事業者と企業基礎情報の事業で照らし、当たらないものに「事業外の可能性」の印を付けて計画書から外す（宏史さんの指示）。会社都合の離職で申請できない期間（いつから申請できるか）を、発掘の一覧と受給計画書に必ず出す（宏史さんの指示）。基本情報に記載が無いときは、入れるよう知らせる。2026-12-12-03：画面が期待する中継の版（TS_EXPECT.relay）を 2026-12-01-01 から 2026-12-12-02 へ合わせた（中継の版を上げたのに画面側を上げ忘れ、受給計画書を作る・発掘が「版が画面と合いません」で止まっていた）。2026-12-12-02：受給計画書の「前提」をAIの1回目の答えでなく企業基礎情報と発掘日から組み立てる（「いずれも受付終了済み」と書かれ今期の欄と食い違っていた）。確認待ちの頭の制度の内部の記号を制度名に置き換え、計画データの曜日を暦どおりに直す（12月25日を木曜と書いていた）。2026-12-12-01：受給計画書の「はじめに」を、分けて頼んだ答えの1回目だけからでなく、まとめた後の件数から組み立てる（一覧の今期の欄と食い違っていた）。印の部品（TriGateMarks.js 2026-12-12-01）が「受付が終わった案件」を開いたときの行まで隠し、空の表に見えていたのを直す。2026-12-11-01：受給計画書を作る処理が止まったまま待ち続ける不具合を直した（①答えの受け取り途中も5分で打ち切る ②1回に頼む件数を6件→3件 ③届いた分は残し、届かなかった分だけ頼み直す）。2026-12-10-03：02より前に「そろった」にした共通書類（許可証の写し・通帳の写し等）を、会社の共通の記録へ引き継ぐ（引き継がないと、同じ会社の別の補助金で聞き直しになっていた）。取得日は空のまま「取得済み（取得日は未記入）」と出し、あとで書ける。2026-12-10-02：2026-12-10-02（宏史さんの決定）：申請の素に、会社の共通書類（会社謄本・印鑑証明書・許可証の写し・通帳の写し・GビズID）を会社ごとに一度だけ記録する形（取得日・原本の保管場所・写し、取り直したら前の分は「旧」）、補助金ごとの期限（発行から何か月以内・出所）と申請予定日での判定（合わなければその補助金だけ「取り直しが必要」）、書類のフォルダ（会社が選んだフォルダに会社ごと・補助金ごとのフォルダを作り、写しと記録を置く。同じフォルダを選んだPCどうしで記録が同じになる・当社には送らない）を足した。あずさは「そろった」の書類を聞き直さず、取り直しと写しの保存を案内する。2026-12-10-01：2026-12-10-01：申請の素のカードの「あずさに次の一手を聞く」で、そのカードの書類集めの一覧を必ずあずさへ渡す（見本の久富交通株式会社が「ほかの会社」の側にあると、一覧が渡らず「必要書類をまだ確かめていません」と答えていた）。2026-12-08-02：獲得実績を会社ごと・決算期の年度ごとに出す（宏史さんの決定）。実績に「会社」を持たせ、「この会社の実績」は「診断する会社」で選んでいる会社の分だけ（会社の記録が無いこれまでの実績はノア・コーポレーション合同会社の分）。年度は企業基礎情報の決算期で区切り、数字は今月・今年度・前年度・累計、内訳は今年度の実績・前年度実績・それより前の表に分ける。右上の「いまの状況」も、選んでいる会社の今年度の実績と、その会社の案件だけを出す。「申請の素」のつまみが「いまの状況」の枠に隠れて押せなかったのを、左端へ移して直す */     /* 2026-12-08-01：右の引き出し「申請の素」を足した（公募が出る前に、前年度の公募要領から割り出した申請画面の欄と中身を会社・制度ごとに預かる。Web申請の一覧の「申請の素として預ける」で預ける。実演用の見本＝久富交通株式会社）。書類集めの伴走（添付書類とAIが代われないご本人の作業を一つの一覧にし、全何点・あと何点、未着手／外部に依頼済み／そろった、依頼先、そろう予定日、予定日の近い順・過ぎたら赤）。あずさが申請の素の一覧を読んで次の一手を案内する。「この申請の素でWeb申請の画面を埋める（実演）」で実演ページを開く（宏史さんの決定・12/18笛木氏への動画のため） */     /* 2026-12-04-01：あずさの伴走（左下の「あずさに聞く」・画面に出ているボタンだけを案内・申請書を作るの段階が変わると次の一手を知らせる）／金額の候補のため要領の別表・上限額の資料を先に読む／詳細の中の文・計画書作成窓が右端で切れる崩れを直す（宏史さんの決定・指摘） */     /* 2026-12-03-10：申請書を作るで、AIの答えのデータが2つに分かれていたり後ろに文が付いていたりすると止まっていたのを直す（宏史さんがUD補助金で発生） */     /* 2026-12-03-09：一覧の「何に使える」と判定の札（審査・採択枠あり等）の間に空の行ができて崩れていたのを直す／詳細の中身が表の幅を押し広げ、一覧と詳細の幅が揃わなかったのを直す（詳細は表の幅に合わせて折り返す）／広い画面（1460以上）では中身の幅を最大1240まで広げる（宏史さんの指摘） */     /* 2026-12-03-08：画面を開き直した後の一覧にも「何に使える」を出す（発掘結果の控えに一言紹介を足す）／発掘後の読み上げで、案件名の括弧の中身を読まない（宏史さんの指摘）／07の取りこぼしの直し。判定の札（審査・採択枠あり等）を付けるときに案件名の欄を組み直す処理で「何に使える」が消えていた。行に持たせて組み直しでも残す */   /* 2026-12-03-07：一覧の案件名の下に「何に使える：（制度の一言紹介）」を1行出す（宏史さんの要望。UDタクシーの車両補助が「バリアフリー化設備等整備事業」の名前では分からないため） */   /* 2026-12-03-06：A方式（宏史さんの決定）。様式をデータで作りWebで添付して出す制度（例＝UDタクシー補助金＝バリアフリー化設備等整備事業）に対応：拡張子の無い様式のリンク・ZIPの様式一式を拾って開く／ほかの事業名の様式は外す／書き込んだ様式のファイル一式と、打ち込む一覧・添付書類の一覧を一緒に出す */   /* 2026-12-03-05：国交省から受け取った直後に締切日の過ぎた制度を外す処理が残っていたのを止めた（04の取りこぼし。令和8年度のUDタクシー補助金が一覧に出なかった） */   /* 2026-12-03-04：応募期間が終わった制度（締切日が過ぎたもの・予算到達で終えたもの）を一覧から外さず、「受付終了／来年度に向けた事前準備」の札を付けてだけ出す（全タク役員会の要求「国交省の制度をとにかく表示」。基礎情報の「受付中のみ」は見なくなった）。詳細に「受付の状況」、申請書を作るに「今年度の様式」の一言を足した */   /* 2026-12-03-03：「申請書を作る」で紙の様式が無い制度（事務局の申請システム＝Webで申請する制度）に、申請システムに打ち込む内容の一覧と添付書類の一覧を作る形を足した（公式ページに申請システムの案内があれば自動で切り替え、無ければ「Web申請の一覧を作る」ボタン）。公募要領を当社で取り寄せて読む。様式が見つからないとき理由の行が空のまま終わっていた不具合を直した。指示文は中継（gate.js の app_web） */   /* 2026-12-03-02：①発掘が終わったら、あずさの声で件数と上位3件を読み上げる（入・切のスイッチと「読み上げを止める」。トライトークから開いた発掘・夜の自動発掘では読まない） ②発掘結果に「受給計画書を作る」を足した。一覧と企業基礎情報からAIが計画データを作り、計画書の画面（補足資料のレーダーチャート付き）でそのまま開ける。指示文は中継（gate.js の plan_make） */   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
     if(lbl) lbl.textContent = TRIGATE_VERSION;
@@ -11035,7 +11035,11 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
      ・2026-11-21-03（宏史さんの指示）：①いま「診断する会社」で選んでいる会社に紐づいた制度だけを出す（ほかの会社の分は消さずに隠すだけ）
        ②入金は「予想」と「確定」の二段で出す。支給決定通知書を受け取った日を入れると確定の段に切り替わり「受領日から1か月以内」の日付を出す。
          予想の段には常に「資金調達の1番目にはせず、別途、資金調達をお考えください」を添える。受領日は tg_kettei（制度のidごと）に置き、トライタイムと共有する
-     ・2026-11-09-02：右上の「いまの状況」の枠（重なり順9998）が引き出しの「閉じる」を覆って閉じられなかったため、引き出しを最前面（10001）へ上げた -->
+     ・2026-11-09-02：右上の「いまの状況」の枠（重なり順9998）が引き出しの「閉じる」を覆って閉じられなかったため、引き出しを最前面（10001）へ上げた
+     ・2026-12-14-02（宏史さんが承認した施策）：受給計画書の「進める」で作ったカードは、時系列が月単位のため予定表が粗い。
+       取ると決まった（go）制度で、まだ逆算工程が無いものに「公募要領を読み取って獲得の予定表を作る」を出す。押すと公募要領を読み取り（読み取り欄と同じ中継の read・同じ読み取りの記憶）、
+       逆算工程と必要書類をそのカードの工程（tt_steps）に入れ替え、印 tt_source='youryou' を付ける。公募要領の在りかが発掘結果から取れなければ、URLかPDFを入れてもらう。
+       済などの状態はトライタイムが工程のidで持つため、題名が同じ工程には前のidをそのまま使って引き継ぐ（トライタイムの記録には書き込まない） -->
 <style>
   #tgSchTab{position:fixed;right:0;top:42%;z-index:9997;writing-mode:vertical-rl;background:var(--ink);color:#fff;border:none;border-radius:10px 0 0 10px;padding:14px 8px;font:inherit;font-size:13px;letter-spacing:.1em;cursor:pointer;box-shadow:var(--shadow)}
   #tgSch{position:fixed;top:0;right:0;bottom:0;width:min(560px,94vw);background:var(--surface);z-index:10001;box-shadow:-6px 0 24px rgba(22,33,58,.18);transform:translateX(105%);transition:transform .2s;display:flex;flex-direction:column}
@@ -11057,6 +11061,10 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
   #tgSchBody td:first-child{white-space:nowrap;width:9.5em}
   #tgSchBody .over{color:var(--fix);font-weight:bold}
   #tgSchBody .note{color:var(--muted);font-size:12px;line-height:1.6}
+  #tgSchBody .tgYr{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+  #tgSchBody .tgYrB{font:inherit;font-size:12px;border:1px solid #1e6b34;background:#1e6b34;color:#fff;border-radius:999px;padding:4px 14px;cursor:pointer}
+  #tgSchBody .tgYrB:disabled{opacity:.6;cursor:wait}
+  #tgSchBody .tgYr input[type=url]{font:inherit;font-size:12px;width:100%;box-sizing:border-box;padding:4px 6px;margin:4px 0;border:1px solid var(--line);border-radius:6px}
 </style>
 <button type="button" id="tgSchTab" aria-controls="tgSch">獲得スケジュール</button>
 <aside id="tgSch" aria-label="獲得スケジュール"><header><b>獲得スケジュール</b><button type="button" id="tgSchClose">閉じる</button></header><div id="tgSchBody"></div></aside>
@@ -11104,6 +11112,130 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
     list.forEach(function(g){ if(g.status === '完了') return; (g.steps || []).forEach(function(st){ var v = ((S[g.id] || {})[st.id] || {}).st || ''; if(st && st.due && st.due < t0 && v !== 'done' && v !== 'miss') n++; }); });
     return n;
   }
+  /* ===== 公募要領から獲得の予定表を作る（2026-12-14-02・宏史さんが承認した施策） =====
+     ・出すのは、取ると決まった（go）制度で、まだ逆算工程が無い（reverse_tasks が空で、印 tt_source='youryou' も無い）カードだけ。トークンを使うので、人がボタンを押して始める
+     ・読み取りは、読み取り欄（STEP 2）と同じ中継の read を呼び、同じ読み取りの記憶（保管庫・端末）を使う。前提と観点は空で読む（読み取り欄で前提も観点も入れずに読んだときと同じ記憶になる）
+     ・公募要領の在りか：発掘結果の控え（trisight_dig_saved）の同じ制度の公募要領のURL、無ければJグランツの案件id。どちらも無い・取り寄せられないときは、URLかPDFを入れてもらう
+     ・工程にするもの：逆算工程（日付まであればその日。無ければ御社の作業は書類をそろえ終える日、当社の作業は申請書を最終確認する日）と、必要書類（御社の作業。期限は書類をそろえ終える日。
+       逆算工程にその書類の日付があればそちらの日）。誰の作業かは、逆算工程に担当の欄があればそれ、無ければ受給計画書と同じ判定（文に「御社」「ご準備」「ご提出」等があれば御社）
+     ・入れ替える前の工程と題名が同じものは、前の工程のidを使う（トライタイムの「済」などの状態が引き継がれる）。引き継げないものは捨てる */
+  var YR = {};
+  function yrNorm(t){ return String(t || '').replace(/[\s　]/g, ''); }
+  function yrDate(s, due){
+    var d = parseDue(s); if(d) return d;
+    var t = String(s || '').replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }), m = t.match(/(\d{1,2})\s*[\/月]\s*(\d{1,2})\s*日?/);
+    if(!m || !due) return null;   /* 年の書かれていない日付は、締切が分かるときだけ締切より前の日として読む */
+    var mo = +m[1], dd = +m[2]; if(!(mo >= 1 && mo <= 12 && dd >= 1 && dd <= 31)) return null;
+    var x = new Date(due.getFullYear(), mo - 1, dd); if(x > due) x = new Date(due.getFullYear() - 1, mo - 1, dd);
+    return x;
+  }
+  function yrWho(t, tx){
+    var w = String((t && (t.who || t['誰が'] || t['担当'] || t.owner)) || '');
+    if(/御社|申請者|事業者|貴社/.test(w)) return '御社';
+    if(/当社/.test(w)) return '当社';
+    return /御社|ご準備|ご用意|ご提出|ご確認|ご署名|ご押印|ご記入|ご返送/.test(tx) ? '御社' : '当社';
+  }
+  function yrCard(id){
+    var keys = ['tritask_inbox', 'tritask_grants'];
+    for(var i = 0; i < keys.length; i++){ var l = lj(keys[i], []); if(Array.isArray(l)){ for(var j = 0; j < l.length; j++){ if(l[j] && String(l[j].id) === id) return { key:keys[i], list:l, idx:j }; } } }
+    return null;
+  }
+  /* 発掘結果の控えから、この制度の公募要領の在りかを探す（受給計画書のカードのidは「TP-計画番号-発掘した制度のid」） */
+  function yrSrc(card){
+    var sv = lj('trisight_dig_saved', null), rows = (sv && Array.isArray(sv.rows)) ? sv.rows : [], cid = String(card.id || '');
+    var nm = function(t){ try{ if(typeof pjNormTitle === 'function') return pjNormTitle(t); }catch(e){} return yrNorm(t); };
+    var key = nm(card.program_name);
+    var hit = rows.filter(function(r){ return r && r.id && cid.slice(-(String(r.id).length + 1)) === '-' + r.id; })[0]
+           || rows.filter(function(r){ return r && key && nm(r.title || r.name || '') === key; })[0];
+    if(!hit) return null;
+    var gs = Array.isArray(hit.ts_guidelines) ? hit.ts_guidelines.filter(function(x){ return x && x.url; }) : [];
+    if(gs.length) return { url:gs[0].url, name:gs[0].name || '公募要領.pdf' };
+    var cat = true; try{ cat = (typeof tsIsCatalog === 'function') ? tsIsCatalog(hit.id) : true; }catch(e){}
+    if(!cat && !/^web-/.test(String(hit.id))) return { id:hit.id, field:'application_guidelines' };
+    return null;
+  }
+  /* 読み取り欄の run と同じ手順で読む（記憶があれば使い、無ければ中継の read を呼び、記憶に置く） */
+  async function yrRead(file){
+    if(!(file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''))) throw new Error('PDFではありません（' + (file.name || '名前なし') + '）。公募要領のPDFを入れてください。ZIPのときは、画面の読み取り欄（STEP 2）で開いて中のPDFを取り出してください。');
+    if(!ensurePdfJs()) throw new Error('PDF読み取り部品（pdf.min.js）が読み込めていません。');
+    var r = await pdfToText(file), txt = r.text, bl = txt.replace(/【\d+ページ】/g, '').trim().length, img = bl < 100 || (r.pages > 0 && bl / r.pages < 20), b64 = img ? await fileToBase64(file) : '';
+    var ex = window.TS_EXPECT || {};
+    var key = await tsReadFingerprint((img ? ('pdf:' + b64) : ('txt:' + txt.replace(/\s+/g, ''))) + '\u0001' + '' + '\u0001' + '' + '\u0001' + (ex.readV || '') + '\u0001' + (ex.model || ''));
+    try{ await window.tsBoxSync(); }catch(_){}
+    var t = '', from = '', br = await window.tsBoxCall({ op:'read_get', h:key });
+    if(br.ok && br.hit && br.rec && br.rec.t){ t = String(br.rec.t); from = 'box'; }
+    else { var lh = tsReadMemoAll()[key]; if(lh && lh.t){ t = String(lh.t); from = 'local'; } }
+    if(!t) t = await tsAsk('read', { text:img ? '' : txt, pdfBase64:img ? b64 : null, premise:'', focus:'' });
+    if(!t) throw new Error('空の応答が返りました。');
+    var d = parseJSON(t);
+    if(from !== 'local') tsReadMemoPut(key, t);
+    if(from !== 'box') await window.tsBoxCall({ op:'read_put', h:key, t:t, issuer:String(d.issuer || ''), program:String(d.program_name || ''), rv:ex.readV, model:ex.model });
+    return d;
+  }
+  /* 読み取った結果を、カードの工程（tt_steps）に変える */
+  function yrSteps(card, d){
+    var cfg = ttCfg(), due = null;
+    (card.deadlines || []).forEach(function(x){ var p = parseDue(x); if(p && (!due || p < due)) due = p; });
+    if(!due) (d.deadlines || []).forEach(function(x){ var p = parseDue(x && (x.date_iso || x.date_text)); if(p && (!due || p < due)) due = p; });
+    var docs = due ? addDays(due, -(cfg.docs || 0)) : null, fin = due ? addDays(due, -(cfg.fin || 0)) : null, rts = Array.isArray(d.reverse_tasks) ? d.reverse_tasks : [], out = [], n = 0;
+    rts.forEach(function(t){
+      var tx = String((t && t.action) || '').trim(); if(!tx || /^(申請)?締切$/.test(tx)) return;
+      var who = yrWho(t, tx), dd = yrDate(t.due_text, due) || (who === '御社' ? docs : fin);
+      out.push({ id:'y' + (++n), title:tx, who:who, due:dd ? ymd(dd) : '', est:false, kind:'plan' });
+    });
+    (Array.isArray(d.required_documents) ? d.required_documents : []).forEach(function(x){
+      var tx = typeof x === 'string' ? x : String((x && (x.name || x['名称'])) || ''); tx = tx.trim(); if(!tx) return;
+      var k = yrNorm(tx.replace(/[（(].*$/, '')), hit = k ? rts.filter(function(t){ return t && yrDate(t.due_text, due) && yrNorm(t.action).indexOf(k) >= 0; })[0] : null, dd = hit ? yrDate(hit.due_text, due) : docs;
+      out.push({ id:'y' + (++n), title:tx, who:'御社', due:dd ? ymd(dd) : '', est:false, kind:'doc' });
+    });
+    /* 題名が同じ前の工程のidを使う（済などの状態の引き継ぎ） */
+    var old = Array.isArray(card.tt_steps) ? card.tt_steps : [], used = {};
+    out.forEach(function(s){ var o = old.filter(function(x){ return x && x.id && !used[x.id] && yrNorm(x.title) === yrNorm(s.title); })[0]; if(o){ s.id = o.id; used[o.id] = 1; } });
+    out.forEach(function(s, i){ if(!used[s.id] && old.some(function(x){ return x && x.id === s.id; })) s.id = 'y' + (n + i + 1) + 'n'; });
+    return { steps:out, due:due };
+  }
+  async function yrRun(id, file){
+    var st = YR[id] = YR[id] || {}; st.busy = true; st.msg = '公募要領を読み取っています…（しばらくかかります）'; render();
+    try{
+      var f0 = yrCard(id); if(!f0) throw new Error('この制度のカードが受け渡し箱に見つかりません。');
+      if(!file){
+        var src = yrSrc(f0.list[f0.idx]);
+        if(!src){ st.ask = true; st.msg = '公募要領の在りかが、この制度の発掘結果から分かりませんでした。公募要領のURLを入れるか、PDFを選んでください。'; return; }
+        st.msg = '公募要領を取り寄せています…'; render();
+        try{ file = await tsFetchGuidelineFile(src); }
+        catch(e){ st.ask = true; st.msg = '公募要領を取り寄せられませんでした（' + String(e && e.message ? e.message : e) + '）。公募要領のURLを入れるか、PDFを選んでください。'; return; }
+        st.msg = '公募要領を読み取っています…（しばらくかかります）'; render();
+      }
+      var d = await yrRead(file);
+      var f = yrCard(id); if(!f) throw new Error('この制度のカードが受け渡し箱に見つかりません。');
+      var card = Object.assign({}, f.list[f.idx]), r = yrSteps(card, d);
+      if(!r.steps.length) throw new Error('公募要領から工程も必要書類も読み取れませんでした。PDFが公募要領かどうかをお確かめください。');
+      card.tt_steps = r.steps; card.tt_source = 'youryou'; card.tt_read_at = new Date().toISOString();
+      if(Array.isArray(d.required_documents) && d.required_documents.length) card.required_documents = d.required_documents;
+      if(Array.isArray(d.verify_items)) card.verify_items = d.verify_items;
+      if(!(card.deadlines || []).length && r.due) card.deadlines = [ymd(r.due)];
+      f.list[f.idx] = card;
+      localStorage.setItem(f.key, JSON.stringify(f.list));
+      delete YR[id];
+    }catch(e){
+      st.msg = '読み取れませんでした：' + String(e && e.message ? e.message : e);
+    }finally{
+      if(YR[id]) YR[id].busy = false;
+      render();
+    }
+  }
+  function yrHtml(g){
+    if(g.status === '完了') return '';
+    if(g.src === 'youryou'){ var ra = g.readAt ? new Date(g.readAt) : null; return '<div class="tgYr note">公募要領から作った書類ごとの予定表を、トライタイムに載せています' + (ra && !isNaN(ra) ? '（' + esc(jd(ra)) + 'に読み取り）' : '') + '。</div>'; }
+    if(g.rt) return '';
+    var st = YR[g.id] || {}, id = esc(g.id);
+    return '<div class="tgYr"><button type="button" class="tgYrB" data-yr="' + id + '"' + (st.busy ? ' disabled' : '') + '>公募要領を読み取って獲得の予定表を作る</button>' +
+      '<div class="note">いまの予定表は受給計画書の月単位の時系列です。公募要領を読み取ると、書類ごと・日ごとの予定表に置き換えます（AIを使います）。</div>' +
+      (st.msg ? '<div class="note" style="color:var(--ink)">' + esc(st.msg) + '</div>' : '') +
+      (st.ask && !st.busy ? '<div><input type="url" data-yrurl="' + id + '" placeholder="公募要領のURL（https://…）"><button type="button" class="tgYrB" data-yrgo="' + id + '">このURLで読み取る</button>' +
+        '<div class="note" style="margin-top:4px">または PDFを選ぶ：<input type="file" accept=".pdf,application/pdf" data-yrpdf="' + id + '"></div></div>' : '') +
+      '</div>';
+  }
   var hidden = 0, lastCo = null;
   function cases(){
     var code = ''; try{ code = localStorage.getItem('trisight_access_code') || ''; }catch(e){}
@@ -11116,7 +11248,8 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
       if(co && String(g.company_name || '').replace(/[\s　]/g, '') !== co){ hidden++; return; }
       var c = []; (g.reverse_tasks || []).forEach(function(t){ if(t && t.due_text) c.push(t.due_text); }); (g.deadlines || []).forEach(function(d){ c.push(d); });
       var due = null; c.forEach(function(x){ var d = parseDue(x); if(d && (!due || d < due)) due = d; });
-      out.push({ id:String(g.id), name:g.program_name || '（名称不明）', company:g.company_name || '', due:due, dueText:c[0] ? String(c[0]) : '', status:g.status || '未着手', done:+g.steps_done || 0, total:+g.steps_total || 0, steps:Array.isArray(g.tt_steps) ? g.tt_steps : [] });
+      out.push({ id:String(g.id), name:g.program_name || '（名称不明）', company:g.company_name || '', due:due, dueText:c[0] ? String(c[0]) : '', status:g.status || '未着手', done:+g.steps_done || 0, total:+g.steps_total || 0, steps:Array.isArray(g.tt_steps) ? g.tt_steps : [],
+        src:g.tt_source || '', rt:(g.reverse_tasks || []).length, readAt:g.tt_read_at || '' });   /* 2026-12-14-02：公募要領から作った予定表かどうか */
     });
     out.sort(function(p, q){ return (p.status === '完了') - (q.status === '完了') || ((p.due ? p.due.getTime() : 9e15) - (q.due ? q.due.getTime() : 9e15)); });
     return out;
@@ -11130,7 +11263,7 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
     box.innerHTML = (left ? '<div class="it" style="border:2px solid #d9a400;background:#fff8e6"><b>やり残しのチェックがあります（' + left + '件）</b><div class="note">期限を過ぎて、まだ「済」になっていない工程です。トライタイムの経営企画事務職の画面のいちばん上で、書類が届いているかどうかを押してください。</div></div>' : '') +
       (list.length ? list.map(function(g){
       var open = g.status !== '完了', h = '<div class="it"' + (open ? '' : ' style="opacity:.55"') + '><h4>' + esc(g.name) + '</h4>' + (g.company ? '<div class="note">' + esc(g.company) + '</div>' : '') + '<div class="note"><button type="button" class="tgKb" data-ks="" data-id="' + esc(g.id) + '">決裁を取り消して決裁待ちに戻す</button></div>';
-      if(!g.due) return h + '<div class="over">締切が日付で読めません' + (g.dueText ? '（' + esc(g.dueText) + '）' : '') + '</div></div>';
+      if(!g.due) return h + '<div class="over">締切が日付で読めません' + (g.dueText ? '（' + esc(g.dueText) + '）' : '') + '</div>' + yrHtml(g) + '</div>';
       var pm = cfg.pay[g.id], pe = (pm === '' || pm == null || isNaN(+pm)) ? null : addMon(g.due, +pm);
       var kd = parseDue(kt[g.id]), kp = kd ? addDays(kd, KETTEI_DAYS) : null;
       var payRow = kp
@@ -11140,7 +11273,7 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
       var kRow = '<tr><td>支給決定通知書を<br>受け取った日</td><td><input type="date" data-kettei="' + esc(g.id) + '" value="' + esc(kd ? ymd(kd) : '') + '"> <span class="note">受け取ったら入れてください。入金の見込みが確定の段に変わります。</span></td></tr>';
       return h + '<table>' + (cfg.docs ? row('書類をそろえ終える', addDays(g.due, -cfg.docs), open) : '') + (cfg.fin ? row('申請書を最終確認', addDays(g.due, -cfg.fin), open) : '') + row('申請締切', g.due, open) +
         payRow + kRow +
-        '<tr><td>進み</td><td>' + esc(g.status) + (g.total ? '（' + g.done + '/' + g.total + '工程）' : '') + '</td></tr></table></div>';
+        '<tr><td>進み</td><td>' + esc(g.status) + (g.total ? '（' + g.done + '/' + g.total + '工程）' : '') + '</td></tr></table>' + yrHtml(g) + '</div>';
     }).join('') : '<p>' + (coNm ? esc(coNm) + 'で取ると決まった制度はまだありません。' : '取ると決まった制度はまだありません。') + '公募要領を読み取った制度は下の「決裁待ち」に並びます。決裁者が取ると決めたら「取ると決まった」を押してください。</p>') +
       (wait.length ? '<h4 style="margin:14px 0 6px">決裁待ち（公募要領を読み取った制度・まだ獲得スケジュールには載せていません）</h4>' + wait.map(function(g){
         return '<div class="it" style="background:#fafbfd"><b>' + esc(g.name) + '</b>' + (g.due ? '<div class="note">申請締切 ' + esc(jd(g.due)) + '</div>' : '') +
@@ -11162,6 +11295,21 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
     if(v) k[id] = v; else k[id] = '';
     try{ localStorage.setItem('tg_kessai', JSON.stringify(k)); }catch(e){}
     render();
+  });
+  /* 公募要領から獲得の予定表を作る（2026-12-14-02） */
+  document.getElementById('tgSchBody').addEventListener('click', function(ev){
+    var b = ev.target; if(!b || !b.getAttribute) return;
+    var id = b.getAttribute('data-yr');
+    if(id){ if(!(YR[id] && YR[id].busy)) yrRun(id, null); return; }
+    id = b.getAttribute('data-yrgo'); if(!id) return;
+    var inp = document.querySelector('#tgSchBody input[data-yrurl="' + id.replace(/"/g, '\\"') + '"]'), u = inp ? String(inp.value || '').trim() : '';
+    if(!/^https?:\/\//.test(u)){ YR[id] = Object.assign(YR[id] || {}, { ask:true, msg:'公募要領のURLを https:// から入れてください。' }); render(); return; }
+    YR[id] = Object.assign(YR[id] || {}, { busy:true, msg:'公募要領を取り寄せています…' }); render();
+    tsFetchGuidelineFile({ url:u, name:'公募要領.pdf' }).then(function(f){ yrRun(id, f); }, function(e){ YR[id] = { ask:true, busy:false, msg:'公募要領を取り寄せられませんでした（' + String(e && e.message ? e.message : e) + '）。PDFを選んでください。' }; render(); });
+  });
+  document.getElementById('tgSchBody').addEventListener('change', function(ev){
+    var fi = ev.target; if(!fi || !fi.getAttribute || !fi.getAttribute('data-yrpdf')) return;
+    if(fi.files && fi.files[0]) yrRun(fi.getAttribute('data-yrpdf'), fi.files[0]);
   });
   document.getElementById('tgSchBody').addEventListener('change', function(ev){
     var inp = ev.target; if(!inp || !inp.getAttribute || !inp.getAttribute('data-kettei')) return;

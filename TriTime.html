@@ -286,6 +286,14 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   .npDay.today{border:2px solid #2b4a6f}
   .npDay.over{background:#eaf2fb;outline:2px dashed #2b4a6f}
   .npDay .npD{font-size:12px;font-weight:700}
+  /* 2026-12-14-02：助成金・補助金の工程の札（受給計画書で進めた制度）。ドラッグでは動かさない */
+  .npJs{display:block;width:100%;text-align:left;margin:3px 0;padding:3px 6px;border-radius:6px;background:#fff6e0;border:1px solid #e6c47a;font:inherit;font-size:11.5px;line-height:1.35;cursor:pointer;color:#5a3d00}
+  .npJs.us{background:#eef7ee;border-color:#a9cfa9;color:#24502a}
+  .npJs.dl{background:#fde8e8;border-color:#e2a3a3;color:#7a1f1f;cursor:default}
+  .npJs.done{opacity:.55;text-decoration:line-through}
+  .jsAzRow{border:1px solid #e3e6ea;border-radius:8px;padding:10px 12px;margin:10px 0;background:#fcfcfd}
+  .jsAzRow textarea{width:100%;min-height:220px;font:inherit;font-size:13px;line-height:1.5;box-sizing:border-box}
+  .jsAzRow input.jsSubj{width:100%;font:inherit;font-size:13px;box-sizing:border-box}
   .npCard{display:block;margin:3px 0;padding:4px 6px;border-radius:6px;background:#eef3f8;border:1px solid #c9d6e4;font-size:12px;line-height:1.35;cursor:grab;user-select:none}
   .npCard.go{background:#fff4e2;border-color:#ecd2a2}
   .npCard.sel{outline:3px solid #993c1d}
@@ -466,7 +474,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline">版 <span id="verLabel">2026-12-14-01</span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline">版 <span id="verLabel">2026-12-14-02</span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -637,6 +645,17 @@ function tsPortalAsk(){
 
 <!-- ===== 予定係 ===== -->
 <section class="tab on" id="tab-plan">
+  <!-- 2026-12-14-02（宏史さんの指示）：受給計画書で進めた制度の工程のうち、期限を過ぎて「済」になっていないものを、いちばん上に出す。
+       ここでは届いたかどうかを人が答えるだけで、メールは出さない（印の押し忘れでクライアントへ催促が飛ばないように） -->
+  <div class="card" id="cardJsTodo" style="display:none;border:2px solid #d9a400">
+    <div id="jsTodo"></div>
+  </div>
+  <!-- 2026-12-14-02：あずさが作るクライアント宛ての連絡の下書き。自動では送らない。当社が確かめて送る -->
+  <div class="card" id="cardJsAz" style="display:none">
+    <div style="display:flex;gap:10px;align-items:center"><img src="azusa.png" alt="あずさ" style="width:44px;height:44px;border-radius:50%;object-fit:cover"><h2 style="margin:0">あずさの声かけ（クライアントへの連絡の下書き）</h2></div>
+    <p class="lead">受給計画書で「進める」にした制度の工程を、あずさが点検して作った下書きです。自動では送りません。中身を確かめてから「メールソフトで開く」で送り、送ったら「送った」を押してください。</p>
+    <div id="jsAz"></div>
+  </div>
   <!-- 2026-11-18（宏史さんの指示）：野木画面の経営企画部ページの予定は、宏史さんが入れた予定を1か月で出す。札はドラッグで日へ置く・動かす -->
   <div class="card" id="cardNgPlan" style="display:none">
     <h2>野木の予定（1か月）</h2>
@@ -1558,8 +1577,10 @@ function tsPortalAsk(){
     <div class="row">
       <div><label class="f" for="jt_docs">書類をそろえ終える日（締切の何日前）</label><input type="number" id="jt_docs" min="0" max="90"></div>
       <div><label class="f" for="jt_final">申請書を最終確認する日（締切の何日前）</label><input type="number" id="jt_final" min="0" max="60"></div>
+      <div><label class="f" for="jt_pre">ご準備のお願いを出す日（期限の何日前）</label><input type="number" id="jt_pre" min="0" max="30"></div>
       <div><label class="f">&nbsp;</label><button class="btn sub" id="jt_save">日数を残す</button></div>
     </div>
+    <div><label class="f" for="jt_sig">クライアントへの連絡の下書きの署名</label><textarea id="jt_sig" rows="3" style="width:100%;max-width:520px;font:inherit"></textarea></div>
     <p class="muted" id="jt_msg"></p>
     <div class="tbl-scroll" id="jsTgList"></div>
   </div>
@@ -6324,7 +6345,8 @@ function refreshAll(){
    ・キャリアアップ助成金（正社員化コース）：入職日＋6か月＝転換できる最も早い日／計画は転換の前に出す／
      転換後6か月（第1期）・次の6か月（第2期）の賃金の支給日の翌日から2か月以内が申請期間／転換前後6か月の賃金を比べて3%以上
    ============================================================ */
-function jsAll(){ var g = mgOf('josei'), c = Object.assign({ close:0, payM:1, payD:25, tgDocs:14, tgFinal:7, cuPay:'' }, g.cfg || {}); return { cfg:c, cu:g.cu || [], etc:g.etc || [], tg:g.tg || [], tgPay:g.tgPay || {} }; }
+var JS_SIG_DEF = '合同会社トライサイト（TriSight®）\n開発責任者　野木　宏史\nnogi@trisight.tokyo';
+function jsAll(){ var g = mgOf('josei'), c = Object.assign({ close:0, payM:1, payD:25, tgDocs:14, tgFinal:7, cuPay:'', tgPre:5, tgSig:JS_SIG_DEF }, g.cfg || {}); return { cfg:c, cu:g.cu || [], etc:g.etc || [], tg:g.tg || [], tgPay:g.tgPay || {}, tgStep:g.tgStep || {}, tgMail:g.tgMail || {}, tgCo:g.tgCo || {} }; }
 /* 入金の見込み（2026-11-09朝・宏史さん「いつ頃お金が入る予定の予測は必要」「支給日は行政側に依存しているので確定情報ではない」「あくまでも書類作成の時期のアドバイスの為のシステム」）
    ・締切（キャリアアップは第1期の申請締切）＋人が入れた月数＝入金の見込み。月数が空なら出さない（確かめていない数字を出さない）
    ・どこに出すときも「見込み・確定ではない」と添える */
@@ -6378,7 +6400,8 @@ function jsTgRead(){
     var ac = String(g.auth_code || ''); if(ac && code && ac !== code) return;
     var c = []; (g.reverse_tasks || []).forEach(function(t){ if(t && t.due_text) c.push(t.due_text); }); (g.deadlines || []).forEach(function(d){ c.push(d); });
     var due = ''; c.forEach(function(x){ var d = jsParseDue(x); if(d && (!due || d < due)) due = d; });
-    out.push({ id:String(g.id), name:g.program_name || '（名称不明）', company:g.company_name || '', issuer:g.issuer || '', due:due, dueText:c[0] ? String(c[0]) : '', status:g.status || '未着手', done:+g.steps_done || 0, total:+g.steps_total || 0 });
+    out.push({ id:String(g.id), name:g.program_name || '（名称不明）', company:g.company_name || '', issuer:g.issuer || '', due:due, dueText:c[0] ? String(c[0]) : '', status:g.status || '未着手', done:+g.steps_done || 0, total:+g.steps_total || 0,
+      steps:Array.isArray(g.tt_steps) ? g.tt_steps : [] });   /* 2026-12-14-02：受給計画書で進めたときの工程 */
   });
   return out;
 }
@@ -6450,7 +6473,11 @@ function jsEvents(){
     var due = parseYmd(g.due), who = g.name + (g.company ? '（' + g.company + '）' : '');
     if(+A.cfg.tgDocs) out.push({ d:ymd(addDays(due, -A.cfg.tgDocs)), t:'書類をそろえ終える（トライゲイト）', who:who });
     if(+A.cfg.tgFinal) out.push({ d:ymd(addDays(due, -A.cfg.tgFinal)), t:'申請書を最終確認する（トライゲイト）', who:who });
-    out.push({ d:g.due, t:'申請締切（トライゲイト）', who:who, todo:true });
+    out.push({ d:g.due, t:'申請締切（トライゲイト）', who:who, todo:true, dl:true });
+    (g.steps || []).forEach(function(st){   /* 2026-12-14-02：受給計画書の工程 */
+      if(!st || !st.due) return; var dn = jsStepOf(g.id, st.id).st === 'done';
+      out.push({ d:st.due, t:'【' + (st.who || '当社') + '】' + st.title + (st.est ? '（見込み）' : ''), who:who, todo:!dn, done:dn, step:{ cid:g.id, sid:st.id, us:st.who !== '御社' } });
+    });
     var kd = parseYmd(jsKettei()[g.id]);
     if(kd) out.push({ d:ymd(addDays(kd, JS_KETTEI_DAYS)), t:'入金の見込み（確定・支給決定通知書の受領日から1か月以内）', who:who, pay:true });
     else { var pe = jsPayEst(g.due, A.tgPay[g.id]); if(pe) out.push({ d:ymd(pe), t:'入金の予想（確定ではありません。資金調達の1番目にはしないでください）', who:who, pay:true }); }
@@ -6471,11 +6498,165 @@ function jsEvents(){
 function jsSoonRender(){
   var box = $('jsSoon'); if(!box) return;
   var today = new Date(), lim = ymd(addDays(today, 60)), t0 = ymd(today);
-  var ev = jsEvents().filter(function(x){ return x.d <= lim && (x.d >= t0 || x.todo); });
+  var ev = jsEvents().filter(function(x){ return !x.done && x.d <= lim && (x.d >= t0 || x.todo); });
   box.innerHTML = ev.length ? '<table><tr><th>日付</th><th>中身</th><th>職員・制度</th></tr>' + ev.map(function(x){
     var red = (x.over && !x.pay) ? ' style="color:var(--red);font-weight:bold"' : '';
     return '<tr><td' + red + '>' + esc(x.pay ? jsEst(parseYmd(x.d)) : jpDate(x.d)) + (x.over && !x.pay ? '（過ぎています）' : '') + '</td><td>' + esc(x.t) + '</td><td>' + esc(x.who) + '</td></tr>';
   }).join('') + '</table>' + (ev.some(function(x){ return x.pay; }) ? '<p class="muted">' + esc(JS_PAYNOTE) + '</p>' : '') : '<p class="empty">60日以内の期限はありません。</p>';
+}
+/* ============================================================
+   受給計画書の工程の点検と、あずさの声かけ（2026-12-14-02・宏史さんの指示）
+   「受給計画でプランを作り、それをカレンダーに落とし込み、書類の収集や書類作成が予定どおり進んでいるかをあずさがチェックしてクライアントに指示を出す」
+   ・工程は受給計画書が「進める」で受け渡したもの（tt_steps）。済・届いていない等の状態は josei.tgStep[制度のid][工程のid] = { st, at }
+       st：''（未）／'recv'（届いている・確かめ中）／'miss'（届いていない）／'done'（済）
+   ・期限を過ぎて済でない工程は、画面のいちばん上の「やり残しのチェック」に出すだけ。メールは出さない（印の押し忘れで催促が飛ばないように）
+   ・御社の工程で「届いていない」を押したものだけ、遅れ（締切の「書類をそろえ終える」日数より前）か黄信号（それ以降）の下書きを作る
+   ・ご準備のお願い（予告）は、期限の tgPre 日前から、まだ済でない御社の工程で作る（届いたかどうかの関門は通さない）
+   ・下書きは自動で送らない。送ったら「送った」を押し、josei.tgMail に日付を残す（同じ工程で二度出さない）
+   ・済にする基準（宏史さんと決めた内容）は、押す場所に添える
+   ============================================================ */
+var NP_JSC = {};
+var JS_RULE = {
+  doc:'書類の現物（紙の写しかデータ）を受け取り、公募要領の必要書類の決まり（期間・名義・有効期限など）に合っているか確かめたら、済にします。「送りました」の連絡だけ、届いただけでは済にしません。',
+  us:'作り終え、御社に内容を確かめていただいたら（押印が要るものは押印済みの現物が戻ったら）、済にします。',
+  sub:'受付の控え（電子申請の受付番号・窓口の受付印）を確かめたら、済にします。'
+};
+function jsRuleOf(st){ return st.who === '御社' ? JS_RULE.doc : (/提出/.test(st.title || '') ? JS_RULE.sub : JS_RULE.us); }
+function jsStepOf(cid, sid){ var m = jsAll().tgStep[cid] || {}; return m[sid] || {}; }
+function jsStepSet(cid, sid, v){
+  var all = Object.assign({}, jsAll().tgStep), m = Object.assign({}, all[cid] || {});
+  if(v) m[sid] = { st:v, at:ymd(new Date()) }; else delete m[sid];
+  all[cid] = m; jsPut({ tgStep:all });
+}
+function jsGoCases(){ var KS = jsKessai(); return jsAll().tg.filter(function(g){ return g.status !== '完了' && KS[g.id] === 'go'; }); }
+function jsCoName(g){ return g.company || '（会社名なし）'; }
+function jsMd(s){ var d = parseYmd(s); return d ? (d.getMonth() + 1) + '月' + d.getDate() + '日' : ''; }
+/* やり残し：期限を過ぎて、済でも「届いていない」でもない工程／届いていない：「届いていない」を押した工程 */
+function jsTodoItems(){
+  var t0 = ymd(new Date()), late = [], miss = [];
+  jsGoCases().forEach(function(g){ (g.steps || []).forEach(function(st){
+    if(!st || !st.due) return; var v = jsStepOf(g.id, st.id).st || '';
+    if(v === 'done') return;
+    if(v === 'miss') miss.push({ g:g, st:st });
+    else if(st.due < t0) late.push({ g:g, st:st, recv:v === 'recv' });
+  }); });
+  var by = function(a, b){ return a.st.due < b.st.due ? -1 : a.st.due > b.st.due ? 1 : 0; };
+  return { late:late.sort(by), miss:miss.sort(by) };
+}
+/* 下書きを作る工程（制度ごとに1通） */
+function jsDrafts(){
+  var A = jsAll(), t0 = ymd(new Date()), lim = ymd(addDays(new Date(), +A.cfg.tgPre || 0)), out = [];
+  jsGoCases().forEach(function(g){
+    var pre = [], miss = [];
+    (g.steps || []).forEach(function(st){
+      if(!st || st.who !== '御社' || !st.due) return; var v = jsStepOf(g.id, st.id).st || '';
+      if(v === 'done') return;
+      if(v === 'miss'){ if(!A.tgMail['L|' + g.id + '|' + st.id]) miss.push(st); return; }
+      if(st.due >= t0 && st.due <= lim && !A.tgMail['P|' + g.id + '|' + st.id]) pre.push(st);
+    });
+    if(pre.length) out.push({ type:'pre', g:g, steps:pre });
+    if(miss.length){ var due = parseYmd(g.due), y = due && +A.cfg.tgDocs && t0 >= ymd(addDays(due, -A.cfg.tgDocs)); out.push({ type:y ? 'yellow' : 'late', g:g, steps:miss }); }
+  });
+  return out;
+}
+function jsMail(dr){
+  var A = jsAll(), g = dr.g, co = A.tgCo[jsCoName(g)] || {}, st = dr.steps;
+  var head = jsCoName(g) + '\n' + (co.person ? co.person + '様' : 'ご担当者様') + '\n\nいつもお世話になっております。\n';
+  var sig = '\n\n' + (A.cfg.tgSig || JS_SIG_DEF), subj = '', body = '';
+  var dueJp = jsMd(g.due) || '（締切の日付が読めません）';
+  if(dr.type === 'pre'){
+    var same = st.every(function(x){ return x.due === st[0].due; });
+    subj = '【ご準備のお願い】' + g.name + '　' + jsMd(st[0].due) + 'までにご用意いただく書類';
+    body = head + '受給計画書で「進める」とご判断いただいた' + g.name + 'について、ご準備のお願いです。\n\n' +
+      (same ? '次の書類を、' + jsMd(st[0].due) + 'までに当社へお送りください。\n' + st.map(function(x){ return '　・' + x.title; }).join('\n')
+            : '次の書類を、それぞれの期限までに当社へお送りください。\n' + st.map(function(x){ return '　・' + x.title + '（' + jsMd(x.due) + 'まで）'; }).join('\n')) +
+      '\n\nこの期限は、申請の締切（' + dueJp + '）に間に合わせるため、当社で逆算した日です。\nご不明な点は、当社までお問い合わせください。' + sig;
+  }else if(dr.type === 'late'){
+    var due = parseYmd(g.due), fin = due ? jsMd(ymd(addDays(due, -(+A.cfg.tgFinal || 0)))) : '';
+    subj = '【ご確認のお願い】' + g.name + 'の書類がまだ届いておりません';
+    body = head + 'お願いしていた次の書類が、まだ当社に届いておりません。\n' + st.map(function(x){ return '　・' + x.title + '（' + jsMd(x.due) + 'までにお願いしていたもの）'; }).join('\n') +
+      '\n\n申請の締切は' + dueJp + 'です。' + (fin ? fin + 'までに届けば、締切に間に合うよう当社で進められます。' : '') +
+      '\nすでにお送りいただいている場合は、行き違いですのでご容赦ください。' + sig;
+  }else{
+    var d0 = parseYmd(g.due), n = d0 ? Math.round((d0 - parseYmd(ymd(new Date()))) / 864e5) : null;
+    subj = '【重要】' + g.name + '　締切まで' + (n == null ? '' : n + '日') + '・不足書類のご連絡';
+    body = head + g.name + 'の申請締切（' + dueJp + '）まで、' + (n == null ? 'あとわずか' : n + '日') + 'となりました。現時点で、次の書類がそろっていません。\n' +
+      st.map(function(x){ return '　・' + x.title + '（' + jsMd(x.due) + 'にお願いしていたもの）'; }).join('\n') +
+      '\n\nこのままでは締切に間に合わないおそれがあります。お手数ですが、ご状況を当社までお知らせください。' + sig;
+  }
+  return { to:co.to || '', subj:subj, body:body };
+}
+var JS_DR_LBL = { pre:'ご準備のお願い（予告）', late:'遅れ', yellow:'黄信号' };
+/* 下書きを手で直した文面は、30秒ごとの同期などで描き直しても消えないよう覚えておく（下書きの種類・制度・工程で見分ける）。入力の最中は描き直さない */
+var JS_AZ_EDIT = {};
+function jsDrKey(d){ return d.type + '|' + d.g.id + '|' + d.steps.map(function(x){ return x.id; }).join(','); }
+function jsTodoRender(){
+  var ok = !!$('cardJsTodo') && D().kind === 'office' && canMoney();
+  var T = ok ? jsTodoItems() : { late:[], miss:[] }, Dr = ok ? jsDrafts() : [];
+  var c1 = $('cardJsTodo'), c2 = $('cardJsAz'); if(!c1) return;
+  c1.style.display = (T.late.length || T.miss.length) ? '' : 'none';
+  c2.style.display = Dr.length ? '' : 'none';
+  if(!ok) return;
+  var lbl = function(x){ return '<b>' + esc(jsMd(x.st.due)) + '</b>　' + esc(jsCoName(x.g)) + '・' + esc(x.g.name) + '<br>【' + esc(x.st.who || '当社') + '】' + esc(x.st.title) + (x.st.est ? '（見込み）' : ''); };
+  var k = function(x){ return esc(x.g.id) + '|' + esc(x.st.id); };
+  var h = '';
+  if(T.late.length){
+    h += '<h2 style="margin:0 0 4px">やり残しのチェックがあります（' + T.late.length + '件）</h2>' +
+      '<p class="lead">期限を過ぎて、まだ「済」になっていない工程です。ここではメールは出しません。御社の書類が届いているかどうかを押してください。「届いていない」を押したものだけ、あずさがクライアントへの連絡の下書きを作ります。</p><table>' +
+      T.late.map(function(x){
+        var b = x.st.who === '御社'
+          ? (x.recv ? '<small>' + esc(JS_RULE.doc) + '</small><br><button class="btn small" data-jsst="done" data-jsk="' + k(x) + '">確かめて済にする</button> <button class="btn small sub" data-jsst="" data-jsk="' + k(x) + '">戻す</button>'
+                    : '<button class="btn small" data-jsst="recv" data-jsk="' + k(x) + '">届いている</button> <button class="btn small sub" data-jsst="miss" data-jsk="' + k(x) + '">届いていない</button>')
+          : '<small>' + esc(jsRuleOf(x.st)) + '</small><br><button class="btn small" data-jsst="done" data-jsk="' + k(x) + '">済にする</button>';
+        return '<tr><td>' + lbl(x) + '</td><td style="width:46%">' + b + '</td></tr>';
+      }).join('') + '</table>';
+  }
+  if(T.miss.length){
+    h += '<h3 style="margin:12px 0 4px;font-size:15px">「届いていない」と答えた工程（届いたら済にしてください）</h3><table>' +
+      T.miss.map(function(x){ return '<tr><td>' + lbl(x) + '</td><td style="width:46%"><small>' + esc(JS_RULE.doc) + '</small><br><button class="btn small" data-jsst="done" data-jsk="' + k(x) + '">届いた・確かめて済にする</button></td></tr>'; }).join('') + '</table>';
+  }
+  $('jsTodo').innerHTML = h;
+  $('jsTodo').querySelectorAll('[data-jsk]').forEach(function(b){ b.onclick = function(){ var p = b.getAttribute('data-jsk').split('|'); jsStepSet(p[0], p[1], b.getAttribute('data-jsst')); jsRender(); if(NP_ON) npRender(); }; });
+  var ae = document.activeElement; if(ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && $('jsAz').contains(ae)) return;   /* 下書きや宛先を入力している最中は描き直さない */
+  var A = jsAll(), cos = {};
+  Dr.forEach(function(d){ cos[jsCoName(d.g)] = 1; });
+  $('jsAz').innerHTML = (Object.keys(cos).length ? '<details' + (Object.keys(cos).some(function(c){ return !(A.tgCo[c] || {}).to; }) ? ' open' : '') + '><summary>宛先（会社ごとのメールアドレスとご担当者名）</summary><table>' + Object.keys(cos).map(function(c){ var v = A.tgCo[c] || {};
+      return '<tr><td>' + esc(c) + '</td><td><input type="text" inputmode="email" placeholder="メールアドレス" data-jsco="' + esc(c) + '" data-jsf="to" value="' + esc(v.to || '') + '"></td><td><input type="text" placeholder="ご担当者名（例：山田 太郎）" data-jsco="' + esc(c) + '" data-jsf="person" value="' + esc(v.person || '') + '"></td></tr>'; }).join('') + '</table></details>' : '') +
+    Dr.map(function(d, i){
+      var m = jsMail(d), ed = JS_AZ_EDIT[jsDrKey(d)]; if(ed){ m.subj = ed.subj; m.body = ed.body; }
+      return '<div class="jsAzRow"><b>' + esc(JS_DR_LBL[d.type]) + '</b>　' + esc(jsCoName(d.g)) + '・' + esc(d.g.name) + (m.to ? '' : '　<small style="color:var(--red)">宛先のメールアドレスが入っていません</small>') +
+        '<div style="margin:6px 0"><input class="jsSubj" id="jsAzS' + i + '" data-jsed="' + i + '" value="' + esc(m.subj) + '"></div><textarea id="jsAzB' + i + '" data-jsed="' + i + '">' + esc(m.body) + '</textarea>' +
+        (ed ? '<p class="muted sm">手で直した文面です。<button type="button" class="btn small sub" data-jsreset="' + i + '">あずさの文面に戻す</button></p>' : '') +
+        (d.type === 'late' ? '<p class="muted sm">「〇月〇日までに届けば」の日付は、締切から「申請書を最終確認する日」の日数を引いて出した日です。送る前に、この日で当社が進められるかを確かめてください。</p>' : '') +
+        '<div class="btns"><button class="btn small" data-jsmail="' + i + '">メールソフトで開く</button> <button class="btn small sub" data-jscopy="' + i + '">文面を写す</button> <button class="btn small sub" data-jssent="' + i + '">送った</button></div></div>';
+    }).join('');
+  $('jsAz').querySelectorAll('[data-jsco]').forEach(function(inp){ inp.onchange = function(){ var all = Object.assign({}, jsAll().tgCo), c = inp.getAttribute('data-jsco'); all[c] = Object.assign({}, all[c] || {}); all[c][inp.getAttribute('data-jsf')] = inp.value.trim(); jsPut({ tgCo:all }); jsTodoRender(); }; });
+  $('jsAz').querySelectorAll('[data-jsed]').forEach(function(el){ el.oninput = function(){ var i = el.getAttribute('data-jsed'); JS_AZ_EDIT[jsDrKey(Dr[+i])] = { subj:$('jsAzS' + i).value, body:$('jsAzB' + i).value }; }; });
+  $('jsAz').querySelectorAll('[data-jsreset]').forEach(function(b){ b.onclick = function(){ delete JS_AZ_EDIT[jsDrKey(Dr[+b.getAttribute('data-jsreset')])]; jsTodoRender(); }; });
+  $('jsAz').querySelectorAll('[data-jsmail]').forEach(function(b){ b.onclick = function(){ var i = b.getAttribute('data-jsmail'), m = jsMail(Dr[+i]);
+    location.href = 'mailto:' + encodeURIComponent(m.to) + '?subject=' + encodeURIComponent($('jsAzS' + i).value) + '&body=' + encodeURIComponent($('jsAzB' + i).value); }; });
+  $('jsAz').querySelectorAll('[data-jscopy]').forEach(function(b){ b.onclick = function(){ var i = b.getAttribute('data-jscopy'), t = '件名：' + $('jsAzS' + i).value + '\n\n' + $('jsAzB' + i).value;
+    try{ navigator.clipboard.writeText(t).then(function(){ b.textContent = '写しました'; }, function(){ b.textContent = '写せませんでした'; }); }catch(e){ b.textContent = '写せませんでした'; } }; });
+  $('jsAz').querySelectorAll('[data-jssent]').forEach(function(b){ b.onclick = function(){ var d = Dr[+b.getAttribute('data-jssent')], all = Object.assign({}, jsAll().tgMail), p = d.type === 'pre' ? 'P|' : 'L|';
+    d.steps.forEach(function(st){ all[p + d.g.id + '|' + st.id] = ymd(new Date()); }); delete JS_AZ_EDIT[jsDrKey(d)]; jsPut({ tgMail:all }); jsTodoRender(); }; });
+}
+/* 野木画面の1か月カレンダーに重ねる札（入金の見込みは日付が確かでないので載せない） */
+function jsCalMap(){
+  var m = {}; if(!canMoney()) return m;
+  jsEvents().forEach(function(x){ if(x.pay) return; (m[x.d] = m[x.d] || []).push(x); });
+  return m;
+}
+function jsCalChips(k){
+  return (NP_JSC[k] || []).map(function(x){
+    if(x.step) return '<button type="button" class="npJs' + (x.step.us ? ' us' : '') + (x.done ? ' done' : '') + '" data-jscal="' + esc(x.step.cid) + '|' + esc(x.step.sid) + '" title="' + esc(x.done ? '押すと「未」に戻します' : '済にするときに押します') + '">' + (x.done ? '済　' : '') + esc(x.t) + '<br><small>' + esc(x.who) + '</small></button>';
+    return '<span class="npJs' + (x.dl ? ' dl' : '') + '">' + esc(x.t) + '<br><small>' + esc(x.who) + '</small></span>';
+  }).join('');
+}
+function jsCalWire(){
+  var c = $('np_cal'); if(!c) return;
+  c.querySelectorAll('[data-jscal]').forEach(function(b){ b.onclick = function(ev){ ev.stopPropagation(); var p = b.getAttribute('data-jscal').split('|'), dn = jsStepOf(p[0], p[1]).st === 'done';
+    if(!dn){ var st = ((jsAll().tg.filter(function(g){ return g.id === p[0]; })[0] || {}).steps || []).filter(function(s){ return s.id === p[1]; })[0] || {}; if(!confirm('済にする基準：' + jsRuleOf(st) + '\n\nこの工程を済にしますか？')) return; }
+    jsStepSet(p[0], p[1], dn ? '' : 'done'); npRender(); jsRender(); }; });
 }
 function jsFormRead(){
   return { id:$('js_id').value || uid(), sid:$('js_staff').value || '', name:$('js_name').value.trim(), join:$('js_join').value, conv:$('js_conv').value, plan:$('js_plan').value,
@@ -6501,6 +6682,7 @@ function jsRender(){
   if(!$('tab-josei')) return;
   if(D().kind === 'office' && canMoney()) jsTgSync();
   jsSoonRender();
+  jsTodoRender();   /* 2026-12-14-02：やり残しのチェックと、あずさの声かけ */
   if(!$('tab-josei').classList.contains('on')) return;
   if(typeof jcRender === 'function') jcRender();   /* 2026-11-17：クライアント別 助成金診断 */
   var A = jsAll(), cfg = A.cfg;
@@ -6530,7 +6712,7 @@ function jsRender(){
   }).join('') + '</table>' : '<p class="empty">まだ入っていません。</p>';
   $('jsCuList').querySelectorAll('[data-jsed]').forEach(function(b){ b.onclick = function(){ jsFormFill(jsAll().cu.filter(function(x){ return x.id === b.getAttribute('data-jsed'); })[0]); $('tab-josei').scrollIntoView({ behavior:'smooth', block:'start' }); }; });
   $('jsCuList').querySelectorAll('[data-jsdel]').forEach(function(b){ b.onclick = function(){ var A2 = jsAll(), r = A2.cu.filter(function(x){ return x.id === b.getAttribute('data-jsdel'); })[0]; if(!r || !confirm(jsWho(r) + 'さんの予定を消します。よろしいですか？')) return; jsPut({ cu:A2.cu.filter(function(x){ return x !== r; }) }); jsRender(); }; });
-  $('jt_docs').value = A.cfg.tgDocs; $('jt_final').value = A.cfg.tgFinal;
+  $('jt_docs').value = A.cfg.tgDocs; $('jt_final').value = A.cfg.tgFinal; $('jt_pre').value = A.cfg.tgPre; if(document.activeElement !== $('jt_sig')) $('jt_sig').value = A.cfg.tgSig;
   var tg = A.tg.slice().sort(function(a, b){ return (a.status === '完了') - (b.status === '完了') || ((a.due || '9') < (b.due || '9') ? -1 : 1); });
   $('jsTgList').innerHTML = tg.length ? '<table><tr><th>制度</th><th>会社</th><th>決裁</th><th>締切</th><th>書類をそろえ終える</th><th>最終確認</th><th>入金まで<br><small>締切から何か月</small></th><th>支給決定通知書を<br>受け取った日</th><th>入金の見込み</th><th>トライタスクの進み</th></tr>' + tg.map(function(g){
     var due = parseYmd(g.due), ksv = jsKessai()[g.id] || '', open = g.status !== '完了' && ksv === 'go', kt = jsKettei(), kd = parseYmd(kt[g.id]);
@@ -6567,7 +6749,7 @@ function jsRender(){
     jsPut({ cu:cu }); jsFormFill(null); $('js_msg').textContent = jsWho(r) + 'さんの予定を残しました。'; jsRender();
   };
   $('js_clear').onclick = function(){ jsFormFill(null); };
-  $('jt_save').onclick = function(){ var c = jsAll().cfg; c.tgDocs = Math.max(0, +$('jt_docs').value || 0); c.tgFinal = Math.max(0, +$('jt_final').value || 0); jsPut({ cfg:c }); $('jt_msg').textContent = '残しました。'; jsRender(); };
+  $('jt_save').onclick = function(){ var c = jsAll().cfg; c.tgDocs = Math.max(0, +$('jt_docs').value || 0); c.tgFinal = Math.max(0, +$('jt_final').value || 0); c.tgPre = Math.max(0, +$('jt_pre').value || 0); c.tgSig = $('jt_sig').value.trim() || JS_SIG_DEF; jsPut({ cfg:c }); $('jt_msg').textContent = '残しました。'; jsRender(); };
   document.querySelectorAll('.js_w0,.js_w1').forEach(function(e){ e.addEventListener('input', jsJudge); });
   $('je_save').onclick = function(){
     var e = { id:$('je_id').value || uid(), name:$('je_name').value.trim(), kind:$('je_kind').value, from:$('je_from').value, to:$('je_to').value, dest:$('je_to2').value.trim(), st:$('je_st').value, memo:$('je_memo').value.trim(), payM:$('je_payM').value === '' ? '' : Math.max(0, +$('je_payM').value) };
@@ -9009,6 +9191,7 @@ function npRender(){
   if(!NP_MON){ var n0 = new Date(); NP_MON = new Date(n0.getFullYear(), n0.getMonth(), 1); }
   $('np_month').textContent = NP_MON.getFullYear() + '年' + (NP_MON.getMonth() + 1) + '月';
   var sk = npSortKey;
+  NP_JSC = jsCalMap();
   var tray = D0.items.filter(function(x){ return !x.date; });
   $('np_tray').innerHTML = tray.length ? tray.map(npCardHTML).join('') : '<span class="muted">日の決まっていない札はありません。</span>';
   var by = {}; D0.items.forEach(function(x){ if(x.date) (by[x.date] = by[x.date] || []).push(x); });
@@ -9016,9 +9199,10 @@ function npRender(){
   var last = new Date(NP_MON.getFullYear(), NP_MON.getMonth() + 1, 0);
   for(var dd = mondayOf(NP_MON); dd <= last || dd.getDay() !== 1; dd = addDays(dd, 1)){
     var k = ymd(dd), list = (by[k] || []).sort(function(a, b){ return sk(a) - sk(b); });
-    h += '<div class="npDay' + (dd.getMonth() !== NP_MON.getMonth() ? ' out' : '') + (k === today ? ' today' : '') + (holidayName(k) ? ' hol' : '') + '" data-npday="' + k + '"><div class="npD">' + dd.getDate() + (holidayName(k) ? '<span class="npHol">' + esc(holidayName(k)) + '</span>' : '') + (npRuleOf(k, D0.rules) && npRuleOf(k, D0.rules).st === 'off' && D0.skip.indexOf(k) < 0 ? '<span class="npOffT">公休</span><button type="button" class="npSkip" data-npskip="' + k + '" title="この日だけ公休の表示を外します">外す</button>' : '') + '</div>' + (D0.skip.indexOf(k) >= 0 ? (npRuleOf(k, D0.rules) ? '<span class="npSkipped">決まりを外した日 <button type="button" class="npSkip" data-npunskip="' + k + '">戻す</button></span>' : '') : npRuleHTML(k, D0.rules, k)) + list.map(npCardHTML).join('') + '</div>';
+    h += '<div class="npDay' + (dd.getMonth() !== NP_MON.getMonth() ? ' out' : '') + (k === today ? ' today' : '') + (holidayName(k) ? ' hol' : '') + '" data-npday="' + k + '"><div class="npD">' + dd.getDate() + (holidayName(k) ? '<span class="npHol">' + esc(holidayName(k)) + '</span>' : '') + (npRuleOf(k, D0.rules) && npRuleOf(k, D0.rules).st === 'off' && D0.skip.indexOf(k) < 0 ? '<span class="npOffT">公休</span><button type="button" class="npSkip" data-npskip="' + k + '" title="この日だけ公休の表示を外します">外す</button>' : '') + '</div>' + (D0.skip.indexOf(k) >= 0 ? (npRuleOf(k, D0.rules) ? '<span class="npSkipped">決まりを外した日 <button type="button" class="npSkip" data-npunskip="' + k + '">戻す</button></span>' : '') : npRuleHTML(k, D0.rules, k)) + list.map(npCardHTML).join('') + jsCalChips(k) + '</div>';
   }
   $('np_cal').innerHTML = h;
+  jsCalWire();
   [['np_oNoa','noa'],['np_oTri','tri']].forEach(function(p){ var el = $(p[0]); if(el && document.activeElement !== el) el.value = D0.origins[p[1]] || ''; });
   npWire();
   if(!$('np_ruleT').firstChild) npRuleRender();

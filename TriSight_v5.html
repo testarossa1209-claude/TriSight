@@ -820,6 +820,8 @@ function tsGoBack(){
         </div>
         <div class="stage-output" id="outT"></div>
      <div style="text-align:right; margin-top:16px; padding-right:8px;">
+   <!-- 2026-12-15-01（宏史さんの承認）：あずさの出力が出たら「施策を予定表に載せる」を出す。押すと、出力の施策を一覧の表に起こし、人が直してから予定表（トライタイム）に保存する -->
+   <button type="button" id="sesakuBtn" onclick="sesakuOpen()" style="display:none; background:#1e3a52; color:#c9a84c; border:1px solid #c9a84c; padding:10px 24px; font-size:0.9rem; font-weight:bold; border-radius:4px; cursor:pointer;">📅 施策を予定表に載せる</button>
    <button onclick="downloadTXT()" style="background:#c9a84c; color:#0d1b2a; border:none; padding:10px 24px; font-size:0.9rem; font-weight:bold; border-radius:4px; cursor:pointer;">📄 TXT出力</button>
       <div style="position:relative; display:inline-block;">
         <button onclick="toggleOptions()" style="background:#1e3a52; color:#c9a84c; border:1px solid #c9a84c; padding:10px 24px; font-size:0.9rem; font-weight:bold; border-radius:4px; cursor:pointer;">📂 出力オプション ▾</button>
@@ -828,10 +830,16 @@ function tsGoBack(){
           <div onclick="openBusiness()" style="padding:12px 20px; cursor:pointer; color:#f5f0e8; font-size:0.85rem; border-bottom:1px solid rgba(201,168,76,0.2);">📋 ビジネスレポート</div>
     </div>      
      </div>  
+  <div id="sesakuBox" style="display:none; text-align:left; margin:16px 8px 0; padding:14px; border:1px solid var(--border-gold); background:var(--bg2)">
+    <div class="input-title">▌施策を予定表に載せる</div>
+    <div class="kb-note" id="sesakuNote">あずさ・なぎさ・つかさの出力から、施策を一覧の表に起こします。日付が出力に書かれていない施策は、いつまでにの欄が空いています。直してから「予定表に保存する」を押してください。</div>
+    <div id="sesakuBody"></div>
+    <div class="kb-status" id="sesakuMsg"></div>
+  </div>
   <div class="wf-footer">© 2026 合同会社トライサイト　TriSight® is a registered trademark.</div>
 </div>
 <!-- 2026-10-27：版の表示は実行前の画面でも見えるよう、開いた時点で画面本体（body）のいちばん下へ移す（宏史さんの指摘「一番下にスクロールしても版は表示されていません」。結果の区画の中に閉じていない区画があり、置き場所だけでは外に出せないため） -->
-<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-14-01</span></div>
+<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-15-01</span></div>
 <script>document.addEventListener('DOMContentLoaded',function(){var v=document.getElementById('verLabel');if(v&&v.parentElement)document.body.appendChild(v.parentElement);});</script>
 
 <script>
@@ -859,6 +867,8 @@ function showOutput(id, text) {
   const out = document.getElementById('out' + id);
   out.textContent = text;
   out.className = 'stage-output visible';
+  /* 2026-12-15-01：あずさの出力が出たら「施策を予定表に載せる」を出す */
+  if (id === 'A' && String(text || '').trim()) { const b = document.getElementById('sesakuBtn'); if (b) b.style.display = ''; }
 }
 
 
@@ -1435,16 +1445,135 @@ function kbRegisterFromCompany(inp){
 /* 2026-12-14-01：トライタイムの予定表（TriTimeCal.html）を、本体が持っている会社で開く。
    会社は、起案基礎情報に添えた企業基礎情報の会社の名称（受け渡し箱のカードの会社名と同じ名前の付け方）、無ければクライアントの欄で選んでいる名前。
    どちらも無いときは、予定表の画面で会社を選ぶ */
-function openYoteihyo(){
+function tsYoteiCompany(){
   let c = '';
   try {
     const k = (KB_COMPANY && KB_COMPANY['会社']) || {};
     c = String(k['名称'] || k['法人名'] || k['会社名'] || '').replace(/（実演用サンプル）/g,'').trim();
     if (!c) { const sel = document.getElementById('kbSel'); c = (sel && sel.value) ? String(sel.value).trim() : ''; }
   } catch(e) {}
+  return c;
+}
+function openYoteihyo(){
+  const c = tsYoteiCompany();  /* 2026-12-15-01：会社の決め方を「施策を予定表に載せる」と共通にした（決め方は変えていない） */
   location.href = 'TriTimeCal.html' + (c ? '?co=' + encodeURIComponent(c) : '');
 }
 function kbCompanyClear(){ KB_COMPANY = null; kbShowCompany(); }
+/* ===== 施策を予定表に載せる（2026-12-15-01・宏史さんの承認）=====
+   あずさ・なぎさ・つかさの出力から施策を一覧の表に起こし、人が直してから、受け渡し箱 tritask_inbox にカードを1枚書く。
+   ・起こし方：出力は提案の段階ごとに書き方が違い（■5. 施策／■3. 文書の本文／■4. 構想）、施策の並べ方もAIの文章のため、
+     見出しから読むと取りこぼす。本体が使っている中継の口（なぎさの口・temperature 0）で、施策だけをJSONに抜き出させる。
+   ・推測で日付を作らない：AIには、出力に書かれた日付の文字をそのまま写させ、その文字が出力の中に実際にあり、年・月・日がそろって読めるときだけ日付にする。
+     それ以外（「3か月以内」など）は、いつまでにの欄を空けて人が入れる。
+   ・起案1件＝カード1枚（id は起案ごと）。同じ起案で保存し直したら同じカードを書き換える。
+   ・予定表は決裁の印 tg_kessai が go のカードしか読まないので、保存したカードの id に go を付ける（人が「載せる」と決めた＝決裁。新しい置き場は作らない）。
+   ・会社名は「予定表（トライタイム）」のボタンと同じ決め方（tsYoteiCompany）。決まらないときは保存させない。 */
+let TS_SESAKU_RUN = '', TS_SESAKU_TMP = '', TS_SESAKU_SRC = '';
+const SESAKU_PROMPT = 'あなたはTriSight®の施策の書き出し係です。渡される【あずさの出力】【なぎさの出力】【つかさの出力】から、実行する施策を一覧に起こします。\n'
+ + '・施策は出力に書かれているものだけを写す。新しい施策を作らない。なぎさ・つかさが外す・直すと書いた施策は、それに従う。\n'
+ + '・確かめること・質問・事実の整理は施策に入れない。\n'
+ + '・誰が：クライアント（問題の当事者）が行うものは「御社」、起案者が行うものは「当社」。\n'
+ + '・期日の文字：出力に書かれている期日の文字を、そのまま写す（例「2027年2月28日」）。年・月・日がそろって書かれていないとき（「3か月以内」「来期中」など）は空の文字にする。日付を自分で作らない。\n'
+ + '説明文・コードブロック記号を付けず、次のJSONの1つだけを返すこと。値の中に半角の二重引用符を使わないこと。\n'
+ + '{"name":"施策のまとまりの名前（達成したい目的を20字程度で短く）","items":[{"title":"施策の名前（何をするか。40字以内）","who":"御社 または 当社","due_text":"期日の文字"}]}';
+function sesakuDay(s){
+  const t = String(s || '').replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+  let m, y, mo, d;
+  if ((m = t.match(/(20\d{2})\s*[-\/年.]\s*(\d{1,2})\s*[-\/月.]\s*(\d{1,2})/))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = t.match(/令和\s*(元|\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/))) { y = 2018 + (m[1] === '元' ? 1 : +m[1]); mo = +m[2]; d = +m[3]; }
+  else return '';
+  if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return '';
+  return y + '-' + (mo < 10 ? '0' : '') + mo + '-' + (d < 10 ? '0' : '') + d;
+}
+function sesakuEsc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function sesakuMsg(t, ok){ const m = document.getElementById('sesakuMsg'); if (m) { m.textContent = t || ''; m.className = 'kb-status' + (ok ? ' ok' : ''); } }
+function sesakuReset(){
+  TS_SESAKU_RUN = ''; TS_SESAKU_TMP = '';
+  const b = document.getElementById('sesakuBtn'); if (b) b.style.display = 'none';
+  const x = document.getElementById('sesakuBox'); if (x) x.style.display = 'none';
+  const y = document.getElementById('sesakuBody'); if (y) y.innerHTML = '';
+  sesakuMsg('');
+}
+async function sesakuOpen(){
+  const g = function(id){ const e = document.getElementById(id); return e ? e.innerText.trim() : ''; };
+  const A = g('outA'), N = g('outN'), T = g('outT');
+  const box = document.getElementById('sesakuBox'), body = document.getElementById('sesakuBody');
+  box.style.display = '';
+  if (!A) { body.innerHTML = ''; sesakuMsg('先に「ワークフロー実行」で、あずさの出力を出してください。'); return; }
+  const btn = document.getElementById('sesakuBtn'); btn.disabled = true;
+  body.innerHTML = ''; sesakuMsg('出力から施策を書き出しています…');
+  TS_SESAKU_SRC = A + '\n' + N + '\n' + T;
+  let j = null;
+  try {
+    const purpose = (document.getElementById('purpose') || {}).value || '';
+    const raw = await callClaude(SESAKU_PROMPT, '【達成したい目的】\n' + purpose + '\n\n【あずさの出力】\n' + A + (N ? '\n\n【なぎさの出力】\n' + N : '') + (T ? '\n\n【つかさの出力】\n' + T : ''), '', 0);
+    const t = String(raw || '').replace(/```(?:json)?/gi, ''), m = t.match(/\{[\s\S]*\}/);
+    if (m) { try { j = JSON.parse(m[0]); } catch(e1) { j = null; } }
+  } catch(e) { btn.disabled = false; sesakuMsg('施策を書き出せませんでした（' + (e && e.message || e) + '）。もう一度押してください。'); return; }
+  btn.disabled = false;
+  const items = (j && Array.isArray(j.items)) ? j.items.filter(function(x){ return x && String(x.title || '').trim(); }) : [];
+  if (!items.length) { sesakuMsg('出力から施策を読み取れませんでした。もう一度押すか、出力に施策が書かれているかを確かめてください。'); return; }
+  const purpose = String((document.getElementById('purpose') || {}).value || '').trim();
+  const name = String((j && j.name) || '').trim() || purpose.slice(0, 30);
+  const src = TS_SESAKU_SRC.replace(/\s+/g, '');
+  sesakuRender(name, items.map(function(x){
+    const dt = String(x.due_text || '').trim();
+    /* 期日の文字が出力の中に実際にあり、年・月・日がそろって読めるときだけ日付にする（推測で日付を作らない） */
+    const due = (dt && src.indexOf(dt.replace(/\s+/g, '')) >= 0) ? sesakuDay(dt) : '';
+    return { title: String(x.title).trim(), who: String(x.who || '').indexOf('御社') >= 0 ? '御社' : '当社', due: due };
+  }));
+}
+function sesakuRender(name, rows){
+  const st = 'background:#0a0a18;color:var(--text);border:1px solid var(--border);padding:3px 6px;font-family:inherit';
+  document.getElementById('sesakuBody').innerHTML =
+    '<div class="kb-item"><span class="kb-lab">施策のまとまりの名前（予定表に出る名前）</span><input type="text" id="sesakuName" value="' + sesakuEsc(name) + '" style="width:100%;' + st + '"></div>'
+    + '<table id="sesakuTbl" style="width:100%;border-collapse:collapse;font-size:0.85rem;margin-top:6px"><tr style="color:var(--gold)"><th style="text-align:left;padding:4px">載せる</th><th style="text-align:left;padding:4px">施策の名前</th><th style="text-align:left;padding:4px">誰が</th><th style="text-align:left;padding:4px">いつまでに</th></tr>'
+    + rows.map(function(r){
+        return '<tr class="sesakuRow"><td style="padding:4px"><input type="checkbox" class="sk-on" checked></td>'
+          + '<td style="padding:4px"><input type="text" class="sk-title" value="' + sesakuEsc(r.title) + '" style="width:100%;' + st + '"></td>'
+          + '<td style="padding:4px"><select class="sk-who" style="' + st + '"><option value="御社"' + (r.who === '御社' ? ' selected' : '') + '>御社</option><option value="当社"' + (r.who === '当社' ? ' selected' : '') + '>当社</option></select></td>'
+          + '<td style="padding:4px"><input type="date" class="sk-due" value="' + sesakuEsc(r.due) + '" style="' + st + '"></td></tr>';
+      }).join('') + '</table>'
+    + '<div class="kb-bar" style="margin-top:8px"><button type="button" id="sesakuSave" onclick="sesakuSave()">予定表に保存する</button></div>';
+  sesakuMsg('');
+}
+function sesakuSave(){
+  const co = tsYoteiCompany();
+  if (!co) { sesakuMsg('会社が決まっていないため、保存できません。上の起案基礎情報の「クライアント」で会社を選ぶか、企業基礎情報を添えてから、もう一度押してください。'); return; }
+  const name = String((document.getElementById('sesakuName') || {}).value || '').trim();
+  if (!name) { sesakuMsg('施策のまとまりの名前を入れてください。'); return; }
+  const steps = [], lines = [];
+  Array.prototype.forEach.call(document.querySelectorAll('#sesakuTbl .sesakuRow'), function(tr){
+    const title = String(tr.querySelector('.sk-title').value || '').trim();
+    if (!tr.querySelector('.sk-on').checked || !title) return;
+    const due = /^\d{4}-\d{2}-\d{2}$/.test(tr.querySelector('.sk-due').value) ? tr.querySelector('.sk-due').value : '';
+    const who = tr.querySelector('.sk-who').value === '御社' ? '御社' : '当社';
+    steps.push({ id: 'p' + (steps.length + 1), title: title, who: who, due: due, est: false, kind: 'plan' });
+    lines.push('・' + title + '（' + who + '）' + (due ? '　' + due + 'まで' : ''));
+  });
+  if (!steps.length) { sesakuMsg('「載せる」の印が付いた施策がありません。'); return; }
+  if (!TS_SESAKU_RUN && !TS_SESAKU_TMP) TS_SESAKU_TMP = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const id = 'TS-SESAKU-' + (TS_SESAKU_RUN || TS_SESAKU_TMP);
+  let list = [], ks = {}, code = '';
+  try { list = JSON.parse(localStorage.getItem('tritask_inbox') || '[]'); } catch(e) { list = []; }
+  if (!Array.isArray(list)) list = [];
+  try { ks = JSON.parse(localStorage.getItem('tg_kessai') || '{}') || {}; } catch(e) { ks = {}; }
+  if (typeof ks !== 'object' || Array.isArray(ks)) ks = {};
+  try { code = localStorage.getItem('trisight_access_code') || ''; } catch(e) {}
+  const old = list.filter(function(x){ return x && x.id === id; })[0];
+  const card = Object.assign({}, old || {}, {
+    id: id, created_at: (old && old.created_at) || new Date().toISOString(), source_product: 'TriSight®', source_detail: 'トライサイト本体（施策）',
+    auth_code: code, company_name: co, program_name: name, issuer: '', summary: lines.join('\n'),
+    deadlines: [], reverse_tasks: [], required_documents: [], verify_items: [], contact: '', amount_expected: null,
+    status: (old && old.status) || '未着手', paid_confirmed_at: (old && old.paid_confirmed_at) || null, tt_steps: steps
+  });
+  list = old ? list.map(function(x){ return (x && x.id === id) ? card : x; }) : list.concat([card]);
+  ks[id] = 'go';
+  try { localStorage.setItem('tritask_inbox', JSON.stringify(list)); localStorage.setItem('tg_kessai', JSON.stringify(ks)); }
+  catch(e) { sesakuMsg('この端末の保存の場所がいっぱいで、保存できませんでした。'); return; }
+  sesakuMsg((old ? '書き換えました' : '保存しました') + '（' + co + '・施策' + steps.length + '件）。上の起案基礎情報の「📅 予定表（トライタイム）」で、「トライサイトの施策」として見られます。', true);
+}
+
 function kbActive(){
   const sel = document.getElementById('kbSel');
   if (!sel || !sel.value) return null;
@@ -1829,6 +1958,7 @@ async function run() {
     o.textContent = '';  /* 2026-12-07-01：前の回の表示を消す（TXTに前の回の出力が混ざらないように） */
   });
   Array.prototype.forEach.call(document.querySelectorAll('.handoff'), function(h){ h.remove(); });
+  sesakuReset();  /* 2026-12-15-01：前の回の施策の表を消す */
 
   const fullInput = '【達成したい目的】\n' + purpose + '\n\n【起案者の立ち位置】\n' + situation + '\n\n【起案内容】\n' + combinedInput;
 
@@ -1906,6 +2036,7 @@ async function run() {
        （出願明細書【0062】転記・添付のみ／【0064】採否判断の記録／請求項3・8）。
        押さなければ次のAIは動かない。差し戻しは理由を添えてここで止まる。 */
     const runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    TS_SESAKU_RUN = runId;  /* 2026-12-15-01：同じ起案で予定表に保存し直したら、同じカードを書き換える */
     const handoffs = [];
     const saveRun = function(final){
       revSave({

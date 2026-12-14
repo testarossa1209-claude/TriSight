@@ -480,11 +480,9 @@ function tsPortalAsk(){
       <span class="sub">補助金・助成金の門 ／ 受付・仕分け</span>
     </div>
     <a class="famlink" href="TriPlan.html" id="planLink" style="margin-right:8px">受給計画書を開く &rsaquo;</a>
-    <!-- 2026-12-14-03：トライタイムの予定表（見るだけ）を、診断する会社（trisight_dig_company）の分に絞って開く。会社が読み込まれていなければ、予定表の画面で会社を選ぶ -->
-    <a class="famlink" href="TriTimeCal.html" id="yoteihyoLink" style="margin-right:8px" onclick="var c='';try{c=(typeof window.tsCompanyName==='function'&&window.tsCompanyName())||localStorage.getItem('trisight_dig_company_name')||'';}catch(e){}location.href='TriTimeCal.html'+(c?'?co='+encodeURIComponent(c):'');return false;">予定表（トライタイム） &rsaquo;</a>
-    <a class="famlink" href="TriTask.html" id="taskLink">TriTask で進捗を管理する &rsaquo;</a>
-    <a class="famlink" href="index.html" id="famLink" onclick="tsPortalAsk();return false;">TriSight ファミリーへ &rsaquo;</a>
-        <a class="famlink" href="TriRobo.html?s=trigate" id="roboLink" target="_blank" rel="noopener" style="margin-left:8px">使い方（トライサイトロボ） &rsaquo;</a>
+    <!-- 2026-12-15-01（宏史さんが承認した整理「上の段がうるさい」）：上の段に残すのは「受給計画書を開く」だけにした。
+         「TriSight ファミリーへ」「TriTask で進捗を管理する」「使い方（トライサイトロボ）」は左の端の「よろず」の引き出しへ、
+         「予定表（トライタイム）」は右の「獲得スケジュール」の引き出しのいちばん上の「カレンダーで見る（予定表）」へ移した -->
     </div>
     <div class="codebar" style="margin-top:8px;font-size:13px;color:#666">
       認証コード：<span id="authCodeLabel">確認中…</span>
@@ -3695,6 +3693,8 @@ window.tsSyncBanner = function(msg){
     await fn(file);
     const drop = document.getElementById("drop");
     if(drop && drop.scrollIntoView) drop.scrollIntoView({ behavior: "smooth", block: "center" });
+    /* 2026-12-15-01：あずさの伴走中なら、取り寄せた公募要領が読み取り欄に入ったことを伝える */
+    try{ if(window.tgBanso) window.tgBanso.onReader(file); }catch(_){}
   }
   function tsSrcBadgeSafe(id){
     try{ return (typeof window.tsSrcBadge === "function") ? window.tsSrcBadge(id) : ""; }catch(e){ return ""; }
@@ -7457,6 +7457,9 @@ window.tsSyncBanner = function(msg){
 
       /* 精密足切り（詳細情報で自動判定）：通過案件だけに次のボタンを出す */
       let act = "";
+      /* 2026-12-15-01（宏史さんが承認）：詳細のいちばん上の「この補助金を取る」。
+         出さないのは、受け取るのが施主（個人）の制度、id の無い行、掲載内容との突き合わせで条件が合わない制度（候補登録・判定の対象外と出ているもの） */
+      let takeOk = !!id && !(d && d.__shunushi);
       /* 施主（個人）が受け取る制度は、会社を基準にした足切り・ゲート判定にかけない（2026-09-04）。
          一覧側は 2026-09-01 から除外していたが、詳細側は mechCheck をそのまま通していたため、
          同じ案件が一覧では「施主（個人）が受け取る制度」として並び、詳細を開くと
@@ -7500,6 +7503,7 @@ window.tsSyncBanner = function(msg){
                 })())
               + '</div></div>';
         }else{
+          takeOk = false;
           act = '<div class="digpick"><span style="color:var(--fix)">掲載内容との突き合わせ：条件が合いません</span><br>' + lines
               + '<br><span style="color:var(--muted);font-weight:400">この案件は条件不適合のため、候補登録・AIゲート判定の対象外です。</span></div>';
         }
@@ -7523,7 +7527,11 @@ window.tsSyncBanner = function(msg){
         + "style=\"font-size:11px;padding:2px 8px;color:#c00;border:1px solid #c00;background:none;cursor:pointer\" "
         + "title=\"この案件を一覧から外します。外した案件は調査し直せば戻ります\">この案件を一覧から外す</button>"
         + "</div>";
-      return "<dl>"+rows.join("")+"</dl>"+ovHtml + act + usageBlock + hideBtn2;
+      const takeHtml = takeOk
+        ? '<div class="tgTakeBar" style="margin:4px 0 10px"><button class="rbtn" data-act="take" data-id="' + e(id) + '" style="background:#b35c00;color:#fff;border:none;font-weight:bold">この補助金を取る</button>'
+          + '<span style="font-size:12px;color:var(--muted);margin-left:8px">押すと、獲得スケジュールの「取ると決まった」の印を付け、あずさが公募要領の読み取りまで案内します。</span></div>'
+        : "";
+      return takeHtml + "<dl>"+rows.join("")+"</dl>"+ovHtml + act + usageBlock + hideBtn2;
     }
 
     if(fullGateBtn){
@@ -7644,6 +7652,13 @@ window.tsSyncBanner = function(msg){
           const file = b.dataset.url
             ? await tsFetchGuidelineFile({ url: b.dataset.url, name: b.dataset.name })
             : await tsFetchGuidelineFile({ id: b.dataset.id, field: b.dataset.field, idx: b.dataset.idx });
+          /* 2026-12-15-02：このPDFは、この詳細の制度のもの（読み取った中身を、同じ制度のカードへまとめるため） */
+          {
+            const baseRow = (tr && tr.classList.contains("digdetail")) ? tr.previousElementSibling : tr;
+            const sid = baseRow && baseRow.dataset ? baseRow.dataset.id : "";
+            const cur = window.tgBanso && window.tgBanso.state ? window.tgBanso.state() : null;
+            window.__tgReadNext = sid ? Object.assign({ srcId: sid }, (cur && cur.srcId === sid) ? { cardId: cur.cardId } : {}) : null;
+          }
           await tsSendToReader(file);
           if(note) note.textContent = "読み取り欄に入れました（" + file.name + "）。下の「読み取る」を押してください。";
         }catch(err){
@@ -7742,6 +7757,34 @@ window.tsSyncBanner = function(msg){
             + '　<a href="' + e(page) + '" target="_blank" rel="noopener">公式ページを開く</a>'
             + tsPageFileHtml(page, b.dataset.title || "");
         }finally{ b.disabled = false; b.textContent = orig; }
+        return;
+      }
+      /* 2026-12-15-01（宏史さんが承認）：「この補助金を取る」。受け渡し箱にこの制度のカードが無ければ「TriForm へ送る」と同じ形で作り、
+         獲得スケジュールの「取ると決まった」と同じ処理（tg_kessai に go）で印を付け、あずさの伴走を始める */
+      if(b.dataset.act === "take"){
+        const id = b.dataset.id;
+        const orig = b.textContent;
+        b.disabled = true;
+        try{
+          let d = digDetails[id];
+          if(!d){ d = await fetchDetail(id); digDetails[id] = d; }
+          let code = "";
+          try{ code = localStorage.getItem("trisight_access_code") || ""; }catch(_){ code = ""; }
+          let list = [];
+          try{ list = JSON.parse(localStorage.getItem("tritask_inbox") || "[]"); }catch(_){ list = []; }
+          const had = Array.isArray(list) ? list.find(x => x && x.src_id === id && (!x.auth_code || x.auth_code === code)) : null;
+          const cardId = had ? had.id : tsSendDugToForm(id, d);
+          if(!cardId) throw new Error("端末に保存できませんでした。");
+          if(!window.tgSch || !window.tgSch.setKessai) throw new Error("獲得スケジュールの部品が読み込めていません。");
+          window.tgSch.setKessai(cardId, "go");
+          b.textContent = "取ると決まりました（獲得スケジュールに載せました）";
+          const dtr = b.closest("tr.digdetail");
+          if(window.tgBanso) window.tgBanso.start({ cardId: cardId, srcId: id, name: (d && (d.title || d.program_name || d.name)) || "", box: dtr });
+        }catch(err){
+          b.textContent = orig;
+          const bar = b.closest(".tgTakeBar");
+          if(bar) bar.insertAdjacentHTML("beforeend", '<div style="color:var(--fix);font-size:12.5px;margin-top:4px">印を付けられませんでした：' + e(String(err && err.message ? err.message : err)) + "</div>");
+        }finally{ b.disabled = false; }
         return;
       }
       if(b.dataset.act === "appform"){
@@ -8023,6 +8066,8 @@ window.tsSyncBanner = function(msg){
       return;
     }
     hideErr(); outEl.style.display="none";
+    /* 2026-12-15-02：入ったPDFに、待っていた結び付け（詳細の公募要領のボタン・伴走）を付ける。無ければ外す */
+    tgReadBind = window.__tgReadNext || null; window.__tgReadNext = null;
     fileName=f.name; pdfBase64=""; isImagePdf=false;
     $("dropTitle").textContent="読み込み中…";
     $("dropSub").textContent=f.name;
@@ -8143,13 +8188,39 @@ window.tsSyncBanner = function(msg){
   let __lastSentId = null; // 自動送信済みレコードのID（後から修正する際の上書き対象）
 
   // 判定完了時に自動でTriTaskへ送る（AIの出力を人が転送する作業は発生しない）
+  /* 2026-12-15-02（宏史さんの決定）：読み取り欄に入っている公募要領が、どの発掘の詳細の制度のものかの結び付け。
+     結び付くのは次の2つだけ（推測で別の制度を結び付けない）：
+       ・詳細の公募要領のボタン（取り寄せて読み取る）で入れたPDF … その詳細の制度
+       ・「この補助金を取る」の伴走の途中で、次に入れたPDF … 伴走している制度（あずさが「STEP 2に入れてください」と案内したもの）
+     window.__tgReadNext に置いた結び付けは、次に読み取り欄へ入ったPDFにだけ付く。別のPDFを入れ直すと外れる */
+  let tgReadBind = null;
+  function tgFindMergeCard(list, code, co){
+    const b = tgReadBind; if(!b || !Array.isArray(list)) return -1;
+    const okCode = x => !x.auth_code || !code || x.auth_code === code;
+    const okCo = x => !x.company_name || !co || String(x.company_name).replace(/[\s　]/g, "") === String(co).replace(/[\s　]/g, "");
+    let i = b.cardId ? list.findIndex(x => x && x.id === b.cardId && okCode(x) && okCo(x)) : -1;
+    if(i < 0 && b.srcId) i = list.findIndex(x => x && x.src_id === b.srcId && okCode(x) && okCo(x));
+    return i;
+  }
+
+  // 判定完了時に自動でTriTaskへ送る（AIの出力を人が転送する作業は発生しない）
   function autoSendToTask(d){
     let __authCode = "";
     try{ __authCode = localStorage.getItem('trisight_access_code') || ""; }catch(e){ __authCode = ""; }
     __lastSentId = null;
+    /* 2026-12-15-02：結び付いた制度のカード（「この補助金を取る」「TriForm へ送る」で作ったもの）が受け渡し箱にあれば、新しいカードを作らずそこへまとめる */
+    let mergeId = null;
+    try{
+      const l = JSON.parse(localStorage.getItem("tritask_inbox") || "[]");
+      const co = JSON.parse(localStorage.getItem("trisight_dig_company") || "null");
+      const i = tgFindMergeCard(l, __authCode, (co && co["会社"] && co["会社"]["名称"]) || "");
+      if(i >= 0) mergeId = l[i].id;
+    }catch(_){ mergeId = null; }
     // 2026-08-20 廉価版でも自動連携する（親機との差は TriForm の型による分解に置く）
-    const card = doSendToTask(d, null);
+    const card = doSendToTask(d, null, mergeId);
     if(card) __lastSentId = card.id;
+    /* まとめたときは、獲得スケジュールの「公募要領を読み取って獲得の予定表を作る」と同じ処理で、いま読み取った結果から予定表（工程）を作る（読み直さない） */
+    if(card && mergeId && card.id === mergeId){ try{ if(window.tgSch && window.tgSch.applyRead) window.tgSch.applyRead(card.id, d); }catch(_){} }
   }
 
   $("taskBtn").addEventListener("click", openSendReview);
@@ -8229,7 +8300,8 @@ window.tsSyncBanner = function(msg){
   }
 
   // d＝送信する内容。existingId を渡すと新規作成ではなく既存レコードを上書きする（後からの修正用）
-  function doSendToTask(d, existingId){
+  // mergeId（2026-12-15-02）＝新しく作らず、読み取った中身をまとめる先のカード（詳細から作った同じ制度のカード）
+  function doSendToTask(d, existingId, mergeId){
     let __authCode = "";
     try{ __authCode = localStorage.getItem('trisight_access_code') || ""; }catch(e){ __authCode = ""; }
     /* 2026-08-28：廉価版でも受信箱を動かす（2026-08-20の決定。親機との差は TriForm に置く）。
@@ -8242,10 +8314,31 @@ window.tsSyncBanner = function(msg){
       __companyName = (__co && __co["会社"] && __co["会社"]["名称"]) || "";
     }catch(e){ __companyName = ""; }
 
-    let card = null, idx = -1;
+    let card = null, idx = -1, mi = -1;
     if(existingId){ idx = list.findIndex(x => x.id === existingId); }
+    if(idx < 0 && mergeId){ mi = list.findIndex(x => x && x.id === mergeId); }
 
-    if(idx >= 0){
+    if(idx < 0 && mi >= 0){
+      /* 2026-12-15-02：まとめる。id・発掘の制度のid・会社・制度名・進み・工程（tt_）などは前のまま残し、読み取った中身だけを入れる。
+         決裁の印（tg_kessai）と支給決定通知書の受領日（tg_kettei）はカードのidで持つため、そのまま残る。
+         締切はトライタスクが文字列で読むため、前のカードに無いときだけ、読み取った締切を日付の文字にして入れる */
+      const old = list[mi];
+      const dl = (Array.isArray(old.deadlines) && old.deadlines.length) ? old.deadlines
+        : (d.deadlines || []).map(x => (x && typeof x === "object") ? String(x.date_iso || x.date_text || "") : String(x || "")).filter(Boolean);
+      card = Object.assign({}, old, {
+        issuer: d.issuer || old.issuer || "",
+        summary: d.summary || old.summary || "",
+        deadlines: dl,
+        reverse_tasks: d.reverse_tasks || [],
+        required_documents: d.required_documents || [],
+        verify_items: d.verify_items || [],
+        contact: d.contact || old.contact || "",
+        source_text: srcTextForTask(),
+        guideline_read: true,
+        updated_at: new Date().toISOString()
+      });
+      list[mi] = card;
+    }else if(idx >= 0){
       // 既存レコードの内容を更新（人が確認・修正した場合はhuman_reviewedをtrueに）
       card = Object.assign({}, list[idx], {
         program_name: d.program_name || "（名称不明）",
@@ -9677,6 +9770,8 @@ window.tsSyncBanner = function(msg){
     outEl.style.display="block";
     $("resultBar").style.display="flex";
     $("resultBar").scrollIntoView({behavior:"smooth",block:"start"});
+    /* 2026-12-15-01：あずさの伴走中なら、読み取りが終わったことを伝える */
+    try{ if(window.tgBanso) window.tgBanso.onRead(d); }catch(_){}
   }
 
 
@@ -9839,7 +9934,13 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-12-14-03';   /* 2026-12-14-03：上の段に「予定表（トライタイム）」を足した。押すと、診断する会社の予定だけを、トライタイムの予定表（TriTimeCal.html・見るだけ）で開く（宏史さんの指示「予定表が、どのシステムでもトライタイムを利用して開ける・利用できるようにする」）。
+  const TRIGATE_VERSION = '2026-12-15-02';   /* 2026-12-15-02（宏史さんの決定）：公募要領を STEP 2 で読み取ると、受け渡し箱に別のカードができ、「この補助金を取る」で取ると決まったカードとは別に、同じ制度が獲得スケジュールの「決裁待ち」に並んでいた。
+     読み取ったPDFが、詳細の公募要領のボタンで入れたものか、「この補助金を取る」の伴走の途中で入れたものなら、その制度のカード（「この補助金を取る」「TriForm へ送る」で作ったもの）へまとめる（決裁の印・受領日は残る）。
+     まとめたときは、獲得スケジュールの「公募要領を読み取って獲得の予定表を作る」と同じ処理で、読み取った結果から予定表（工程）も作る（読み直さない）。結び付かない読み取りは、これまでどおり新しいカードを作る。
+     2026-12-15-01（宏史さんが承認）：①上の段を「受給計画書を開く」だけにした。「TriSight ファミリーへ」（ご契約にトライサイトが含まれる端末だけ）・「TriTask で進捗を管理する」（ご契約にトライタスクが含まれる端末だけ）・「使い方（トライサイトロボ）」は、左の端の「よろず」（仮の名前）の引き出しへ移した。
+     「予定表（トライタイム）」は、獲得スケジュールの引き出しのいちばん上の「カレンダーで見る（予定表）」へ移した。
+     ②発掘の詳細のいちばん上に「この補助金を取る」を置いた。押すと獲得スケジュールの「取ると決まった」と同じ印（tg_kessai の go）を付け、あずさが声と光る枠で、公募要領の保存→STEP 2 へ入れる→読み取りの結果と獲得の予定表づくりまで案内する。
+     2026-12-14-03：上の段に「予定表（トライタイム）」を足した。押すと、診断する会社の予定だけを、トライタイムの予定表（TriTimeCal.html・見るだけ）で開く（宏史さんの指示「予定表が、どのシステムでもトライタイムを利用して開ける・利用できるようにする」）。
      2026-12-14-02：獲得スケジュールの引き出しで、取ると決まった制度のうち逆算工程の無いもの（受給計画書の「進める」で作ったもの）に「公募要領を読み取って獲得の予定表を作る」を出す。読み取った逆算工程と必要書類を、月単位の時系列と置き換えてトライタイムの予定表・やり残し・あずさの下書きに載せる（宏史さんが承認した施策） */   /* 2026-12-14-01：獲得スケジュールの引き出しの上に、受給計画書の工程のやり残しの件数を出す */   /* 2026-12-13-01：国交省の制度を、中継が持つ補助対象事業者と企業基礎情報の事業で照らし、当たらないものに「事業外の可能性」の印を付けて計画書から外す（宏史さんの指示）。会社都合の離職で申請できない期間（いつから申請できるか）を、発掘の一覧と受給計画書に必ず出す（宏史さんの指示）。基本情報に記載が無いときは、入れるよう知らせる。2026-12-12-03：画面が期待する中継の版（TS_EXPECT.relay）を 2026-12-01-01 から 2026-12-12-02 へ合わせた（中継の版を上げたのに画面側を上げ忘れ、受給計画書を作る・発掘が「版が画面と合いません」で止まっていた）。2026-12-12-02：受給計画書の「前提」をAIの1回目の答えでなく企業基礎情報と発掘日から組み立てる（「いずれも受付終了済み」と書かれ今期の欄と食い違っていた）。確認待ちの頭の制度の内部の記号を制度名に置き換え、計画データの曜日を暦どおりに直す（12月25日を木曜と書いていた）。2026-12-12-01：受給計画書の「はじめに」を、分けて頼んだ答えの1回目だけからでなく、まとめた後の件数から組み立てる（一覧の今期の欄と食い違っていた）。印の部品（TriGateMarks.js 2026-12-12-01）が「受付が終わった案件」を開いたときの行まで隠し、空の表に見えていたのを直す。2026-12-11-01：受給計画書を作る処理が止まったまま待ち続ける不具合を直した（①答えの受け取り途中も5分で打ち切る ②1回に頼む件数を6件→3件 ③届いた分は残し、届かなかった分だけ頼み直す）。2026-12-10-03：02より前に「そろった」にした共通書類（許可証の写し・通帳の写し等）を、会社の共通の記録へ引き継ぐ（引き継がないと、同じ会社の別の補助金で聞き直しになっていた）。取得日は空のまま「取得済み（取得日は未記入）」と出し、あとで書ける。2026-12-10-02：2026-12-10-02（宏史さんの決定）：申請の素に、会社の共通書類（会社謄本・印鑑証明書・許可証の写し・通帳の写し・GビズID）を会社ごとに一度だけ記録する形（取得日・原本の保管場所・写し、取り直したら前の分は「旧」）、補助金ごとの期限（発行から何か月以内・出所）と申請予定日での判定（合わなければその補助金だけ「取り直しが必要」）、書類のフォルダ（会社が選んだフォルダに会社ごと・補助金ごとのフォルダを作り、写しと記録を置く。同じフォルダを選んだPCどうしで記録が同じになる・当社には送らない）を足した。あずさは「そろった」の書類を聞き直さず、取り直しと写しの保存を案内する。2026-12-10-01：2026-12-10-01：申請の素のカードの「あずさに次の一手を聞く」で、そのカードの書類集めの一覧を必ずあずさへ渡す（見本の久富交通株式会社が「ほかの会社」の側にあると、一覧が渡らず「必要書類をまだ確かめていません」と答えていた）。2026-12-08-02：獲得実績を会社ごと・決算期の年度ごとに出す（宏史さんの決定）。実績に「会社」を持たせ、「この会社の実績」は「診断する会社」で選んでいる会社の分だけ（会社の記録が無いこれまでの実績はノア・コーポレーション合同会社の分）。年度は企業基礎情報の決算期で区切り、数字は今月・今年度・前年度・累計、内訳は今年度の実績・前年度実績・それより前の表に分ける。右上の「いまの状況」も、選んでいる会社の今年度の実績と、その会社の案件だけを出す。「申請の素」のつまみが「いまの状況」の枠に隠れて押せなかったのを、左端へ移して直す */     /* 2026-12-08-01：右の引き出し「申請の素」を足した（公募が出る前に、前年度の公募要領から割り出した申請画面の欄と中身を会社・制度ごとに預かる。Web申請の一覧の「申請の素として預ける」で預ける。実演用の見本＝久富交通株式会社）。書類集めの伴走（添付書類とAIが代われないご本人の作業を一つの一覧にし、全何点・あと何点、未着手／外部に依頼済み／そろった、依頼先、そろう予定日、予定日の近い順・過ぎたら赤）。あずさが申請の素の一覧を読んで次の一手を案内する。「この申請の素でWeb申請の画面を埋める（実演）」で実演ページを開く（宏史さんの決定・12/18笛木氏への動画のため） */     /* 2026-12-04-01：あずさの伴走（左下の「あずさに聞く」・画面に出ているボタンだけを案内・申請書を作るの段階が変わると次の一手を知らせる）／金額の候補のため要領の別表・上限額の資料を先に読む／詳細の中の文・計画書作成窓が右端で切れる崩れを直す（宏史さんの決定・指摘） */     /* 2026-12-03-10：申請書を作るで、AIの答えのデータが2つに分かれていたり後ろに文が付いていたりすると止まっていたのを直す（宏史さんがUD補助金で発生） */     /* 2026-12-03-09：一覧の「何に使える」と判定の札（審査・採択枠あり等）の間に空の行ができて崩れていたのを直す／詳細の中身が表の幅を押し広げ、一覧と詳細の幅が揃わなかったのを直す（詳細は表の幅に合わせて折り返す）／広い画面（1460以上）では中身の幅を最大1240まで広げる（宏史さんの指摘） */     /* 2026-12-03-08：画面を開き直した後の一覧にも「何に使える」を出す（発掘結果の控えに一言紹介を足す）／発掘後の読み上げで、案件名の括弧の中身を読まない（宏史さんの指摘）／07の取りこぼしの直し。判定の札（審査・採択枠あり等）を付けるときに案件名の欄を組み直す処理で「何に使える」が消えていた。行に持たせて組み直しでも残す */   /* 2026-12-03-07：一覧の案件名の下に「何に使える：（制度の一言紹介）」を1行出す（宏史さんの要望。UDタクシーの車両補助が「バリアフリー化設備等整備事業」の名前では分からないため） */   /* 2026-12-03-06：A方式（宏史さんの決定）。様式をデータで作りWebで添付して出す制度（例＝UDタクシー補助金＝バリアフリー化設備等整備事業）に対応：拡張子の無い様式のリンク・ZIPの様式一式を拾って開く／ほかの事業名の様式は外す／書き込んだ様式のファイル一式と、打ち込む一覧・添付書類の一覧を一緒に出す */   /* 2026-12-03-05：国交省から受け取った直後に締切日の過ぎた制度を外す処理が残っていたのを止めた（04の取りこぼし。令和8年度のUDタクシー補助金が一覧に出なかった） */   /* 2026-12-03-04：応募期間が終わった制度（締切日が過ぎたもの・予算到達で終えたもの）を一覧から外さず、「受付終了／来年度に向けた事前準備」の札を付けてだけ出す（全タク役員会の要求「国交省の制度をとにかく表示」。基礎情報の「受付中のみ」は見なくなった）。詳細に「受付の状況」、申請書を作るに「今年度の様式」の一言を足した */   /* 2026-12-03-03：「申請書を作る」で紙の様式が無い制度（事務局の申請システム＝Webで申請する制度）に、申請システムに打ち込む内容の一覧と添付書類の一覧を作る形を足した（公式ページに申請システムの案内があれば自動で切り替え、無ければ「Web申請の一覧を作る」ボタン）。公募要領を当社で取り寄せて読む。様式が見つからないとき理由の行が空のまま終わっていた不具合を直した。指示文は中継（gate.js の app_web） */   /* 2026-12-03-02：①発掘が終わったら、あずさの声で件数と上位3件を読み上げる（入・切のスイッチと「読み上げを止める」。トライトークから開いた発掘・夜の自動発掘では読まない） ②発掘結果に「受給計画書を作る」を足した。一覧と企業基礎情報からAIが計画データを作り、計画書の画面（補足資料のレーダーチャート付き）でそのまま開ける。指示文は中継（gate.js の plan_make） */   /* 2026-12-03-01：「申請書を作る」を、ボタン→計画と金額を選ぶ→申請書一式を印刷、の形にした（全タク役員会の久富氏の要望・全制度が対象）。様式を一式まとめて取り寄せ、空いた欄すべてに書く。計画と金額はAIが候補を出しご本人が選ぶ（計画書作成窓）。企業基礎情報にない数字は「ご本人がご記入ください」と画面・印刷物に出す。PDFは原本の上に重ねて印刷する。指示文は中継（gate.js の app_plan・app_fill）に置く */   /* 2026-12-02-01：制度の詳細に「申請書を作る」を足した。申請様式（Jグランツの添付・公式ページに並ぶ様式）を取り寄せ、企業基礎情報の申請者の欄（名称・所在地・代表者・電話・法人番号ほか）をWord・Excelの様式へ書き込み、保存・印刷できる形で出す。PDFと古い形式は書き込まず原本と書き写す内容の一覧を出す。画面と印刷物に作成者はご本人である旨を出す */   /* 2026-11-30-05：①国交省の予算到達で受付を終えた制度を外さず理由を添えて残す ②省庁を指定した回は、その省の制度を先頭に、10件に満たなければ、そのほかに取れる制度を見出しを分けて続ける ③受付期間の終わりの説明文を折り返し、案件名の幅を取り、詳細ボタンを画面の中に収める */   /* 2026-11-30-04：一覧の上限額の欄で、額が無いときは補助率を出し、額と補助率の両方を出す。受付期間の終わりに注記と、記載が無いときの理由を添える。予算到達で受付を終えた制度（中継の ts_closed_note）を受付中の一覧から外す／2026-11-30-03：声の頼みで、厚生労働省を指定したら厚労省の制度だけを取りに行く。帯に会社名を出す。画面の最初で「開きました」を知らせる／2026-11-30-02：自動発掘の登録ボタンと登録会社の表示をメイン画面から外し、右の引き出し「自動発掘登録会社一覧」へ移した（プロ版の端末・登録がある端末だけに出す）／2026-11-30-02：声の発掘の途中で会社の読み込み直しが来ても、話した地域・印・検索する語・進み具合の表示を書き換えない（-01では「② 指定した地域…」の知らせで進み具合の表示が上書きされていた）／2026-11-30-01：声の発掘で、開いた時点でトライトークへ「開きました」を知らせる。待つ間に地域が企業基礎情報の所在地へ戻っていた不具合を直し、帯に実際の条件（地域・発出元・業種）を出す。「国交省」と頼まれたら国土交通省の制度だけを取りに行く／2026-11-29-02：声の頼みの地域（県・市）・業種を企業基礎情報より優先し、何で探したかを会社の欄の下に出す／2026-11-29-01：声の発掘で、話した都道府県で掘り、「国交省」なら国土交通省の制度だけで件数と上の3件を返す／2026-11-28-02：声の発掘で、会社・認証コードが保管庫から入るまで待つようにした／-01：トライトークから声で発掘を始める口（?talkdig=）を足した */
   (function(){
     var lbl = document.getElementById('verLabel');
@@ -10325,6 +10426,123 @@ window.tsSyncBanner = function(msg){
       var m = document.getElementById("digPlanMsg");
       if(m && !m.textContent) m.textContent = "読み上げができませんでした（" + String(err && err.message ? err.message : err) + "）。一覧はそのままお使いいただけます。";
     });
+  };
+  /* 2026-12-15-01：あずさの伴走（「この補助金を取る」の後）も、同じ声・同じ入・切のスイッチ・同じ「読み上げを止める」で読む。
+     切のとき・読めないときは何もしない（伴走は画面の文字と光る枠で成り立つ） */
+  window.tsAzusaSay = function(text){
+    stop();
+    if(quiet || !on() || !text) return;
+    parts().then(function(){
+      var sec = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC.azusa;
+      if(!window.TriVoice || !sec) return;
+      if(stopB) stopB.style.display = "";
+      return window.TriVoice.speak(text, sec.voice).then(function(){ if(stopB) stopB.style.display = "none"; });
+    }).catch(function(){ if(stopB) stopB.style.display = "none"; });
+  };
+  window.tsAzusaStop = stop;
+})();
+</script>
+
+<!-- 2026-12-15-01（宏史さんが承認）：「この補助金を取る」の後の、あずさの声と光る枠の伴走
+     ①詳細の公募要領のボタンを光らせ「公募要領を押して、PDFを保存してください」（ボタンが無い制度は、画面の今の案内＝公式ページを検索して公募要領のPDFを落とす、を伝え、その案内を光らせる）
+     ②別のタブ（公式ページ・公募要領）から戻ってきたら（この画面がいったん隠れるか窓の選択が外れ、また戻ったとき）、画面を STEP 2 へ動かし、読み取り欄を光らせ「保存したPDFを、STEP 2に入れてください」。
+       詳細のボタンで公募要領を取り寄せて読み取り欄に入れたときは、その事実を伝え「読み取る」へ案内する
+     ③読み取りが終わったら、画面に出た結果（制度名・最も近い締切・逆算タスクと必要書類の件数）だけを短く伝え、獲得スケジュールの「公募要領を読み取って獲得の予定表を作る」へ案内し、最後に「カレンダーで見る（予定表）」を出す
+     ・声は発掘の読み上げと同じ入・切のスイッチ（tg_yomiage）に従う。切のときも同じ文を下の帯に文字で出し、枠で光らせる。「読み上げを止める」で声が止まる
+     ・別の制度の「この補助金を取る」を押したら、前の伴走は終える -->
+<style>
+  .tgGlow{outline:3px solid #f0a020!important;outline-offset:3px;border-radius:8px;animation:tgGlowA 1.2s ease-in-out infinite}
+  @keyframes tgGlowA{0%,100%{box-shadow:0 0 0 0 rgba(240,160,32,.55)}50%{box-shadow:0 0 0 8px rgba(240,160,32,0)}}
+  #tgBanso{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:10002;width:min(680px,94vw);box-sizing:border-box;background:#fff;border:2px solid #1f5aa6;border-radius:12px;box-shadow:0 8px 30px rgba(22,33,58,.25);padding:10px 14px;font-size:14px;line-height:1.7;color:var(--ink)}
+  #tgBanso .who{font-weight:bold;color:#1f5aa6;margin-right:6px}
+  #tgBanso .btns{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  #tgBanso button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 14px;cursor:pointer}
+  #tgBanso button.go{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:bold}
+  @media print{#tgBanso{display:none!important}.tgGlow{outline:none!important;animation:none!important}}
+</style>
+<div id="tgBanso" role="status" aria-live="polite" style="display:none"><span class="who">あずさ</span><span id="tgBansoMsg"></span>
+  <div class="btns"><span id="tgBansoNext"></span><button type="button" id="tgBansoStop">読み上げを止める</button><button type="button" id="tgBansoEnd">閉じる</button></div></div>
+<script>
+(function(){
+  var S = null, bar = document.getElementById('tgBanso'), msg = document.getElementById('tgBansoMsg'), nx = document.getElementById('tgBansoNext');
+  function say(text, next){
+    msg.textContent = text; nx.innerHTML = next || ''; bar.style.display = '';
+    if(window.tsAzusaSay) window.tsAzusaSay(text);
+  }
+  function glow(el){
+    [].forEach.call(document.querySelectorAll('.tgGlow'), function(x){ x.classList.remove('tgGlow'); });
+    if(el){ el.classList.add('tgGlow'); if(el.scrollIntoView) el.scrollIntoView({ behavior:'smooth', block:'center' }); }
+  }
+  function end(){
+    /* 2026-12-15-02：伴走を終えたら、伴走が待っていた読み取りの結び付けも外す（まだPDFが入っていないとき） */
+    if(S && window.__tgReadNext && window.__tgReadNext.cardId === S.cardId) window.__tgReadNext = null;
+    S = null; glow(null); bar.style.display = 'none'; if(window.tsAzusaStop) window.tsAzusaStop();
+  }
+  /* 詳細の「公募要領」の欄（dt の次の dd） */
+  function guideDd(box){
+    var dts = box ? box.querySelectorAll('dt') : [];
+    for(var i = 0; i < dts.length; i++){ if(dts[i].textContent === '公募要領') return dts[i].nextElementSibling; }
+    return null;
+  }
+  function toStep2(text){
+    if(!S) return;
+    S.step = 2;
+    glow(document.getElementById('drop'));
+    say(text);
+  }
+  /* 別のタブから戻ってきたか：いったん隠れた（または窓の選択が外れた）後に、また見えた（選ばれた）とき */
+  function away(){ if(S && S.step === 1) S.away = true; }
+  function back(){ if(S && S.step === 1 && S.away && !document.hidden) toStep2('保存したPDFを、STEP 2に入れてください。'); }
+  document.addEventListener('visibilitychange', function(){ if(document.hidden) away(); else back(); });
+  window.addEventListener('blur', away);
+  window.addEventListener('focus', back);
+  document.getElementById('tgBansoStop').addEventListener('click', function(){ if(window.tsAzusaStop) window.tsAzusaStop(); });
+  document.getElementById('tgBansoEnd').addEventListener('click', end);
+  nx.addEventListener('click', function(ev){
+    var b = ev.target; if(!b || !b.getAttribute) return;
+    if(b.getAttribute('data-bs') === 'cal'){ window.tsOpenYoteihyo(); return; }
+    if(b.getAttribute('data-bs') === 'sch' && S && window.tgSch){
+      window.tgSch.open();
+      var id = String(S.cardId).replace(/"/g, '\\"');
+      setTimeout(function(){ glow(document.querySelector('#tgSchBody [data-yr="' + id + '"]')); }, 300);
+    }
+  });
+  window.tgBanso = {
+    start: function(o){
+      end();
+      S = { cardId:o.cardId, srcId:o.srcId, name:o.name || '', step:1, away:false };
+      /* 2026-12-15-02：伴走の途中で次に読み取り欄へ入れるPDFは、この制度のもの（読み取った中身を、このカードへまとめる） */
+      window.__tgReadNext = { srcId:o.srcId, cardId:o.cardId };
+      var btn = o.box ? o.box.querySelector('button[data-act="guide"],button[data-act="findguide"]') : null;
+      if(btn){ glow(btn); say('公募要領を押して、PDFを保存してください。'); return; }
+      glow(guideDd(o.box));
+      say('当社は、この制度の公募要領のありかを掴めていません。制度名で検索して公式ページを開き、公募要領のPDFを落としてください。落としたら、この画面に戻ってください。');
+    },
+    onReader: function(file){
+      if(!S || S.step > 2) return;
+      toStep2('公募要領（' + String((file && file.name) || 'PDF') + '）を、STEP 2の読み取り欄に入れました。下の「読み取る」を押してください。');
+    },
+    onRead: function(d){
+      if(!S) return;
+      S.step = 3;
+      var dls = (d && Array.isArray(d.deadlines)) ? d.deadlines : [];
+      var abs = dls.filter(function(x){ return x && x.is_absolute && x.date_iso; });
+      var srt = function(a, b){ return new Date(a.date_iso) - new Date(b.date_iso); };
+      var lead = abs.sort(srt)[0] || dls.filter(function(x){ return x && x.date_iso; }).sort(srt)[0];
+      var nt = (d && Array.isArray(d.reverse_tasks)) ? d.reverse_tasks.length : 0, nd = (d && Array.isArray(d.required_documents)) ? d.required_documents.length : 0;
+      var nm = (window.tsDigSpeakShort ? window.tsDigSpeakShort(d && d.program_name) : String((d && d.program_name) || '')) || '公募要領';
+      var t = '読み取りが終わりました。' + nm + '。' + (lead ? (lead.label || '締切') + 'は' + (lead.date_text || lead.date_iso) + '。' : '')
+        + '逆算タスクが' + nt + '件、必要書類が' + nd + '件、画面に出ています。';
+      var card = null;
+      try{ card = (JSON.parse(localStorage.getItem('tritask_inbox') || '[]') || []).filter(function(x){ return x && x.id === S.cardId; })[0] || null; }catch(_){}
+      t += (card && card.tt_source === 'youryou')
+        ? 'この制度の獲得の予定表は、もうできています。カレンダーで見るで確かめてください。'
+        : '次は、獲得スケジュールの「公募要領を読み取って獲得の予定表を作る」を押してください。';
+      glow(null);
+      say(t, (card && card.tt_source === 'youryou' ? '' : '<button type="button" data-bs="sch">獲得スケジュールを開く</button>') + '<button type="button" class="go" data-bs="cal">カレンダーで見る（予定表）</button>');
+    },
+    end: end,
+    state: function(){ return S ? { step:S.step, cardId:S.cardId, srcId:S.srcId } : null; }
   };
 })();
 </script>
@@ -11052,6 +11270,7 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
   #tgSch header button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 14px;cursor:pointer}
   #tgSchBody{overflow:auto;padding:12px 16px;font-size:13px;color:var(--ink)}
   #tgSchBody .it{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px}
+  #tgSchBody .tgSchCalB{font:inherit;font-size:13px;font-weight:bold;border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:999px;padding:6px 16px;cursor:pointer}
   #tgSchBody .it h4{margin:0 0 6px;font-size:14px}
   #tgSchBody .tgK{display:inline-block;font-size:11px;border-radius:999px;padding:1px 8px;margin-top:2px}
   #tgSchBody .tgK0{background:#fff4e0;color:#8a5a00;border:1px solid #e8c17a}
@@ -11072,6 +11291,13 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
 <button type="button" id="tgSchTab" aria-controls="tgSch">獲得スケジュール</button>
 <aside id="tgSch" aria-label="獲得スケジュール"><header><b>獲得スケジュール</b><button type="button" id="tgSchClose">閉じる</button></header><div id="tgSchBody"></div></aside>
 <script>
+/* 2026-12-15-01：トライタイムの予定表（TriTimeCal.html・見るだけ）を、診断する会社の分に絞って開く。
+   これまで上の段の「予定表（トライタイム）」にあった開き方をそのまま関数にした（獲得スケジュールの「カレンダーで見る（予定表）」と、あずさの伴走の最後のボタンが使う）。
+   会社が読み込まれていなければ、予定表の画面で会社を選ぶ */
+window.tsOpenYoteihyo = function(){
+  var c = ''; try{ c = (typeof window.tsCompanyName === 'function' && window.tsCompanyName()) || localStorage.getItem('trisight_dig_company_name') || ''; }catch(e){}
+  location.href = 'TriTimeCal.html' + (c ? '?co=' + encodeURIComponent(c) : '');
+};
 (function(){
   function lj(k, d){ try{ var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; }catch(e){ return d; } }
   function pad(n){ return (n < 10 ? '0' : '') + n; }
@@ -11197,6 +11423,18 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
     out.forEach(function(s, i){ if(!used[s.id] && old.some(function(x){ return x && x.id === s.id; })) s.id = 'y' + (n + i + 1) + 'n'; });
     return { steps:out, due:due };
   }
+  /* 読み取った結果を、カードの工程（tt_steps）に入れて置く。2026-12-15-02：STEP 2 で読み取った中身を同じ制度のカードへまとめたときも、この処理を使う（読み直さない） */
+  function yrApply(id, d){
+    var f = yrCard(id); if(!f) throw new Error('この制度のカードが受け渡し箱に見つかりません。');
+    var card = Object.assign({}, f.list[f.idx]), r = yrSteps(card, d);
+    if(!r.steps.length) throw new Error('公募要領から工程も必要書類も読み取れませんでした。PDFが公募要領かどうかをお確かめください。');
+    card.tt_steps = r.steps; card.tt_source = 'youryou'; card.tt_read_at = new Date().toISOString();
+    if(Array.isArray(d.required_documents) && d.required_documents.length) card.required_documents = d.required_documents;
+    if(Array.isArray(d.verify_items)) card.verify_items = d.verify_items;
+    if(!(card.deadlines || []).length && r.due) card.deadlines = [ymd(r.due)];
+    f.list[f.idx] = card;
+    localStorage.setItem(f.key, JSON.stringify(f.list));
+  }
   async function yrRun(id, file){
     var st = YR[id] = YR[id] || {}; st.busy = true; st.msg = '公募要領を読み取っています…（しばらくかかります）'; render();
     try{
@@ -11210,15 +11448,7 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
         st.msg = '公募要領を読み取っています…（しばらくかかります）'; render();
       }
       var d = await yrRead(file);
-      var f = yrCard(id); if(!f) throw new Error('この制度のカードが受け渡し箱に見つかりません。');
-      var card = Object.assign({}, f.list[f.idx]), r = yrSteps(card, d);
-      if(!r.steps.length) throw new Error('公募要領から工程も必要書類も読み取れませんでした。PDFが公募要領かどうかをお確かめください。');
-      card.tt_steps = r.steps; card.tt_source = 'youryou'; card.tt_read_at = new Date().toISOString();
-      if(Array.isArray(d.required_documents) && d.required_documents.length) card.required_documents = d.required_documents;
-      if(Array.isArray(d.verify_items)) card.verify_items = d.verify_items;
-      if(!(card.deadlines || []).length && r.due) card.deadlines = [ymd(r.due)];
-      f.list[f.idx] = card;
-      localStorage.setItem(f.key, JSON.stringify(f.list));
+      yrApply(id, d);
       delete YR[id];
     }catch(e){
       st.msg = '読み取れませんでした：' + String(e && e.message ? e.message : e);
@@ -11252,7 +11482,8 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
       var c = []; (g.reverse_tasks || []).forEach(function(t){ if(t && t.due_text) c.push(t.due_text); }); (g.deadlines || []).forEach(function(d){ c.push(d); });
       var due = null; c.forEach(function(x){ var d = parseDue(x); if(d && (!due || d < due)) due = d; });
       out.push({ id:String(g.id), name:g.program_name || '（名称不明）', company:g.company_name || '', due:due, dueText:c[0] ? String(c[0]) : '', status:g.status || '未着手', done:+g.steps_done || 0, total:+g.steps_total || 0, steps:Array.isArray(g.tt_steps) ? g.tt_steps : [],
-        src:g.tt_source || '', rt:(g.reverse_tasks || []).length, readAt:g.tt_read_at || '' });   /* 2026-12-14-02：公募要領から作った予定表かどうか */
+        src:g.tt_source || '', rt:(g.reverse_tasks || []).filter(function(t){ return !(t && /^公募要領を入手する/.test(String(t.action || ''))); }).length, readAt:g.tt_read_at || '' });   /* 2026-12-14-02：公募要領から作った予定表かどうか
+          2026-12-15-01：発掘の詳細から作ったカード（「この補助金を取る」「TriForm へ送る」）の工程は「公募要領を入手する」の1つだけで、逆算工程ではない。これは数えず、「公募要領を読み取って獲得の予定表を作る」を出す */
     });
     out.sort(function(p, q){ return (p.status === '完了') - (q.status === '完了') || ((p.due ? p.due.getTime() : 9e15) - (q.due ? q.due.getTime() : 9e15)); });
     return out;
@@ -11263,7 +11494,9 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
     lastCo = coNm;
     var left = stepLeft(list);
     var row = function(lbl, d, todo){ var o = todo && ymd(d) < t0; return '<tr><td>' + esc(lbl) + '</td><td' + (o ? ' class="over"' : '') + '>' + esc(jd(d)) + (o ? '（過ぎています）' : '') + '</td></tr>'; };
-    box.innerHTML = (left ? '<div class="it" style="border:2px solid #d9a400;background:#fff8e6"><b>やり残しのチェックがあります（' + left + '件）</b><div class="note">期限を過ぎて、まだ「済」になっていない工程です。トライタイムの経営企画事務職の画面のいちばん上で、書類が届いているかどうかを押してください。</div></div>' : '') +
+    /* 2026-12-15-01：いちばん上に「カレンダーで見る（予定表）」（上の段から移した「予定表（トライタイム）」と同じ開き方） */
+    box.innerHTML = '<div style="margin:0 0 12px"><button type="button" id="tgSchCal" class="tgSchCalB">カレンダーで見る（予定表）</button></div>' +
+      (left ? '<div class="it" style="border:2px solid #d9a400;background:#fff8e6"><b>やり残しのチェックがあります（' + left + '件）</b><div class="note">期限を過ぎて、まだ「済」になっていない工程です。トライタイムの経営企画事務職の画面のいちばん上で、書類が届いているかどうかを押してください。</div></div>' : '') +
       (list.length ? list.map(function(g){
       var open = g.status !== '完了', h = '<div class="it"' + (open ? '' : ' style="opacity:.55"') + '><h4>' + esc(g.name) + '</h4>' + (g.company ? '<div class="note">' + esc(g.company) + '</div>' : '') + '<div class="note"><button type="button" class="tgKb" data-ks="" data-id="' + esc(g.id) + '">決裁を取り消して決裁待ちに戻す</button></div>';
       if(!g.due) return h + '<div class="over">締切が日付で読めません' + (g.dueText ? '（' + esc(g.dueText) + '）' : '') + '</div>' + yrHtml(g) + '</div>';
@@ -11292,12 +11525,19 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
   }
   /* 受領日の入力（2026-11-21-03）。トライタイムと共有する tg_kettei に入れ、描き直す */
   /* 決裁の印のボタン（2026-11-21-04）。トライタイムと共有する tg_kessai に入れ、描き直す */
-  document.getElementById('tgSchBody').addEventListener('click', function(ev){
-    var b = ev.target; if(!b || !b.classList || !b.classList.contains('tgKb')) return;
-    var k = Object.assign({}, kessai()), id = b.getAttribute('data-id'), v = b.getAttribute('data-ks');
+  /* 2026-12-15-01：発掘の詳細の「この補助金を取る」からも同じ処理で印を付けるため、関数に分けた（中身は変えていない） */
+  function setKessai(id, v){
+    var k = Object.assign({}, kessai());
     if(v) k[id] = v; else k[id] = '';
     try{ localStorage.setItem('tg_kessai', JSON.stringify(k)); }catch(e){}
-    render();
+    if(pn.classList.contains('open')) render();
+  }
+  document.getElementById('tgSchBody').addEventListener('click', function(ev){
+    var b = ev.target; if(!b || !b.classList || !b.classList.contains('tgKb')) return;
+    setKessai(b.getAttribute('data-id'), b.getAttribute('data-ks'));
+  });
+  document.getElementById('tgSchBody').addEventListener('click', function(ev){
+    if(ev.target && ev.target.id === 'tgSchCal') window.tsOpenYoteihyo();
   });
   /* 公募要領から獲得の予定表を作る（2026-12-14-02） */
   document.getElementById('tgSchBody').addEventListener('click', function(ev){
@@ -11323,6 +11563,9 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
   });
   var tab = document.getElementById('tgSchTab'), pn = document.getElementById('tgSch');
   tab.addEventListener('click', function(){ render(); pn.classList.add('open'); tab.style.display = 'none'; });
+  /* 2026-12-15-01：ほかの処理から使う口（発掘の詳細の「この補助金を取る」と、あずさの伴走） */
+  window.tgSch = { setKessai: setKessai, open: function(){ render(); pn.classList.add('open'); tab.style.display = 'none'; },
+    applyRead: function(id, d){ yrApply(id, d); if(pn.classList.contains('open')) render(); } };   /* 2026-12-15-02 */
   /* 開いたまま「診断する会社」を切り替えたら描き直す（2026-11-21-04） */
   setInterval(function(){ if(pn.classList.contains('open') && curCo() !== lastCo) render(); }, 1000);
   document.getElementById('tgSchClose').addEventListener('click', function(){ pn.classList.remove('open'); tab.style.display = ''; });
@@ -11724,6 +11967,59 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
     /* 書類のフォルダを、選び直しの画面を通さずに使う口（試験・他画面から。渡すのはフォルダの持ち手） */
     useFolder: async function(h){ FD.h = h; FD.on = !!h; if(h) await folderSync(); render(); },
     kyotsu: function(company){ return kCo(company); } };
+})();
+</script>
+<!-- 2026-12-15-01（宏史さんが承認した整理「上の段がうるさい」）：左の端の「よろず」の引き出し
+     ・「よろず」は仮の名前（正式な名前が決まったら、つまみと見出しの文字だけを差し替える）
+     ・つまみは「申請の素」のつまみの下に置く。引き出しの作り（見た目・開閉・印刷で隠す）は申請の素の引き出しに合わせ、左から出す
+     ・並べるもの：①「TriSight ファミリーへ」＝ご契約にトライサイトが含まれる端末だけ（開くときの契約の確かめで中継が答えた allowed から残している印 trisight_portal_ok が "1"）。押したときの動きは tsPortalAsk のまま
+       ②「TriTask で進捗を管理する」＝ご契約にトライタスクが含まれる端末だけ（同じ仕組みで残している印 trisight_open_tritask が "1"。トライタスクの画面の関所と同じ印）
+       ③「使い方（トライサイトロボ）」＝これまでのリンクのまま
+     ・申請の素の引き出し（右から出る）と同時に開いて重なる幅の画面では、後から開いた方を残し、先に開いていた方を閉じる -->
+<style>
+  #tgYzTab{position:fixed;left:0;top:calc(30% + 96px);z-index:9997;writing-mode:vertical-rl;background:#5b6475;color:#fff;border:none;border-radius:0 10px 10px 0;padding:14px 8px;font:inherit;font-size:13px;letter-spacing:.1em;cursor:pointer;box-shadow:var(--shadow)}
+  #tgYz{position:fixed;top:0;left:0;bottom:0;width:min(320px,90vw);background:var(--surface,#fff);z-index:10001;box-shadow:6px 0 24px rgba(22,33,58,.18);transform:translateX(-105%);transition:transform .2s;display:flex;flex-direction:column}
+  #tgYz.open{transform:none}
+  #tgYz header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+  #tgYz header b{font-size:15px;color:var(--ink)}
+  #tgYz header button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 14px;cursor:pointer}
+  #tgYzBody{overflow:auto;padding:12px 16px;font-size:13px;color:var(--ink)}
+  #tgYzBody .it{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px}
+  #tgYzBody .it a{font-weight:bold;color:var(--ink);text-decoration:none}
+  #tgYzBody .note{color:var(--muted);font-size:12px;line-height:1.6;margin-top:4px}
+  @media print{#tgYzTab,#tgYz{display:none!important}}
+</style>
+<button type="button" id="tgYzTab" aria-controls="tgYz">よろず</button>
+<aside id="tgYz" aria-label="よろず"><header><b>よろず</b><button type="button" id="tgYzClose">閉じる</button></header>
+  <div id="tgYzBody">
+    <div class="it" id="yzFamIt" hidden><a href="index.html" id="yzFam" onclick="tsPortalAsk();return false;">TriSight ファミリーへ &rsaquo;</a><div class="note">トライサイトの入口の画面へ進みます。</div></div>
+    <div class="it" id="yzTaskIt" hidden><a href="TriTask.html" id="yzTask">TriTask で進捗を管理する &rsaquo;</a><div class="note">トライタスクで、送った案件の進み具合を見ます。</div></div>
+    <div class="it"><a href="TriRobo.html?s=trigate" id="yzRobo" target="_blank" rel="noopener">使い方（トライサイトロボ） &rsaquo;</a><div class="note">別のタブで開きます。</div></div>
+  </div>
+</aside>
+<script>
+(function(){
+  function mark(k){ try{ return localStorage.getItem(k) === '1'; }catch(e){ return false; } }
+  var tab = document.getElementById('tgYzTab'), pn = document.getElementById('tgYz');
+  /* 印は開くたびに読み直す（ほかの画面で契約を確かめ直したときも、次に開いたときに合う） */
+  function fill(){
+    document.getElementById('yzFamIt').hidden = !mark('trisight_portal_ok');
+    document.getElementById('yzTaskIt').hidden = !mark('trisight_open_tritask');
+  }
+  /* 申請の素の引き出しと重なる幅なら、先に開いていた方を閉じる */
+  function clash(){ var m = document.getElementById('tgMoto'); return !!m && (pn.offsetWidth + m.offsetWidth > window.innerWidth); }
+  function closeYz(){ pn.classList.remove('open'); tab.style.display = ''; }
+  tab.addEventListener('click', function(){
+    fill(); pn.classList.add('open'); tab.style.display = 'none';
+    var m = document.getElementById('tgMoto');
+    if(m && m.classList.contains('open') && clash()){ var c = document.getElementById('tgMotoClose'); if(c) c.click(); }
+  });
+  document.getElementById('tgYzClose').addEventListener('click', closeYz);
+  var mo = document.getElementById('tgMoto');
+  if(mo && window.MutationObserver) new MutationObserver(function(){
+    if(mo.classList.contains('open') && pn.classList.contains('open') && clash()) closeYz();
+  }).observe(mo, { attributes:true, attributeFilter:['class'] });
+  fill();
 })();
 </script>
 <!-- 2026-11-30（宏史さんの発案）：自動発掘登録会社一覧の引き出し

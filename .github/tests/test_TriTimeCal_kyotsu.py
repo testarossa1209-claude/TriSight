@@ -8,6 +8,7 @@
 ・2026-12-15-01：カレンダーの上に、載っている案件が1件1行の箇条書きで出る（締切のある案件は申請締切、無い案件は最後の期日）。
   切り替えボタン「すべて」「トライゲイトの補助金・助成金」「トライサイトの施策」で、箇条書きとカレンダーの両方がその分だけになる。
   どの切り替えでも、当社の内部の予定とほかの会社の分は出ない
+・2026-12-15-02：見込みの制度（カードの est が true か、工程がすべて見込み）は、箇条書きの申請締切にも（見込み）を付ける（カレンダーの札と同じ決め方）
 試験の会社・制度は架空。ほかの試験（トライゲイト・受給計画書・トライサイト本体のボタン、野木画面）も、ここの準備を使う。"""
 import sys, os, json, datetime, urllib.parse, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
@@ -175,6 +176,25 @@ async def test(p):
             bad = [w for w in INTERNAL + ['架空の物流の施策', '架空の配車表'] if w in whole]
             assert not bad, '「%s」で、当社の内部の予定かほかの会社の分が出ています：%s' % (name, bad)
         assert not errs, '予定表の画面の中で誤り（切り替え）：%s' % errs
+        await pg.context.close()
+        # 5. 見込みの制度（2026-12-15-02・宏史さんの決定）：箇条書きの申請締切にも（見込み）を付ける。決め方はカレンダーの札と同じ
+        #    （カードの est が true／工程がすべて見込み）。見込みでない制度には付けない
+        MK1 = card("TG-KY-MK1", CO_A, "架空の見込助成金", d(400), [{"id": "y1", "title": "架空の見積書をそろえる", "who": "御社", "due": d(380), "est": True, "kind": "plan"}])
+        MK1["est"] = True; MK1["tg_mikomi"] = {"base": d(35)}
+        MK2 = card("TG-KY-MK2", CO_A, "架空の工程見込補助金", d(410), [{"id": "y1", "title": "架空の計画書を作る", "who": "当社", "due": d(390), "est": True, "kind": "plan"}])
+        kes = dict(KESSAI); kes.update({"TG-KY-MK1": "go", "TG-KY-MK2": "go"})
+        pg, errs = await page(b, seed_js(inbox=INBOX + [MK1, MK2], kessai=kes))
+        await pg.goto(base + 'TriTimeCal.html?co=' + urllib.parse.quote(CO_A)); await pg.wait_for_timeout(800)
+        got = await rows()
+        want = ['・架空の設備助成金（トライゲイト） 申請締切 ' + jd(d(40)), '・架空の見込助成金（トライゲイト） 申請締切 ' + jd(d(400)) + '（見込み）',
+                '・架空の工程見込補助金（トライゲイト） 申請締切 ' + jd(d(410)) + '（見込み）']
+        assert got == want, '見込みの制度の箇条書きに（見込み）が付いていないか、見込みでない制度に付いています：%s' % got
+        await pg.evaluate("(function(){ var m = %s; while(document.getElementById('calBox').getAttribute('data-month') < m) document.getElementById('nextMon').click(); })()" % json.dumps(d(400)[:7]))
+        t = await pg.evaluate("[].map.call(document.querySelectorAll('#cal .ttcC'), function(e){ return e.innerText; }).join('｜')")
+        assert '【締切】架空の見込助成金：申請締切（見込み）' in t, 'カレンダーの札の（見込み）と箇条書きが合いません：%s' % t
+        if SHOTS:
+            await pg.screenshot(path=os.path.join(SHOTS, 'TriTimeCal_mikomi.png'), full_page=True)
+        assert not errs, '予定表の画面の中で誤り（見込み）：%s' % errs
     finally:
         await b.close(); srv.shutdown()
 

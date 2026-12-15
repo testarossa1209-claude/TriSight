@@ -26,6 +26,8 @@
     カレンダーの【締切】の札を締切の種類の名前で1枚ずつ出し、箇条書きも締切の種類ごとに並べる（締切が1つの公募はこれまでどおり「申請締切」）。
     ②カレンダーの札の制度名は短く（最初の「」の中、無ければ先頭から15字＋…）。全文は上の箇条書きに出す。
   ・2026-12-15-05（宏史さんの本番の試験・トライゲイト 2026-12-15-10）：別のタブでトライゲイトの工程が作り直されたら描き直す。取ると決まった印は獲得スケジュールと同じ読み方（トライタイムの印も合わせる）。
+  ・2026-12-15-06（宏史さんの指摘・トライゲイト 2026-12-15-11）：事前準備（研修・認証・計画など）を、箇条書きの行の下に1行で出す（カレンダーには【御社】事前準備：〇〇 の札）。
+  ・2026-12-15-07（トライゲイト 2026-12-15-12）：事前準備を標準より短い期間で組んだ札に「（標準より短い期間で組んでいます）」を出す（TriTimeCal.js）。
   ・トライタイムを契約していない場合の簡易表示（2026-11-09の決定）に合わせ、見るだけ。トライタイムのログイン・合言葉・部署の仕組みには触れない。
 -->
 <style>
@@ -71,7 +73,7 @@ function tsGoBack(){
 })();
 </script>
 <div class="bar">
-  <img src="TriSight_icon_512.png" alt="TriSight®"><b>トライタイム 予定表</b><span class="ver">版 <span id="verLabel">2026-12-15-05</span></span>
+  <img src="TriSight_icon_512.png" alt="TriSight®"><b>トライタイム 予定表</b><span class="ver">版 <span id="verLabel">2026-12-15-07</span></span>
 </div>
 <div class="wrap">
   <div class="card" id="coBox"></div>
@@ -117,7 +119,11 @@ function tsGoBack(){
       /* 2026-12-15-04（なぎさの点検）：締切が2つ以上ある制度は、締切の種類ごとに並べる（TriTimeCal.deadlinesOf） */
       var ds = C.deadlinesOf(c);
       var ns = c.tg_nissu, af = ns && Array.isArray(ns.after) ? ns.after : [];
-      var nsH = ns && ns.msg ? '<div class="note nsMsg">' + esc(ns.msg) + '</div>' +
+      /* 2026-12-15-06：事前準備（研修・認証・計画など）を1行で */
+      var pr = ns && Array.isArray(ns.prep) ? ns.prep : [];
+      var prH = pr.length ? '<div class="note nsPrep">事前準備：' + pr.map(function(q){ return esc(q.name) + '（' + (q.state === 'pledge' ? '誓約で申請し、' + (/^\d{4}-\d{2}-\d{2}$/.test(String(q.due || '')) ? jday(q.due) : '期限') + 'までに満たす'
+          : q.state === 'late' ? '申請までに済まない見込み' : (/^\d{4}-\d{2}-\d{2}$/.test(String(q.due || '')) ? jday(q.due) + 'から' : '') + (q.end ? jday(q.end) + 'までに' : '')) + (est ? '・見込み' : '') + '）'; }).join('　') + '</div>' : '';
+      var nsH = ns && ns.msg ? '<div class="note nsMsg">' + esc(ns.msg) + '</div>' + prH +
         (af.length ? '<div class="note nsAfter">交付決定より後の流れ：' + af.map(function(a, i){ return (i + 1) + '．' + esc(a.name) + (/^\d{4}-\d{2}-\d{2}$/.test(String(a.due || '')) ? '（' + jday(a.due) + (est ? '・見込み' : '') + '）' : ''); }).join('　') + '（日付の無いものは順番だけです）</div>' : '') : '';
       return { k:k || '9999', h:'<li data-kind="' + kind(c) + '">・' + esc(c.program_name || '（名称不明）') + (KNAME[kind(c)] ? '（' + KNAME[kind(c)] + '）' : '') +
         '　<span class="when">' + (ds.length >= 2 ? ds.map(function(x){ return esc(x.label) + ' ' + jday(x.date) + (x.est ? '（見込み）' : ''); }).join('／')

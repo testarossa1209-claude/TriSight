@@ -10,6 +10,11 @@
 ⑤見込みの制度の今年度の公募が発掘の結果（画面を開いたときに呼び戻した結果）に出ると、あずさが「〇〇の今年度の公募が出ました。公募要領を読み取ってください。」と知らせ、
   その制度の詳細を開いて公募要領のボタンを光らせる
 ⑥画面の中で誤りが出ない
+⑦（2026-12-15-05・宏史さんの実地の試験の再現）前の版で公募要領を読み取り、工程が入って取ると決まったカード（受給計画書の「進める」で作った、src_id を持たないカード）が
+  ある制度で、締切を過ぎた公募の「この補助金を取る」をもう一度押す：新しいカードを作らず、そのカードの工程が1年後ろ・全部見込みで残り、
+  申請締切はカードの申請締切（読み取りの締切）の1年後ろになる（受付期間の終わりを元にしない）。予定表の箇条書きの申請締切に（見込み）が付き、工程の札も（見込み）で出る
+⑧（2026-12-15-05）前の版で壊れたカード（見込みの印は付いたが工程が無いもの）は、同じ制度の公募要領を読み取り直すと、1年後ろの見込みの工程が作り直される。
+  申請締切は読み取った申請締切の1年後ろで、読み取った日付のうち受付の始まり（受付開始）は締切に数えない
 日付はすべて試験の中で今日から作る。中継（詳細・取り寄せ・読み取り）は page.route で答え、声は切にする。開き方は test_TriGate_seiri_azusa.py と同じ。試験の会社・制度は架空。"""
 import sys, os, json, base64, datetime
 sys.path.insert(0, os.path.dirname(__file__))
@@ -37,11 +42,16 @@ def detail(i, title, end, pdf):
             "ts_guidelines": [{"url": "https://www.example.invalid/mikomi/" + pdf + ".pdf", "label": "公募要領", "name": pdf + ".pdf"}]}
 
 OLD_T, NEW_T = '令和7年度 架空の見込補助金', '令和8年度 架空の見込補助金'
+# ⑦⑧：読み取った申請締切（DX_DL）と、詳細の受付期間の終わり（DX_END）が違う制度。読み取りには受付の始まり（DX_START）も入る
+DX_T = '令和7年度 架空の交通経営改善補助金'
+DX_START, DX_DL = OLD_END - datetime.timedelta(days=40), OLD_END - datetime.timedelta(days=10)
+DX_END = OLD_END + datetime.timedelta(days=32)
 DETAILS = {
     'mlit-mikomi-old': detail('mlit-mikomi-old', OLD_T, ymd(OLD_END) + 'T17:00:00+09:00', 'koubo-old'),
     'mlit-mikomi-new': detail('mlit-mikomi-new', NEW_T, ymd(NEW_END) + 'T17:00:00+09:00', 'koubo-new'),
     'mlit-mikomi-fut': detail('mlit-mikomi-fut', '令和8年度 架空の締切前補助金', ymd(FUT_END) + 'T17:00:00+09:00', 'koubo-fut'),
     'mlit-mikomi-nod': detail('mlit-mikomi-nod', '令和8年度 架空の日付なし補助金', None, 'koubo-nod'),
+    'mlit-mikomi-dx': detail('mlit-mikomi-dx', DX_T, ymd(DX_END) + 'T15:00:00+09:00', 'koubo-dx'),
 }
 
 def read(name, end):
@@ -52,7 +62,12 @@ def read(name, end):
                               {"due_text": jp(b), "action": "架空の申請書を作る", "must_verify": False}],
             "required_documents": [{"name": "架空の賃金台帳"}], "verify_items": [], "contact": ""}, [ymd(a), ymd(b)]
 
-READS = {'koubo-old': read(OLD_T, OLD_END), 'koubo-new': read(NEW_T, NEW_END), 'koubo-fut': read('令和8年度 架空の締切前補助金', FUT_END),
+def read_dx():
+    r, days = read(DX_T, DX_DL)
+    r['deadlines'] = [{"label": "受付開始", "date_text": jp(DX_START), "date_iso": ymd(DX_START), "is_absolute": True, "type": ""}] + r['deadlines']
+    return r, days
+
+READS = {'koubo-dx': read_dx(), 'koubo-old': read(OLD_T, OLD_END), 'koubo-new': read(NEW_T, NEW_END), 'koubo-fut': read('令和8年度 架空の締切前補助金', FUT_END),
          'koubo-nod': read('令和8年度 架空の日付なし補助金', OLD_END)}
 META = {'relay_version': '2026-12-12-02', 'read_version': 'r2', 'model': 'claude-sonnet-4-6'}
 AZ_PAST = 'これは前年度の公募で、締切は過ぎています。今年度の予定は見込みで組みます。'
@@ -262,6 +277,82 @@ async def test(p):
         inbox = await read_guide(pg, card['id'])
         c = inbox[0]
         assert [s['due'] for s in steps_of(c)] == READS['koubo-nod'][1] and not any(s.get('est') for s in c['tt_steps']), '締切の日付が読めない公募の工程をずらしています：%s' % c['tt_steps']
+        assert not errs, '画面の中で誤り：%s' % errs
+        await pg.context.close()
+
+        # ⑦ 宏史さんの手順の再現：前の版で読み取りの工程が入り、取ると決まったカード（受給計画書の「進める」で作ったもの）→ 締切を過ぎた公募で「この補助金を取る」をもう一度押す
+        a, b2 = READS['koubo-dx'][1]
+        rep = (DX_DL + datetime.timedelta(days=200)).isoformat()   # 締切の後の工程（実績報告など）
+        old_steps = [{"id": "y1", "title": "架空の見積書をそろえる（御社）", "who": "御社", "due": a, "est": False, "kind": "plan"},
+                     {"id": "y2", "title": "架空の申請書を作る", "who": "当社", "due": b2, "est": False, "kind": "plan"},
+                     {"id": "y3", "title": "令和7年度の架空の実績報告", "who": "当社", "due": rep, "est": False, "kind": "plan"},
+                     {"id": "y4", "title": "架空の賃金台帳", "who": "御社", "due": a, "est": False, "kind": "doc"}]
+        tp = {"id": "TP-P1-mlit-mikomi-dx", "source_product": "TriGate®", "source_detail": "受給計画書（TriPlan）", "auth_code": "TEST", "company_name": CO,
+              "program_name": DX_T, "deadlines": [ymd(DX_DL)], "reverse_tasks": [], "required_documents": [{"name": "架空の賃金台帳"}], "status": "未着手",
+              "tt_steps": old_steps, "tt_source": "youryou", "tt_read_at": datetime.datetime.now().isoformat()}
+        pg, errs = await page(b, init(), w=1400, h=950)
+        await routes(pg)
+        await open_gate(pg, base + 'TriGate.html')
+        await pg.evaluate("([l, k]) => { localStorage.setItem('tritask_inbox', l); localStorage.setItem('tg_kessai', k); }",
+                          [json.dumps([tp], ensure_ascii=False), json.dumps({tp['id']: 'go'})])
+        await put_row(pg, 'mlit-mikomi-dx')
+        await pg.click('#digOut button[data-act="detail"]')
+        await pg.wait_for_selector('#digOut button[data-act="take"]', timeout=15000)
+        await pg.click('#digOut button[data-act="take"]'); await pg.wait_for_timeout(700)
+        msg = await pg.inner_text('#tgBansoMsg')
+        assert msg.startswith(AZ_PAST), '前年度の公募のあずさの文が違います：' + msg
+        inbox = await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')")
+        assert len(inbox) == 1 and inbox[0]['id'] == tp['id'], '「この補助金を取る」で、工程の入ったカードを使わずに別のカードを作っています：%s' % [(c['id'], c.get('tt_steps')) for c in inbox]
+        c7 = inbox[0]
+        got = [s['due'] for s in c7.get('tt_steps') or []]
+        want = [ymd(plus1(datetime.date.fromisoformat(s['due']))) for s in old_steps]
+        assert got == want and all(s.get('est') is True for s in c7['tt_steps']), '工程が1年後ろ・全部見込みで残っていません：%s／期待 %s' % (c7.get('tt_steps'), want)
+        assert c7.get('est') is True and c7.get('deadlines') == [ymd(plus1(DX_DL))], '申請締切が、読み取りの締切の1年後ろの見込みになっていません：%s（期待 %s）' % (c7.get('deadlines'), ymd(plus1(DX_DL)))
+        ks = await pg.evaluate("JSON.parse(localStorage.getItem('tg_kessai') || '{}')")
+        assert ks.get(tp['id']) == 'go', '取ると決まった印が消えています：%s' % ks
+        assert not errs, '画面の中で誤り：%s' % errs
+        await pg.goto(base + 'TriTimeCal.html?co=' + CO); await pg.wait_for_selector('#calBox[data-month]', timeout=8000)
+        li = await pg.evaluate("[].map.call(document.querySelectorAll('#caseList li'), function(e){ return e.innerText.replace(/\\s+/g, ' ').trim(); })")
+        assert li == ['・' + DX_T + '（トライゲイト） 申請締切 ' + jp(plus1(DX_DL)) + '（見込み）'], '予定表の箇条書きが、1件・（見込み）付きになっていません：%s' % li
+        mons = await pg.inner_text('#monList')
+        for x in want + [ymd(plus1(DX_DL))]:
+            m = '%d年%d月' % (int(x[:4]), int(x[5:7]))
+            assert m in mons, '予定のある月に %s がありません：%s' % (m, mons)
+        cal = ''
+        for _ in range(16):
+            cal += await pg.evaluate("[].map.call(document.querySelectorAll('#cal .ttcC'), function(e){ return e.innerText; }).join('｜')") + '｜'
+            await pg.click('#nextMon'); await pg.wait_for_timeout(80)
+        for t in ('【御社】' + DX_T + '：架空の見積書をそろえる（御社）（見込み）', '【当社】' + DX_T + '：令和7年度の架空の実績報告（見込み）', '【締切】' + DX_T + '：申請締切（見込み）'):
+            assert t in cal, '予定表に札「%s」が出ません：%s' % (t, cal)
+        await pg.goto(base + 'TriTimeCal.html?co=' + CO); await pg.wait_for_selector('#calBox[data-month]', timeout=8000)
+        if SHOTS:
+            await pg.screenshot(path=SHOT('4_oshinaoshi_yoteihyo.png'), full_page=True)
+        assert not errs, '予定表の画面の中で誤り：%s' % errs
+        await pg.context.close()
+
+        # ⑧ 前の版で壊れたカード（見込みの印は付いたが工程が無い）→ 同じ制度の公募要領を読み取り直すと、見込みの工程が作り直される
+        broken = {"id": "TG-1700000000000", "src_id": "mlit-mikomi-dx", "source_product": "TriGate®", "auth_code": "TEST", "company_name": CO, "program_name": DX_T,
+                  "deadlines": [ymd(plus1(DX_END))], "est": True, "tg_mikomi": {"base": ymd(DX_END), "at": datetime.datetime.now().isoformat()},
+                  "reverse_tasks": [{"due_text": ymd(DX_END) + "T15:00:00+09:00", "action": "公募要領を入手する（公式ページから公募要領のPDFを落とし、TriGateの読み取り欄に入れる）", "must_verify": True}],
+                  "required_documents": [], "status": "未着手", "guideline_read": False}
+        pg, errs = await page(b, init(), w=1400, h=950)
+        await routes(pg)
+        await open_gate(pg, base + 'TriGate.html')
+        await pg.evaluate("([l, k]) => { localStorage.setItem('tritask_inbox', l); localStorage.setItem('tg_kessai', k); }",
+                          [json.dumps([broken], ensure_ascii=False), json.dumps({broken['id']: 'go'})])
+        await put_row(pg, 'mlit-mikomi-dx')
+        await pg.click('#digOut button[data-act="detail"]')
+        await pg.wait_for_selector('#digOut button[data-act="take"]', timeout=15000)
+        await pg.click('#digOut button[data-act="take"]'); await pg.wait_for_timeout(700)
+        msg = await pg.inner_text('#tgBansoMsg')
+        assert msg == AZ_PAST + '公募要領を押して、PDFを保存してください。', '壊れたカードの制度で、あずさの文が違います：' + msg
+        inbox = await read_guide(pg, broken['id'])
+        assert len(inbox) == 1, '読み取り直しで別のカードができています：%s' % [c.get('id') for c in inbox]
+        c8 = inbox[0]
+        got = [s['due'] for s in steps_of(c8)]
+        want = [ymd(plus1(datetime.date.fromisoformat(x))) for x in READS['koubo-dx'][1]]
+        assert got == want and all(s.get('est') is True for s in c8['tt_steps']), '読み取り直しで、1年後ろの見込みの工程が作り直されていません：%s／期待 %s' % (c8.get('tt_steps'), want)
+        assert c8.get('est') is True and c8.get('deadlines') == [ymd(plus1(DX_DL))], '読み取り直した後の申請締切が、読み取った申請締切の1年後ろになっていません（受付の始まりを締切にしていないか）：%s（期待 %s）' % (c8.get('deadlines'), ymd(plus1(DX_DL)))
         assert not errs, '画面の中で誤り：%s' % errs
         await pg.context.close()
     finally:

@@ -7777,9 +7777,10 @@ window.tsSyncBanner = function(msg){
           try{ code = localStorage.getItem("trisight_access_code") || ""; }catch(_){ code = ""; }
           let list = [];
           try{ list = JSON.parse(localStorage.getItem("tritask_inbox") || "[]"); }catch(_){ list = []; }
-          /* 2026-12-15-04：同じ制度の見込みのカード（前年度の公募で取ると決めたもの）があれば、新しく作らずそのカードを使う（名前の結び付けは tgMikomi.find） */
-          const had = (Array.isArray(list) ? list.find(x => x && x.src_id === id && (!x.auth_code || x.auth_code === code)) : null)
-            || (window.tgMikomi ? window.tgMikomi.find((d && (d.title || d.program_name || d.name)) || "", list) : null);
+          /* 2026-12-15-04：同じ制度の見込みのカード（前年度の公募で取ると決めたもの）があれば、新しく作らずそのカードを使う（名前の結び付けは tgMikomi.find）
+             2026-12-15-05：受給計画書で作ったカード・別のidで出ていた同じ制度のカードも引き当てる（tgMikomi.same。工程の入ったカードを先に使う） */
+          const had = window.tgMikomi ? window.tgMikomi.same(id, (d && (d.title || d.program_name || d.name)) || "", list)
+            : (Array.isArray(list) ? list.find(x => x && x.src_id === id && (!x.auth_code || x.auth_code === code)) : null);
           const cardId = had ? had.id : tsSendDugToForm(id, d);
           if(!cardId) throw new Error("端末に保存できませんでした。");
           if(!window.tgSch || !window.tgSch.setKessai) throw new Error("獲得スケジュールの部品が読み込めていません。");
@@ -8334,7 +8335,9 @@ window.tsSyncBanner = function(msg){
          決裁の印（tg_kessai）と支給決定通知書の受領日（tg_kettei）はカードのidで持つため、そのまま残る。
          締切はトライタスクが文字列で読むため、前のカードに無いときだけ、読み取った締切を日付の文字にして入れる */
       const old = list[mi];
-      const dl = (Array.isArray(old.deadlines) && old.deadlines.length) ? old.deadlines
+      /* 2026-12-15-05（宏史さんの決定）：締切は、読み取った申請締切（受付の始まりの日付は除く）を先に使う。見込みのカードは、獲得の予定表を作る処理（yrApply）が締切を決めるので、ここでは変えない */
+      const M = window.tgMikomi, rd = (M && !M.isMk(old)) ? M.readDue(d.deadlines) : null;
+      const dl = rd ? [M.ymd(rd)] : (Array.isArray(old.deadlines) && old.deadlines.length) ? old.deadlines
         : (d.deadlines || []).map(x => (x && typeof x === "object") ? String(x.date_iso || x.date_text || "") : String(x || "")).filter(Boolean);
       card = Object.assign({}, old, {
         issuer: d.issuer || old.issuer || "",
@@ -9945,7 +9948,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-12-15-04';   /* 2026-12-15-04（宏史さんの決定）：締切を過ぎた（前年度の）公募で「この補助金を取る」を押すと、あずさが「これは前年度の公募で、締切は過ぎています。今年度の予定は見込みで組みます」と伝え、公募要領を読み取って作る工程の日付を1年後ろへずらし、全部を見込み（est:true・予定表は（見込み）を付けて出す）にする。申請締切も1年後ろの見込みにする。締切の日付が読めないときは、ずらさず「締切の日付が読めませんでした。日付を確かめてください」と伝える。
+  const TRIGATE_VERSION = '2026-12-15-05';   /* 2026-12-15-05（宏史さんの実地の試験で見つかった不具合の直し）：①「この補助金を取る」を押し直したとき、同じ制度のカードを発掘の制度のid（src_id）でしか探さず、受給計画書で作ったカードや別のidで出ていた同じ制度のカードを見落として、工程の無い新しいカードに見込みの印を付けていた（予定表には締切だけが出た）。受給計画書のカード・制度名がぴったり同じカードも引き当て、工程の入ったカードを先に使う。工程は公募要領から作ったものに限らず、日付の入った工程を全部1年後ろの見込みにする。②締切を過ぎたかの判断と見込みの締切は、公募要領を読み取ったカードならカードの申請締切を使い、無いときだけ詳細の受付期間の終わりを使う。読み取った日付のうち受付の始まり（名前に「開始」「始ま」が入るもの）は申請締切に数えない（前の版は読み取った日付のいちばん早い日＝受付の始まりを締切にしていた）。③壊れたカード（見込みの印が付き工程が無いもの）は、同じ制度の公募要領を読み取り直すと、1年後ろの見込みの工程が作り直される。2026-12-15-04（宏史さんの決定）：締切を過ぎた（前年度の）公募で「この補助金を取る」を押すと、あずさが「これは前年度の公募で、締切は過ぎています。今年度の予定は見込みで組みます」と伝え、公募要領を読み取って作る工程の日付を1年後ろへずらし、全部を見込み（est:true・予定表は（見込み）を付けて出す）にする。申請締切も1年後ろの見込みにする。締切の日付が読めないときは、ずらさず「締切の日付が読めませんでした。日付を確かめてください」と伝える。
      見込みで組んだ制度に今年度の公募要領を読み取ると、同じカードのまま本当の日付の工程に置き換える（決裁の印・受領日は残る）。今年度の公募が別の制度のidで出たときは、制度名から年度の部分を除いた名前がぴったり一致する見込みのカードにだけ結び付ける。
      見込みで組んだ制度の今年度の公募が発掘の結果（手で押す発掘・呼び戻した夜の自動発掘の結果）に出たら、あずさが「〇〇の今年度の公募が出ました。公募要領を読み取ってください」と知らせ、その制度の詳細を開いて公募要領のボタンを光らせる。
      2026-12-15-03（宏史さんの決定）：左の端の引き出しの名前を「その他の機能」にした（2026-12-15 宏史さんの決定で『その他の機能』に）。中の使い方のリンクの名前を「トライゲイトの使い方」にした（開く先は TriRobo.html?s=trigate のまま）。右の端にあった「自動発掘登録会社一覧」のつまみを無くし、「その他の機能」の中のボタン「自動発掘登録会社一覧」から、これまでの一覧の窓（登録会社の一覧と登録・解除の画面）を開く形にした。宏史さんの画面とコンサル会社のためのもので、エンドユーザーは使わないため。出す端末はこれまでどおり（中継がプロ版と答える端末・自動発掘に登録がある端末だけ）。発掘のあとの案内の文も新しい場所に合わせた。
@@ -10616,6 +10619,16 @@ window.tgMikomi = (function(){
     k = k.replace(/(19|20)[0-9]{2}\s*年度/g, '').replace(/[0-9０-９]{4}\s*年度/g, '');
     return k.length >= 4 ? k : '';
   }
+  /* 2026-12-15-05：読み取った申請締切（いちばん早い日）。受付の始まりなど、名前に「開始」「始ま」が入る日付は締切に数えない（読めなければ null）。
+     前の版は読み取った日付のいちばん早い日を締切にしていたため、受付の始まりの日を申請締切にすることがあった（例＝中継の国交省の一覧 api/mlit.js では、交通DX・GXの令和8年度の受付は2026年4月27日から5月29日まで） */
+  function readDue(arr){
+    var r = null;
+    (Array.isArray(arr) ? arr : []).forEach(function(x){
+      var o = !!(x && typeof x === 'object'); if(o && /開始|始ま/.test(String(x.label || ''))) return;
+      var p = day(o ? (x.date_iso || x.date_text) : x); if(p && (!r || p < r)) r = p;
+    });
+    return r;
+  }
   /* 読み取った締切のうち、いちばん遅い日（読めなければ null） */
   function lastDeadline(d){
     var last = null;
@@ -10636,19 +10649,41 @@ window.tgMikomi = (function(){
     var w = who(); list = list || lj('tritask_inbox', []);
     return (Array.isArray(list) ? list : []).filter(function(x){ return isMk(x) && mine(x, w) && key(x.program_name) === k; })[0] || null;
   }
+  /* 2026-12-15-05：「この補助金を取る」で使う、同じ制度のカード。前の版は発掘の制度のid（src_id）が同じカードしか見ず、
+     受給計画書の「進める」で作ったカード（idの終わりが「-発掘の制度のid」で、src_id を持たない）や、別のidで出ていた同じ制度のカードを見落として、
+     工程の無い新しいカードを作り、そちらに見込みの印を付けていた（工程は元のカードに残ったまま、ずれず・見込みにもならない）。
+     引き当てる順：発掘の制度のidが同じ（src_id）／受給計画書のカード（idの終わり）／制度名（年度の部分を除く・③と同じ正規化）がぴったり同じ。
+     同じ認証コード・同じ会社のトライゲイトのカードに限る。いくつも当たるときは、日付の入った工程を持つカードを先に使う */
+  function dated(x){ return !!(x && Array.isArray(x.tt_steps) && x.tt_steps.some(function(s){ return s && /^\d{4}-\d{2}-\d{2}$/.test(String(s.due || '')); })); }
+  function same(id, title, list){
+    var w = who(), k = key(title); id = String(id || '');
+    var c = (Array.isArray(list) ? list : []).filter(function(x){
+      if(!x || !x.id || !(!x.auth_code || !w.code || x.auth_code === w.code)) return false;
+      if(id && x.src_id === id) return true;
+      if(!mine(x, w) || !/TriGate|トライゲイト/.test(String(x.source_product || ''))) return false;
+      if(id && String(x.id).slice(-(id.length + 1)) === '-' + id) return true;
+      return !!(k && key(x.program_name) === k);
+    });
+    return c.filter(dated)[0] || c.filter(function(x){ return x.src_id === id; })[0] || c[0] || null;
+  }
   function shiftSteps(steps){ return (steps || []).map(function(s){ return Object.assign({}, s, { due:(s && s.due) ? plus1(s.due) : (s && s.due) || '', est:true }); }); }
   /* 「この補助金を取る」のとき（①）。あずさがはじめに伝える文を返す */
+  /* 2026-12-15-05（宏史さんの決定）：締切の日付は、公募要領を読み取ったカードならカードの申請締切（deadlines）を使い、無いときだけ詳細の受付期間の終わりを使う。
+     過ぎたかどうかも同じ日付で決める。見込みのカードは、もとの締切（tg_mikomi.base）で決める。
+     工程は、公募要領から作ったもの（tt_source='youryou'）に限らず、日付の入った工程を全部1年後ろへずらし、全部を見込みにする
+     （前の版は tt_source が 'youryou' のときだけずらしていた） */
   function onTake(cardId, d){
-    var end = d && d.acceptance_end_datetime, p = past(end), list = lj('tritask_inbox', []);
+    var list = lj('tritask_inbox', []);
     var i = Array.isArray(list) ? list.findIndex(function(x){ return x && x.id === cardId; }) : -1;
     if(i < 0) return '';
-    var card = list[i];
+    var card = list[i], own = (card.tt_source === 'youryou' || card.guideline_read === true) ? readDue(card.deadlines) : null;
+    var end = isMk(card) ? card.tg_mikomi.base : own ? ymd(own) : (d && d.acceptance_end_datetime), p = past(end);
     if(p === null) return isMk(card) ? '' : '締切の日付が読めませんでした。日付を確かめてください。';
     if(!p) return '';
     if(!isMk(card)){
       var base = ymd(day(end));
       card = Object.assign({}, card, { est:true, tg_mikomi:{ base:base, at:new Date().toISOString() }, deadlines:[plus1(base)] });
-      if(card.tt_source === 'youryou' && Array.isArray(card.tt_steps) && !card.tt_steps.every(function(s){ return s && s.est; })) card.tt_steps = shiftSteps(card.tt_steps);
+      if(Array.isArray(card.tt_steps) && !card.tt_steps.every(function(s){ return s && s.est; })) card.tt_steps = shiftSteps(card.tt_steps);
       list[i] = card;
       localStorage.setItem('tritask_inbox', JSON.stringify(list));
     }
@@ -10670,7 +10705,7 @@ window.tgMikomi = (function(){
       return;
     }
   }
-  return { day:day, past:past, plus1:plus1, key:key, lastDeadline:lastDeadline, find:find, isMk:isMk, shiftSteps:shiftSteps, onTake:onTake, check:check };
+  return { day:day, ymd:ymd, past:past, plus1:plus1, key:key, readDue:readDue, lastDeadline:lastDeadline, find:find, same:same, isMk:isMk, shiftSteps:shiftSteps, onTake:onTake, check:check };
 })();
 /* 発掘の結果を先に描いていたとき（画面を開いたときの呼び戻し）は、ここで確かめる */
 setTimeout(function(){ try{ if(window.__tgDigShown) window.tgMikomi.check(window.__tgDigShown); }catch(_){} }, 0);
@@ -11532,8 +11567,9 @@ window.tsOpenYoteihyo = function(){
   }
   /* 読み取った結果を、カードの工程（tt_steps）に変える */
   function yrSteps(card, d){
-    var cfg = ttCfg(), due = null;
-    (card.deadlines || []).forEach(function(x){ var p = parseDue(x); if(p && (!due || p < due)) due = p; });
+    /* 2026-12-15-05（宏史さんの決定）：締切は、読み取った申請締切（受付の始まりの日付は除く・tgMikomi.readDue）を先に使い、無いときだけカードの締切を使う */
+    var cfg = ttCfg(), due = window.tgMikomi ? window.tgMikomi.readDue(d.deadlines) : null;
+    if(!due) (card.deadlines || []).forEach(function(x){ var p = parseDue(x); if(p && (!due || p < due)) due = p; });
     if(!due) (d.deadlines || []).forEach(function(x){ var p = parseDue(x && (x.date_iso || x.date_text)); if(p && (!due || p < due)) due = p; });
     var docs = due ? addDays(due, -(cfg.docs || 0)) : null, fin = due ? addDays(due, -(cfg.fin || 0)) : null, rts = Array.isArray(d.reverse_tasks) ? d.reverse_tasks : [], out = [], n = 0;
     rts.forEach(function(t){
@@ -11568,6 +11604,7 @@ window.tsOpenYoteihyo = function(){
       if(bind && bind.srcId) card.src_id = bind.srcId;
       if(bind && bind.title) card.program_name = bind.title;
     }
+    if(!mk && M && M.readDue(d.deadlines)) card.deadlines = [ymd(M.readDue(d.deadlines))];   /* 2026-12-15-05：読み取った申請締切をカードの締切にする */
     card.tt_steps = r.steps; card.tt_source = 'youryou'; card.tt_read_at = new Date().toISOString();
     if(Array.isArray(d.required_documents) && d.required_documents.length) card.required_documents = d.required_documents;
     if(Array.isArray(d.verify_items)) card.verify_items = d.verify_items;

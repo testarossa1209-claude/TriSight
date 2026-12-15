@@ -132,7 +132,8 @@ def read_of(state):
 def nissu_of(state):
     D = dates(state)
     return {"stages": [
-        {"name": "参加申込（アカウント登録）", "who": "御社", "kind": "entry", "std_days": 2, "min_days": 1, "deadline_label": L_ENTRY,
+        # 2026-12-15-13：名義の手続き（参加申込・提出・認証の取得）を、AIがわざと「当社」で返す（画面が御社に直すことを確かめる）
+        {"name": "参加申込（アカウント登録）", "who": "当社", "kind": "entry", "std_days": 2, "min_days": 1, "deadline_label": L_ENTRY,
          "why_days": "特設Webサイトでの登録と、事務局からの案内メールを受け取るまで", "basis": "p.1 本事業の流れ１・p.15 (2)交付申請方法"},
         {"name": "UDタクシー車両の見積書（1者）と業者選定理由書をそろえる", "who": "御社", "kind": "collect", "std_days": 10, "min_days": 5, "deadline_label": L_FIN,
          "why_days": "車両3台分の見積を販売店から取り寄せ、業者選定理由書を作るため", "basis": "p.16 A表8（B4・B5は1者のみの見積書及び業者選定理由書）"},
@@ -140,7 +141,7 @@ def nissu_of(state):
          "why_days": "許可証の写し・研修の受講修了証などを社内で集めるため", "basis": "p.16〜19 A表〜D表"},
         {"name": "交付申請フォームに入れる内容を作る", "who": "当社", "kind": "write", "std_days": 3, "min_days": 1, "deadline_label": L_FIN,
          "why_days": "申請額の計算（補助対象経費の1/3と1両あたり上限の少ない額）を含めて作るため", "basis": "p.15 (2)・p.34 交付申請額の計算方法③"},
-        {"name": "交付申請フォームから提出する", "who": "御社", "kind": "submit", "std_days": 3, "min_days": 1, "deadline_label": L_FIN,
+        {"name": "交付申請フォームから提出する", "who": "当社", "kind": "submit", "std_days": 3, "min_days": 1, "deadline_label": L_FIN,
          "why_days": "締切当日を避けて出し、自動返信メールが届いたことを確かめるため", "basis": "p.15 (1)※・(2)※"}],
         "submit": {"method": "web", "where": "特設Webサイト（https://kotsu-dxgx-hojo.go.jp）の交付申請フォーム",
                    "when": rw(add(D['FIN'], -2)) + "（" + "月火水木金土日"[add(D['FIN'], -2).weekday()] + "）中に提出を完了し、事務局の自動返信メールが届いたことを確かめる（締切当日の15:00を避ける）", "basis": "p.15 (1)※・(2)※"},
@@ -161,7 +162,7 @@ def nissu_of(state):
             {"name": PREP[1], "who": "御社", "need": "need", "std_days": 180, "min_days": 30, "period_note": "一般的な目安（年2回の研修の間隔）",
              "why": "通達「ユニバーサルデザインタクシーによる運送の適切な実施について」に基づく実車を用いた研修を年2回以上実施していること", "basis": "p.10 (エ)・p.18 C表6",
              "pledge": {"ok": True, "deadline_iso": ymd(D['REP']), "deadline_text": "事業完了実績報告まで", "basis": "p.10 (エ)・p.19 D表8（別表18）"}},
-            {"name": PREP[2], "who": "御社", "need": "need", "std_days": 120, "min_days": 60, "period_note": "一般的な目安（申請から認証まで）",
+            {"name": PREP[2], "who": "当社", "need": "need", "std_days": 120, "min_days": 60, "period_note": "一般的な目安（申請から認証まで）",
              "why": "交付申請日において有効な運転者職場環境良好度認証を受けていること", "basis": "p.9〜10 (イ)・p.18 C表2",
              "pledge": {"ok": True, "deadline_iso": ymd(D['PLG']), "deadline_text": rw(D['PLG']) + "又は事業完了実績報告日のいずれか早い日", "basis": "p.10 (イ)・p.18〜19 D表2（別表12）"}},
             {"name": PREP[3], "who": "御社", "need": "need", "std_days": 90, "min_days": 45, "period_note": "一般的な目安（地域の協議会での計画の策定・変更）",
@@ -325,9 +326,14 @@ async def one(b, base, state):
     # 助言と状態ごとの組み方
     tail = '日数はAIの見込みです。内訳は、獲得スケジュールで見られます。'
     plg = '事前準備の' + ''.join('『%s』' % x for x in PREP) + 'は、誓約で申請し、期限までに満たす形で組みました。'
+    # 2026-12-15-13（宏史さんの指摘 22:05）：名義の手続きは、AIが当社と返しても御社。申請の内容を作る・要否を確かめるは当社のまま
+    wh = {s['title']: s['who'] for s in S}
+    assert wh['参加申込（アカウント登録）'] == '御社' and wh['交付申請フォームから提出する'] == '御社', '[%s] 参加申込・提出が御社になっていません：%s' % (state, wh)
+    assert wh['交付申請フォームに入れる内容を作る'] == '当社' and wh['要否を確かめる書類（14点）'] == '当社', '[%s] 内容の作成・要否の確かめが当社のままになっていません：%s' % (state, wh)
     # 2026-12-15-11：事前準備。要否を確かめるもの（賃上げの計画）は1つにまとめる
     assert prp and prp[0]['title'] == '事前準備の要否を確かめる（1点）' and prp[0]['who'] == '当社', '[%s] 事前準備の要否を確かめる段がありません：%s' % (state, prp[:1])
     pt = {x: [s for s in prp if s['title'].startswith('事前準備：' + x)][0] for x in PREP}
+    assert pt[PREP[2]]['who'] == '御社', '[%s] 認証の取得（事前準備）が御社になっていません：%s' % (state, pt[PREP[2]])
     if state in ('c', 'd'):
         for x in PREP:
             w_ = D['PLG'] if '認証' in x else D['REP']
@@ -643,6 +649,8 @@ async def old_relay(b, base):
     assert '中継が古く、作業ごとの日数を見積る口がまだありません' in sub and '締切の前の決まった日で組んでいます' in sub, '古い中継のときの文が違います：' + sub
     c = card_of(await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')"), cid)
     assert 'tg_nissu' not in c and c.get('tt_steps'), '古い中継のときに、これまでの組み方の工程が残っていません：%s' % c
+    ea = [x for x in c['tt_steps'] if 'アカウント登録' in x['title']]
+    assert ea and ea[0]['who'] == '御社', '仮の工程で、参加申込（アカウント登録）が御社になっていません：%s' % ea   # 2026-12-15-13
     ch = [x for x in c['tt_steps'] if '補助事業を実施' in x['title']]
     assert ch and ch[0]['due'] == '', '仮の工程で、着手可能日が作業の期日になっています：%s' % ch
     await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(500)

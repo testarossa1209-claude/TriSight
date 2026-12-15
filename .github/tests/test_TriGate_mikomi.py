@@ -411,7 +411,8 @@ async def kx_cal(pg, errs, tag):
         cal += await pg.evaluate("[].map.call(document.querySelectorAll('#cal .ttcC'), function(e){ return e.innerText; }).join('｜')") + '｜'
         await pg.click('#nextMon'); await pg.wait_for_timeout(60)
     KXS = KX_T[:15] + '…'   # 2026-12-15-07：予定表の札の制度名は短く
-    for t in ('【当社】' + KXS + '：実績報告フォームから事業完了実績報告を行い、精算に係る書類を提出する（見込み）', '【締切】' + KXS + '：申請締切（見込み）'):
+    # 2026-12-15-13（宏史さんの指摘 22:05）：報告の提出は申請者の名義で行うので御社
+    for t in ('【御社】' + KXS + '：実績報告フォームから事業完了実績報告を行い、精算に係る書類を提出する（見込み）', '【締切】' + KXS + '：申請締切（見込み）'):
         assert t in cal, '[%s] 予定表に札「%s」が出ません：%s' % (tag, t, cal)
     assert '：申請締切｜' not in cal and '：申請締切\n' not in cal, '[%s] 予定表に見込みでない申請締切が出ています：%s' % (tag, cal)
     assert not errs, '[%s] 予定表の画面の中で誤り：%s' % (tag, errs)

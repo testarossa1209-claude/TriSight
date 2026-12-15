@@ -269,7 +269,7 @@ async def cal_items(pg):
 def want_items(c):
     """カードの工程と締切から、予定表に出るはずの札（獲得スケジュールの予定と同じ日・同じ段）"""
     N = c['tg_nissu']; sh = TITLE[:15] + '…'; mk = '（見込み）' if N.get('est') else ''
-    w = [(s['due'], '【%s】%s：%s%s%s' % (s['who'], sh, s['title'], '（最短で組んでいます）' if s.get('tight') else '', '（見込み）' if s.get('est') else '')) for s in c['tt_steps'] if s.get('due')]
+    w = [(s['due'], '【%s】%s：%s%s%s%s' % (s['who'], sh, s['title'], '（最短で組んでいます）' if s.get('tight') else '', '（標準より短い期間で組んでいます）' if s.get('short') else '', '（見込み）' if s.get('est') else '')) for s in c['tt_steps'] if s.get('due')]
     w += [(x['date'], '【締切】%s：%s%s' % (sh, x['label'], mk)) for x in N['dls']]
     return sorted(w)
 
@@ -344,18 +344,19 @@ async def one(b, base, state):
         assert N['verdict'] == 'next' and msg == want, '[a] 助言が違います：%s／期待 %s' % (msg, want)
         assert all(s.get('est') for s in S) and c.get('est') is True, '[a] 全部が見込みになっていません：%s' % S
         assert not any(s.get('tight') for s in pre), '[a] 来期の予定なのに申請の段を最短で詰めています'
-        # 実車研修（標準180日）は、来期でも標準で逆算すると今日より前になるので、今日から最短で始める
-        assert pt[PREP[1]].get('tight') and pt[PREP[1]]['due'] == ymd(await biz(pg, TODAY)) and not any(pt[x].get('tight') for x in (PREP[0], PREP[2], PREP[3])), '[a] 事前準備の組み方が違います：%s' % [(s['title'], s['due'], s.get('tight')) for s in prp]
+        # 実車研修（標準180日）は、来期でも標準で逆算すると今日より前になるので、始めを今日・終わりを申請の日のまま（標準より短い期間）。最短の日数で詰めない
+        e1 = ymd(await biz(pg, add(P(pre[-1]['due']), -1)))
+        assert pt[PREP[1]].get('short') and pt[PREP[1]]['due'] == ymd(await biz(pg, TODAY)) and pt[PREP[1]]['end'] == e1 and not pt[PREP[1]].get('tight') and not any(pt[x].get('short') for x in (PREP[0], PREP[2], PREP[3])), '[a] 事前準備の組み方が違います：%s（終わりの期待 %s）' % ([(s['title'], s['due'], s.get('end'), s.get('short')) for s in prp], e1)
         # 標準の日数で逆算：提出は締切の3日前、作るのはその前日まで、必要書類はさらに3日前まで
         w = [ymd(await biz(pg, add(fin, k))) for k in (-3, -4, -7)]
         assert [pre[-1]['due'], pre[-2]['due'], pre[-3]['due']] == w, '[a] 標準の日数の逆算（お休みの日は前の平日）になっていません：%s／期待 %s' % (dues, w)
     elif state == 'b':
         # 事前準備（実車研修・認証・計画）は最短で入る＝急げば間に合う。決め手は標準の期間がいちばん長い実車研修
-        kd = await biz(pg, add(TODAY, 29))
+        kd = await biz(pg, add(P(pre[-1]['due']), -1))   # 2026-12-15-12：事前準備は終わりを申請の日のまま
         want = '急げば間に合う見込みです。決め手は『' + PREP[1] + '』を' + md(kd) + 'までに済ませることです。交付申請受付締切（' + md(D['FIN']) + '）まで残り67日、標準の日数の合計は25日、最短の合計は11日です。' + tail
         assert N['verdict'] == 'hurry' and msg == want, '[b] 助言が違います：%s／期待 %s' % (msg, want)
         assert not any(s.get('est') or s.get('tight') for s in pre), '[b] 申請の段に見込み・最短の印が付いています'
-        assert pt[PREP[0]].get('tight') is None and all(pt[x].get('tight') for x in PREP[1:]), '[b] 事前準備の最短の印が違います：%s' % prp
+        assert pt[PREP[0]].get('short') is None and all(pt[x].get('short') for x in PREP[1:]), '[b] 事前準備の「標準より短い期間」の印が違います：%s' % prp
         w = [ymd(await biz(pg, add(fin, -3))), ymd(await biz(pg, add(fin, -14)))]
         assert [pre[-1]['due'], pre[1]['due']] == w, '[b] 標準の日数の逆算（お休みの日は前の平日）になっていません：%s／期待 %s' % (dues, w)
     elif state == 'c':

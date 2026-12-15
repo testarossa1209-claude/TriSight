@@ -9950,7 +9950,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-12-15-06';   /* 2026-12-15-06（宏史さんの実地の試験 2026-12-15 11:45 で見つかった不具合の直し）：締切を過ぎた公募の公募要領を読み取ったとき、読み取った締切のうちいちばん遅い日（事業完了の実績報告の期限など）が今日より後にあると「今年度の公募」と取り違え、見込みを外して元の日付のまま組んでいた（2026-12-15-05 の③「読み取り直せば1年後ろの見込みの工程が作り直される」は、この取り違えのため成り立っていなかった）。今年度か前年度かは、読み取った申請締切（受付の始まりを除いた、いちばん早い締切）で決める。過ぎていれば見込みのまま、工程を1年後ろ・全部見込みで作り直し、締切は読み取った申請締切の1年後ろ（見込み）にする。見込みを外して本当の日付に置き換えるのは、読み取った申請締切が今日以降のときだけ。読み取りの後、あずさが「前年度の公募なので、1年後ろの見込みで組みました。」と伝える。同じ制度のカード（前の版で押し直してできた工程の無いカードなど）は、「この補助金を取る」と読み取りのときに1枚にまとめ、予定表に二重に出さない（取ると決まった印と支給決定通知書の受領日は残すカードへ移す。作業の始まったカードはまとめない）。2026-12-15-05（宏史さんの実地の試験で見つかった不具合の直し）：①「この補助金を取る」を押し直したとき、同じ制度のカードを発掘の制度のid（src_id）でしか探さず、受給計画書で作ったカードや別のidで出ていた同じ制度のカードを見落として、工程の無い新しいカードに見込みの印を付けていた（予定表には締切だけが出た）。受給計画書のカード・制度名がぴったり同じカードも引き当て、工程の入ったカードを先に使う。工程は公募要領から作ったものに限らず、日付の入った工程を全部1年後ろの見込みにする。②締切を過ぎたかの判断と見込みの締切は、公募要領を読み取ったカードならカードの申請締切を使い、無いときだけ詳細の受付期間の終わりを使う。読み取った日付のうち受付の始まり（名前に「開始」「始ま」が入るもの）は申請締切に数えない（前の版は読み取った日付のいちばん早い日＝受付の始まりを締切にしていた）。③壊れたカード（見込みの印が付き工程が無いもの）は、同じ制度の公募要領を読み取り直すと、1年後ろの見込みの工程が作り直される。2026-12-15-04（宏史さんの決定）：締切を過ぎた（前年度の）公募で「この補助金を取る」を押すと、あずさが「これは前年度の公募で、締切は過ぎています。今年度の予定は見込みで組みます」と伝え、公募要領を読み取って作る工程の日付を1年後ろへずらし、全部を見込み（est:true・予定表は（見込み）を付けて出す）にする。申請締切も1年後ろの見込みにする。締切の日付が読めないときは、ずらさず「締切の日付が読めませんでした。日付を確かめてください」と伝える。
+  const TRIGATE_VERSION = '2026-12-15-07';   /* 2026-12-15-07（宏史さんの決定 2026-12-15 19:40〜19:43）：予定表がスケジュールとして成り立っていなかった（準備の作業が入らない・必要書類34件を同じ日に並べ業種に関係ない書類まで出す・交付決定より後の作業を申請締切の前に置く）のを、組み方から作り直した。公募要領を読み取ったら、続けて中継の nissu で作業ごとの所要日数（標準・最短・根拠）と提出のしかた、この会社に要る／要らない／要否を確かめる書類、交付決定より後の段を見積り、締切から標準の日数で逆算して工程を組む。今日より前になる段は今日から最短の日数で詰め、札に（最短で組んでいます）を付ける。必要書類は要るものだけを「必要書類をそろえる（〇点）」の1段に、要否を確かめるものは「要否を確かめる書類（〇点）」の1段にまとめる。交付決定より後の段は、公募要領に日付があるものだけ日付を付ける。締切までの残りと標準・最短の合計を比べ、あずさが「今期に間に合う見込みです」／「急げば間に合う見込みです。決め手は『〇〇を〇月〇日までに』です」／「申請書の提出まで最短で〇日かかります。締切まで〇日なので、頑張らなければ取れない日程です。当社はサポートを続けます」を声と文字で伝え、獲得スケジュールに助言と日数の内訳・根拠・書類の仕分けを出す。締切を過ぎた（前年度の）公募は1年後ろの見込みで、標準の日数で組む。見積りが届かないとき（古い中継など）は、これまでの組み方のまま、届かなかった理由を出す。あわせて（同日 19:19 の宏史さんの指摘）：予定表で、交付決定の後にしか起きない作業〔変更交付申請・補助金請求など〕が申請締切より前の日に置かれていた）：公募要領から工程を作るとき、交付決定の後の作業で期日が年まで読めないものは、締切の前の決まった日を入れず日付を空にする（予定表には出さず、獲得スケジュール・トライタスクの一覧には期日未定で残る）。申請前の作業はこれまでどおり。2026-12-15-06（宏史さんの実地の試験 2026-12-15 11:45 で見つかった不具合の直し）：締切を過ぎた公募の公募要領を読み取ったとき、読み取った締切のうちいちばん遅い日（事業完了の実績報告の期限など）が今日より後にあると「今年度の公募」と取り違え、見込みを外して元の日付のまま組んでいた（2026-12-15-05 の③「読み取り直せば1年後ろの見込みの工程が作り直される」は、この取り違えのため成り立っていなかった）。今年度か前年度かは、読み取った申請締切（受付の始まりを除いた、いちばん早い締切）で決める。過ぎていれば見込みのまま、工程を1年後ろ・全部見込みで作り直し、締切は読み取った申請締切の1年後ろ（見込み）にする。見込みを外して本当の日付に置き換えるのは、読み取った申請締切が今日以降のときだけ。読み取りの後、あずさが「前年度の公募なので、1年後ろの見込みで組みました。」と伝える。同じ制度のカード（前の版で押し直してできた工程の無いカードなど）は、「この補助金を取る」と読み取りのときに1枚にまとめ、予定表に二重に出さない（取ると決まった印と支給決定通知書の受領日は残すカードへ移す。作業の始まったカードはまとめない）。2026-12-15-05（宏史さんの実地の試験で見つかった不具合の直し）：①「この補助金を取る」を押し直したとき、同じ制度のカードを発掘の制度のid（src_id）でしか探さず、受給計画書で作ったカードや別のidで出ていた同じ制度のカードを見落として、工程の無い新しいカードに見込みの印を付けていた（予定表には締切だけが出た）。受給計画書のカード・制度名がぴったり同じカードも引き当て、工程の入ったカードを先に使う。工程は公募要領から作ったものに限らず、日付の入った工程を全部1年後ろの見込みにする。②締切を過ぎたかの判断と見込みの締切は、公募要領を読み取ったカードならカードの申請締切を使い、無いときだけ詳細の受付期間の終わりを使う。読み取った日付のうち受付の始まり（名前に「開始」「始ま」が入るもの）は申請締切に数えない（前の版は読み取った日付のいちばん早い日＝受付の始まりを締切にしていた）。③壊れたカード（見込みの印が付き工程が無いもの）は、同じ制度の公募要領を読み取り直すと、1年後ろの見込みの工程が作り直される。2026-12-15-04（宏史さんの決定）：締切を過ぎた（前年度の）公募で「この補助金を取る」を押すと、あずさが「これは前年度の公募で、締切は過ぎています。今年度の予定は見込みで組みます」と伝え、公募要領を読み取って作る工程の日付を1年後ろへずらし、全部を見込み（est:true・予定表は（見込み）を付けて出す）にする。申請締切も1年後ろの見込みにする。締切の日付が読めないときは、ずらさず「締切の日付が読めませんでした。日付を確かめてください」と伝える。
      見込みで組んだ制度に今年度の公募要領を読み取ると、同じカードのまま本当の日付の工程に置き換える（決裁の印・受領日は残る）。今年度の公募が別の制度のidで出たときは、制度名から年度の部分を除いた名前がぴったり一致する見込みのカードにだけ結び付ける。
      見込みで組んだ制度の今年度の公募が発掘の結果（手で押す発掘・呼び戻した夜の自動発掘の結果）に出たら、あずさが「〇〇の今年度の公募が出ました。公募要領を読み取ってください」と知らせ、その制度の詳細を開いて公募要領のボタンを光らせる。
      2026-12-15-03（宏史さんの決定）：左の端の引き出しの名前を「その他の機能」にした（2026-12-15 宏史さんの決定で『その他の機能』に）。中の使い方のリンクの名前を「トライゲイトの使い方」にした（開く先は TriRobo.html?s=trigate のまま）。右の端にあった「自動発掘登録会社一覧」のつまみを無くし、「その他の機能」の中のボタン「自動発掘登録会社一覧」から、これまでの一覧の窓（登録会社の一覧と登録・解除の画面）を開く形にした。宏史さんの画面とコンサル会社のためのもので、エンドユーザーは使わないため。出す端末はこれまでどおり（中継がプロ版と答える端末・自動発掘に登録がある端末だけ）。発掘のあとの案内の文も新しい場所に合わせた。
@@ -10480,12 +10480,15 @@ window.tsSyncBanner = function(msg){
   #tgBanso button.go{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:bold}
   @media print{#tgBanso{display:none!important}.tgGlow{outline:none!important;animation:none!important}}
 </style>
-<div id="tgBanso" role="status" aria-live="polite" style="display:none"><span class="who">あずさ</span><span id="tgBansoMsg"></span>
+<div id="tgBanso" role="status" aria-live="polite" style="display:none"><span class="who">あずさ</span><span id="tgBansoMsg"></span><div id="tgBansoSub" style="display:none;font-size:12.5px;color:var(--muted)"></div>
   <div class="btns"><span id="tgBansoNext"></span><button type="button" id="tgBansoStop">読み上げを止める</button><button type="button" id="tgBansoEnd">閉じる</button></div></div>
 <script>
 (function(){
-  var S = null, bar = document.getElementById('tgBanso'), msg = document.getElementById('tgBansoMsg'), nx = document.getElementById('tgBansoNext');
+  var S = null, bar = document.getElementById('tgBanso'), msg = document.getElementById('tgBansoMsg'), nx = document.getElementById('tgBansoNext'), sub = document.getElementById('tgBansoSub');
+  /* 2026-12-15-07：見積りの途中・届かなかった理由の小さい1行（あずさは読み上げない） */
+  function subSay(t){ sub.textContent = t || ''; sub.style.display = t ? '' : 'none'; }
   function say(text, next){
+    subSay('');
     msg.textContent = text; nx.innerHTML = next || ''; bar.style.display = '';
     if(window.tsAzusaSay) window.tsAzusaSay(text);
   }
@@ -10524,7 +10527,7 @@ window.tsSyncBanner = function(msg){
     if(b.getAttribute('data-bs') === 'sch' && S && window.tgSch){
       window.tgSch.open();
       var id = String(S.cardId).replace(/"/g, '\\"');
-      setTimeout(function(){ glow(document.querySelector('#tgSchBody [data-yr="' + id + '"]')); }, 300);
+      setTimeout(function(){ glow(document.querySelector('#tgSchBody [data-yr="' + id + '"],#tgSchBody [data-ns="' + id + '"]')); }, 300);
     }
   });
   window.tgBanso = {
@@ -10582,6 +10585,20 @@ window.tsSyncBanner = function(msg){
         : '次は、獲得スケジュールの「公募要領を読み取って獲得の予定表を作る」を押してください。';
       glow(null);
       say(t, (card && card.tt_source === 'youryou' ? '' : '<button type="button" data-bs="sch">獲得スケジュールを開く</button>') + '<button type="button" class="go" data-bs="cal">カレンダーで見る（予定表）</button>');
+      /* 2026-12-15-07（宏史さんの決定）：続けて、公募要領から作業ごとの日数を見積る。届いたら、締切までの残りと比べた助言を声と文字で伝える。
+         届かなかったときは、その理由を下の小さい1行に出す（予定は締切の前の決まった日で組んだまま） */
+      var np = window.tgNissu && window.tgNissu.pending(S.cardId), my = S;
+      if(np){
+        subSay('続けて、申請までの作業ごとの日数を、公募要領から見積っています…');
+        np.then(function(info){
+          if(S !== my) return;
+          say(info.msg + '内訳は、獲得スケジュールで見られます。', '<button type="button" data-bs="sch">獲得スケジュールを開く</button><button type="button" class="go" data-bs="cal">カレンダーで見る（予定表）</button>');
+        }, function(e){
+          if(S !== my) return;
+          var w = (window.tgNissu.state(my.cardId) || {}).err || String(e && e.message ? e.message : e);
+          subSay('作業ごとの日数の見積りができませんでした（' + w + '）。予定は締切の前の決まった日で組んでいます。');
+        });
+      }
     },
     end: end,
     state: function(){ return S ? { step:S.step, cardId:S.cardId, srcId:S.srcId } : null; }
@@ -11481,6 +11498,10 @@ if(window.TriSheetSync) TriSheetSync.init({ notify:false });
   #tgSchBody .tgYr{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
   #tgSchBody .tgYrB{font:inherit;font-size:12px;border:1px solid #1e6b34;background:#1e6b34;color:#fff;border-radius:999px;padding:4px 14px;cursor:pointer}
   #tgSchBody .tgYrB:disabled{opacity:.6;cursor:wait}
+  /* 2026-12-15-07：作業ごとの日数の見積りの欄 */
+  #tgSchBody .tgNs details{margin:6px 0}
+  #tgSchBody .tgNs details table td:first-child{white-space:normal;width:45%}
+  #tgSchBody .tgNs ul{margin:2px 0 6px;padding-left:18px}
   #tgSchBody .tgYr input[type=url]{font:inherit;font-size:12px;width:100%;box-sizing:border-box;padding:4px 6px;margin:4px 0;border:1px solid var(--line);border-radius:6px}
 </style>
 <button type="button" id="tgSchTab" aria-controls="tgSch">獲得スケジュール</button>
@@ -11594,8 +11615,12 @@ window.tsOpenYoteihyo = function(){
     var d = parseJSON(t);
     if(from !== 'local') tsReadMemoPut(key, t);
     if(from !== 'box') await window.tsBoxCall({ op:'read_put', h:key, t:t, issuer:String(d.issuer || ''), program:String(d.program_name || ''), rv:ex.readV, model:ex.model });
+    /* 2026-12-15-07：所要日数の見積り（nsStart）に本文も渡すため、抜き出した文字を添える（カードには入れない） */
+    try{ Object.defineProperty(d, '__txt', { value:img ? '' : txt, enumerable:false }); }catch(_){}
     return d;
   }
+  /* 交付決定の後の作業か（逆算タスクの文言で見分ける。交付申請書の作成・提出など申請前の作業は含めない） */
+  function yrAfter(tx){ return /交付決定後|交付決定を受け|交付決定通知|変更交付|計画変更|実績報告|完了報告|事業完了|補助金.{0,6}請求|請求書を提出|精算|概算払|額の確定|確定検査|遂行状況|状況報告|財産処分|事業化状況/.test(String(tx || '')); }
   /* 読み取った結果を、カードの工程（tt_steps）に変える */
   function yrSteps(card, d){
     /* 2026-12-15-05（宏史さんの決定）：締切は、読み取った申請締切（受付の始まりの日付は除く・tgMikomi.readDue）を先に使い、無いときだけカードの締切を使う */
@@ -11605,7 +11630,10 @@ window.tsOpenYoteihyo = function(){
     var docs = due ? addDays(due, -(cfg.docs || 0)) : null, fin = due ? addDays(due, -(cfg.fin || 0)) : null, rts = Array.isArray(d.reverse_tasks) ? d.reverse_tasks : [], out = [], n = 0;
     rts.forEach(function(t){
       var tx = String((t && t.action) || '').trim(); if(!tx || /^(申請)?締切$/.test(tx)) return;
-      var who = yrWho(t, tx), dd = yrDate(t.due_text, due) || (who === '御社' ? docs : fin);
+      /* 2026-12-15-07（宏史さんの指摘：交付決定の後にしか起きない作業が、申請締切より前の日に置かれていた）：
+         交付決定の後の作業（yrAfter）は、期日が年まで書いてあるときだけその日にする。読めないとき（年の無い日付も、締切より前に置かれてしまうので同じ扱い）は、
+         締切の前の決まった日を入れずに日付を空にする（予定表には出ず、獲得スケジュール・トライタスクの一覧には期日未定で残る）。申請前の作業はこれまでどおり */
+      var who = yrWho(t, tx), dd = yrAfter(tx) ? parseDue(t.due_text) : (yrDate(t.due_text, due) || (who === '御社' ? docs : fin));
       out.push({ id:'y' + (++n), title:tx, who:who, due:dd ? ymd(dd) : '', est:false, kind:'plan' });
     });
     (Array.isArray(d.required_documents) ? d.required_documents : []).forEach(function(x){
@@ -11655,7 +11683,173 @@ window.tsOpenYoteihyo = function(){
     f.list[f.idx] = card;
     localStorage.setItem(f.key, JSON.stringify(f.list));
     if(M && M.unify) M.unify(card.id);
+    /* 2026-12-15-07（宏史さんの決定）：ここまでの工程は、見積りが届くまでの仮の組み方（締切の前の決まった日）。
+       続けて、公募要領から作業ごとの所要日数を見積り（中継の nissu）、届いたら締切から逆算した工程に置き換える（nsStart） */
+    nsStart(card.id, d, d.__txt || card.source_text || '');
   }
+  /* ===== 2026-12-15-07（宏史さんの決定 2026-12-15 19:40〜19:43）：公募要領から作業ごとの所要日数を見積り、締切から逆算して日程を組む =====
+     ・見積りは中継の nissu（指示文は中継に置く）。返るのは、申請書の提出までの段（誰の作業か・標準と最短の日数・根拠・どの締切に向けた段か）、
+       提出のしかた、この会社に要る／要らない／要否を確かめる書類、交付決定より後の段（日付は公募要領にあるものだけ）。
+       下限（添付書類の収集3日・書類作成1日＝宏史さんの数字）は中継が守らせる。
+     ・日程：段を、それぞれの締切から標準の日数で後ろから逆算して並べる（段は前の段が終わってから始める）。
+       今日より前になる段は、今日から最短の日数で詰める（札に「（最短で組んでいます）」）。最短でも締切に入らないときは、今日から締切までの日数を最短の日数の割合で分けて詰める。
+     ・助言（あずさの声と文字・獲得スケジュール）：今日から締切までの残りの日数と、その締切までに要る標準・最短の日数の合計を比べる。
+       残り ≥ 標準 →「今期に間に合う見込みです」／最短 ≤ 残り ＜ 標準 →「急げば間に合う見込みです。決め手は『〇〇を〇月〇日までに』です」／
+       残り ＜ 最短 →「申請書の提出まで最短で〇日かかります。締切まで〇日なので、頑張らなければ取れない日程です。当社はサポートを続けます」。
+       締切を過ぎた（前年度の）公募は、締切を1年後ろにした見込みで、標準の日数で組む（「来期に向けて、標準の日数で準備の予定を組みました」）。
+       決めつけの言い方（お勧めします等）はしない。日数はAIの見込みであることを書き添える。
+     ・工程（tt_steps）：段ごとに1つ（添付書類をそろえる段は「必要書類をそろえる（〇点）」＝要る書類だけを数える）。要否を確かめる書類は別に1つ「要否を確かめる書類（〇点）」。
+       交付決定より後の段は、公募要領に日付があるものだけ日付を付ける（日付の無いものは予定表に載らず、獲得スケジュールと予定表の箇条書きに順番だけ出る）。
+     ・見積りが届かないとき（古い中継・通信の失敗）は、ここまでの仮の組み方のまま、届かなかった理由を伴走の帯と獲得スケジュールに出す（黙って通さない） */
+  var NS = {};
+  function nsT0(){ var t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); }
+  function nsDiff(a, b){ return Math.round((b.getTime() - a.getTime()) / 86400000); }
+  function nsMd(d){ return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+  function nsKey(t){ return String(t || '').replace(/[\s　（）()「」【】・、]/g, ''); }
+  function nsWhy(e){
+    var m = String(e && e.message ? e.message : e);
+    return /未知のtask/.test(m) ? '中継が古く、作業ごとの日数を見積る口がまだありません' : m;
+  }
+  /* 読み取った締切（受付の始まりは除く）。見込み（前年度の公募）なら1年後ろ */
+  function nsDeadlines(d, est){
+    var M = window.tgMikomi, out = [];
+    (Array.isArray(d && d.deadlines) ? d.deadlines : []).forEach(function(x){
+      if(!x || typeof x !== 'object') return;
+      var lb = String(x.label || ''); if(/開始|始ま/.test(lb)) return;
+      var p = parseDue(x.date_iso || x.date_text); if(!p) return;
+      if(est && M) p = parseDue(M.plus1(ymd(p)));
+      out.push({ label:lb || '締切', k:nsKey(lb), d:p, after:/実績|報告|請求|完了|確定|交付決定|精算/.test(lb) });
+    });
+    return out;
+  }
+  /* 見積りから日程を組む。戻り：{ steps, info }。締切が読めなければ null */
+  function nsPlan(N, d, est){
+    var t0 = nsT0(), dls = nsDeadlines(d, est).filter(function(x){ return !x.after; }), fin = null;
+    dls.forEach(function(x){ if(!fin || x.d > fin.d) fin = x; });
+    if(!fin) return null;
+    var S = (N.stages || []).filter(function(s){ return s && s.name; }).map(function(s){
+      var k = nsKey(s.deadline_label), lim = k ? (dls.filter(function(x){ return x.k === k; })[0] || dls.filter(function(x){ return x.k && (x.k.indexOf(k) >= 0 || k.indexOf(x.k) >= 0); })[0]) : null;
+      return { s:s, std:Math.max(0, +s.std_days || 0), min:Math.max(0, +s.min_days || 0), lim:lim || fin };
+    });
+    if(!S.length) return null;
+    /* 標準の日数で、締切から後ろへ逆算（終わりの日は含まない＝締切の前日までに済ませる） */
+    var cur = null, i;
+    for(i = S.length - 1; i >= 0; i--){ var en = (cur && cur < S[i].lim.d) ? cur : S[i].lim.d; S[i].en = en; S[i].st = addDays(en, -S[i].std); cur = S[i].st; }
+    /* 締切ごとに、そこまでに要る標準・最短の日数の合計と、今日からの残り */
+    var need = [];
+    S.forEach(function(x, j){
+      var n = need.filter(function(y){ return y.lim === x.lim; })[0];
+      if(!n){ n = { lim:x.lim }; need.push(n); }
+      n.std = S.slice(0, j + 1).reduce(function(a, y){ return a + y.std; }, 0);
+      n.min = S.slice(0, j + 1).reduce(function(a, y){ return a + y.min; }, 0);
+      n.rem = nsDiff(t0, x.lim.d);
+    });
+    var nf = need.filter(function(y){ return y.lim === fin; })[0] || need[need.length - 1];
+    var verdict = est ? 'next' : need.every(function(y){ return y.rem >= y.std; }) ? 'ok' : need.every(function(y){ return y.rem >= y.min; }) ? 'hurry' : 'hard';
+    var bind = nf;
+    if(verdict === 'hard') need.forEach(function(y){ if(y.rem - y.min < bind.rem - bind.min) bind = y; });
+    if(verdict === 'hurry' || verdict === 'hard'){
+      /* 今日より前になる段は、今日から最短の日数で詰める */
+      cur = t0;
+      S.forEach(function(x){ if(x.st >= cur){ cur = x.en; return; } x.st = cur; x.en = addDays(cur, x.min); x.tight = true; cur = x.en; });
+      if(S.some(function(x){ return x.en > x.lim.d; })){
+        /* 最短でも締切に入らない：今日から締切までを、最短の日数の割合で分けて詰める */
+        var tot = S.reduce(function(a, x){ return a + x.min; }, 0), av = Math.max(0, nsDiff(t0, fin.d)), acc = 0, prev = t0;
+        S.forEach(function(x){
+          var a = tot ? Math.round(acc * av / tot) : 0; acc += x.min; var b = tot ? Math.round(acc * av / tot) : 0;
+          x.st = addDays(t0, a); if(x.st < prev) x.st = prev;
+          x.en = addDays(t0, b); if(x.en > x.lim.d) x.en = x.lim.d > x.st ? x.lim.d : x.st;
+          if(x.en < x.st) x.en = x.st;
+          x.tight = true; prev = x.en;
+        });
+      }
+    }
+    /* 工程にする（済などの状態は、題名が同じ前の工程の id で引き継ぐ：呼び出し側） */
+    var docs = N.documents || {}, nd = (docs.need || []).length, nc = (docs.check || []).length, steps = [], n = 0, key = null;
+    var due = function(x){ return x.s.kind === 'submit' ? x.st : (x.en > x.st ? addDays(x.en, -1) : x.st); };
+    S.forEach(function(x){
+      if(x.s.kind === 'docs' && nc) steps.push({ id:'n' + (++n), title:'要否を確かめる書類（' + nc + '点）', who:'当社', due:ymd(x.st), est:est, kind:'plan', docs:(docs.check || []).map(function(c){ return c.name; }) });
+      var st = { id:'n' + (++n), title:(x.s.kind === 'docs' && nd) ? '必要書類をそろえる（' + nd + '点）' : x.s.name, who:x.s.who === '御社' ? '御社' : '当社', due:ymd(due(x)), start:ymd(x.st),
+                 est:est, kind:x.s.kind === 'docs' ? 'doc' : 'plan', basis:x.s.basis || '' };
+      if(x.s.kind === 'docs') st.docs = (docs.need || []).map(function(c){ return c.name; });
+      if(x.tight) st.tight = true;
+      steps.push(st); x.step = st;
+    });
+    (N.after || []).forEach(function(a){
+      var p = a && a.date_iso ? parseDue(a.date_iso) : null; if(p && est && window.tgMikomi) p = parseDue(window.tgMikomi.plus1(ymd(p)));
+      if(a && a.name) steps.push({ id:'n' + (++n), title:a.name, who:'御社', due:p ? ymd(p) : '', est:est, kind:'after', basis:a.basis || '' });
+    });
+    /* 決め手：詰めた段のうち、標準の日数がいちばん長いもの（詰めた段が無ければ、標準の日数がいちばん長い段） */
+    if(verdict === 'hurry'){ var byStd = function(a, b){ return b.std - a.std; }; key = S.filter(function(x){ return x.tight; }).sort(byStd)[0] || S.slice().sort(byStd)[0]; }
+    var past = need.filter(function(y){ return y.rem < 0; })[0];
+    var msg = verdict === 'next' ? '来期に向けて、標準の日数で準備の予定を組みました。見込みの' + fin.label + 'は' + jd(fin.d) + '、標準の日数の合計は' + nf.std + '日です。'
+      : verdict === 'ok' ? '今期に間に合う見込みです。' + fin.label + '（' + nsMd(fin.d) + '）まで残り' + nf.rem + '日、標準の日数の合計は' + nf.std + '日です。'
+      : verdict === 'hurry' ? '急げば間に合う見込みです。決め手は『' + key.s.name + 'を' + nsMd(new Date(key.step.due.replace(/-/g, '/'))) + 'までに』です。' + fin.label + '（' + nsMd(fin.d) + '）まで残り' + nf.rem + '日、標準の日数の合計は' + nf.std + '日、最短の合計は' + nf.min + '日です。'
+      : (past ? past.lim.label + '（' + nsMd(past.lim.d) + '）は過ぎています。' : '') + '申請書の提出まで最短で' + bind.min + '日かかります。' + bind.lim.label + '（' + nsMd(bind.lim.d) + '）まで' + Math.max(0, bind.rem) + '日なので、頑張らなければ取れない日程です。当社はサポートを続けます。取れる最短の日程で予定を組みました。';
+    msg += '日数はAIの見込みです。';
+    var info = { at:new Date().toISOString(), today:ymd(t0), est:!!est, verdict:verdict, msg:msg, fin:{ label:fin.label, date:ymd(fin.d) }, rem:nf.rem, std:nf.std, min:nf.min,
+      stages:S.map(function(x){ return { name:x.s.name, who:x.s.who, kind:x.s.kind, std:x.std, min:x.min, why:x.s.why_days || '', basis:x.s.basis || '', lim:x.lim.label, start:ymd(x.st), due:x.step.due, tight:!!x.tight }; }),
+      submit:N.submit || {}, documents:{ need:docs.need || [], not_needed:docs.not_needed || [], check:docs.check || [] },
+      after:steps.filter(function(s){ return s.kind === 'after'; }).map(function(s){ return { name:s.title, due:s.due, basis:s.basis }; }) };
+    return { steps:steps, info:info };
+  }
+  /* 見積りを工程に入れて置く */
+  function nsApply(id, d, N){
+    var f = yrCard(id); if(!f) throw new Error('この制度のカードが受け渡し箱に見つかりません。');
+    var card = Object.assign({}, f.list[f.idx]), M = window.tgMikomi, est = !!(M && M.isMk(card));
+    var r = nsPlan(N, d, est);
+    if(!r) throw new Error('公募要領の締切の日付が読めないため、日数から日程を組めませんでした。予定は締切の前の決まった日で組んでいます。');
+    var old = Array.isArray(card.tt_steps) ? card.tt_steps : [], used = {};
+    r.steps.forEach(function(s){ var o = old.filter(function(x){ return x && x.id && !used[x.id] && yrNorm(x.title) === yrNorm(s.title); })[0]; if(o){ s.id = o.id; used[o.id] = 1; } });
+    r.steps.forEach(function(s, i){ if(!used[s.id] && old.some(function(x){ return x && x.id === s.id; })) s.id = 'n' + (r.steps.length + i + 1) + 'n'; });
+    card.tt_steps = r.steps; card.tg_nissu = r.info;
+    f.list[f.idx] = card;
+    localStorage.setItem(f.key, JSON.stringify(f.list));
+    return r.info;
+  }
+  function nsStart(id, d, txt){
+    var p = (async function(){
+      var t = await tsAsk('nissu', { read:{ program_name:d.program_name || '', issuer:d.issuer || '', eligibility:d.eligibility || null, deadlines:d.deadlines || [],
+        reverse_tasks:d.reverse_tasks || [], required_documents:d.required_documents || [], verify_items:d.verify_items || [] },
+        text:String(txt || '').slice(0, 60000), company:lj('trisight_dig_company', null) || {}, today:ymd(nsT0()) });
+      var N = parseJSON(t);
+      if(!N || !Array.isArray(N.stages) || !N.stages.length) throw new Error('見積りの答えに、申請までの段がありませんでした。');
+      return nsApply(id, d, N);
+    })();
+    NS[id] = { busy:true, p:p };
+    p.then(function(){ delete NS[id]; }, function(e){ NS[id] = { err:nsWhy(e) }; }).then(function(){ var pn = document.getElementById('tgSch'); if(pn && pn.classList.contains('open')) render(); });
+    return p;
+  }
+  /* 獲得スケジュールの、見積りの欄 */
+  function nsHtml(g){
+    var st = NS[g.id] || {}, N = g.ns;
+    if(st.busy) return '<div class="tgYr note" data-ns="' + esc(g.id) + '">作業ごとの日数を、公募要領から見積っています…</div>';
+    if(st.err) return '<div class="tgYr note" data-ns="' + esc(g.id) + '" style="color:var(--fix)">作業ごとの日数の見積りができませんでした（' + esc(st.err) + '）。予定は締切の前の決まった日で組んでいます。</div>';
+    if(!N) return '';
+    var VB = { ok:['今期に間に合う見込み', '#1e6b34', '#e6f4ea'], hurry:['急げば間に合う見込み', '#8a5a00', '#fff4e0'], hard:['頑張らなければ取れない日程', '#8a1830', '#fdeef1'], next:['来期に向けた準備', '#1f3f73', '#e8f0fb'] }[N.verdict] || ['', '', ''];
+    var dd = function(s){ var p = parseDue(s); return p ? jd(p) : '日付なし'; };
+    var sb = N.submit || {}, how = { web:'Web', paper_hand:'紙（持参）', paper_mail:'紙（郵送）' }[sb.method] || '';
+    var docs = N.documents || {};
+    return '<div class="tgYr tgNs" data-ns="' + esc(g.id) + '">' +
+      '<div><span class="tgK" style="color:' + VB[1] + ';background:' + VB[2] + ';border:1px solid ' + VB[1] + '">' + esc(VB[0]) + '</span></div>' +
+      '<div style="margin:4px 0">' + esc(N.msg) + '</div>' +
+      '<table>' + g.steps.filter(function(s){ return s && s.kind !== 'after'; }).map(function(s){
+        return '<tr><td>' + esc(dd(s.due)) + '</td><td>【' + esc(s.who) + '】' + esc(s.title) + (s.tight ? '<span class="note">（最短で組んでいます）</span>' : '') + (s.est ? '<span class="note">（見込み）</span>' : '') + '</td></tr>';
+      }).join('') + '</table>' +
+      '<details open><summary class="note">日数の内訳と根拠（AIの見込み・暦の日数）</summary><table>' +
+        '<tr><td><b>段</b></td><td><b>標準／最短・根拠</b></td></tr>' +
+        (N.stages || []).map(function(s){ return '<tr><td>【' + esc(s.who) + '】' + esc(s.name) + '</td><td>標準' + s.std + '日／最短' + s.min + '日' + (s.why ? '<div class="note">' + esc(s.why) + '</div>' : '') + '<div class="note">根拠：' + esc(s.basis || '示せず') + '（' + esc(s.lim) + 'に向けた段）</div></td></tr>'; }).join('') +
+        '<tr><td><b>合計</b></td><td>標準' + N.std + '日／最短' + N.min + '日（' + esc(N.fin.label) + 'まで）</td></tr>' +
+        (how || sb.when ? '<tr><td>提出のしかた</td><td>' + esc(how) + (sb.where ? '：' + esc(sb.where) : '') + (sb.when ? '<div class="note">' + esc(sb.when) + '</div>' : '') + (sb.basis ? '<div class="note">根拠：' + esc(sb.basis) + '</div>' : '') + '</td></tr>' : '') +
+      '</table></details>' +
+      '<details class="tgNsDocs"><summary class="note">必要書類の仕分け（要る' + (docs.need || []).length + '点・要否を確かめる' + (docs.check || []).length + '点・要らない' + (docs.not_needed || []).length + '点）</summary>' +
+        '<div class="note" style="color:var(--ink)"><b>要る</b><ul>' + (docs.need || []).map(function(x){ return '<li>' + esc(x.name) + '</li>'; }).join('') + '</ul>' +
+        '<b>要否を確かめる</b><ul>' + (docs.check || []).map(function(x){ return '<li>' + esc(x.name) + (x.what ? '<div class="note">' + esc(x.what) + '</div>' : '') + '</li>'; }).join('') + '</ul>' +
+        '<b>要らない</b><ul>' + (docs.not_needed || []).map(function(x){ return '<li>' + esc(x.name) + (x.reason ? '<div class="note">' + esc(x.reason) + '</div>' : '') + '</li>'; }).join('') + '</ul></div></details>' +
+      ((N.after || []).length ? '<div class="note">交付決定より後の流れ（日付は公募要領にあるものだけ。日付の無いものは順番だけです）：' + N.after.map(function(a, i){ return (i + 1) + '．' + esc(a.name) + (a.due ? '（' + esc(dd(a.due)) + '）' : ''); }).join('　') + '</div>' : '') +
+      '</div>';
+  }
+  window.tgNissu = { pending:function(id){ return NS[id] && NS[id].p ? NS[id].p : null; }, state:function(id){ return NS[id] || null; } };
   async function yrRun(id, file){
     var st = YR[id] = YR[id] || {}; st.busy = true; st.msg = '公募要領を読み取っています…（しばらくかかります）'; render();
     try{
@@ -11680,7 +11874,7 @@ window.tsOpenYoteihyo = function(){
   }
   function yrHtml(g){
     if(g.status === '完了') return '';
-    if(g.src === 'youryou'){ var ra = g.readAt ? new Date(g.readAt) : null; return '<div class="tgYr note">公募要領から作った書類ごとの予定表を、トライタイムに載せています' + (ra && !isNaN(ra) ? '（' + esc(jd(ra)) + 'に読み取り）' : '') + '。</div>'; }
+    if(g.src === 'youryou'){ var ra = g.readAt ? new Date(g.readAt) : null; return '<div class="tgYr note">公募要領から作った' + (g.ns ? '作業ごと' : '書類ごと') + 'の予定表を、トライタイムに載せています' + (ra && !isNaN(ra) ? '（' + esc(jd(ra)) + 'に読み取り）' : '') + '。</div>'; }
     if(g.rt) return '';
     var st = YR[g.id] || {}, id = esc(g.id);
     return '<div class="tgYr"><button type="button" class="tgYrB" data-yr="' + id + '"' + (st.busy ? ' disabled' : '') + '>公募要領を読み取って獲得の予定表を作る</button>' +
@@ -11704,7 +11898,7 @@ window.tsOpenYoteihyo = function(){
       var mk = !!(window.tgMikomi && window.tgMikomi.isMk(g)), c = []; if(!mk) (g.reverse_tasks || []).forEach(function(t){ if(t && t.due_text) c.push(t.due_text); }); (g.deadlines || []).forEach(function(d){ c.push(d); });
       var due = null; c.forEach(function(x){ var d = parseDue(x); if(d && (!due || d < due)) due = d; });
       out.push({ id:String(g.id), name:g.program_name || '（名称不明）', company:g.company_name || '', due:due, dueText:c[0] ? String(c[0]) : '', status:g.status || '未着手', done:+g.steps_done || 0, total:+g.steps_total || 0, steps:Array.isArray(g.tt_steps) ? g.tt_steps : [],
-        mk:mk, src:g.tt_source || '', rt:(g.reverse_tasks || []).filter(function(t){ return !(t && /^公募要領を入手する/.test(String(t.action || ''))); }).length, readAt:g.tt_read_at || '' });   /* 2026-12-14-02：公募要領から作った予定表かどうか
+        mk:mk, ns:g.tg_nissu || null, src:g.tt_source || '', rt:(g.reverse_tasks || []).filter(function(t){ return !(t && /^公募要領を入手する/.test(String(t.action || ''))); }).length, readAt:g.tt_read_at || '' });   /* 2026-12-14-02：公募要領から作った予定表かどうか
           2026-12-15-01：発掘の詳細から作ったカード（「この補助金を取る」「TriForm へ送る」）の工程は「公募要領を入手する」の1つだけで、逆算工程ではない。これは数えず、「公募要領を読み取って獲得の予定表を作る」を出す */
     });
     out.sort(function(p, q){ return (p.status === '完了') - (q.status === '完了') || ((p.due ? p.due.getTime() : 9e15) - (q.due ? q.due.getTime() : 9e15)); });
@@ -11729,9 +11923,11 @@ window.tsOpenYoteihyo = function(){
         : '<tr><td>入金の見込み<br><span class="tgK tgK0">予想</span></td><td>' + (pe ? esc(pe.getFullYear() + '年' + (pe.getMonth() + 1) + '月ごろ（予想）') : '<span class="note">トライタイムの助成金タブで「入金まで（締切から何か月）」を入れると出ます</span>') +
           '<div class="tgWarn">予想の日付です。資金調達の1番目にはせず、別途、資金調達をお考えください。</div></td></tr>';
       var kRow = '<tr><td>支給決定通知書を<br>受け取った日</td><td><input type="date" data-kettei="' + esc(g.id) + '" value="' + esc(kd ? ymd(kd) : '') + '"> <span class="note">受け取ったら入れてください。入金の見込みが確定の段に変わります。</span></td></tr>';
-      return h + '<table>' + (cfg.docs ? row('書類をそろえ終える', addDays(g.due, -cfg.docs), open) : '') + (cfg.fin ? row('申請書を最終確認', addDays(g.due, -cfg.fin), open) : '') + row(g.mk ? '申請締切（見込み）' : '申請締切', g.due, open) +
+      /* 2026-12-15-07：公募要領から作業ごとの日数を見積った制度は、決まった日数の行（書類をそろえ終える・申請書を最終確認）を出さず、見積りの欄（nsHtml）を出す */
+      var nsOn = !!(g.ns || NS[g.id]);
+      return h + '<table>' + (!nsOn && cfg.docs ? row('書類をそろえ終える', addDays(g.due, -cfg.docs), open) : '') + (!nsOn && cfg.fin ? row('申請書を最終確認', addDays(g.due, -cfg.fin), open) : '') + row(g.mk ? '申請締切（見込み）' : '申請締切', g.due, open) +
         payRow + kRow +
-        '<tr><td>進み</td><td>' + esc(g.status) + (g.total ? '（' + g.done + '/' + g.total + '工程）' : '') + '</td></tr></table>' + yrHtml(g) + '</div>';
+        '<tr><td>進み</td><td>' + esc(g.status) + (g.total ? '（' + g.done + '/' + g.total + '工程）' : '') + '</td></tr></table>' + (open ? nsHtml(g) : '') + yrHtml(g) + '</div>';
     }).join('') : '<p>' + (coNm ? esc(coNm) + 'で取ると決まった制度はまだありません。' : '取ると決まった制度はまだありません。') + '公募要領を読み取った制度は下の「決裁待ち」に並びます。決裁者が取ると決めたら「取ると決まった」を押してください。</p>') +
       (wait.length ? '<h4 style="margin:14px 0 6px">決裁待ち（公募要領を読み取った制度・まだ獲得スケジュールには載せていません）</h4>' + wait.map(function(g){
         return '<div class="it" style="background:#fafbfd"><b>' + esc(g.name) + '</b>' + (g.due ? '<div class="note">申請締切 ' + esc(jd(g.due)) + '</div>' : '') +

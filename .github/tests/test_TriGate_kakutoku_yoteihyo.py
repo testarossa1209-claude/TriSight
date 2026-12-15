@@ -5,6 +5,7 @@
 ・公募要領の在りかが発掘結果から取れる制度は、押すと取り寄せて読み取り、逆算工程と必要書類がカードの工程（tt_steps）に入れ替わる
   （日付まであるものはその日／日付の無い当社の工程は申請書を最終確認する日／必要書類は書類をそろえ終える日、逆算工程に日付があればその日／
    担当の欄があればそれ、無ければ文の判定／締切の行は入らない／題名が同じ前の工程のidを引き継ぐ／印 tt_source='youryou'）
+・2026-12-15-07：交付決定の後の作業（変更交付申請・補助金請求など）で期日が読めないものは、締切の前の決まった日を入れず日付を空にし、予定表には出さない
 ・在りかが取れない制度は、URLかPDFを入れる欄が出て、PDFを入れると読み取る（年の無い日付は締切より前の日として読む）
 ・トライタイム：読み取った制度は書類ごと・日ごとの工程で、やり残しに出る（月単位の工程は出ない）。済の状態は引き継がれる。
   まだ読み取っていない制度の工程が並ぶときだけ、読み取りを勧める1行が添えられる
@@ -35,7 +36,9 @@ READ_A = {"program_name": "架空の設備導入補助金", "issuer": "架空省
                             {"due_text": d(10) + "まで", "action": "見積書を2社から取得する", "must_verify": False},
                             {"due_text": "交付申請の前に", "action": "交付申請書を作成する", "must_verify": False},
                             {"due_text": d(30) + "まで", "action": "申請書をご提出いただく", "must_verify": False},
-                            {"due_text": d(40), "action": "締切", "must_verify": False}],
+                            {"due_text": d(40), "action": "締切", "must_verify": False},
+                            {"due_text": "交付決定後、計画に変更が生じたとき", "action": "変更交付申請書を事務局に提出し、変更交付決定を受ける", "must_verify": False},
+                            {"due_text": "事業完了後30日以内", "action": "補助金請求書を提出する", "must_verify": False}],
           "required_documents": [{"name": "賃金台帳", "note": ""}, {"name": "見積書（2社）", "note": ""}, {"name": "履歴事項全部証明書", "note": "3か月以内"}],
           "verify_items": [{"item": "試験の確認事項", "why": "試験", "contact": ""}]}
 READ_B = {"program_name": "架空の人材育成助成金", "issuer": "架空局", "summary": "試験", "deadlines": [],
@@ -132,13 +135,17 @@ async def test(p):
         a = [x for x in inbox if x['id'] == 'TP-KY-a1'][0]
         assert a.get('tt_source') == 'youryou', '読み取った後のカードに印（tt_source）が付いていません：%s' % (await pg.evaluate("document.getElementById('tgSchBody').innerText"))[-600:]
         st = {x['title']: x for x in a['tt_steps']}
-        assert set(st) == {'GビズIDプライムを取得する', '見積書を2社から取得する', '交付申請書を作成する', '申請書をご提出いただく', '賃金台帳', '見積書（2社）', '履歴事項全部証明書'}, '工程の中身が合いません（締切の行と月単位の工程は入らないはず）：%s' % list(st)
+        assert set(st) == {'GビズIDプライムを取得する', '見積書を2社から取得する', '交付申請書を作成する', '申請書をご提出いただく', '賃金台帳', '見積書（2社）', '履歴事項全部証明書',
+                           '変更交付申請書を事務局に提出し、変更交付決定を受ける', '補助金請求書を提出する'}, '工程の中身が合いません（締切の行と月単位の工程は入らないはず）：%s' % list(st)
         assert st['GビズIDプライムを取得する']['who'] == '御社' and st['GビズIDプライムを取得する']['due'] == d(-3), '担当の欄がある工程：%s' % st['GビズIDプライムを取得する']
         assert st['見積書を2社から取得する']['who'] == '当社' and st['見積書を2社から取得する']['due'] == d(10), '日付まである工程：%s' % st['見積書を2社から取得する']
         assert st['交付申請書を作成する']['who'] == '当社' and st['交付申請書を作成する']['due'] == d(33), '日付の無い当社の工程は申請書を最終確認する日（締切の7日前）のはず：%s' % st['交付申請書を作成する']
         assert st['申請書をご提出いただく']['who'] == '御社' and st['申請書をご提出いただく']['due'] == d(30), '文で御社と分かる工程：%s' % st['申請書をご提出いただく']
         assert st['賃金台帳']['who'] == '御社' and st['賃金台帳']['due'] == d(26), '必要書類は書類をそろえ終える日（締切の14日前）のはず：%s' % st['賃金台帳']
         assert st['見積書（2社）']['due'] == d(10), '逆算工程に日付がある書類はその日のはず：%s' % st['見積書（2社）']
+        # 2026-12-15-07：交付決定の後の作業で期日が読めないものは、締切の前の決まった日を入れず日付を空にする（工程には残る）
+        for k in ('変更交付申請書を事務局に提出し、変更交付決定を受ける', '補助金請求書を提出する'):
+            assert st[k]['due'] == '', '交付決定の後の作業が、申請締切より前の日に置かれています：%s' % st[k]
         assert st['賃金台帳']['id'] == 'd2', '題名が同じ前の工程のidが引き継がれていません：%s' % st['賃金台帳']
         assert 't1' not in [x['id'] for x in a['tt_steps']], '引き継げない前の工程（月単位）が残っています'
         assert a['reverse_tasks'] == [] and a['deadlines'] == [d(40)] and a['program_name'] == '架空の設備導入補助金', 'カードの締切・名前が変わっています：%s' % {k: a[k] for k in ('reverse_tasks', 'deadlines', 'program_name')}
@@ -164,6 +171,15 @@ async def test(p):
             await shot_it(pg, '架空の人材育成助成金', 'TriGate_yoteihyo_ato.png')
         assert not errs, 'トライゲイトの画面の中で誤り：%s' % errs
         inbox = json.loads(await pg.evaluate("localStorage.getItem('tritask_inbox')") or '[]')
+        # 2026-12-15-07：予定表（TriTimeCal.html）に、日付の空の交付決定の後の作業は出ない（申請前の作業は出る）
+        await pg.goto('http://127.0.0.1:%d/TriTimeCal.html?co=%s' % (port, CO)); await pg.wait_for_selector('#calBox[data-month]', timeout=8000)
+        cal = ''
+        for _ in range(4):
+            cal += await pg.evaluate("[].map.call(document.querySelectorAll('#cal .ttcC'), function(e){ return e.innerText; }).join('｜')") + '｜'
+            await pg.click('#nextMon'); await pg.wait_for_timeout(80)
+        assert '架空の設備導入補助金：見積書を2社から取得する' in cal, '予定表に申請前の作業が出ません：%s' % cal
+        assert '変更交付' not in cal and '補助金請求書' not in cal, '予定表に、日付の無い交付決定の後の作業が出ています：%s' % cal
+        assert not errs, '予定表の画面の中で誤り：%s' % errs
     finally:
         await b.close(); srv.shutdown()
     # 2. トライタイム（経営企画事務職・管理者）

@@ -350,7 +350,9 @@ async def test(p):
         for _ in range(16):
             cal += await pg.evaluate("[].map.call(document.querySelectorAll('#cal .ttcC'), function(e){ return e.innerText; }).join('｜')") + '｜'
             await pg.click('#nextMon'); await pg.wait_for_timeout(80)
-        for t in ('【御社】' + DX_T + '：架空の見積書をそろえる（御社）（見込み）', '【当社】' + DX_T + '：令和7年度の架空の実績報告（見込み）', '【締切】' + DX_T + '：申請締切（見込み）'):
+        # 2026-12-15-07：予定表の札の制度名は短く（先頭から15字＋…。全文は上の箇条書き）
+        DXS = DX_T[:15] + '…' if len(DX_T) > 15 else DX_T
+        for t in ('【御社】' + DXS + '：架空の見積書をそろえる（御社）（見込み）', '【当社】' + DXS + '：令和7年度の架空の実績報告（見込み）', '【締切】' + DXS + '：申請締切（見込み）'):
             assert t in cal, '予定表に札「%s」が出ません：%s' % (t, cal)
         await pg.goto(base + 'TriTimeCal.html?co=' + CO); await pg.wait_for_selector('#calBox[data-month]', timeout=8000)
         if SHOTS:
@@ -408,7 +410,8 @@ async def kx_cal(pg, errs, tag):
     for _ in range(16):
         cal += await pg.evaluate("[].map.call(document.querySelectorAll('#cal .ttcC'), function(e){ return e.innerText; }).join('｜')") + '｜'
         await pg.click('#nextMon'); await pg.wait_for_timeout(60)
-    for t in ('【当社】' + KX_T + '：実績報告フォームから事業完了実績報告を行い、精算に係る書類を提出する（見込み）', '【締切】' + KX_T + '：申請締切（見込み）'):
+    KXS = KX_T[:15] + '…'   # 2026-12-15-07：予定表の札の制度名は短く
+    for t in ('【当社】' + KXS + '：実績報告フォームから事業完了実績報告を行い、精算に係る書類を提出する（見込み）', '【締切】' + KXS + '：申請締切（見込み）'):
         assert t in cal, '[%s] 予定表に札「%s」が出ません：%s' % (tag, t, cal)
     assert '：申請締切｜' not in cal and '：申請締切\n' not in cal, '[%s] 予定表に見込みでない申請締切が出ています：%s' % (tag, cal)
     assert not errs, '[%s] 予定表の画面の中で誤り：%s' % (tag, errs)

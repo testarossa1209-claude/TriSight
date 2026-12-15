@@ -10,7 +10,7 @@
 ・読み取りの後、中継の nissu（作業ごとの所要日数の見積り）が呼ばれ、カードの工程（tt_steps）が締切から逆算した段に置き換わる
   （段ごとに1つ。必要書類は要るものだけの「必要書類をそろえる（10点）」、要否を確かめるものは「要否を確かめる書類（14点）」。書類1点ずつの工程は作らない）
 ・あずさの助言（伴走の帯の文字）：(a)「来期に向けて、標準の日数で準備の予定を組みました」(b)「今期に間に合う見込みです」
-  (c)「急げば間に合う見込みです。決め手は『…を〇月〇日までに』です」(d)「申請書の提出まで最短で11日かかります。…頑張らなければ取れない日程です。当社はサポートを続けます」。
+  (c)「急げば間に合う見込みです。決め手は『…』を〇月〇日までに済ませることです」(d)「申請書の提出まで最短で11日かかります。…頑張らなければ取れない日程です。当社はサポートを続けます」。
   どれも「日数はAIの見込みです」を添える。決めつけの言い方（お勧めします等）を使わない
 ・(c)(d) は今日より前になる段を今日から最短の日数で詰め、札に（最短で組んでいます）が付く。(a) は全部見込み。どの状態も、申請前の段は今日より前に置かない
 ・交付決定より後の段：日付のある事業完了実績報告だけ日付が付き、日付の無い段（交付決定・補助金請求書の提出など）は日付が空（予定表に載らない）。
@@ -18,6 +18,9 @@
 ・書類の絞り込み：タクシーの会社なので、貸切バス事業者安全性評価認定証・バスターミナルの許可証・自家用有償旅客運送者登録証などは「要らない」に入り、予定表に出ない
 ・獲得スケジュールに助言・日数の内訳と根拠・書類の仕分けが出る。予定表（TriTimeCal.html）の箇条書きに助言と交付決定より後の流れが出る
 ・見積りが届かないとき（古い中継が「未知のtask」を返す）は、これまでの組み方のまま、届かなかった理由が伴走の帯の下の行に出る
+・（2026-12-15・なぎさの点検の4点）①締切が2つある公募は、予定表の【締切】の札を締切の種類の名前で2枚（参加申込（アカウント登録）締切・交付申請受付締切）出し、
+  箇条書き・獲得スケジュールも締切の種類ごとに並べる ②作業の日（御社・当社とも）は土日・祝日・年末年始（12/29〜1/3）に置かない（前の平日へ。今日より前なら今日）
+  ③決め手の文は「決め手は『〇〇』を〇月〇日までに済ませることです」 ④予定表のカレンダーの札の制度名は短く（先頭から15字＋…）、全文は箇条書きに出す
 ・画面の中で誤りが出ない
 写し：SHOTS があれば SHOTS/a〜d/ に ①伴走の帯 ②獲得スケジュール ③予定表の箇条書き ④予定のある月すべて（1か月ずつ）を置く。
 公募要領は実物（令和8年度 交通ＤＸ・ＧＸ等 公募要領 第1.3版）から作った読み取り結果と見積りの答え（中継は page.route で答える）。会社は実演用ダミー。"""
@@ -228,6 +231,13 @@ async def months_of(pg):
     return await pg.evaluate("""() => { const t = document.getElementById('monList').textContent.replace('予定のある月：', '');
       return t ? t.split('、').map(s => { const m = s.match(/(\\d+)年(\\d+)月/); return m[1] + '-' + (m[2].length < 2 ? '0' : '') + m[2]; }) : []; }""")
 
+async def biz(pg, d):
+    """作業の日のずらし方（画面と同じ）：お休みの日（TriTimeCal.offDay）なら前の平日へ。今日より前なら今日"""
+    g = 0
+    while await pg.evaluate("(k) => window.TriTimeCal.offDay(k)", ymd(d)) and g < 20:
+        d = add(d, -1); g += 1
+    return max(d, TODAY)
+
 async def one(b, base, state):
     D = dates(state)
     out = os.path.join(SHOTS, state) if SHOTS else ''
@@ -279,21 +289,30 @@ async def one(b, base, state):
         assert all(s.get('est') for s in S) and c.get('est') is True, '[a] 全部が見込みになっていません：%s' % S
         assert not any(s.get('tight') for s in S), '[a] 来期の予定なのに最短で詰めています'
         # 標準の日数で逆算：提出は締切の3日前、作るのはその前日まで、必要書類はさらに3日前まで
-        assert pre[-1]['due'] == ymd(add(fin, -3)) and pre[-2]['due'] == ymd(add(fin, -4)) and pre[-3]['due'] == ymd(add(fin, -7)), '[a] 標準の日数の逆算になっていません：%s' % dues
+        w = [ymd(await biz(pg, add(fin, k))) for k in (-3, -4, -7)]
+        assert [pre[-1]['due'], pre[-2]['due'], pre[-3]['due']] == w, '[a] 標準の日数の逆算（お休みの日は前の平日）になっていません：%s／期待 %s' % (dues, w)
     elif state == 'b':
         want = '今期に間に合う見込みです。交付申請受付締切（' + md(D['FIN']) + '）まで残り67日、標準の日数の合計は25日です。' + tail
         assert N['verdict'] == 'ok' and msg == want, '[b] 助言が違います：%s／期待 %s' % (msg, want)
         assert not any(s.get('est') or s.get('tight') for s in S), '[b] 見込み・最短の印が付いています'
-        assert pre[-1]['due'] == ymd(add(fin, -3)) and pre[1]['due'] == ymd(add(fin, -14)), '[b] 標準の日数の逆算になっていません：%s' % dues
+        w = [ymd(await biz(pg, add(fin, -3))), ymd(await biz(pg, add(fin, -14)))]
+        assert [pre[-1]['due'], pre[1]['due']] == w, '[b] 標準の日数の逆算（お休みの日は前の平日）になっていません：%s／期待 %s' % (dues, w)
     elif state == 'c':
-        want = '急げば間に合う見込みです。決め手は『UDタクシー車両の見積書（1者）と業者選定理由書をそろえるを' + md(add(TODAY, 5)) + 'までに』です。交付申請受付締切（' + md(D['FIN']) + '）まで残り17日、標準の日数の合計は25日、最短の合計は11日です。' + tail
+        want = '急げば間に合う見込みです。決め手は『UDタクシー車両の見積書（1者）と業者選定理由書をそろえる』を' + md(await biz(pg, add(TODAY, 5))) + 'までに済ませることです。交付申請受付締切（' + md(D['FIN']) + '）まで残り17日、標準の日数の合計は25日、最短の合計は11日です。' + tail
         assert N['verdict'] == 'hurry' and msg == want, '[c] 助言が違います：%s／期待 %s' % (msg, want)
         assert [bool(s.get('tight')) for s in pre] == [True, True, False, True, False, False], '[c] 最短で詰めた段の印が違います：%s' % [(s['title'], s.get('tight')) for s in pre]
-        assert pre[0]['due'] == ymd(TODAY) and pre[-1]['due'] == ymd(add(fin, -3)), '[c] 今日から最短で詰め、後ろの段は標準のままのはず：%s' % dues
+        w = [ymd(await biz(pg, TODAY)), ymd(await biz(pg, add(fin, -3)))]
+        assert [pre[0]['due'], pre[-1]['due']] == w, '[c] 今日から最短で詰め、後ろの段は標準のままのはず：%s／期待 %s' % (dues, w)
     else:
         want = '申請書の提出まで最短で11日かかります。交付申請受付締切（' + md(D['FIN']) + '）まで10日なので、頑張らなければ取れない日程です。当社はサポートを続けます。取れる最短の日程で予定を組みました。' + tail
         assert N['verdict'] == 'hard' and msg == want, '[d] 助言が違います：%s／期待 %s' % (msg, want)
         assert all(s.get('tight') for s in pre if s['title'] != '要否を確かめる書類（14点）'), '[d] 最短で詰めた印が付いていません：%s' % pre
+    # ② 作業の日はお休みの日に置かない（今日に詰めた日を除く）
+    for s in pre:
+        o = await pg.evaluate("(k) => window.TriTimeCal.offDay(k)", s['due'])
+        assert not o or s['due'] == ymd(TODAY), '[%s] 作業の日がお休みの日（%s）に置かれています：%s' % (state, o, s)
+    # ① 締切の種類
+    assert [x['label'] for x in N['dls']] == [L_ENTRY, L_FIN] and [x['date'] for x in N['dls']] == [ymd(dl), ymd(fin)], '[%s] 段が向かう締切が種類ごとに持たれていません：%s' % (state, N['dls'])
     assert not errs, '[%s] 画面の中で誤り：%s' % (state, errs)
     if out:
         await pg.evaluate("document.getElementById('tgBanso').scrollIntoView()")
@@ -302,7 +321,7 @@ async def one(b, base, state):
     await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(500)
     await pg.evaluate("document.querySelectorAll('#tgSchBody details').forEach(d => d.open = true)")
     sch = await pg.inner_text('#tgSchBody')
-    for t in (N['msg'], '日数の内訳と根拠（AIの見込み・暦の日数）', '標準25日／最短11日', '必要書類の仕分け（要る10点・要否を確かめる14点・要らない10点）', 'p.16 A表8', '交付決定より後の流れ'):
+    for t in (N['msg'], L_ENTRY + ('（見込み）' if state == 'a' else ''), L_FIN + ('（見込み）' if state == 'a' else ''), '日数の内訳と根拠（AIの見込み・暦の日数）', '標準25日／最短11日', '必要書類の仕分け（要る10点・要否を確かめる14点・要らない10点）', 'p.16 A表8', '交付決定より後の流れ'):
         assert t in sch, '[%s] 獲得スケジュールに「%s」が出ていません：%s' % (state, t, sch[:1500])
     fixed = await pg.evaluate("[].filter.call(document.querySelectorAll('#tgSchBody td'), function(t){ return /^(書類をそろえ終える|申請書を最終確認)$/.test(t.innerText.trim()); }).length")
     assert fixed == 0, '[%s] 決まった日数の行（書類をそろえ終える・申請書を最終確認）が残っています' % state
@@ -316,6 +335,9 @@ async def one(b, base, state):
     # 予定表：箇条書きと、予定のある月すべて
     await pg.goto(base + 'TriTimeCal.html?co=' + CO); await pg.wait_for_selector('#calBox[data-month]', timeout=8000)
     li = await pg.inner_text('#caseList')
+    mk = '（見込み）' if state == 'a' else ''
+    wl = L_ENTRY + ' ' + jd(dl) + mk + '／' + L_FIN + ' ' + jd(fin) + mk
+    assert wl in li and TITLE in li and '申請締切' not in li, '[%s] 箇条書きに締切の種類ごとの日付・制度名の全文が出ていません：%s（期待 %s）' % (state, li, wl)
     assert N['msg'] in li and '交付決定より後の流れ：1．交付決定' in li and '（日付の無いものは順番だけです）' in li, '[%s] 予定表の箇条書きに助言・交付決定より後の流れが出ていません：%s' % (state, li)
     if out:
         el = await pg.query_selector('#caseList'); await el.screenshot(path=os.path.join(out, '3_yoteihyo_kajougaki.png'))
@@ -330,8 +352,13 @@ async def one(b, base, state):
             el = await pg.query_selector('#calBox'); await el.screenshot(path=os.path.join(out, '4_tsuki_%s.png' % m))
     assert '必要書類をそろえる（10点）' in cal and '要否を確かめる書類（14点）' in cal and '事業完了実績報告' in cal, '[%s] 予定表に段が出ていません：%s' % (state, cal)
     assert '貸切バス' not in cal and '交付決定' not in cal.replace('交付決定より', '') and '補助金請求書' not in cal, '[%s] 予定表に、要らない書類か日付の無い交付決定より後の段が出ています：%s' % (state, cal)
+    chips = cal.split('｜')
+    short = TITLE[:15] + '…'
+    assert all(('：' not in x) or (short + '：' in x) for x in chips if x) and TITLE not in cal, '[%s] 札の制度名が短くなっていません：%s' % (state, chips[:3])
+    dlc = [x for x in chips if x.startswith('【締切】')]
+    assert dlc == ['【締切】' + short + '：' + L_ENTRY + mk, '【締切】' + short + '：' + L_FIN + mk], '[%s] 【締切】の札が締切の種類ごとに2枚出ていません：%s' % (state, dlc)
     if state in ('c', 'd'): assert '（最短で組んでいます）' in cal, '[%s] 予定表の札に（最短で組んでいます）が出ていません' % state
-    if state == 'a': assert '（見込み）' in cal and '申請締切（見込み）' in cal, '[a] 予定表に（見込み）が出ていません'
+    if state == 'a': assert '（見込み）' in cal and (L_FIN + '（見込み）') in cal, '[a] 予定表に（見込み）が出ていません'
     assert not errs, '[%s] 予定表の画面の中で誤り：%s' % (state, errs)
     await pg.context.close()
 

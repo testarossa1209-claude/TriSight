@@ -25,6 +25,7 @@
   ・2026-12-15-04（なぎさの点検）：①締切が2つ以上ある制度（参加申込の締切と交付申請の締切など。トライゲイトの見積りの「どの締切に向けた段か」から）は、
     カレンダーの【締切】の札を締切の種類の名前で1枚ずつ出し、箇条書きも締切の種類ごとに並べる（締切が1つの公募はこれまでどおり「申請締切」）。
     ②カレンダーの札の制度名は短く（最初の「」の中、無ければ先頭から15字＋…）。全文は上の箇条書きに出す。
+  ・2026-12-15-05（宏史さんの本番の試験・トライゲイト 2026-12-15-10）：別のタブでトライゲイトの工程が作り直されたら描き直す。取ると決まった印は獲得スケジュールと同じ読み方（トライタイムの印も合わせる）。
   ・トライタイムを契約していない場合の簡易表示（2026-11-09の決定）に合わせ、見るだけ。トライタイムのログイン・合言葉・部署の仕組みには触れない。
 -->
 <style>
@@ -70,7 +71,7 @@ function tsGoBack(){
 })();
 </script>
 <div class="bar">
-  <img src="TriSight_icon_512.png" alt="TriSight®"><b>トライタイム 予定表</b><span class="ver">版 <span id="verLabel">2026-12-15-04</span></span>
+  <img src="TriSight_icon_512.png" alt="TriSight®"><b>トライタイム 予定表</b><span class="ver">版 <span id="verLabel">2026-12-15-05</span></span>
 </div>
 <div class="wrap">
   <div class="card" id="coBox"></div>
@@ -171,6 +172,12 @@ function tsGoBack(){
   $('prevMon').onclick = function(){ MON = new Date(MON.getFullYear(), MON.getMonth() - 1, 1); draw(); };
   $('nextMon').onclick = function(){ MON = new Date(MON.getFullYear(), MON.getMonth() + 1, 1); draw(); };
   $('thisMon').onclick = function(){ var t = new Date(); MON = new Date(t.getFullYear(), t.getMonth(), 1); draw(); };
+  /* 2026-12-15-05（トライゲイト 2026-12-15-10）：ほかの画面（別のタブのトライゲイト）で工程が作り直されたら、開いたままの予定表も描き直す。
+     見ている月はそのまま。これまでは開いた時点の工程のまま描き直さなかった */
+  window.addEventListener('storage', function(e){
+    if(!co || !/^(tritask_inbox|tg_kessai|tritime_mgmt)$/.test(e.key || '')) return;
+    var keep = MON; CARDS = C.cards({ company:co }); pick(); if(keep){ MON = keep; draw(); }
+  });
   show();
 })();
 </script>

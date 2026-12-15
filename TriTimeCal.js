@@ -118,6 +118,10 @@
     var inb = lj('tritask_inbox', []), ks = lj('tg_kessai', {}), co = String(opt.company || '').trim(), src = String(opt.source || '');
     if (!Array.isArray(inb)) inb = [];
     if (!ks || typeof ks !== 'object') ks = {};
+    /* 2026-12-15-10（トライゲイト 2026-12-15-10）：取ると決まった印は、トライゲイトの獲得スケジュールと同じく、トライタイムの助成金タブの印（josei.tgKessai）と合わせて読む。
+       予定表と獲得スケジュールで、載る制度が食い違わないようにする（端末の印 tg_kessai が後から勝つ） */
+    var mg = lj('tritime_mgmt', []), jo = Array.isArray(mg) ? mg.filter(function (x) { return x && x.id === 'josei' && !x.del; })[0] : null;
+    ks = Object.assign({}, (jo && jo.tgKessai) || {}, ks);
     return inb.filter(function (c) {
       if (!c || !c.id || ks[c.id] !== 'go') return false;
       if (co && String(c.company_name || '').trim() !== co) return false;

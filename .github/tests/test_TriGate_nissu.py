@@ -108,7 +108,7 @@ assert len(NEED) == 10 and len(NOT) == 10 and len(CHECK) == 14
 
 def dates(state):
     """参加申込締切（DL）・交付申請受付締切（FIN）・受付開始（ST）・実績報告の期限（REP）。実物の間隔（4/27→5/22→5/29→翌2/26）のまま今日からずらす"""
-    dl = add(TODAY, {'a': -207, 'b': 60, 'c': 10, 'd': 3}[state])
+    dl = add(TODAY, {'a': -207, 'b': 60, 'c': 10, 'd': 3, 'e': 0, 'f': 7, 'g': 8}[state])
     return {'DL': dl, 'FIN': add(dl, 7), 'ST': add(dl, -25), 'REP': add(dl, 280)}
 
 def read_of(state):
@@ -156,7 +156,7 @@ def nissu_of(state):
 
 META = {'relay_version': '2026-12-12-02', 'read_version': 'r2', 'model': 'claude-sonnet-4-6'}
 
-for st in 'abcd':
+for st in 'abcdefg':
     D = dates(st)
     DETAILS['mlit-nissu-' + st] = detail('mlit-nissu-' + st, TITLE, ymd(D['FIN']) + 'T15:00:00+09:00', 'koubo-nissu-' + st)
 
@@ -246,6 +246,12 @@ async def one(b, base, state):
     calls = await routes(pg, state)
     await open_gate(pg, base + 'TriGate.html')
     cid = await take_and_read(pg, state)
+    # 2026-12-15-08：短期の申請の確認。(d) は参加申込締切まで3日なので、読み取りの後に出る（押した時点の詳細の締切は10日後なので、押した時には出ない）。ほかの状態では出ない
+    if state == 'd':
+        await tanki_ok(pg, 3, out)
+    else:
+        await pg.wait_for_timeout(300)
+        assert not await pg.query_selector('#tgTanki'), '[%s] 締切が7日より先（または前年度）なのに、短期の申請の確認が出ています' % state
     await pg.wait_for_function("(id) => (JSON.parse(localStorage.getItem('tritask_inbox') || '[]')).some(c => c.id === id && c.tg_nissu)", arg=cid, timeout=20000)
     await pg.wait_for_function("() => /日数はAIの見込みです/.test(document.getElementById('tgBansoMsg').innerText)", timeout=8000)
     # 中継へ渡したもの：読み取り結果・本文・企業基礎情報・今日
@@ -362,6 +368,93 @@ async def one(b, base, state):
     assert not errs, '[%s] 予定表の画面の中で誤り：%s' % (state, errs)
     await pg.context.close()
 
+TK_TEXTS = ['申請期間が短い補助・助成金を選択しました。', '申請に間に合わない可能性があることを理解しております。', '申請書が不受理または未完成となっても結果を了解し、システムの問題ではないことを理解しています。']
+
+async def tanki_ok(pg, days, out=''):
+    """短期の申請の確認の窓：文言3つ・印が3つ揃うまで進めない・揃えて「確認して進む」"""
+    await pg.wait_for_selector('#tgTanki', timeout=10000)
+    tx = await pg.inner_text('#tgTanki')
+    assert ('締切まで%d日の短い申請です' % days) in tx and all(t in tx for t in TK_TEXTS), '短期の申請の確認の文が違います：' + tx
+    go = '#tgTanki button[data-tkb="ok"]'
+    for i in range(3):
+        assert await pg.is_disabled(go), '印が%dつで「確認して進む」が押せます' % i
+        await pg.check('#tgTanki input[data-tk="%d"]' % i)
+    if out: await pg.screenshot(path=os.path.join(out, 'tanki_mado.png'))
+    assert not await pg.is_disabled(go), '印が3つ揃っても「確認して進む」が押せません'
+    await pg.click(go); await pg.wait_for_timeout(300)
+    assert not await pg.query_selector('#tgTanki'), '「確認して進む」の後も窓が残っています'
+
+async def tanki_cases(b, base):
+    """2026-12-15-08（宏史さんの決定 20:25）：締切7日以内の短期の申請の確認"""
+    out3 = os.path.join(SHOTS, 'tanki') if SHOTS else ''
+    if out3: os.makedirs(out3, exist_ok=True)
+    # (e) 押した時点で詳細の締切が7日後：押すと窓が出る。「やめる」で何も付かない。もう一度押して3つ印→進む
+    pg, errs = await page(b, init(), w=1400, h=950)
+    await routes(pg, 'e')
+    await open_gate(pg, base + 'TriGate.html')
+    await put_row(pg, 'mlit-nissu-e')
+    await pg.click('#digOut button[data-act="detail"]')
+    await pg.wait_for_selector('#digOut button[data-act="take"]', timeout=15000)
+    await pg.click('#digOut button[data-act="take"]')
+    await pg.wait_for_selector('#tgTanki', timeout=8000)
+    assert '締切まで7日の短い申請です' in await pg.inner_text('#tgTanki'), '押した時の窓の日数が違います'
+    if out3: await pg.screenshot(path=os.path.join(out3, '1_tanki_mado_oshitatoki.png'))
+    await pg.check('#tgTanki input[data-tk="0"]'); await pg.check('#tgTanki input[data-tk="1"]')
+    assert await pg.is_disabled('#tgTanki button[data-tkb="ok"]'), '印が2つで進めます'
+    await pg.click('#tgTanki button[data-tkb="no"]'); await pg.wait_for_timeout(400)
+    inbox = await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')"); ks = await pg.evaluate("JSON.parse(localStorage.getItem('tg_kessai') || '{}')")
+    bs = await pg.evaluate("document.getElementById('tgBanso').style.display")
+    assert inbox == [] and not any(v == 'go' for v in ks.values()) and bs == 'none', '「やめる」で何か付いています：%s %s 伴走=%s' % (inbox, ks, bs)
+    await pg.click('#digOut button[data-act="take"]')
+    await tanki_ok(pg, 7)
+    inbox = await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')")
+    assert len(inbox) == 1 and inbox[0].get('tg_tanki', {}).get('code') == 'TEST' and inbox[0]['tg_tanki'].get('days') == 7 and inbox[0]['tg_tanki'].get('at'), '印の記録がカードにありません：%s' % inbox
+    ks = await pg.evaluate("JSON.parse(localStorage.getItem('tg_kessai') || '{}')")
+    assert ks.get(inbox[0]['id']) == 'go', '印を付けて進んだのに、取ると決まった印が付いていません'
+    await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(500)
+    sch = await pg.inner_text('#tgSchBody')
+    assert '短期の申請の確認\t済（' in sch or '短期の申請の確認\n済（' in sch or ('短期の申請の確認' in sch and '済（' in sch), '獲得スケジュールに確認済みの行が出ていません：' + sch[:600]
+    if out3:
+        el = await pg.query_selector('#tgSch'); await el.screenshot(path=os.path.join(out3, '2_kakutoku_kakunin_zumi.png'))
+    assert not errs, '画面の中で誤り（短期・押した時）：%s' % errs
+    await pg.context.close()
+    # (f) 参加申込締切まで7日：押した時は出ず、読み取りの後に出る。印が付くまで助言を出さない
+    pg, errs = await page(b, init(), w=1400, h=950)
+    await routes(pg, 'f')
+    await open_gate(pg, base + 'TriGate.html')
+    cid = await take_and_read(pg, 'f')
+    await pg.wait_for_selector('#tgTanki', timeout=10000)
+    await pg.wait_for_timeout(800)
+    assert '日数はAIの見込みです' not in await pg.inner_text('#tgBansoMsg'), '印が付く前に助言が出ています'
+    if out3: await pg.screenshot(path=os.path.join(out3, '3_tanki_mado_yomitorigo.png'))
+    await tanki_ok(pg, 7)
+    await pg.wait_for_function("() => /日数はAIの見込みです/.test(document.getElementById('tgBansoMsg').innerText)", timeout=8000)
+    c = card_of(await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')"), cid)
+    assert c.get('tg_tanki', {}).get('days') == 7, '読み取りの後の印の記録がありません：%s' % c.get('tg_tanki')
+    assert not errs, '画面の中で誤り（短期・読み取りの後）：%s' % errs
+    await pg.context.close()
+    # (f) 読み取りの後に「やめる」：取ると決まった印が外れ、伴走が終わる
+    pg, errs = await page(b, init(), w=1400, h=950)
+    await routes(pg, 'f')
+    await open_gate(pg, base + 'TriGate.html')
+    cid = await take_and_read(pg, 'f')
+    await pg.wait_for_selector('#tgTanki', timeout=10000)
+    await pg.click('#tgTanki button[data-tkb="no"]'); await pg.wait_for_timeout(800)
+    ks = await pg.evaluate("JSON.parse(localStorage.getItem('tg_kessai') || '{}')")
+    c = card_of(await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')"), cid)
+    assert ks.get(cid) != 'go' and 'tg_tanki' not in c and await pg.evaluate("document.getElementById('tgBanso').style.display") == 'none', '読み取りの後の「やめる」で、印が外れていないか伴走が続いています：%s' % ks
+    assert not errs, '画面の中で誤り（短期・やめる）：%s' % errs
+    await pg.context.close()
+    # (g) 参加申込締切まで8日：どこでも出ない
+    pg, errs = await page(b, init(), w=1400, h=950)
+    await routes(pg, 'g')
+    await open_gate(pg, base + 'TriGate.html')
+    cid = await take_and_read(pg, 'g')
+    await pg.wait_for_function("() => /日数はAIの見込みです/.test(document.getElementById('tgBansoMsg').innerText)", timeout=10000)
+    assert not await pg.query_selector('#tgTanki'), '締切まで8日なのに短期の申請の確認が出ています'
+    assert not errs, '画面の中で誤り（短期・8日）：%s' % errs
+    await pg.context.close()
+
 async def old_relay(b, base):
     """見積りの口が無い古い中継：これまでの組み方のまま、届かなかった理由が伴走の帯の下の行に出る"""
     pg, errs = await page(b, init(), w=1400, h=950)
@@ -386,6 +479,7 @@ async def test(p):
         for st in 'abcd':
             await one(b, base, st)
         await old_relay(b, base)
+        await tanki_cases(b, base)
     finally:
         await b.close(); srv.shutdown()
 

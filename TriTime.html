@@ -282,6 +282,10 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   body.ngMode .sideTabs.lft{display:none}
   /* 2026-12-15-02（宏史さんの指示「私のスケジュール管理には両サイドの引き出しは必要ない。野木専用のスケジュール表として表示」）：野木専用の表示では左右の引き出しを全部しまう */
   body.ngMode.npOnly .sideTabs, body.ngMode.npOnly .ssPanel{display:none !important}
+  /* 2026-12-15-05（宏史さんの指示）：野木画面の横の「スケジュール表」タブ。予定表・助成金と補助金の期限・連絡板だけを出し、左右の引き出しは出さない */
+  body.msMode .sideTabs, body.msMode .ssPanel{display:none !important}
+  @media (min-width:1240px){ body.msMode{padding-left:0 !important;padding-right:0 !important} }
+  body.msMode #np_onlyBtn{display:none}
   @media (min-width:1240px){ body.ngMode.npOnly{padding-left:0 !important;padding-right:0 !important} }
   .npCal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
   .npCal .npH{font-size:13px;font-weight:700;text-align:center;padding:4px 0;color:var(--ink-soft,#555)}
@@ -482,7 +486,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-15-04</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-15-05</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -4672,21 +4676,56 @@ function ngCard(s, p){
     '<div style="margin-top:6px"><label class="f" for="ng_career">経歴・特記</label><textarea id="ng_career" rows="3" style="width:100%">' + esc(p.career || '') + '</textarea></div>' +
     '<div class="btns"><button type="button" class="btn" id="ng_save" data-id="' + esc(s.id) + '">保存する</button></div></div>';
 }
+/* 2026-12-15-05（宏史さんの指示「予定表と助成金・補助金の期限と連絡板だけのページを、野木画面という名前ではなく、野木画面の横にもう一つスイッチを作って」）：
+   野木画面のタブの右に「スケジュール表」のタブを置く（野木画面を開いているときだけ）。押すと、予定タブにある「野木の予定（1か月）」「助成金・補助金の期限」と、
+   お知らせの引き出しにある「連絡板」を、このタブへ移して出す。ほかのタブを押すと元の場所へ戻す。左右の引き出しは出さない */
+var MS_IDS = ['cardNgPlan', 'cardJsSoon', 'cardBoard'];
+function msTab(ngBtn){
+  var nav = $('tabs'); if(!nav || nav.querySelector('[data-tab="mysch"]')) return;
+  var b = document.createElement('button'); b.setAttribute('data-tab', 'mysch'); b.textContent = 'スケジュール表';
+  b.setAttribute('style', 'background:#2b4a6f;color:#fff;border-color:#2b4a6f');
+  nav.insertBefore(b, ngBtn.nextSibling);
+  var sec = document.createElement('section'); sec.className = 'tab'; sec.id = 'tab-mysch';
+  var first = document.querySelector('section.tab'); first.parentNode.insertBefore(sec, first);
+  b.addEventListener('click', function(){
+    document.querySelectorAll('#tabs button').forEach(function(x){ x.classList.toggle('on', x === b); });
+    document.querySelectorAll('section.tab').forEach(function(s){ s.classList.toggle('on', s.id === 'tab-mysch'); });
+    msGo();
+  });
+}
+function msGo(){
+  var sec = $('tab-mysch'); if(!sec) return;
+  ['ss','kp','mn','nm','os','rq','jm','jl','hb','au','pl','nv','ev'].forEach(function(k){ if(document.body.classList.contains(k + 'Open')){ if(k === 'ss') ssOpen(false); else sideOpen(k, false); } });
+  MS_IDS.forEach(function(id){
+    var c = $(id); if(!c || c.parentNode === sec) return;
+    var ph = $('msHome_' + id); if(!ph){ ph = document.createElement('span'); ph.id = 'msHome_' + id; ph.style.display = 'none'; c.parentNode.insertBefore(ph, c); }
+    sec.appendChild(c);
+  });
+  document.body.classList.add('msMode');
+  try{ npRender(); }catch(e){} try{ jsSoonRender(); }catch(e){} try{ renderBoard(); }catch(e){}
+}
+function msBack(){
+  document.body.classList.remove('msMode');
+  MS_IDS.forEach(function(id){ var c = $(id), ph = $('msHome_' + id); if(c && ph && ph.parentNode){ ph.parentNode.insertBefore(c, ph); ph.remove(); } });
+}
+function msTabOff(){ msBack(); var b = document.querySelector('#tabs [data-tab="mysch"]'), sec = $('tab-mysch'); if(b) b.remove(); if(sec) sec.remove(); }
 /* 野木画面のタブ（野木画面を開いているときだけ作る。閉じたら消す） */
 function ngTab(on){
   var nav = $('tabs'), btn = nav ? nav.querySelector('[data-tab="nogi"]') : null, sec = $('tab-nogi');
-  if(!on){ ngEvHome(); ['ce_ref','ce_form','ce_list','cc_items','cc_classes','ce_total','ce_msg'].forEach(function(id){ var e = $(id); if(e) e.innerHTML = ''; }); var cn = $('ce_note'); if(cn) cn.value = ''; if(btn){ var wasOn = btn.classList.contains('on'); btn.remove(); if(wasOn){ var f = nav.querySelector('button[data-tab="plan"]'); if(f) f.click(); } } if(sec) sec.remove(); return; }
+  if(!on){ msTabOff(); ngEvHome(); ['ce_ref','ce_form','ce_list','cc_items','cc_classes','ce_total','ce_msg'].forEach(function(id){ var e = $(id); if(e) e.innerHTML = ''; }); var cn = $('ce_note'); if(cn) cn.value = ''; if(btn){ var wasOn = btn.classList.contains('on'); btn.remove(); if(wasOn){ var f = nav.querySelector('button[data-tab="plan"]'); if(f) f.click(); } } if(sec) sec.remove(); return; }
   if(!btn){
     btn = document.createElement('button'); btn.setAttribute('data-tab', 'nogi'); btn.textContent = '野木画面';
     btn.setAttribute('style', 'background:#0f1d3a;color:#fff;border-color:#0f1d3a');
     nav.insertBefore(btn, nav.firstChild);
     btn.addEventListener('click', function(){
       document.querySelectorAll('#tabs button').forEach(function(x){ x.classList.toggle('on', x === btn); });
+      msBack();
       document.querySelectorAll('section.tab').forEach(function(s){ s.classList.toggle('on', s.id === 'tab-nogi'); });
       ngRender();
     });
   }
   if(!sec){ sec = document.createElement('section'); sec.className = 'tab'; sec.id = 'tab-nogi'; var first = document.querySelector('section.tab'); first.parentNode.insertBefore(sec, first); }
+  msTab(btn);
   if(btn.classList.contains('on')) ngRender();
 }
 function pushChunks(items){
@@ -7119,6 +7158,7 @@ function jcPrint(){
 /* ---- 配線 ---- */
 document.querySelectorAll('#tabs button').forEach(function(b){
   b.addEventListener('click', function(){
+    msBack();   /* 2026-12-15-05：スケジュール表のタブから離れたら、移していた枠を元の場所へ戻す */
     document.querySelectorAll('#tabs button').forEach(function(x){ x.classList.toggle('on', x === b); });
     document.querySelectorAll('section.tab').forEach(function(s){ s.classList.toggle('on', s.id === 'tab-' + b.getAttribute('data-tab')); });
     var t = b.getAttribute('data-tab');
@@ -9164,8 +9204,9 @@ function npApply(R, d){
   var ct = $('cardToday'); if(ct) ct.style.display = on ? 'none' : '';
   var cp = $('cardNgPlan'); if(cp) cp.style.display = on ? '' : 'none';
   var bd = $('cardBoard'), home = $('cardBoardHome'), nb = $('osNgBody');
-  if(on && bd && nb && bd.parentNode !== nb) nb.appendChild(bd);
-  if(!on && bd && home && bd.parentNode !== home.parentNode) home.parentNode.insertBefore(bd, home.nextSibling);
+  var inMs = document.body.classList.contains('msMode');   /* 2026-12-15-05：スケジュール表のタブに出している間は、連絡板を動かさない */
+  if(!inMs && on && bd && nb && bd.parentNode !== nb) nb.appendChild(bd);
+  if(!inMs && !on && bd && home && bd.parentNode !== home.parentNode) home.parentNode.insertBefore(bd, home.nextSibling);
   if(nb) nb.style.display = on ? '' : 'none';
   var ob = $('osBody'); if(ob) ob.style.display = on ? 'none' : '';
   var od = $('osDate'); if(od && od.parentNode) od.parentNode.style.display = on ? 'none' : '';

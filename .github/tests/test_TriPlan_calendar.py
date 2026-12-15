@@ -5,6 +5,7 @@
 ・日の枠に【御社】【当社】【締切】の札が、制度名とやることの文字で置かれる。入金の見込みは載らない
 ・受け渡し箱のカードに公募要領から作った日ごとの工程（tt_steps）があれば、それを使う（月単位の時系列は使わない）
 ・1日の札は2件まで（3件以上は、5週までの月で2件・6週の月で1件と「ほか○件」）。印刷（A4横）でも1か月が1ページの中に収まる（6週の月も）
+・2026-12-15：同じ制度・同じ日の必要書類（kind が doc）は札1枚「必要書類をそろえる（○点）」にまとまる
 ・画面の中で誤りが出ない
 試験の会社・制度は架空。"""
 import sys, os, json
@@ -27,7 +28,8 @@ PLAN = {
   "確認待ち": [], "見送り": [], "約束ごと": ["試験"]
 }
 YR = [{"id": "y1", "title": "GビズIDプライムを取得する", "who": "御社", "due": "2027-01-20", "est": False, "kind": "plan"}] + \
-     [{"id": "y%d" % i, "title": "架空の書類%d" % i, "who": "御社", "due": "2027-02-10", "est": False, "kind": "doc"} for i in range(2, 7)] + \
+     [{"id": "y%d" % i, "title": "架空の作業%d" % i, "who": "御社", "due": "2027-02-10", "est": False, "kind": "plan"} for i in range(2, 7)] + \
+     [{"id": "z%d" % i, "title": "架空の書類%d" % i, "who": "御社", "due": "2027-02-03", "est": False, "kind": "doc"} for i in range(1, 4)] + \
      [{"id": "y7", "title": "交付申請書を作成する", "who": "当社", "due": "2027-02-19", "est": False, "kind": "plan"}]
 CARD_B = {"id": "TP-TEST-CAL-b", "source_product": "TriGate®", "source_detail": "受給計画書（TriPlan）", "auth_code": "TEST", "company_name": "架空運輸株式会社",
           "program_name": "架空の補助金B", "deadlines": ["2027-02-26"], "reverse_tasks": [], "status": "未着手", "tt_steps": YR, "tt_source": "youryou"}
@@ -74,6 +76,9 @@ async def test(p):
         assert '月単位の書類のご準備' not in json.dumps(c, ensure_ascii=False), '公募要領から作った工程があるのに、月単位の時系列が載っています'
         d10 = c[1]['c']['10']
         assert d10.count('【御社】') == 2 and 'ほか3件' in d10, '1日に5件あるとき（5週までの月）は2件と「ほか3件」のはず：' + d10
+        # 2026-12-15：同じ制度・同じ日の必要書類（kind が doc）は札1枚「必要書類をそろえる（○点）」にまとまる
+        d03 = c[1]['c']['3']
+        assert d03.count('【御社】') == 1 and '【御社】架空の補助金B：必要書類をそろえる（3点）' in d03 and 'ほか' not in d03, '同じ日の必要書類3件が札1枚にまとまっていません：' + d03
         assert '【当社】架空の補助金B：交付申請書を作成する' in c[1]['c']['19'] and '【締切】架空の補助金B：申請締切' in c[1]['c']['26'], '2月の当社の札・締切の札：%s / %s' % (c[1]['c'].get('19'), c[1]['c'].get('26'))
         ng = await fits(pg)
         assert not ng, '画面で、カレンダーが紙の1ページに収まっていません：%s' % ng

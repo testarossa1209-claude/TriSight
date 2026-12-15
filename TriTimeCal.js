@@ -38,11 +38,20 @@
     var out = [];
     (cards || []).forEach(function (c) {
       if (!c) return;
-      var nm = String(c.program_name || ''), co = String(c.company_name || ''), sts = Array.isArray(c.tt_steps) ? c.tt_steps : [];
+      var nm = String(c.program_name || ''), co = String(c.company_name || ''), sts = Array.isArray(c.tt_steps) ? c.tt_steps : [], dg = {};
+      /* 2026-12-15（宏史さんの指摘「同じ日にばかみたいに予定がずーっと入っている」）：公募要領から読み取った必要書類（kind が doc の工程）は、
+         同じカード・同じ日・同じ【御社】【当社】のものを札1枚「必要書類をそろえる（○点）」にまとめる。1点だけの日はその書類の名前のまま。
+         書類1点ごとの一覧は獲得スケジュール・トライタスクで見る。御社・当社の作業（doc 以外）はこれまでどおり1つずつ。
+         トライタイムの野木画面（工程を1つずつ済にする札）はこの集め方を使っていないので、1つずつのまま */
       sts.forEach(function (st) {
         if (!st || !/^\d{4}-\d{2}-\d{2}$/.test(String(st.due || ''))) return;
-        var w = st.who === '御社' ? '御社' : '当社';
-        out.push({ d: st.due, k: KIND[w], w: w, nm: nm, co: co, t: String(st.title || '') + (st.est ? '（見込み）' : '') });
+        var w = st.who === '御社' ? '御社' : '当社', x = { d: st.due, k: KIND[w], w: w, nm: nm, co: co, t: String(st.title || '') + (st.est ? '（見込み）' : '') };
+        if (st.kind === 'doc') {
+          var g = dg[st.due + '|' + w];
+          if (g) { g.n++; g.est = g.est || !!st.est; g.x.t = '必要書類をそろえる（' + g.n + '点）' + (g.est ? '（見込み）' : ''); return; }
+          dg[st.due + '|' + w] = { n: 1, est: !!st.est, x: x };
+        }
+        out.push(x);
       });
       var dl = '';
       (Array.isArray(c.deadlines) ? c.deadlines : []).forEach(function (x) { var r = day(x); if (r && (!dl || r < dl)) dl = r; });

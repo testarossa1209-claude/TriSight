@@ -15,7 +15,7 @@
 ⑥（2026-12-15-02）「この補助金を取る」→公募要領を STEP 2 で読み取る、で同じ制度のカードが1枚のまま（読み取った中身と予定表が入る）、go が残り、決裁待ちに並ばない。
   まとめる先が無い制度（「この補助金を取る」を押していない詳細の公募要領）を読み取ると、これまでどおり新しいカードになる
 トライゲイトは file:// で開くと本番へ飛ぶ作りのため、手元の http で開く（開き方は test_TriGate_sch_close.py と同じ）。中継は page.route で答える。試験の会社・制度は架空。"""
-import sys, os, json, urllib.parse
+import sys, os, json, urllib.parse, datetime
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import run, SHOTS
 from test_TriTimeCal_kyotsu import serve, page, CORS
@@ -26,7 +26,9 @@ COMPANY = {"様式版": "3.0", "会社": {"名称": CO, "本店所在地_都道�
 DETAIL = {"id": "mlit-seiritest", "title": "令和8年度 架空の整理補助金", "name": "架空の整理補助金",
           "front_subsidy_detail_page_url": "https://www.example.invalid/kakuu/page.html", "detail": "", "subsidy_catch_phrase": "",
           "subsidy_max_limit": 1000000, "subsidy_rate": "1/2", "use_purpose": "", "industry": "", "target_number_of_employees": "",
-          "target_area_search": "全国", "target_area_detail": "", "acceptance_start_datetime": None, "acceptance_end_datetime": None,
+          "target_area_search": "全国", "target_area_detail": "", "acceptance_start_datetime": None,
+          # 2026-12-15-04：締切を過ぎた公募・締切の日付が無い公募は、あずさの文が変わる（test_TriGate_mikomi.py で試す）。ここでは締切前の公募として、締切を今日から作る
+          "acceptance_end_datetime": (datetime.date.today() + datetime.timedelta(days=60)).isoformat() + "T17:00:00+09:00",
           "application_guidelines": [], "outline_of_grant": [], "application_form": [],
           "ts_guidelines": [{"url": "https://www.example.invalid/kakuu/koubo.pdf", "label": "公募要領", "name": "koubo.pdf"}]}
 SHOT_DIR = lambda n: os.path.join(SHOTS, n)

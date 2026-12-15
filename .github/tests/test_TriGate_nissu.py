@@ -109,7 +109,7 @@ assert len(NEED) == 10 and len(NOT) == 10 and len(CHECK) == 14
 def dates(state):
     """参加申込締切（DL）・交付申請受付締切（FIN）・受付開始（ST）・実績報告の期限（REP）。実物の間隔（4/27→5/22→5/29→翌2/26）のまま今日からずらす"""
     dl = add(TODAY, {'a': -207, 'b': 60, 'c': 10, 'd': 3, 'e': 0, 'f': 7, 'g': 8}[state])
-    return {'DL': dl, 'FIN': add(dl, 7), 'ST': add(dl, -25), 'REP': add(dl, 280)}
+    return {'DL': dl, 'FIN': add(dl, 7), 'ST': add(dl, -25), 'REP': add(dl, 280), 'PLG': add(dl, 132)}   # PLG＝認証の誓約の期限（令和8年10月1日）
 
 def read_of(state):
     D = dates(state)
@@ -153,8 +153,26 @@ def nissu_of(state):
                   {"name": "補助額の確定", "date_iso": None, "date_text": "", "basis": "p.2"},
                   {"name": "補助金請求書の提出", "date_iso": None, "date_text": "締切は補助事業者向けに別途お知らせ", "basis": "p.2"},
                   {"name": "補助金交付", "date_iso": None, "date_text": "", "basis": "p.2"}],
+        # 2026-12-15-11：事前準備（公募要領 p.8〜10 バリアフリー化設備等整備事業の交付決定の条件、p.18〜19 C表・D表）。期間は一般的な目安
+        "prep": [
+            {"name": PREP[0], "who": "御社", "need": "need", "std_days": 60, "min_days": 21, "period_note": "一般的な目安（研修の申込から受講まで）",
+             "why": "補助対象車両1両につき、ユニバーサルドライバー研修を受講した運転者を2名以上配置できること（3両で6名以上）", "basis": "p.10 (ウ)・p.18 C表4・5",
+             "pledge": {"ok": True, "deadline_iso": ymd(D['REP']), "deadline_text": "事業完了実績報告まで", "basis": "p.10 (ウ)・p.19 D表7（別表17）"}},
+            {"name": PREP[1], "who": "御社", "need": "need", "std_days": 180, "min_days": 30, "period_note": "一般的な目安（年2回の研修の間隔）",
+             "why": "通達「ユニバーサルデザインタクシーによる運送の適切な実施について」に基づく実車を用いた研修を年2回以上実施していること", "basis": "p.10 (エ)・p.18 C表6",
+             "pledge": {"ok": True, "deadline_iso": ymd(D['REP']), "deadline_text": "事業完了実績報告まで", "basis": "p.10 (エ)・p.19 D表8（別表18）"}},
+            {"name": PREP[2], "who": "御社", "need": "need", "std_days": 120, "min_days": 60, "period_note": "一般的な目安（申請から認証まで）",
+             "why": "交付申請日において有効な運転者職場環境良好度認証を受けていること", "basis": "p.9〜10 (イ)・p.18 C表2",
+             "pledge": {"ok": True, "deadline_iso": ymd(D['PLG']), "deadline_text": rw(D['PLG']) + "又は事業完了実績報告日のいずれか早い日", "basis": "p.10 (イ)・p.18〜19 D表2（別表12）"}},
+            {"name": PREP[3], "who": "御社", "need": "need", "std_days": 90, "min_days": 45, "period_note": "一般的な目安（地域の協議会での計画の策定・変更）",
+             "why": "生活交通確保維持改善計画又は生活交通改善事業計画に、この事業が具体的に記載されていること", "basis": "p.8 ①・p.18 C表3",
+             "pledge": {"ok": True, "deadline_iso": ymd(D['REP']), "deadline_text": "事業完了実績報告まで", "basis": "p.8 ①・p.19 D表6（別表16）"}},
+            {"name": "賃上げの計画（給与総額を前年度比1.5％以上）", "who": "御社", "need": "check", "std_days": 7, "min_days": 3, "period_note": "一般的な目安",
+             "why": "営業利益・経常利益が生じていない事業者は除かれるため、企業情報からは要否が決められない", "basis": "p.8〜9 (ア)・p.18 D表1（別表11）",
+             "pledge": {"ok": False, "deadline_iso": None, "deadline_text": "", "basis": ""}}],
         "min_rule": {"docs": 3, "write": 1}}
 
+PREP = ['ユニバーサルドライバー研修の受講者を1両につき2名以上配置する', 'UDタクシーの実車を用いた研修を年2回以上実施する', '運転者職場環境良好度認証を取得する', '生活交通確保維持改善計画にこの事業を記載する']
 META = {'relay_version': '2026-12-12-02', 'read_version': 'r2', 'model': 'claude-sonnet-4-6'}
 
 for st in 'abcdefg':
@@ -251,7 +269,7 @@ async def cal_items(pg):
 def want_items(c):
     """カードの工程と締切から、予定表に出るはずの札（獲得スケジュールの予定と同じ日・同じ段）"""
     N = c['tg_nissu']; sh = TITLE[:15] + '…'; mk = '（見込み）' if N.get('est') else ''
-    w = [(s['due'], '【%s】%s：%s%s%s' % (s['who'], sh, s['title'], '（最短で組んでいます）' if s.get('tight') else '', '（見込み）' if s.get('est') else '')) for s in c['tt_steps'] if s.get('due')]
+    w = [(s['due'], '【%s】%s：%s%s%s%s' % (s['who'], sh, s['title'], '（最短で組んでいます）' if s.get('tight') else '', '（標準より短い期間で組んでいます）' if s.get('short') else '', '（見込み）' if s.get('est') else '')) for s in c['tt_steps'] if s.get('due')]
     w += [(x['date'], '【締切】%s：%s%s' % (sh, x['label'], mk)) for x in N['dls']]
     return sorted(w)
 
@@ -281,7 +299,8 @@ async def one(b, base, state):
     assert len(inbox) == 1, '[%s] カードが1枚になっていません：%s' % (state, [c['id'] for c in inbox])
     c = card_of(inbox, cid); N = c['tg_nissu']; S = c['tt_steps']
     titles = [s['title'] for s in S]
-    pre = [s for s in S if s.get('kind') != 'after']; aft = [s for s in S if s.get('kind') == 'after']
+    pre = [s for s in S if s.get('kind') not in ('after', 'prep')]; aft = [s for s in S if s.get('kind') == 'after']; prp = [s for s in S if s.get('kind') == 'prep']
+    titles = [s['title'] for s in S if s.get('kind') != 'prep']
     # 工程の形：段ごとに1つ。書類1点ずつの工程は無い
     assert titles[:6] == ['参加申込（アカウント登録）', 'UDタクシー車両の見積書（1者）と業者選定理由書をそろえる', '要否を確かめる書類（14点）', '必要書類をそろえる（10点）',
                           '交付申請フォームに入れる内容を作る', '交付申請フォームから提出する'], '[%s] 申請前の段の並びが違います：%s' % (state, titles)
@@ -305,29 +324,49 @@ async def one(b, base, state):
     assert P(ent['due']) < dl, '[%s] 参加申込の段が、参加申込締切より前に置かれていません：%s（締切 %s）' % (state, ent, ymd(dl))
     # 助言と状態ごとの組み方
     tail = '日数はAIの見込みです。内訳は、獲得スケジュールで見られます。'
+    plg = '事前準備の' + ''.join('『%s』' % x for x in PREP) + 'は、誓約で申請し、期限までに満たす形で組みました。'
+    # 2026-12-15-11：事前準備。要否を確かめるもの（賃上げの計画）は1つにまとめる
+    assert prp and prp[0]['title'] == '事前準備の要否を確かめる（1点）' and prp[0]['who'] == '当社', '[%s] 事前準備の要否を確かめる段がありません：%s' % (state, prp[:1])
+    pt = {x: [s for s in prp if s['title'].startswith('事前準備：' + x)][0] for x in PREP}
+    if state in ('c', 'd'):
+        for x in PREP:
+            w_ = D['PLG'] if '認証' in x else D['REP']
+            assert pt[x].get('pledge') and pt[x]['due'] == ymd(w_) and ('誓約で申請し、' + jd(w_) + 'までに満たす') in pt[x]['title'], '[%s] 短期で、事前準備が誓約の期限の日に置かれていません：%s' % (state, pt[x])
+    else:
+        sub = P(pre[-1]['due'])
+        for x in PREP:
+            assert not pt[x].get('pledge') and P(pt[x]['due']) < sub and P(pt[x]['end']) < sub, '[%s] 事前準備が申請の前に置かれていません：%s' % (state, pt[x])
+        if state == 'a':
+            assert P(pt[PREP[2]]['due']) <= add(fin, -100) and P(pt[PREP[3]]['due']) <= add(fin, -80), '[a] 来期の事前準備が、締切の何か月も前に置かれていません：%s' % [(s['title'], s['due']) for s in prp]
     assert 'お勧め' not in msg and '取るべき' not in msg, '[%s] 決めつけの言い方になっています：%s' % (state, msg)
     if state == 'a':
         want = '来期に向けて、標準の日数で準備の予定を組みました。見込みの交付申請受付締切は' + jd(plus1(D['FIN'])) + '、標準の日数の合計は25日です。' + tail
         assert N['verdict'] == 'next' and msg == want, '[a] 助言が違います：%s／期待 %s' % (msg, want)
         assert all(s.get('est') for s in S) and c.get('est') is True, '[a] 全部が見込みになっていません：%s' % S
-        assert not any(s.get('tight') for s in S), '[a] 来期の予定なのに最短で詰めています'
+        assert not any(s.get('tight') for s in pre), '[a] 来期の予定なのに申請の段を最短で詰めています'
+        # 実車研修（標準180日）は、来期でも標準で逆算すると今日より前になるので、始めを今日・終わりを申請の日のまま（標準より短い期間）。最短の日数で詰めない
+        e1 = ymd(await biz(pg, add(P(pre[-1]['due']), -1)))
+        assert pt[PREP[1]].get('short') and pt[PREP[1]]['due'] == ymd(await biz(pg, TODAY)) and pt[PREP[1]]['end'] == e1 and not pt[PREP[1]].get('tight') and not any(pt[x].get('short') for x in (PREP[0], PREP[2], PREP[3])), '[a] 事前準備の組み方が違います：%s（終わりの期待 %s）' % ([(s['title'], s['due'], s.get('end'), s.get('short')) for s in prp], e1)
         # 標準の日数で逆算：提出は締切の3日前、作るのはその前日まで、必要書類はさらに3日前まで
         w = [ymd(await biz(pg, add(fin, k))) for k in (-3, -4, -7)]
         assert [pre[-1]['due'], pre[-2]['due'], pre[-3]['due']] == w, '[a] 標準の日数の逆算（お休みの日は前の平日）になっていません：%s／期待 %s' % (dues, w)
     elif state == 'b':
-        want = '今期に間に合う見込みです。交付申請受付締切（' + md(D['FIN']) + '）まで残り67日、標準の日数の合計は25日です。' + tail
-        assert N['verdict'] == 'ok' and msg == want, '[b] 助言が違います：%s／期待 %s' % (msg, want)
-        assert not any(s.get('est') or s.get('tight') for s in S), '[b] 見込み・最短の印が付いています'
+        # 事前準備（実車研修・認証・計画）は最短で入る＝急げば間に合う。決め手は標準の期間がいちばん長い実車研修
+        kd = await biz(pg, add(P(pre[-1]['due']), -1))   # 2026-12-15-12：事前準備は終わりを申請の日のまま
+        want = '急げば間に合う見込みです。決め手は『' + PREP[1] + '』を' + md(kd) + 'までに済ませることです。交付申請受付締切（' + md(D['FIN']) + '）まで残り67日、標準の日数の合計は25日、最短の合計は11日です。' + tail
+        assert N['verdict'] == 'hurry' and msg == want, '[b] 助言が違います：%s／期待 %s' % (msg, want)
+        assert not any(s.get('est') or s.get('tight') for s in pre), '[b] 申請の段に見込み・最短の印が付いています'
+        assert pt[PREP[0]].get('short') is None and all(pt[x].get('short') for x in PREP[1:]), '[b] 事前準備の「標準より短い期間」の印が違います：%s' % prp
         w = [ymd(await biz(pg, add(fin, -3))), ymd(await biz(pg, add(fin, -14)))]
         assert [pre[-1]['due'], pre[1]['due']] == w, '[b] 標準の日数の逆算（お休みの日は前の平日）になっていません：%s／期待 %s' % (dues, w)
     elif state == 'c':
-        want = '急げば間に合う見込みです。決め手は『UDタクシー車両の見積書（1者）と業者選定理由書をそろえる』を' + md(await biz(pg, add(TODAY, 5))) + 'までに済ませることです。交付申請受付締切（' + md(D['FIN']) + '）まで残り17日、標準の日数の合計は25日、最短の合計は11日です。' + tail
+        want = '急げば間に合う見込みです。決め手は『UDタクシー車両の見積書（1者）と業者選定理由書をそろえる』を' + md(await biz(pg, add(TODAY, 5))) + 'までに済ませることです。交付申請受付締切（' + md(D['FIN']) + '）まで残り17日、標準の日数の合計は25日、最短の合計は11日です。' + plg + tail
         assert N['verdict'] == 'hurry' and msg == want, '[c] 助言が違います：%s／期待 %s' % (msg, want)
         assert [bool(s.get('tight')) for s in pre] == [True, True, False, True, False, False], '[c] 最短で詰めた段の印が違います：%s' % [(s['title'], s.get('tight')) for s in pre]
         w = [ymd(await biz(pg, TODAY)), ymd(await biz(pg, add(fin, -3)))]
         assert [pre[0]['due'], pre[-1]['due']] == w, '[c] 今日から最短で詰め、後ろの段は標準のままのはず：%s／期待 %s' % (dues, w)
     else:
-        want = '申請書の提出まで最短で11日かかります。交付申請受付締切（' + md(D['FIN']) + '）まで10日なので、頑張らなければ取れない日程です。当社はサポートを続けます。取れる最短の日程で予定を組みました。' + tail
+        want = '申請書の提出まで最短で11日かかります。交付申請受付締切（' + md(D['FIN']) + '）まで10日なので、頑張らなければ取れない日程です。当社はサポートを続けます。取れる最短の日程で予定を組みました。' + plg + tail
         assert N['verdict'] == 'hard' and msg == want, '[d] 助言が違います：%s／期待 %s' % (msg, want)
         assert all(s.get('tight') for s in pre if s['title'] != '要否を確かめる書類（14点）'), '[d] 最短で詰めた印が付いていません：%s' % pre
     # ② 作業の日はお休みの日に置かない（今日に詰めた日を除く）
@@ -344,7 +383,7 @@ async def one(b, base, state):
     await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(500)
     await pg.evaluate("document.querySelectorAll('#tgSchBody details').forEach(d => d.open = true)")
     sch = await pg.inner_text('#tgSchBody')
-    for t in (N['msg'], L_ENTRY + ('（見込み）' if state == 'a' else ''), L_FIN + ('（見込み）' if state == 'a' else ''), '日数の内訳と根拠（AIの見込み・暦の日数）', '標準25日／最短11日', '必要書類の仕分け（要る10点・要否を確かめる14点・要らない10点）', 'p.16 A表8', '交付決定より後の流れ'):
+    for t in (N['msg'], '【御社】事前準備：' + PREP[2], '事前準備の要否を確かめる：賃上げの計画', L_ENTRY + ('（見込み）' if state == 'a' else ''), L_FIN + ('（見込み）' if state == 'a' else ''), '日数の内訳と根拠（AIの見込み・暦の日数）', '標準25日／最短11日', '必要書類の仕分け（要る10点・要否を確かめる14点・要らない10点）', 'p.16 A表8', '交付決定より後の流れ'):
         assert t in sch, '[%s] 獲得スケジュールに「%s」が出ていません：%s' % (state, t, sch[:1500])
     # 2026-12-15-10：提出の時期の提案の日付は、組んだ提出の日（見込みなら（見込み））に差し替わる
     sd = P(N['submit_date']); sdt = jd(sd) + '（' + WD[sd.weekday()] + '）' + ('（見込み）' if state == 'a' else '')
@@ -363,6 +402,7 @@ async def one(b, base, state):
     li = await pg.inner_text('#caseList')
     mk = '（見込み）' if state == 'a' else ''
     wl = L_ENTRY + ' ' + jd(dl) + mk + '／' + L_FIN + ' ' + jd(fin) + mk
+    assert ('事前準備：' + PREP[0]) in li, '[%s] 予定表の箇条書きに事前準備が出ていません：%s' % (state, li)
     assert wl in li and TITLE in li and '申請締切' not in li, '[%s] 箇条書きに締切の種類ごとの日付・制度名の全文が出ていません：%s（期待 %s）' % (state, li, wl)
     assert N['msg'] in li and '交付決定より後の流れ：1．交付決定' in li and '（日付の無いものは順番だけです）' in li, '[%s] 予定表の箇条書きに助言・交付決定より後の流れが出ていません：%s' % (state, li)
     if out:
@@ -380,6 +420,7 @@ async def one(b, base, state):
         cal += await pg.evaluate("[].map.call(document.querySelectorAll('#cal .ttcC'), function(e){ return e.innerText; }).join('｜')") + '｜'
         if out:
             el = await pg.query_selector('#calBox'); await el.screenshot(path=os.path.join(out, '4_tsuki_%s.png' % m))
+    assert ('事前準備：' + PREP[2]) in cal, '[%s] 予定表に事前準備の札が出ていません' % state
     assert '必要書類をそろえる（10点）' in cal and '要否を確かめる書類（14点）' in cal and '事業完了実績報告' in cal, '[%s] 予定表に段が出ていません：%s' % (state, cal)
     assert '貸切バス' not in cal and '交付決定' not in cal.replace('交付決定より', '') and '補助金請求書' not in cal, '[%s] 予定表に、要らない書類か日付の無い交付決定より後の段が出ています：%s' % (state, cal)
     chips = cal.split('｜')
@@ -539,6 +580,8 @@ async def honban(b, base):
     await pg.click('#go')
     await pg.wait_for_function("() => /読み取りが終わりました/.test(document.getElementById('tgBansoMsg').innerText)", timeout=15000)
     assert not await pg.query_selector('#tgBansoNext button[data-bs="cal"]'), '見積りの途中なのに、伴走の帯に「カレンダーで見る」が出ています'
+    bm = await pg.inner_text('#tgBansoMsg')
+    assert bm.endswith('作業ごとの日数を見積っています。終わったら、カレンダーで見られるようになります。') and 'カレンダーで見るで確かめて' not in bm, '見積りの途中の帯の文が違います：' + bm
     await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(300)
     await pg.click('#tgSchCal'); await pg.wait_for_selector('#calBox[data-month]', timeout=8000)   # 見積りが届く前に、獲得スケジュールの「カレンダーで見る」で予定表へ
     raw = json.loads(await pg.evaluate("localStorage.getItem('tritask_inbox')"))

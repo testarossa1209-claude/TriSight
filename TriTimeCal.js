@@ -92,7 +92,7 @@
       sts.forEach(function (st) {
         if (!st || !/^\d{4}-\d{2}-\d{2}$/.test(String(st.due || ''))) return;
         /* 2026-12-15-07（トライゲイト 2026-12-15-07）：今日から最短の日数で詰めた工程（st.tight）は「（最短で組んでいます）」を添える */
-        var w = st.who === '御社' ? '御社' : '当社', x = { d: st.due, k: KIND[w], w: w, nm: nm, co: co, t: String(st.title || '') + (st.tight ? '（最短で組んでいます）' : '') + (st.est ? '（見込み）' : '') };
+        var w = st.who === '御社' ? '御社' : '当社', x = { d: st.due, k: KIND[w], w: w, nm: nm, co: co, t: String(st.title || '') + (st.tight ? '（最短で組んでいます）' : '') + (st.short ? '（標準より短い期間で組んでいます）' : '') + (st.est ? '（見込み）' : '') };   /* 2026-12-15-07：st.short＝事前準備を標準より短い期間で組んだもの（トライゲイト 2026-12-15-12） */
         if (st.kind === 'doc') {
           var g = dg[st.due + '|' + w];
           if (g) { g.n++; g.est = g.est || !!st.est; g.x.t = '必要書類をそろえる（' + g.n + '点）' + (g.est ? '（見込み）' : ''); return; }

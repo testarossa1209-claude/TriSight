@@ -188,7 +188,8 @@ async def test(p):
         ks = await pg.evaluate("JSON.parse(localStorage.getItem('tg_kessai') || '{}')")
         assert ks.get(cid) == 'go', 'まとめた後に「取ると決まった」の印が消えています：%s' % ks
         msg = await pg.inner_text('#tgBansoMsg')
-        assert msg.endswith('この制度の獲得の予定表は、もうできています。カレンダーで見るで確かめてください。'), '読み取り後の文が違います：' + msg
+        # 2026-12-15-11：読み取りの直後は作業ごとの日数の見積りの最中なので、カレンダーのボタンを指さない文（ボタンは見積りの後に出る）
+        assert msg.endswith('作業ごとの日数を見積っています。終わったら、カレンダーで見られるようになります。'), '読み取り後の文が違います：' + msg
         await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(500)
         sch = await pg.inner_text('#tgSchBody')
         assert '決裁待ち（' not in sch and sch.count('令和8年度 架空の整理補助金') == 1, '同じ制度が決裁待ちに並んでいるか、二重に出ています：' + sch

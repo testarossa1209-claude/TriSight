@@ -32,6 +32,9 @@
   ・2026-12-14-02（宏史さんの要求）：「時系列」の次に「いつまでに何をするか（カレンダー）」のページを足した。トライタイムの野木画面の「野木の予定（1か月）」と同じ月のカレンダーで、
     「進める」にした制度の工程（受け渡し箱のカードの tt_steps。トライゲイトで公募要領を読み取った日ごとの工程があればそれ、無ければ月単位の工程）と申請締切を、
     【御社】【当社】【締切】の札で日の枠に置く。クライアントが「いつまでに何をするか」を目で見るため（野木画面は宏史さんにしか見えない）。入金の見込みと「済」などの状態は出さない。1か月を1ページ（A4横）に収める
+  ・2026-12-15-01（なぎさの点検・トライゲイト 2026-12-15-07）：カレンダーのページの札の制度名を短くする（最初の「」の中、無ければ先頭から15字＋…。TriTimeCal.shortName）。
+    印刷の枠（札は2行まで）が固定のため、長い制度名（例「令和8年度 交通ＤＸ・ＧＸによる経営改善支援事業等（バリアフリー化設備等整備事業）」）では、
+    やることの文字が枠からはみ出して1文字も見えなかった（現物の写しで確かめた）。制度名の全文は、制度ごとのページに出ている。
   ・2026-12-14-03（宏史さんの指示「予定表が、どのシステムでもトライタイムを利用して開ける・利用できるようにする」）：カレンダーのページの予定の集め方と描き方を、
     トライタイムの予定表の共通の部品（TriTimeCal.js）に移した（見た目と印刷の決まりは変えない）。上の帯に「予定表（トライタイム）」のボタンを足し、
     押すと計画データの宛先の会社の予定だけを、トライタイムの予定表（TriTimeCal.html・見るだけ）で開く
@@ -159,7 +162,7 @@ function tsGoBack(){
 })();
 </script>
 <div class="bar">
-  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-12-14-03</span></span>
+  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-12-15-01</span></span>
   <label class="btn main">受給計画データを読み込む<input type="file" id="file" accept=".json,application/json" style="display:none"></label>
   <button class="btn" id="save" type="button">判断を入れて保存する</button>
   <button class="btn" id="saveDir" type="button" style="font-size:11.5px;padding:3px 10px;color:#5f6b7a" title="判断を入れて保存するときの保存の元のフォルダを選び直します">保存先のフォルダを選び直す</button>
@@ -436,7 +439,7 @@ function tsGoBack(){
       var cev = TriTimeCal.fromCards(ccards), cmap = TriTimeCal.byDay(cev);
       TriTimeCal.months(cev).forEach(function(mo){
         html += page('補助金・助成金 受給計画書　いつまでに何をするか（カレンダー）',
-          '<h2 style="margin-top:4px">' + mo.y + '年' + (mo.m + 1) + '月</h2>' + TriTimeCal.month(mo.y, mo.m, cmap, { fit:true }) +
+          '<h2 style="margin-top:4px">' + mo.y + '年' + (mo.m + 1) + '月</h2>' + TriTimeCal.month(mo.y, mo.m, cmap, { fit:true, short:true }) +
           '<p class="note ttcKey" style="margin:4px 0 0">' + TriTimeCal.legend() +
           '日付は、申請締切に間に合わせるため当社が逆算した日です。公募要領を読み取る前の制度は、月の末日などの目安の日に置いています。入金の見込みはこの表には載せていません。</p>', ++n);
       });

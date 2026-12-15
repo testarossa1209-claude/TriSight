@@ -19,6 +19,12 @@
     振り分けはカードの source_product で行う（TriGate®＝受給計画書から来たものも含む／TriSight®＝トライサイト本体の「施策を予定表に載せる」から来たもの）。
     看護部・介護部の日々のサービスの予定は入れない（宏史さんの決定：混乱するので一緒にしない）。
   ・2026-12-15-02（宏史さんの決定）：箇条書きの申請締切にも、見込みの制度（前年度の公募で取ると決めた制度）なら（見込み）を付ける（カレンダーの札と同じ決め方）。
+  ・2026-12-15-03（宏史さんの決定 2026-12-15 19:40〜19:43・トライゲイト 2026-12-15-07）：トライゲイトが公募要領から作業ごとの日数を見積った制度（カードの tg_nissu）は、
+    箇条書きの行の下に、あずさの助言（間に合う見込みかどうか）と、交付決定より後の流れ（日付は公募要領にあるものだけ。日付の無いものは順番だけ）を1行ずつ出す。
+    今日から最短の日数で詰めた工程の札には「（最短で組んでいます）」が付く（TriTimeCal.js）。
+  ・2026-12-15-04（なぎさの点検）：①締切が2つ以上ある制度（参加申込の締切と交付申請の締切など。トライゲイトの見積りの「どの締切に向けた段か」から）は、
+    カレンダーの【締切】の札を締切の種類の名前で1枚ずつ出し、箇条書きも締切の種類ごとに並べる（締切が1つの公募はこれまでどおり「申請締切」）。
+    ②カレンダーの札の制度名は短く（最初の「」の中、無ければ先頭から15字＋…）。全文は上の箇条書きに出す。
   ・トライタイムを契約していない場合の簡易表示（2026-11-09の決定）に合わせ、見るだけ。トライタイムのログイン・合言葉・部署の仕組みには触れない。
 -->
 <style>
@@ -64,7 +70,7 @@ function tsGoBack(){
 })();
 </script>
 <div class="bar">
-  <img src="TriSight_icon_512.png" alt="TriSight®"><b>トライタイム 予定表</b><span class="ver">版 <span id="verLabel">2026-12-15-02</span></span>
+  <img src="TriSight_icon_512.png" alt="TriSight®"><b>トライタイム 予定表</b><span class="ver">版 <span id="verLabel">2026-12-15-04</span></span>
 </div>
 <div class="wrap">
   <div class="card" id="coBox"></div>
@@ -106,8 +112,15 @@ function tsGoBack(){
       var k = dl || last, sts = Array.isArray(c.tt_steps) ? c.tt_steps : [];
       /* 2026-12-15-02：見込みの制度（カードの est が true か、工程がすべて見込み）は、申請締切に（見込み）を付ける。カレンダーの札（TriTimeCal.js の fromCards）と同じ決め方 */
       var est = c.est === true || (sts.length > 0 && sts.every(function(st){ return st && st.est; }));
+      /* 2026-12-15-03：作業ごとの日数を見積った制度は、助言と、交付決定より後の流れ（日付の無いものは順番だけ）を添える */
+      /* 2026-12-15-04（なぎさの点検）：締切が2つ以上ある制度は、締切の種類ごとに並べる（TriTimeCal.deadlinesOf） */
+      var ds = C.deadlinesOf(c);
+      var ns = c.tg_nissu, af = ns && Array.isArray(ns.after) ? ns.after : [];
+      var nsH = ns && ns.msg ? '<div class="note nsMsg">' + esc(ns.msg) + '</div>' +
+        (af.length ? '<div class="note nsAfter">交付決定より後の流れ：' + af.map(function(a, i){ return (i + 1) + '．' + esc(a.name) + (/^\d{4}-\d{2}-\d{2}$/.test(String(a.due || '')) ? '（' + jday(a.due) + (est ? '・見込み' : '') + '）' : ''); }).join('　') + '（日付の無いものは順番だけです）</div>' : '') : '';
       return { k:k || '9999', h:'<li data-kind="' + kind(c) + '">・' + esc(c.program_name || '（名称不明）') + (KNAME[kind(c)] ? '（' + KNAME[kind(c)] + '）' : '') +
-        '　<span class="when">' + (dl ? '申請締切 ' + jday(dl) + (est ? '（見込み）' : '') : last ? '最後の期日 ' + jday(last) : '期日はまだ入っていません') + '</span></li>' };
+        '　<span class="when">' + (ds.length >= 2 ? ds.map(function(x){ return esc(x.label) + ' ' + jday(x.date) + (x.est ? '（見込み）' : ''); }).join('／')
+          : dl ? '申請締切 ' + jday(dl) + (est ? '（見込み）' : '') : last ? '最後の期日 ' + jday(last) : '期日はまだ入っていません') + '</span>' + nsH + '</li>' };
     });
     rows.sort(function(a, b){ return a.k < b.k ? -1 : a.k > b.k ? 1 : 0; });
     return rows.length ? rows.map(function(r){ return r.h; }).join('') : '<li class="note">この分の予定は、まだありません。</li>';
@@ -127,7 +140,7 @@ function tsGoBack(){
   function draw(){
     var y = MON.getFullYear(), m = MON.getMonth(), k = y + '-' + (m < 9 ? '0' : '') + (m + 1);
     $('monTitle').textContent = y + '年' + (m + 1) + '月';
-    $('cal').innerHTML = C.month(y, m, MAP, {});
+    $('cal').innerHTML = C.month(y, m, MAP, { short:true });   /* 2026-12-15-04：札の制度名は短く（全文は上の箇条書き） */
     var ms = C.months(EV).filter(function(x){ var kk = x.y + '-' + (x.m < 9 ? '0' : '') + (x.m + 1); return EV.some(function(e){ return e.d.slice(0, 7) === kk; }); });
     $('monList').textContent = ms.length ? '予定のある月：' + ms.map(function(x){ return x.y + '年' + (x.m + 1) + '月'; }).join('、') : '';
     $('calBox').setAttribute('data-month', k);

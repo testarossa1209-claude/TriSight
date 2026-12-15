@@ -9,6 +9,8 @@
   切り替えボタン「すべて」「トライゲイトの補助金・助成金」「トライサイトの施策」で、箇条書きとカレンダーの両方がその分だけになる。
   どの切り替えでも、当社の内部の予定とほかの会社の分は出ない
 ・2026-12-15-02：見込みの制度（カードの est が true か、工程がすべて見込み）は、箇条書きの申請締切にも（見込み）を付ける（カレンダーの札と同じ決め方）
+・2026-12-15（宏史さんの指摘「同じ日にばかみたいに予定がずーっと入っている」）：同じ制度・同じ日の必要書類（kind が doc の工程）は、
+  札1枚「【御社】制度名：必要書類をそろえる（34点）（見込み）」にまとめる。御社・当社の作業（doc 以外）は1つずつ出る
 試験の会社・制度は架空。ほかの試験（トライゲイト・受給計画書・トライサイト本体のボタン、野木画面）も、ここの準備を使う。"""
 import sys, os, json, datetime, urllib.parse, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
@@ -195,6 +197,27 @@ async def test(p):
         if SHOTS:
             await pg.screenshot(path=os.path.join(SHOTS, 'TriTimeCal_mikomi.png'), full_page=True)
         assert not errs, '予定表の画面の中で誤り（見込み）：%s' % errs
+        await pg.context.close()
+        # 6. 必要書類のまとめ（2026-12-15・宏史さんの指摘「同じ日にばかみたいに予定がずーっと入っている」）：
+        #    公募要領から読み取った必要書類34件が同じ日（締切の2週間前）にある見込みのカードで、その日の必要書類の札は1枚だけ。
+        #    御社・当社の作業（kind が plan）は同じ日でも1つずつ出る
+        DD = d(60)
+        SH = [{"id": "r%d" % i, "title": "架空の必要書類その%d" % i, "who": "御社", "due": DD, "est": True, "kind": "doc"} for i in range(1, 35)]
+        SH += [{"id": "q1", "title": "架空の事業計画を固める", "who": "御社", "due": DD, "est": True, "kind": "plan"},
+               {"id": "q2", "title": "架空の申請書の下書きを作る", "who": "当社", "due": DD, "est": True, "kind": "plan"}]
+        SR = card("TG-KY-SR1", CO_A, "架空の交通改善事業", d(74), SH)
+        kes = dict(KESSAI); kes.update({"TG-KY-SR1": "go"})
+        pg, errs = await page(b, seed_js(inbox=INBOX + [SR], kessai=kes))
+        await pg.goto(base + 'TriTimeCal.html?co=' + urllib.parse.quote(CO_A)); await pg.wait_for_timeout(800)
+        await pg.evaluate("(function(){ var m = %s; while(document.getElementById('calBox').getAttribute('data-month') < m) document.getElementById('nextMon').click(); })()" % json.dumps(DD[:7]))
+        L = await pg.evaluate("[].map.call(document.querySelectorAll('#cal td[data-day=\"%s\"] .ttcC'), function(e){ return e.innerText.trim(); })" % DD)
+        docs = [x for x in L if '必要書類' in x]
+        assert docs == ['【御社】架空の交通改善事業：必要書類をそろえる（34点）（見込み）'], '同じ日の必要書類34件が、札1枚にまとまっていません：%d枚 %s' % (len(docs), docs[:3])
+        assert '【御社】架空の交通改善事業：架空の事業計画を固める（見込み）' in L and '【当社】架空の交通改善事業：架空の申請書の下書きを作る（見込み）' in L, '御社・当社の作業が1つずつ出ていません：%s' % L
+        assert len(L) == 3, 'その日の札の数が合いません（必要書類1枚＋御社・当社の作業2枚）：%s' % L
+        if SHOTS:
+            await pg.screenshot(path=os.path.join(SHOTS, 'TriTimeCal_shorui_matome.png'), full_page=True)
+        assert not errs, '予定表の画面の中で誤り（必要書類のまとめ）：%s' % errs
     finally:
         await b.close(); srv.shutdown()
 

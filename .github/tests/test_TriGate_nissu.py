@@ -414,6 +414,11 @@ async def tanki_cases(b, base):
     await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(500)
     sch = await pg.inner_text('#tgSchBody')
     assert '短期の申請の確認\t済（' in sch or '短期の申請の確認\n済（' in sch or ('短期の申請の確認' in sch and '済（' in sch), '獲得スケジュールに確認済みの行が出ていません：' + sch[:600]
+    # 2026-12-15-09：読み取る前の仮の予定（締切の14日前・7日前）が今日より前の日・「過ぎています」で出ない。今日に詰めて「（最短で組んでいます）」
+    assert '過ぎています' not in sch, '取ると決めた直後の獲得スケジュールに「過ぎています」が出ています：' + sch[:600]
+    rows = await pg.evaluate("[].map.call(document.querySelectorAll('#tgSchBody tr'), function(r){ return [].map.call(r.cells, function(c){ return c.innerText.trim(); }); })")
+    pv = {r[0]: r[1] for r in rows if len(r) >= 2 and r[0] in ('書類をそろえ終える', '申請書を最終確認')}
+    assert pv.get('書類をそろえ終える') == jd(TODAY) + '（最短で組んでいます）' and pv.get('申請書を最終確認') == jd(TODAY), '仮の予定が今日に詰められていません：%s' % pv
     if out3:
         el = await pg.query_selector('#tgSch'); await el.screenshot(path=os.path.join(out3, '2_kakutoku_kakunin_zumi.png'))
     assert not errs, '画面の中で誤り（短期・押した時）：%s' % errs

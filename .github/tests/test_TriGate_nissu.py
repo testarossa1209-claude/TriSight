@@ -346,8 +346,8 @@ async def one(b, base, state):
     sch = await pg.inner_text('#tgSchBody')
     for t in (N['msg'], L_ENTRY + ('（見込み）' if state == 'a' else ''), L_FIN + ('（見込み）' if state == 'a' else ''), '日数の内訳と根拠（AIの見込み・暦の日数）', '標準25日／最短11日', '必要書類の仕分け（要る10点・要否を確かめる14点・要らない10点）', 'p.16 A表8', '交付決定より後の流れ'):
         assert t in sch, '[%s] 獲得スケジュールに「%s」が出ていません：%s' % (state, t, sch[:1500])
-    # 2026-12-15-10：提出の時期の提案の日付は、組んだ提出の日（見込みなら・見込み）に差し替わる
-    sd = P(N['submit_date']); sdt = jd(sd) + '（' + WD[sd.weekday()] + '）' + ('・見込み' if state == 'a' else '')
+    # 2026-12-15-10：提出の時期の提案の日付は、組んだ提出の日（見込みなら（見込み））に差し替わる
+    sd = P(N['submit_date']); sdt = jd(sd) + '（' + WD[sd.weekday()] + '）' + ('（見込み）' if state == 'a' else '')
     assert (sdt + '中に提出を完了し') in sch and rw(add(D['FIN'], -2)) not in sch, '[%s] 提出の時期の提案の日付が、組んだ提出の日になっていません（期待 %s）：%s' % (state, sdt, sch[sch.find('提出のしかた'):][:200])
     fixed = await pg.evaluate("[].filter.call(document.querySelectorAll('#tgSchBody td'), function(t){ return /^(書類をそろえ終える|申請書を最終確認)$/.test(t.innerText.trim()); }).length")
     assert fixed == 0, '[%s] 決まった日数の行（書類をそろえ終える・申請書を最終確認）が残っています' % state

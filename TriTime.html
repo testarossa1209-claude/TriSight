@@ -486,7 +486,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-15-05</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-15-06</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -596,6 +596,7 @@ function tsPortalAsk(){
 <aside class="ssPanel" id="ssPanel" aria-label="仮スケジュール表">
   <div class="ssHead"><h2 id="ssTitle">仮スケジュール表</h2><button type="button" class="btn sub small" id="ssEvBtn" title="この仮スケジュール表（下書き）を、AIならどうするかと比べて評価します" style="margin-left:auto;white-space:nowrap">予定の評価</button><button type="button" class="ssClose" id="ssClose" title="閉じる" aria-label="閉じる">×</button></div>
   <div class="ssNav"><b id="ssWeek"></b><input type="date" id="ssFrom" title="表の始まりの日（この日から7日分を出します）" style="font:inherit;font-size:13px;padding:3px 6px"><button type="button" class="btn sub small" id="ssPrev">前の週</button><button type="button" class="btn sub small" id="ssThis">今日から</button><button type="button" class="btn sub small" id="ssNext">次の週</button></div>
+  <div id="ssDeptWrap" style="display:none;padding:6px 16px 0"><label class="f" for="ssDeptSel" style="display:inline">見る部門：</label> <select id="ssDeptSel" style="font:inherit;font-size:14px;padding:3px 8px"></select></div>
   <div class="ssBody" id="ssBody"><div id="ssGrid"></div>
     <!-- 2026-11-08：AIのベース（地区で寄せる組み方）は、仮スケジュール表の中で組み直す（自動組みの引き出しはやめた） -->
     <details class="ssAi" id="ssAi"><summary>組み直しの結果と細かい設定（1日の件数の上限など）</summary><div id="ssAiBody"><div class="card" id="cardAuto" style="display:none">
@@ -8477,15 +8478,23 @@ function ssRender(){
   $('ssTitle').innerHTML = '仮スケジュール表<small>' + esc(d.name) + '・1週間の見渡し</small>';
   var days = []; for(var i = 0; i < 7; i++) days.push(ymd(addDays(ssStart, i)));
   $('ssWeek').textContent = jpDate(days[0]) + ' 〜 ' + jpDate(days[6]); if($('ssFrom')) $('ssFrom').value = days[0];
-  /* 2026-11-03（各部統一）：経営企画事務職で開いたときは、訪問のある部署の表を部署ごとに並べる（見るだけ。札を動かすのは、その部署を選んで行う） */
-  if(d.kind === 'office'){
-    var hs = acrossDepts(function(x){ var g0 = ssGridHTML(days, {}); return g0.html ? ['<h3 style="margin:10px 0 4px;font-size:15px">' + esc(x.name) + '</h3>' + g0.html] : []; });
-    $('ssTitle').innerHTML = '仮スケジュール表<small>訪問のある全部署・1週間の見渡し</small>';
-    /* 2026-11-15（宏史さん「仮スケジュール表の一番上に３つのボタンがならんでいません」）：全体で開いたときも、いちばん上に部署ごとの「組み直す・確定する」入口を出し、押せばその部署の表に切り替える */
-    var gw = '<div class="ssdBar"><span>予定を組み直す・確定するのは部署ごとです。下のボタンを押すと、その部署の表に切り替わり、いちばん上に「予定を組み直す」「この内容で予定を確定する」が出ます。</span>' +
-      DEPTS.filter(function(x){ return x.kind === 'visit' && !x.paused; }).map(function(x){ return '<button type="button" class="btn" data-ssgo="' + x.k + '">' + esc(x.name) + 'の予定を組み直す・確定する</button>'; }).join('') + '</div>';
-    $('ssGrid').innerHTML = gw + (hs.length ? hs.join('') + '<p class="muted sm" style="margin:6px 0 0">ここでは見るだけです。札を動かすときは、上の「使う部署」でその部署を選んでください。</p>' : '<p class="empty">訪問のある部署に、まだ職員がいません。</p>');
-    $('ssGrid').querySelectorAll('[data-ssgo]').forEach(function(b){ b.onclick = function(){ try{ localStorage.setItem(DEPT_KEY, b.getAttribute('data-ssgo')); }catch(e){} applyDept(); refreshAll(); ssRender(); }; });
+  /* 2026-12-15-06（宏史さんの指示「部門を選んだら、引き出しの仮スケジュール表もその部門の職員のスケジュール表を引いてくる。野木画面だけは部門を選んでどの部門の職員のスケジュール表も引けるように」）：
+     ・野木画面：引き出しの上の「見る部門」で選んだ部門の職員の表を出す（見るだけ）
+     ・ふつうの画面：上の「使う部署」で選んだ部門の職員の表だけを出す。経営企画事務職を選んだときは経営企画事務職の職員の表（2026-11-03の「訪問のある全部署を並べる」は改めた） */
+  var sw = $('ssDeptWrap'); if(sw) sw.style.display = NP_ON ? '' : 'none';
+  if(NP_ON || d.kind === 'office'){
+    var vd = d;
+    if(NP_ON){
+      var opts = visitDepts().concat(DEPTS.filter(function(x){ return x.kind === 'office'; })), pick = '';
+      try{ pick = localStorage.getItem('tritime_ss_dept_ng') || ''; }catch(e){}
+      vd = opts.filter(function(x){ return x.k === pick; })[0] || opts[0];
+      var sel = $('ssDeptSel');
+      sel.innerHTML = opts.map(function(x){ return '<option value="' + x.k + '"' + (x === vd ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
+      sel.onchange = function(){ try{ localStorage.setItem('tritime_ss_dept_ng', sel.value); }catch(e){} ssRender(); };
+    }
+    var keep = DEPT_OV, g1; try{ DEPT_OV = vd; g1 = ssGridHTML(days, {}); } finally { DEPT_OV = keep; }
+    $('ssTitle').innerHTML = '仮スケジュール表<small>' + esc(vd.name) + '・1週間の見渡し（見るだけ）</small>';
+    $('ssGrid').innerHTML = g1.html ? g1.html + '<p class="muted sm" style="margin:6px 0 0">ここでは見るだけです。札を動かすときは、上の「使う部署」でその部門を選んでください。</p>' : (g1.empty || '<p class="empty">' + esc(vd.name) + 'の職員の予定はありません。</p>');
     return;
   }
   /* 2026-11-08：ここからは下書き。開いたときに下書きが無ければ、いまの本体の予定（AIのベースを管理者が直したもの）を写して始める */
@@ -9197,9 +9206,8 @@ function npApply(R, d){
     if(on){ if(rt && t.parentNode !== rt) rt.appendChild(t); }
     else if(lt && t.parentNode !== lt){ if(pl && pl.parentNode === lt) lt.insertBefore(t, pl); else lt.appendChild(t); } });
   if(on){
-    ['ssTab','kpTab','nmTab','jlTab'].forEach(function(id){ var t = $(id); if(t) t.style.display = 'none'; });
+    ['kpTab','nmTab','jlTab'].forEach(function(id){ var t = $(id); if(t) t.style.display = 'none'; });   /* 2026-12-15-06：仮スケジュール表は野木画面でも出す（部門を選んで見る） */
     ['kp','nm','jl'].forEach(function(k){ if(document.body.classList.contains(k + 'Open')) sideOpen(k, false); });
-    if(document.body.classList.contains('ssOpen')) ssOpen(false);
   }
   var ct = $('cardToday'); if(ct) ct.style.display = on ? 'none' : '';
   var cp = $('cardNgPlan'); if(cp) cp.style.display = on ? '' : 'none';

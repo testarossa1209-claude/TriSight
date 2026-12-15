@@ -280,6 +280,9 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   body.ngMode .ssPanel.lft{right:0;left:auto;border-right:0;border-left:1px solid var(--line);box-shadow:-8px 0 28px rgba(16,36,59,.14);transform:translateX(105%)}
   @media (min-width:1240px){ body.ngMode.mnOpen, body.ngMode.rqOpen, body.ngMode.osOpen{padding-left:0;padding-right:600px} }
   body.ngMode .sideTabs.lft{display:none}
+  /* 2026-12-15-02（宏史さんの指示「私のスケジュール管理には両サイドの引き出しは必要ない。野木専用のスケジュール表として表示」）：野木専用の表示では左右の引き出しを全部しまう */
+  body.ngMode.npOnly .sideTabs, body.ngMode.npOnly .ssPanel{display:none !important}
+  @media (min-width:1240px){ body.ngMode.npOnly{padding-left:0 !important;padding-right:0 !important} }
   .npCal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
   .npCal .npH{font-size:13px;font-weight:700;text-align:center;padding:4px 0;color:var(--ink-soft,#555)}
   .npDay{min-height:96px;border:1px solid var(--line);border-radius:8px;padding:4px;background:#fff;cursor:pointer}
@@ -297,6 +300,10 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   .jsAzRow input.jsSubj{width:100%;font:inherit;font-size:13px;box-sizing:border-box}
   .npCard{display:block;margin:3px 0;padding:4px 6px;border-radius:6px;background:#eef3f8;border:1px solid #c9d6e4;font-size:12px;line-height:1.35;cursor:grab;user-select:none}
   .npCard.go{background:#fff4e2;border-color:#ecd2a2}
+  .npCard.todo{background:#eef7ee;border-color:#b9d8b9}   /* 2026-12-15-03：やること（todo）の札 */
+  .tdChk{display:flex;flex-wrap:wrap;gap:6px 14px;margin:2px 0 6px}
+  .tdChk label{display:inline-flex;align-items:center;gap:5px;font-size:14px;cursor:pointer}
+  .tdChk input{width:18px;height:18px}
   .npCard.sel{outline:3px solid #993c1d}
   .npCard .npT{font-weight:700}
   .npRule{display:block;margin:2px 0;padding:2px 5px;border-radius:5px;background:#eef1ea;font-size:11px;line-height:1.35}
@@ -475,7 +482,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-15-01</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-15-04</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -661,8 +668,22 @@ function tsPortalAsk(){
   </div>
   <!-- 2026-11-18（宏史さんの指示）：野木画面の経営企画部ページの予定は、宏史さんが入れた予定を1か月で出す。札はドラッグで日へ置く・動かす -->
   <div class="card" id="cardNgPlan" style="display:none">
-    <h2>野木の予定（1か月）</h2>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">野木の予定（1か月）</h2><button type="button" class="btn sub small" id="np_onlyBtn">野木専用の予定表で表示する</button></div>
     <p class="lead">下で札を作り、カレンダーの日へドラッグして置きます。公休や毎日の出勤の時間は、いちばん下の「毎週の決まりを変える」で一括で入れられます（1日だけ外すときは、その日の「外す」ボタン）。祝日はカレンダーに赤い字で出ます。置いた札もドラッグで別の日へ動かせます（タブレットでは、札を押してから日を押しても置けます）。札の中の「直す」ボタンで中身を直せます。外出の札には、アポの時刻とは別に「出発の時刻」が出ます。外出先から次のアポ先へ行くときは、同じ日・後の時刻で外出の札を作ると、出発地が自動で「前の予定地から」になります。</p>
+    <!-- 2026-12-15-04（宏史さんの指示）：開始の時刻を足す。iPhoneのカレンダーに入れると、開始の1時間前と30分前に知らせが出る -->
+    <!-- 2026-12-15-03（宏史さんの指示）：やること（todo）。日にち、時間（短・中・長・終日）、業務の区分（ノア・トライサイト・営業・会議・セミナーや情報収集）をチェックボックスで選ぶ -->
+    <details id="td_new" open><summary id="td_formTitle">やること（todo）を入れる</summary>
+      <div class="row">
+        <div style="flex:2 1 320px"><label class="f" for="td_text">やること</label><input type="text" id="td_text" maxlength="200" placeholder="例：今井タクシーの契約書の確認"></div>
+        <div><label class="f" for="td_date">日にち（空けると下の置き場へ）</label><input type="date" id="td_date"></div>
+        <div><label class="f" for="td_time">開始の時刻</label><input type="time" id="td_time"></div>
+      </div>
+      <label class="f">時間（ひとつ選ぶ）</label>
+      <div class="tdChk" id="td_dur"><label><input type="checkbox" value="s">短（1時間）</label><label><input type="checkbox" value="m">中（2時間）</label><label><input type="checkbox" value="l">長（3時間）</label><label><input type="checkbox" value="all">終日</label></div>
+      <label class="f">業務（当てはまるものを全部選ぶ）</label>
+      <div class="tdChk" id="td_cat"><label><input type="checkbox" value="ノア">ノア</label><label><input type="checkbox" value="トライサイト">トライサイト</label><label><input type="checkbox" value="営業">営業</label><label><input type="checkbox" value="会議">会議</label><label><input type="checkbox" value="セミナー・情報収集">セミナー・情報収集</label></div>
+      <div class="btns"><button type="button" class="btn" id="td_save">やることを入れる</button><button type="button" class="btn sub" id="td_cancel" style="display:none">直すのをやめる</button><button type="button" class="btn small danger" id="td_del" style="display:none">このやることを消す</button><span class="muted" id="td_msg"></span></div>
+    </details>
     <details id="np_new" open><summary id="np_formTitle">札を作る</summary>
       <div class="row">
         <div><label class="f" for="np_title">訪問先・相手の名前</label><input type="text" id="np_title" maxlength="100" placeholder="例：M&amp;M、今井タクシー"></div>
@@ -9118,6 +9139,16 @@ $('ssFrom').addEventListener('change', function(){ ssStart = parseYmd(this.value
    ・予定は mgmt の 'own:ngplan' に置く（野木画面の合言葉で鍵をかけて、登録した2台だけで共有） */
 var NP_ON = false, NP_MON = null, NP_PICK = null, NP_EDIT = null, NP_KEY = 'own:ngplan', NP_SEEN = 'tritime_np_rqSeen';
 var NP_DOW = ['月','火','水','木','金','土','日'];
+/* 2026-12-15-02（宏史さんの指示）：野木専用の予定表の表示。左右の引き出し（目次・空き案内・予定の評価・使い方・お知らせ・ご要望など）を全部しまう。
+   この端末で選んだ表示を覚える。元の表示に戻すと、2026-11-18の野木画面の引き出しがそのまま戻る */
+var NP_ONLY_KEY = 'tritime_np_only';
+function npOnlyGet(){ try{ return localStorage.getItem(NP_ONLY_KEY) === '1'; }catch(e){ return false; } }
+function npOnlyApply(){
+  var on = NP_ON && npOnlyGet();
+  if(on){ ['ss','kp','mn','nm','os','rq','jm','jl','hb','au','pl','nv','ev'].forEach(function(k){ if(document.body.classList.contains(k + 'Open')){ if(k === 'ss') ssOpen(false); else sideOpen(k, false); } }); }
+  document.body.classList.toggle('npOnly', on);
+  var b = $('np_onlyBtn'); if(b) b.textContent = on ? '元の表示に戻す（引き出しを出す）' : '野木専用の予定表で表示する';
+}
 function npApply(R, d){
   var on = !!(R && R.zeus && d && d.kind === 'office'); NP_ON = on;
   document.body.classList.toggle('ngMode', on);
@@ -9147,6 +9178,7 @@ function npApply(R, d){
   }
   var rf = $('rqFormCard'); if(rf) rf.style.display = on ? 'none' : '';
   osBadge(); rqBadge();
+  npOnlyApply();
   if(on) npRender();
 }
 /* ご要望：まだ取り込んでいないもののうち、前に引き出しを開いたときより後に届いたものを赤い丸で数える */
@@ -9173,17 +9205,46 @@ function npHm(n){ if(n == null) return ''; n = ((n % 1440) + 1440) % 1440; retur
 function npDepart(x){ if(!x || x.kind !== 'go') return ''; var a = npMin(x.appo), mv = +x.move; if(a == null || !(mv > 0)) return ''; return npHm(a - mv); }
 /* 2026-11-18（宏史さんの指摘「出先から次の予定地に行くのが入力できない」「項目が粗い」）：出発地に「前の予定地から」「その他」、種類を5つ、用件を名前・目的・内容に分ける */
 var NP_KIND = { go:'外出', noa:'社内（ノア）', tri:'社内（トライサイト）', guest:'来客', web:'オンライン', 'in':'社内・来客' };
+/* 2026-12-15-03（宏史さんの指示）：やること（todo）。札と同じ箱（items）に t:'todo' で置く。時刻は持たない（時間の長さだけ） */
+var TD_DUR = { s:'短（1時間）', m:'中（2時間）', l:'長（3時間）', all:'終日' };
+var TD_EDIT = null;
+function tdLabel(x){ return (x.appo ? x.appo + ' ' : '') + (TD_DUR[x.dur] ? '［' + TD_DUR[x.dur].replace(/（.*/, '') + '］' : '') + (x.title || '（内容なし）'); }
+function tdChecks(id){ return [].map.call($(id).querySelectorAll('input:checked'), function(c){ return c.value; }); }
+function tdForm(x){
+  x = x || {}; $('td_text').value = x.title || ''; $('td_date').value = x.date || ''; $('td_time').value = x.appo || '';
+  [].forEach.call($('td_dur').querySelectorAll('input'), function(c){ c.checked = c.value === x.dur; });
+  [].forEach.call($('td_cat').querySelectorAll('input'), function(c){ c.checked = (x.cats || []).indexOf(c.value) >= 0; });
+}
+function tdReset(){ TD_EDIT = null; tdForm({}); $('td_formTitle').textContent = 'やること（todo）を入れる'; $('td_save').textContent = 'やることを入れる'; $('td_cancel').style.display = 'none'; $('td_del').style.display = 'none'; }
+function tdEdit(id){
+  var x = npData().items.filter(function(y){ return y.id === id; })[0]; if(!x) return;
+  TD_EDIT = id; tdForm(x); $('td_new').open = true;
+  $('td_formTitle').textContent = 'やることを直す'; $('td_save').textContent = 'この内容で直す'; $('td_cancel').style.display = ''; $('td_del').style.display = ''; $('td_msg').textContent = '';
+  try{ $('td_new').scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){}
+  npRender();
+}
 function npSortKey(x){ var m = npMin(npDepart(x) || x.appo); return m == null ? 9999 : m; }
 /* その日の、この札より前の予定（時刻の早い順で一つ前）の行き先。外出でなければノア／トライサイトの住所 */
 function npPrevPlace(date, appo, selfId){
   if(!date) return null; var D0 = npData(), a = npMin(appo); if(a == null) return null;
-  var prev = D0.items.filter(function(y){ return y.date === date && y.id !== selfId && npMin(y.appo) != null && npMin(y.appo) < a; }).sort(function(p, q){ return npMin(p.appo) - npMin(q.appo); }).pop();
+  var prev = D0.items.filter(function(y){ return y.date === date && y.id !== selfId && y.t !== 'todo' && npMin(y.appo) != null && npMin(y.appo) < a; }).sort(function(p, q){ return npMin(p.appo) - npMin(q.appo); }).pop();
   if(!prev) return null;
   var addr = prev.kind === 'go' ? prev.place : prev.kind === 'noa' ? D0.origins.noa : prev.kind === 'tri' ? D0.origins.tri : '';
   return { item:prev, addr:addr || '' };
 }
 function npFromLabel(x){ return x.from === 'tri' ? 'トライサイトから' : x.from === 'prev' ? '前の予定地から' : x.from === 'other' ? 'その他から' : 'ノアから'; }
 function npCardHTML(x){
+  if(x.t === 'todo'){
+    return '<span class="npCard todo' + (NP_PICK === x.id ? ' sel' : '') + '" draggable="true" data-np="' + esc(x.id) + '">' +
+      '<span class="npL"><span class="npT">' + esc(tdLabel(x)) + '</span></span>' +
+      '<span class="npMore">要件はこちら</span>' +
+      '<span class="npPop"><div class="npT">' + esc(x.title || '（内容なし）') + '</div>' +
+        '<div><span class="muted">開始：</span>' + esc(x.appo || '（時刻なし）') + '</div>' +
+        '<div><span class="muted">時間：</span>' + esc(TD_DUR[x.dur] || '（選んでいません）') + '</div>' +
+        '<div><span class="muted">業務：</span>' + esc((x.cats || []).join('・') || '（選んでいません）') + '</div>' +
+        '<div class="btns" style="margin-top:6px"><button type="button" class="npEd" data-npedit="' + esc(x.id) + '">直す</button></div>' +
+      '</span></span>';
+  }
   var dp = npDepart(x);
   var row = function(k, v){ return v ? '<div><span class="muted">' + k + '：</span>' + esc(v) + '</div>' : ''; };
   return '<span class="npCard' + (x.kind === 'go' ? ' go' : '') + (NP_PICK === x.id ? ' sel' : '') + '" draggable="true" data-np="' + esc(x.id) + '">' +
@@ -9268,6 +9329,7 @@ function npMonthItems(){
   return out;
 }
 function npItemText(x){
+  if(x.t === 'todo') return (x.appo ? x.appo + ' ' : '') + '［やること・' + (TD_DUR[x.dur] || '時間なし') + '］' + (x.title || '') + ((x.cats || []).length ? '（' + x.cats.join('・') + '）' : '');
   var dp = npDepart(x), t = (x.appo ? x.appo + (x.end ? '〜' + x.end : '') + ' ' : '') + (x.purpose ? '［' + x.purpose + '］' : '') + (x.title || '');
   if(x.kind === 'go'){ if(dp) t += '（' + dp + '出発・' + npFromLabel(x) + '・' + (x.mode === 'train' ? '電車' : '車') + '）'; if(x.place) t += '\n　　行き先：' + x.place; }
   else if(NP_KIND[x.kind]) t += '（' + NP_KIND[x.kind] + '）';
@@ -9312,6 +9374,17 @@ function npIcs(){
     }
     dy.items.forEach(function(x){
       if(!x.appo) return;
+      /* 2026-12-15-04（宏史さんの指示）：やることは、開始の1時間前と30分前に知らせる。終わりは時間（短1・中2・長3時間）から。終日は開始から日の終わりまで */
+      if(x.t === 'todo'){
+        var tm = { s:60, m:120, l:180 }[x.dur], tEn = tm ? npHm(Math.min(npMin(x.appo) + tm, 1439)) : (x.dur === 'all' ? '23:59' : npHm(npMin(x.appo) + 60));
+        L.push('BEGIN:VEVENT','UID:' + x.id + '@trisight','DTSTAMP:' + stamp,'DTSTART;TZID=Asia/Tokyo:' + npIcsDT(dy.date, x.appo),'DTEND;TZID=Asia/Tokyo:' + npIcsDT(dy.date, tEn),
+          'SUMMARY:' + npIcsEsc('［やること］' + (x.title || '')));
+        var tDesc = [TD_DUR[x.dur] ? '時間：' + TD_DUR[x.dur] : '', (x.cats || []).length ? '業務：' + x.cats.join('・') : ''].filter(Boolean).join('\n');
+        if(tDesc) L.push('DESCRIPTION:' + npIcsEsc(tDesc));
+        L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:' + npIcsEsc('1時間後：' + (x.title || '')),'TRIGGER:-PT60M','END:VALARM');
+        L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:' + npIcsEsc('30分後：' + (x.title || '')),'TRIGGER:-PT30M','END:VALARM','END:VEVENT');
+        return;
+      }
       var st = npDepart(x) || x.appo, en = x.end || npHm(npMin(x.appo) + 60);
       var desc = [x.purpose ? '目的：' + x.purpose : '', x.memo ? '内容：' + x.memo : '', npDepart(x) ? 'アポ：' + x.appo + '（' + npDepart(x) + '出発・' + npFromLabel(x) + '・' + (x.mode === 'train' ? '電車' : '車') + '）' : ''].filter(Boolean).join('\n');
       L.push('BEGIN:VEVENT','UID:' + x.id + '@trisight','DTSTAMP:' + stamp,'DTSTART;TZID=Asia/Tokyo:' + npIcsDT(dy.date, st),'DTEND;TZID=Asia/Tokyo:' + npIcsDT(dy.date, en),
@@ -9379,6 +9452,7 @@ function npForm(x){
 }
 function npEdit(id){
   var x = npData().items.filter(function(y){ return y.id === id; })[0]; if(!x) return;
+  if(x.t === 'todo'){ tdEdit(id); return; }
   NP_EDIT = id; npForm(x); $('np_new').open = true;
   $('np_formTitle').textContent = '札を直す'; $('np_save').textContent = 'この内容で直す'; $('np_cancel').style.display = ''; $('np_del').style.display = '';
   $('np_msg').textContent = '';
@@ -9438,6 +9512,26 @@ $('np_oSave').addEventListener('click', function(){ npSave({ origins:{ noa:$('np
 $('np_prev').addEventListener('click', function(){ NP_MON = new Date(NP_MON.getFullYear(), NP_MON.getMonth() - 1, 1); npRender(); });
 $('np_next').addEventListener('click', function(){ NP_MON = new Date(NP_MON.getFullYear(), NP_MON.getMonth() + 1, 1); npRender(); });
 $('np_this').addEventListener('click', function(){ NP_MON = null; npRender(); });
+/* 2026-12-15-03：やること（todo）の入力 */
+[].forEach.call($('td_dur').querySelectorAll('input'), function(c){ c.addEventListener('change', function(){ if(c.checked) [].forEach.call($('td_dur').querySelectorAll('input'), function(o){ if(o !== c) o.checked = false; }); }); });
+$('td_save').addEventListener('click', function(){
+  var t = $('td_text').value.trim(); if(!t){ $('td_msg').textContent = 'やることを入れてください。'; return; }
+  var rec = { t:'todo', title:t, date:$('td_date').value || '', appo:$('td_time').value || '', dur:tdChecks('td_dur')[0] || '', cats:tdChecks('td_cat') };
+  var D0 = npData(), wasEdit = !!TD_EDIT;
+  if(wasEdit) D0.items = D0.items.map(function(x){ return x.id === TD_EDIT ? Object.assign({}, x, rec) : x; });
+  else D0.items.push(Object.assign({ id:uid(), created:nowLocal() }, rec));
+  npSave({ items:D0.items });
+  if(rec.date){ var dd = parseYmd(rec.date); if(dd) NP_MON = new Date(dd.getFullYear(), dd.getMonth(), 1); }
+  tdReset(); npRender();
+  $('td_msg').textContent = wasEdit ? '直しました。' : (rec.date ? jpDate(rec.date) + 'に入れました。' : '置き場に入れました。カレンダーの日へドラッグしてください。');
+});
+$('td_cancel').addEventListener('click', function(){ tdReset(); npRender(); $('td_msg').textContent = ''; });
+$('td_del').addEventListener('click', function(){
+  if(!TD_EDIT || !confirm('このやることを消しますか？')) return;
+  var id = TD_EDIT; npSave({ items:npData().items.filter(function(x){ return x.id !== id; }) });
+  tdReset(); npRender(); $('td_msg').textContent = '消しました。';
+});
+$('np_onlyBtn').addEventListener('click', function(){ var v = !npOnlyGet(); try{ localStorage.setItem(NP_ONLY_KEY, v ? '1' : '0'); }catch(e){} npOnlyApply(); });   /* 2026-12-15-02：野木専用の予定表の表示の切り替え */
 var refreshAll0 = refreshAll;
 /* ---- 翌月の予定の申告（2026-11-03・宏史さんの指示）----
    非常勤の人の、ある月の出られる日を type "avail" で持つ（同じ人・同じ月は新しいものを使う）。

@@ -24,7 +24,7 @@
 ・画面の中で誤りが出ない
 写し：SHOTS があれば SHOTS/a〜d/ に ①伴走の帯 ②獲得スケジュール ③予定表の箇条書き ④予定のある月すべて（1か月ずつ）を置く。
 公募要領は実物（令和8年度 交通ＤＸ・ＧＸ等 公募要領 第1.3版）から作った読み取り結果と見積りの答え（中継は page.route で答える）。会社は実演用ダミー。"""
-import sys, os, json, base64, datetime
+import sys, os, json, base64, datetime, asyncio
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import run, SHOTS
 from test_TriTimeCal_kyotsu import serve, page, CORS
@@ -120,7 +120,8 @@ def read_of(state):
                           {"label": L_ENTRY, "date_text": rw(D['DL']) + ' 15:00', "date_iso": ymd(D['DL']), "type": "必着", "is_absolute": True},
                           {"label": L_FIN, "date_text": rw(D['FIN']) + ' 15:00', "date_iso": ymd(D['FIN']), "type": "必着", "is_absolute": True},
                           {"label": L_REP, "date_text": '補助事業が完了した日から起算して10日後または' + rw(D['REP']) + ' 15時のいずれか早い日', "date_iso": ymd(D['REP']), "type": "必着", "is_absolute": True}],
-            "reverse_tasks": [{"due_text": rw(D['DL']) + 'まで', "action": "特設Webサイトから参加申込（アカウント登録）を行う", "must_verify": False, "basis": "p.1・p.15"},
+            "reverse_tasks": [{"due_text": rw(add(D['DL'], -157)) + '以降（バリアフリー化設備等整備事業の補助事業の着手可能日）', "action": "交付決定通知書を受領し、補助事業を実施する（契約・発注・納品・支払い等）", "must_verify": False, "basis": "p.4"},
+                              {"due_text": rw(D['DL']) + 'まで', "action": "特設Webサイトから参加申込（アカウント登録）を行う", "must_verify": False, "basis": "p.1・p.15"},
                               {"due_text": rw(D['FIN']) + 'まで', "action": "交付申請フォームから交付申請を行う", "must_verify": False, "basis": "p.1・p.15"},
                               {"due_text": "交付決定の後", "action": "補助事業を実施する（契約・納品・発注先への支払い等）", "must_verify": False, "basis": "p.1〜2"},
                               {"due_text": rw(D['REP']) + 'まで', "action": "実績報告フォームから事業完了実績報告を行う", "must_verify": False, "basis": "p.21"},
@@ -142,7 +143,7 @@ def nissu_of(state):
         {"name": "交付申請フォームから提出する", "who": "御社", "kind": "submit", "std_days": 3, "min_days": 1, "deadline_label": L_FIN,
          "why_days": "締切当日を避けて出し、自動返信メールが届いたことを確かめるため", "basis": "p.15 (1)※・(2)※"}],
         "submit": {"method": "web", "where": "特設Webサイト（https://kotsu-dxgx-hojo.go.jp）の交付申請フォーム",
-                   "when": "締切当日の15:00を避け、締切の3日前までに出し、事務局の自動返信メールが届いたことを確かめる", "basis": "p.15 (1)※・(2)※"},
+                   "when": rw(add(D['FIN'], -2)) + "（" + "月火水木金土日"[add(D['FIN'], -2).weekday()] + "）中に提出を完了し、事務局の自動返信メールが届いたことを確かめる（締切当日の15:00を避ける）", "basis": "p.15 (1)※・(2)※"},
         "documents": {"need": [{"name": NAME[k], "basis": "p.16〜19"} for k in NEED],
                       "not_needed": [{"name": NAME[k], "reason": NOT[k], "basis": "p.16〜19"} for k in NOT],
                       "check": [{"name": NAME[k], "what": "企業情報からは当てはまるか分からないため、御社の事情を確かめる", "basis": "p.16〜19"} for k in CHECK]},
@@ -238,6 +239,22 @@ async def biz(pg, d):
         d = add(d, -1); g += 1
     return max(d, TODAY)
 
+WD = '月火水木金土日'
+async def cal_items(pg):
+    """予定表の予定のある月すべての札：[(日, 札の文字)]"""
+    out = []
+    for m in await months_of(pg):
+        await pg.evaluate("(m) => { const b = document.getElementById('calBox'); let g = 0; while(b.getAttribute('data-month') < m && g++ < 40) document.getElementById('nextMon').click(); while(b.getAttribute('data-month') > m && g++ < 80) document.getElementById('prevMon').click(); }", m)
+        out += [tuple(x) for x in await pg.evaluate("[].concat.apply([], [].map.call(document.querySelectorAll('#cal td[data-day]'), function(td){ return [].map.call(td.querySelectorAll('.ttcC'), function(e){ return [td.getAttribute('data-day'), e.innerText.trim()]; }); }))")]
+    return out
+
+def want_items(c):
+    """カードの工程と締切から、予定表に出るはずの札（獲得スケジュールの予定と同じ日・同じ段）"""
+    N = c['tg_nissu']; sh = TITLE[:15] + '…'; mk = '（見込み）' if N.get('est') else ''
+    w = [(s['due'], '【%s】%s：%s%s%s' % (s['who'], sh, s['title'], '（最短で組んでいます）' if s.get('tight') else '', '（見込み）' if s.get('est') else '')) for s in c['tt_steps'] if s.get('due')]
+    w += [(x['date'], '【締切】%s：%s%s' % (sh, x['label'], mk)) for x in N['dls']]
+    return sorted(w)
+
 async def one(b, base, state):
     D = dates(state)
     out = os.path.join(SHOTS, state) if SHOTS else ''
@@ -329,6 +346,9 @@ async def one(b, base, state):
     sch = await pg.inner_text('#tgSchBody')
     for t in (N['msg'], L_ENTRY + ('（見込み）' if state == 'a' else ''), L_FIN + ('（見込み）' if state == 'a' else ''), '日数の内訳と根拠（AIの見込み・暦の日数）', '標準25日／最短11日', '必要書類の仕分け（要る10点・要否を確かめる14点・要らない10点）', 'p.16 A表8', '交付決定より後の流れ'):
         assert t in sch, '[%s] 獲得スケジュールに「%s」が出ていません：%s' % (state, t, sch[:1500])
+    # 2026-12-15-10：提出の時期の提案の日付は、組んだ提出の日（見込みなら・見込み）に差し替わる
+    sd = P(N['submit_date']); sdt = jd(sd) + '（' + WD[sd.weekday()] + '）' + ('・見込み' if state == 'a' else '')
+    assert (sdt + '中に提出を完了し') in sch and rw(add(D['FIN'], -2)) not in sch, '[%s] 提出の時期の提案の日付が、組んだ提出の日になっていません（期待 %s）：%s' % (state, sdt, sch[sch.find('提出のしかた'):][:200])
     fixed = await pg.evaluate("[].filter.call(document.querySelectorAll('#tgSchBody td'), function(t){ return /^(書類をそろえ終える|申請書を最終確認)$/.test(t.innerText.trim()); }).length")
     assert fixed == 0, '[%s] 決まった日数の行（書類をそろえ終える・申請書を最終確認）が残っています' % state
     if out:
@@ -349,6 +369,10 @@ async def one(b, base, state):
         el = await pg.query_selector('#caseList'); await el.screenshot(path=os.path.join(out, '3_yoteihyo_kajougaki.png'))
     ms = await months_of(pg)
     assert ms, '[%s] 予定のある月がありません' % state
+    # 2026-12-15-10：予定表の札が、獲得スケジュールの予定（カードの工程と締切）と同じ日・同じ段で一致する。着手可能日の札は出ない
+    got = sorted(await cal_items(pg)); want = want_items(c)
+    assert got == want, '[%s] 予定表の札が獲得スケジュールの予定と一致しません：\n予定表 %s\n期待   %s' % (state, got, want)
+    assert not any('着手' in t or '補助事業を実施' in t for d_, t in got), '[%s] 着手可能日の札が出ています' % state
     cal = ''
     for m in ms:
         await pg.evaluate("(m) => { const b = document.getElementById('calBox'); let g = 0; while(b.getAttribute('data-month') < m && g++ < 40) document.getElementById('nextMon').click(); while(b.getAttribute('data-month') > m && g++ < 80) document.getElementById('prevMon').click(); }", m)
@@ -460,6 +484,111 @@ async def tanki_cases(b, base):
     assert not errs, '画面の中で誤り（短期・8日）：%s' % errs
     await pg.context.close()
 
+async def box_route(pg, store, state):
+    """保管庫（api/box）の代わり：取り込み（get）・預け入れ（put）・読み取りの記憶（read_get は今朝の読み取りがある＝当たり）"""
+    async def box(route):
+        if route.request.method == 'OPTIONS':
+            await route.fulfill(status=204, headers=CORS); return
+        q = json.loads(route.request.post_data or '{}'); op = q.get('op'); V = {'box_version': '2026-09-16-01'}
+        if op == 'get': body = dict(V, data=dict(store), hidden={}, share='code')
+        elif op == 'put':
+            store.update({k: v for k, v in (q.get('data') or {}).items() if v is not None}); body = dict(V, ok=True)
+        elif op == 'read_get': body = dict(V, hit=True, rec={'t': json.dumps(read_of(state), ensure_ascii=False)})
+        else: body = dict(V, ok=True)
+        await route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps(body, ensure_ascii=False))
+    await pg.route('**/api/box*', box)
+
+async def slow_nissu(pg, sec):
+    async def slow(route):
+        q = {}
+        try: q = json.loads(route.request.post_data or '{}')
+        except Exception: pass
+        if q.get('task') == 'nissu': await asyncio.sleep(sec)
+        await route.fallback()
+    await pg.route('**/api/gate*', slow)
+
+async def honban(b, base):
+    """2026-12-15-10（宏史さんの本番の試験の再現）：今朝の読み取りが保管庫にあり、go の付いた古い工程入りのカード（見積りの無い仮の工程・34書類）がある状態で、
+    もう一度「この補助金を取る」→読み取り（保管庫の記憶を使う）。見積りは数秒かかる。
+    直す前の作り：伴走の帯に「カレンダーで見る」がすぐ出て、見積りが届く前に予定表を開くと答えを受け取れず、予定表は仮の工程のまま（獲得スケジュールと食い違う）。
+    直した後：①見積りの途中は帯に「カレンダーで見る」を出さない ②届く前に画面を離れても、トライゲイトを次に開くと見積りを頼み直し、予定表が獲得スケジュールと一致する
+    ③予定表を別のタブで開いたままでも、見積りが届くと描き直される"""
+    st = 'a'; store = {}
+    out = os.path.join(SHOTS, 'honban') if SHOTS else ''
+    if out: os.makedirs(out, exist_ok=True)
+    # 今朝：見積りの無い仮の工程のカード（取ると決まった）
+    pg, errs = await page(b, init(), w=1400, h=950)
+    await routes(pg, st, old_relay=True); await box_route(pg, store, st)
+    await open_gate(pg, base + 'TriGate.html')
+    cid = await take_and_read(pg, st); await pg.wait_for_timeout(3500)
+    morning = await pg.evaluate("localStorage.getItem('tritask_inbox')"); ks = await pg.evaluate("localStorage.getItem('tg_kessai')")
+    m = json.loads(morning)
+    assert len(m) == 1 and 'tg_nissu' not in m[0] and len(m[0]['tt_steps']) > 30 and 'tritask_inbox' in store, '今朝の状態が作れていません'
+    await pg.context.close()
+    seed = init().replace("})();", "localStorage.setItem('tritask_inbox', %s); localStorage.setItem('tg_kessai', %s); })();" % (json.dumps(morning, ensure_ascii=False), json.dumps(ks)))
+    # ①② 見積りの途中で予定表を開き、戻る
+    pg, errs = await page(b, seed, w=1400, h=950)
+    await routes(pg, st); await box_route(pg, store, st); await slow_nissu(pg, 5)
+    await open_gate(pg, base + 'TriGate.html')
+    i = 'mlit-nissu-' + st
+    await put_row(pg, i)
+    await pg.click('#digOut button[data-act="detail"]'); await pg.wait_for_selector('#digOut button[data-act="take"]', timeout=15000)
+    await pg.click('#digOut button[data-act="take"]'); await pg.wait_for_timeout(700)
+    await pg.click('#digOut tr.digdetail button[data-act="guide"]')
+    await pg.wait_for_function("() => !document.getElementById('go').disabled", timeout=15000)
+    await pg.click('#go')
+    await pg.wait_for_function("() => /読み取りが終わりました/.test(document.getElementById('tgBansoMsg').innerText)", timeout=15000)
+    assert not await pg.query_selector('#tgBansoNext button[data-bs="cal"]'), '見積りの途中なのに、伴走の帯に「カレンダーで見る」が出ています'
+    await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(300)
+    await pg.click('#tgSchCal'); await pg.wait_for_selector('#calBox[data-month]', timeout=8000)   # 見積りが届く前に、獲得スケジュールの「カレンダーで見る」で予定表へ
+    raw = json.loads(await pg.evaluate("localStorage.getItem('tritask_inbox')"))
+    assert not any(c.get('tg_nissu') for c in raw), '見積りが届く前のはずが、もう入っています（試験の前提が崩れています）'
+    await pg.go_back()
+    await pg.wait_for_function("(id) => (JSON.parse(localStorage.getItem('tritask_inbox') || '[]')).some(c => c.id === id && c.tg_nissu)", arg=cid, timeout=25000)
+    await pg.wait_for_timeout(500)
+    c = card_of(await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')"), cid)
+    await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(500)
+    await pg.evaluate("document.querySelectorAll('#tgSchBody details').forEach(d => d.open = true)")
+    sch = await pg.inner_text('#tgSchBody')
+    assert c['tg_nissu']['msg'] in sch, '戻った後の獲得スケジュールに見積りの予定が出ていません'
+    if out:
+        h = await pg.evaluate("document.getElementById('tgSchBody').scrollHeight + 120")
+        await pg.set_viewport_size({'width': 1400, 'height': max(950, min(h, 6000))}); await pg.wait_for_timeout(300)
+        el = await pg.query_selector('#tgSch'); await el.screenshot(path=os.path.join(out, '1_kakutoku_schedule.png'))
+        await pg.set_viewport_size({'width': 1400, 'height': 950})
+    await pg.goto(base + 'TriTimeCal.html?co=' + CO); await pg.wait_for_selector('#calBox[data-month]', timeout=8000)
+    got = sorted(await cal_items(pg)); want = want_items(c)
+    assert got == want, '頼み直した後の予定表が獲得スケジュールの予定と一致しません：\n予定表 %s\n期待   %s' % (got, want)
+    assert not any('着手' in t or '補助事業を実施' in t or '（34点）' in t for d_, t in got), '予定表に仮の工程（着手可能日・34点）が残っています：%s' % got
+    if out:
+        el = await pg.query_selector('#caseList'); await el.screenshot(path=os.path.join(out, '2_yoteihyo_kajougaki.png'))
+        for mo in await months_of(pg):
+            await pg.evaluate("(m) => { const b = document.getElementById('calBox'); let g = 0; while(b.getAttribute('data-month') < m && g++ < 40) document.getElementById('nextMon').click(); while(b.getAttribute('data-month') > m && g++ < 80) document.getElementById('prevMon').click(); }", mo)
+            el = await pg.query_selector('#calBox'); await el.screenshot(path=os.path.join(out, '3_tsuki_%s.png' % mo))
+    assert not errs, '画面の中で誤り（本番の再現）：%s' % errs
+    await pg.context.close()
+    # ③ 予定表を別のタブで開いたまま、見積りが届く
+    pg, errs = await page(b, seed, w=1400, h=950)
+    await routes(pg, st); await box_route(pg, store, st); await slow_nissu(pg, 4)
+    await open_gate(pg, base + 'TriGate.html')
+    await put_row(pg, i)
+    await pg.click('#digOut button[data-act="detail"]'); await pg.wait_for_selector('#digOut button[data-act="take"]', timeout=15000)
+    await pg.click('#digOut button[data-act="take"]'); await pg.wait_for_timeout(700)
+    await pg.click('#digOut tr.digdetail button[data-act="guide"]')
+    await pg.wait_for_function("() => !document.getElementById('go').disabled", timeout=15000)
+    await pg.click('#go')
+    await pg.wait_for_function("() => /読み取りが終わりました/.test(document.getElementById('tgBansoMsg').innerText)", timeout=15000)
+    p2 = await pg.context.new_page()
+    await p2.goto(base + 'TriTimeCal.html?co=' + CO); await p2.wait_for_selector('#calBox[data-month]', timeout=8000)
+    await pg.wait_for_function("() => /日数はAIの見込みです/.test(document.getElementById('tgBansoMsg').innerText)", timeout=20000)
+    assert await pg.query_selector('#tgBansoNext button[data-bs="cal"]'), '見積りが届いた後に、伴走の帯に「カレンダーで見る」が出ていません'
+    await p2.wait_for_timeout(800)
+    c = card_of(await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')"), cid)
+    got = sorted(await cal_items(p2)); want = want_items(c)
+    assert got == want, '開いたままの予定表が描き直されていません：\n予定表 %s\n期待   %s' % (got, want)
+    assert not errs, '画面の中で誤り（開いたままの予定表）：%s' % errs
+    await pg.context.close()
+
 async def old_relay(b, base):
     """見積りの口が無い古い中継：これまでの組み方のまま、届かなかった理由が伴走の帯の下の行に出る"""
     pg, errs = await page(b, init(), w=1400, h=950)
@@ -471,6 +600,8 @@ async def old_relay(b, base):
     assert '中継が古く、作業ごとの日数を見積る口がまだありません' in sub and '締切の前の決まった日で組んでいます' in sub, '古い中継のときの文が違います：' + sub
     c = card_of(await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')"), cid)
     assert 'tg_nissu' not in c and c.get('tt_steps'), '古い中継のときに、これまでの組み方の工程が残っていません：%s' % c
+    ch = [x for x in c['tt_steps'] if '補助事業を実施' in x['title']]
+    assert ch and ch[0]['due'] == '', '仮の工程で、着手可能日が作業の期日になっています：%s' % ch
     await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(500)
     sch = await pg.inner_text('#tgSchBody')
     assert '作業ごとの日数の見積りができませんでした' in sch, '獲得スケジュールに、見積りが届かなかった理由が出ていません：' + sch[:800]
@@ -485,6 +616,7 @@ async def test(p):
             await one(b, base, st)
         await old_relay(b, base)
         await tanki_cases(b, base)
+        await honban(b, base)
     finally:
         await b.close(); srv.shutdown()
 

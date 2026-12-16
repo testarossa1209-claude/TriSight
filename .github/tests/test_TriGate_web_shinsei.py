@@ -9,7 +9,7 @@
 中継は試験の側で答える。製品の画面は変えない。試験の会社は架空。"""
 import sys, os, json, base64, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
-from tt_helper import run, ROOT
+from tt_helper import run, SHOTS, ROOT
 
 COMPANY = {"様式版": "3.0", "会社": {"名称": "試験交通株式会社", "法人名_正式名称": "試験交通株式会社", "代表者_役職": "代表取締役",
            "代表者_氏名": "試験 太郎", "連絡先_電話番号": "03-0000-0000", "本店所在地_都道府県": "東京都"}, "事業": {"業種_大分類": "運輸業、郵便業"}}
@@ -115,23 +115,39 @@ async def test(p):
         moto = await pg.evaluate("JSON.parse(localStorage.getItem('tg_shinsei_moto') || '[]')")
         assert len(moto) == 1 and moto[0]['items'] and moto[0]['docs'], '申請の素の中身が入っていません：%s' % moto
         # 2026-12-16-05（宏史さんの指示 20:11）：一覧ができたら、あずさがご本人の欄 → ②添付する書類 → ③手順 → 注意 → 申請の素 を、光らせて一つずつ読む
+        # 2026-12-16-09（宏史さんの指摘 21:39）：読んでいる欄・書類・手順の1つずつに「→」と光る枠を移す（段の中は自動で次へ）。帯に「もう一度読む」
+        await pg.evaluate("""() => { window.__msgs = []; const m = document.getElementById('tgBansoMsg');
+          new MutationObserver(() => { window.__msgs.push(m.innerText + '｜' + ((document.querySelector('.tgGlow') || {}).innerText || '').slice(0, 40)); }).observe(m, { childList: true, characterData: true, subtree: true }); }""")
         await pg.wait_for_function("() => /ご本人がご記入ください.*欄が/.test(document.getElementById('tgBansoMsg').innerText)", timeout=10000)
-        m1 = await pg.inner_text('#tgBansoMsg')
-        assert '事業者番号' in m1, 'ご本人が書く欄の名前を読んでいません：' + m1
-        assert await pg.query_selector('#tgBansoNext [data-bs="wnext"]') and await pg.query_selector('#tgBansoNext [data-bs="ask"]'), '帯に「次へ」「あずさに聞く」が出ていません'
-        await pg.click('#tgBansoNext [data-bs="wnext"]'); await pg.wait_for_timeout(300)
-        m2 = await pg.inner_text('#tgBansoMsg')
-        assert '② 添付する書類は1点' in m2 and '見積書の写し' in m2, '②添付する書類を読んでいません：' + m2
-        assert await pg.evaluate("document.querySelector('#digOut .tsAppH-att').classList.contains('tgGlow')"), '②添付する書類が光っていません'
+        assert await pg.query_selector('#tgBansoNext [data-bs="wnext"]') and await pg.query_selector('#tgBansoNext [data-bs="ask"]') and await pg.query_selector('#tgBansoNext [data-bs="again"]'), '帯に「次へ」「もう一度読む」「あずさに聞く」が出ていません'
+        await pg.wait_for_function("() => /事業者番号/.test(document.getElementById('tgBansoMsg').innerText)", timeout=15000)
+        assert await pg.evaluate("() => { const g = document.querySelector('.tgGlow'); const a = document.querySelector('.tgArrow'); return !!g && g.tagName === 'TR' && /事業者番号/.test(g.innerText) && !!a && g.contains(a); }"), '読んでいる「ご本人がご記入ください」の行に「→」と光る枠が移っていません'
+        if SHOTS:
+            os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'honnin_yajirushi.png'))
+        # 「もう一度読む」：段の最初から読み直す
+        await pg.click('#tgBansoNext [data-bs="again"]'); await pg.wait_for_timeout(300)
+        assert 'ご本人がご記入ください' in await pg.inner_text('#tgBansoMsg'), '「もう一度読む」で段の最初から読み直していません'
+        await pg.click('#tgBansoNext [data-bs="wnext"]')
+        await pg.wait_for_function("() => /見積書の写し/.test(document.getElementById('tgBansoMsg').innerText)", timeout=15000)
+        assert await pg.evaluate("() => { const g = document.querySelector('.tgGlow'); return !!g && g.tagName === 'LI' && /見積書の写し/.test(g.innerText); }"), '読んでいる添付書類に光る枠が移っていません'
+        m_att = await pg.inner_text('#tgBansoMsg')
+        assert m_att == '一つ目、見積書の写し。取引先から取り寄せます。', '添付書類の読み方が簡潔になっていません：' + m_att
         for _ in range(6):
             if not await pg.query_selector('#tgBansoNext [data-bs="wnext"]'): break
-            await pg.click('#tgBansoNext [data-bs="wnext"]'); await pg.wait_for_timeout(300)
-            t = await pg.inner_text('#tgBansoMsg')
-            if t.startswith('③ 申請の手順です。'):
-                # 2026-12-16-07：もとの番号と重ねて読まない・アドレスを読まない・過ぎた日付は前年度のものと断る
-                assert '1、特設サイト' in t and '1、1.' not in t and 'https://' not in t and '前年度の公募要領のもの' in t, '③手順の読み方が違います：' + t
-            if t.startswith('注意です。'):
-                assert '金額は、必ず同じに' in t, '注意で金額をそろえることを言っていません：' + t
+            await pg.click('#tgBansoNext [data-bs="wnext"]')
+            # 段の中は自動で次の1つへ進むので、帯の文が動かなくなるまで待つ
+            prev, still = None, 0
+            for _ in range(60):
+                await pg.wait_for_timeout(500)
+                cur = await pg.inner_text('#tgBansoMsg')
+                still = still + 1 if cur == prev else 0
+                prev = cur
+                if still >= 8: break
+        msgs = await pg.evaluate("window.__msgs")
+        allm = ' '.join(m.split('｜')[0] for m in msgs)   # 帯の文だけ（｜の後ろは光っている所の中身）
+        # 2026-12-16-07：もとの番号と重ねて読まない・アドレスを読まない・過ぎた日付は前年度のものと断る
+        assert '1、特設サイト' in allm and '1、1.' not in allm and 'https://' not in allm and '前年度の公募要領のもの' in allm, '③手順の読み方が違います：' + ' ／ '.join(m[:60] for m in msgs)
+        assert '金額は、必ず同じに' in allm, '注意で金額をそろえることを言っていません'
         last = await pg.inner_text('#tgBansoMsg')
         assert last.startswith('以上です。') and await pg.evaluate("document.getElementById('tgMotoTab').classList.contains('tgGlow')"), '最後に申請の素を案内していません：' + last
         copies = await pg.query_selector_all('#digOut .tsAppCopy')

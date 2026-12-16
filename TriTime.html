@@ -287,7 +287,9 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   @media (min-width:1240px){ body.msMode{padding-left:0 !important;padding-right:0 !important} }
   body.msMode #np_onlyBtn{display:none}
   @media (min-width:1240px){ body.ngMode.npOnly{padding-left:0 !important;padding-right:0 !important} }
-  .npCal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  /* 2026-12-16-05（宏史さんの指摘「予定のない曜日の幅が細くなるのはとても見にくい」）：7つの曜日の幅を中身に関係なく同じにする。長い札は升の中で折り返す */
+  .npCal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  .npCal .npDay{min-width:0;overflow-wrap:anywhere}
   .npCal .npH{font-size:13px;font-weight:700;text-align:center;padding:4px 0;color:var(--ink-soft,#555)}
   .npDay{min-height:96px;border:1px solid var(--line);border-radius:8px;padding:4px;background:#fff;cursor:pointer}
   .npDay.out{background:#f6f6f4;color:#aaa}
@@ -495,7 +497,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-16-03</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-16-05</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -757,12 +759,17 @@ function tsPortalAsk(){
       <button type="button" class="btn sub small" id="np_shPrint">印刷・PDF</button>
       <button type="button" class="btn small" id="np_shIcs">iPhoneのカレンダーに入れる</button>
       <!-- 2026-12-16-01（宏史さんの決定 09:01）：iPhoneのカレンダーへ「購読」で自動で届ける。手で作った札も声で入れた予定も載る -->
-      <button type="button" class="btn small" id="np_sub">iPhoneで購読する</button>
+      <button type="button" class="btn small" id="np_sub">購読の登録（最初の1回だけ）</button>
     </div>
     <div id="np_subBox" class="npSubBox" style="display:none">
       <p class="sm" style="margin:0 0 6px">購読すると、この予定表の予定（手で作った札・声で入れた予定）が iPhone のカレンダーに自動で届き、開始の1時間前と30分前に英語で知らせが出ます（Siriが英語で読み上げます）。カレンダーに載るのは予定名と時刻だけです。</p>
+      <!-- 2026-12-16-04（宏史さんの指示「購読するを押すと毎回QRコードが出るのはなぜ」）：iPhoneが一度でも読みに来ていれば、二次元コードの代わりに「登録が済んでいます」を出す -->
+      <div id="np_subDone" style="display:none"><p class="sm" style="margin:0 0 6px"><b>購読の登録は済んでいます。</b>札・やること・声で入れた予定は、自動でiPhoneへ届きます。二次元コードをもう一度読み取る必要はありません。<span class="muted" id="np_subSeen"></span></p>
+        <button type="button" class="btn sub small" id="np_subAgain">別のiPhoneで登録するときだけ：二次元コードを出す</button></div>
+      <div id="np_subForm">
       <div id="np_subIos" style="display:none"><a id="np_subLink" class="btn" href="#">このiPhoneのカレンダーに登録する</a></div>
       <div id="np_subPc"><p class="sm" style="margin:4px 0">iPhoneのカメラで、この二次元コードを読み取ってください。「カレンダーを照会」の画面が出たら「照会」を押します。</p><div id="np_subQR"></div></div>
+      </div>
       <p class="muted sm" style="margin:6px 0 4px">このアドレスは合言葉の代わりです。人に渡さないでください。漏れたかもしれないときは、下のボタンで作り直すと古いアドレスは使えなくなります。</p>
       <div class="btns"><button type="button" class="btn sub small" id="np_subRot">購読のアドレスを作り直す（古いアドレスを使えなくする）</button><span class="muted" id="np_subMsg"></span></div>
     </div>
@@ -9593,7 +9600,11 @@ setInterval(function(){ if(NP_ON) calInbox(); }, 60000);
 /* 開いた直後の取り込み：共有が一度済むのを待ってから（最長2分、5秒ごとに見る） */
 function calFirst(n){ if(!NP_ON || n > 24) return; if(calReady()) calInbox(); else setTimeout(function(){ calFirst(n + 1); }, 5000); }
 function calIos(){ return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
-function calShow(tok){
+function calShow(tok, seen){
+  /* 2026-12-16-04：seen＝iPhoneが購読のアドレスを最後に読みに来た時刻（中継が記録）。あれば登録済みとして二次元コードを隠す */
+  var done = !!seen;
+  $('np_subDone').style.display = done ? '' : 'none'; $('np_subForm').style.display = done ? 'none' : '';
+  if(done){ var t = new Date(seen); $('np_subSeen').textContent = '（iPhoneが最後に読みに来た時刻：' + (t.getMonth() + 1) + '月' + t.getDate() + '日 ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + '）'; }
   var w = String(GATE_URL).split('?')[0].replace(/^https?:/, 'webcal:') + '?cal=' + encodeURIComponent(tok), ios = calIos();
   $('np_subLink').setAttribute('href', w);
   $('np_subIos').style.display = ios ? '' : 'none'; $('np_subPc').style.display = ios ? 'none' : '';
@@ -9602,8 +9613,9 @@ function calShow(tok){
 $('np_sub').addEventListener('click', function(){
   var box = $('np_subBox'); if(box.style.display !== 'none'){ box.style.display = 'none'; return; }
   box.style.display = ''; $('np_subMsg').textContent = '購読のアドレスを用意しています…';
-  calCall('key').then(function(j){ calShow(j.token); $('np_subMsg').textContent = ''; calPutSoon(); }, function(e){ $('np_subMsg').textContent = '用意できませんでした。' + e.message; });
+  calCall('key').then(function(j){ calShow(j.token, j.seen); $('np_subMsg').textContent = ''; calPutSoon(); }, function(e){ $('np_subMsg').textContent = '用意できませんでした。' + e.message; });
 });
+$('np_subAgain').addEventListener('click', function(){ $('np_subDone').style.display = 'none'; $('np_subForm').style.display = ''; });   /* 2026-12-16-04 */
 $('np_subRot').addEventListener('click', function(){
   if(!confirm('購読のアドレスを作り直します。古いアドレスで購読しているカレンダーには、予定が届かなくなります。作り直しますか？')) return;
   calCall('rotate').then(function(j){ calShow(j.token); $('np_subMsg').textContent = '作り直しました。iPhoneの設定（カレンダー → アカウント → 照会したカレンダー）で古い購読を削除し、新しいアドレスで登録し直してください。'; }, function(e){ $('np_subMsg').textContent = '作り直せませんでした。' + e.message; });

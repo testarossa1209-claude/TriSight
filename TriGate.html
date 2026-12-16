@@ -10447,7 +10447,7 @@ window.tsSyncBanner = function(msg){
       if(g !== qGen) return res();
       var url = URL.createObjectURL(blob), a = new Audio(url), fin = false;
       /* 2026-12-16-08（宏史さんの指摘「読み上げが早い」）：あずさの声を少し遅く（声の高さは変えない） */
-      try{ a.playbackRate = 0.85; a.preservesPitch = true; }catch(_){}
+      try{ a.playbackRate = 0.92; a.preservesPitch = true; }catch(_){}   /* 2026-12-16-09（宏史さんの指摘 21:49「もう少しだけ早くてよい」）：0.85 → 0.92 */
       var end = function(){ if(fin) return; fin = true; URL.revokeObjectURL(url); if(qAudio === a) qAudio = null; if(qDone === end) qDone = null; res(); };
       qAudio = a; qDone = end;
       a.onended = a.onerror = end;
@@ -10698,7 +10698,8 @@ window.tsSyncBanner = function(msg){
     (d.notes || []).forEach(function(x, i){ ns.push({ el: lNotes[i] || hNotes, text: dot(x) }); });
     ns.push({ el: hNotes, text: '添付する見積書の金額と、打ち込む金額、様式の金額は、必ず同じにしてください。' });
     st.push({ subs: ns });
-    st.push({ last: true, subs: [{ el: document.getElementById('tgMotoTab'), text: '以上です。この中身は申請の素に預けてあります。左の光っている緑のつまみ「申請の素」を開き、書類集めの一覧を上から一つずつ進めてください。事務局が決まって申請画面が出たら、ここから埋めます。分からないところや迷うところがあれば、帯の「あずさに聞く」を押すと、そのまま声で聞けます。' }] });
+    /* 2026-12-16-09（宏史さんの指示 21:49）：最後はねぎらいと、この先どうなるかを言って終える */
+    st.push({ last: true, subs: [{ el: document.getElementById('tgMotoTab'), text: 'お疲れさまでした。これで、申請の準備は整い、中身は申請の素に預けてあります。Web申請の画面が発表されたら、すぐに申請書を作り、御社が用意する書類の予定表に沿って、申請書を提出できます。' }] });
     W = { res: res, st: st, i: 0 }; seqGuide.cur = null; WT = null;
     walkStep();
     return true;

@@ -149,7 +149,7 @@ async def test(p):
         assert '1、特設サイト' in allm and '1、1.' not in allm and 'https://' not in allm and '前年度の公募要領のもの' in allm, '③手順の読み方が違います：' + ' ／ '.join(m[:60] for m in msgs)
         assert '金額は、必ず同じに' in allm, '注意で金額をそろえることを言っていません'
         last = await pg.inner_text('#tgBansoMsg')
-        assert last.startswith('以上です。') and await pg.evaluate("document.getElementById('tgMotoTab').classList.contains('tgGlow')"), '最後に申請の素を案内していません：' + last
+        assert last.startswith('お疲れさまでした。') and 'Web申請の画面が発表されたら、すぐに申請書を作り、御社が用意する書類の予定表に沿って、申請書を提出できます。' in last and await pg.evaluate("document.getElementById('tgMotoTab').classList.contains('tgGlow')"), '最後に申請の素を案内していません：' + last
         copies = await pg.query_selector_all('#digOut .tsAppCopy')
         assert len(copies) == 2, '「写す」は中身のある欄だけに出すはず：%d' % len(copies)
         await copies[1].click(); await pg.wait_for_timeout(300)

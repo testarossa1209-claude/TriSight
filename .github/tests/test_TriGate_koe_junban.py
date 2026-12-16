@@ -3,10 +3,12 @@
 ・発掘の読み上げの声を作っている途中で「この補助金を取る」（伴走の開始）が来ても、声は重ならず、押した順に1つずつ流れる
 ・伴走を始めても、前の声（発掘の読み上げ）は止めずに最後まで流す
 ・「読み上げを止める」で、鳴っている声も待っている声もまとめて取り消す
+・（2026-12-16-02）公募要領を読み取った後の見積り（予定表づくり）の間、下の1行に経過の秒数を出し、あずさが今していること・よもやま話を順に話す。
+  見積りが届いたら話をやめ、見積りの結果を伝える
 声を作る中継（/api/tts）は試験の側で答え、少し遅らせる。音を鳴らす部品（Audio）は試験の側の偽物にして、同時に鳴った数を数える。"""
 import sys, os, json, threading, http.server, socketserver, functools, asyncio
 sys.path.insert(0, os.path.dirname(__file__))
-from tt_helper import run, ROOT
+from tt_helper import run, ROOT, SHOTS
 
 FAKE_AUDIO = r"""
 try{
@@ -69,14 +71,14 @@ async def test(p):
         # ② 「読み上げを止める」で、鳴っている声も待っている声も取り消す
         await pg.evaluate("window.__koe.log = []; window.__koe.max = 0")
         await pg.evaluate("rows => window.tsDigSpeak(rows)", rows)
-        await pg.evaluate("() => window.tsAzusaSay('待っている声です。')")
+        await pg.evaluate("() => { window.tsAzusaSay('待っている声です。'); }")
         assert await pg.is_visible('#digSpeakStop'), '声を待っている間に「読み上げを止める」が出ていません'
         await pg.click('#digSpeakStop')
         await pg.wait_for_timeout(2500)
         k = await pg.evaluate("window.__koe")
         assert not k['log'] and k['now'] == 0, '止めたのに声が流れました：' + json.dumps(k['log'], ensure_ascii=False)[:200]
         # ③ 止めた後も、次の声はふつうに流れる
-        await pg.evaluate("() => window.tsAzusaSay('止めた後の声です。')")
+        await pg.evaluate("() => { window.tsAzusaSay('止めた後の声です。'); }")
         await pg.wait_for_function("() => window.__koe.log.length === 1 && window.__koe.log[0] !== '?' && window.__koe.now === 0", timeout=10000)
         assert '止めた後の声' in (await pg.evaluate("window.__koe.log[0]")), '止めた後の声が流れていません'
         # ④ 伴走の「閉じる」で、待っている声ごと止める
@@ -87,6 +89,35 @@ async def test(p):
         await pg.wait_for_timeout(2500)
         k = await pg.evaluate("window.__koe")
         assert not k['log'] and k['now'] == 0, '伴走を閉じたのに声が流れました：' + json.dumps(k['log'], ensure_ascii=False)[:200]
+        # ⑤ 見積りの間は黙らない（経過の秒数・今していること・よもやま話）。届いたらやめる
+        await pg.evaluate("window.__koe.log = []")
+        await pg.evaluate("""() => {
+          var res; window.__nsP = new Promise(function(r){ res = r; }); window.__nsRes = res;
+          window.tgNissu.pending = function(){ return window.__nsP; };
+          window.tgNissu.state = function(){ return {}; };
+          window.tgBanso.start({ cardId:'c3', srcId:'t3', name:'試験の補助金3', box:null });
+          window.tgBanso.onRead({ program_name:'試験の補助金3', deadlines:[], reverse_tasks:[], required_documents:[] });
+        }""")
+        await pg.wait_for_timeout(2500)
+        sub1 = await pg.inner_text('#tgBansoSub')
+        assert '見積っています' in sub1 and '秒）' in sub1, '見積りの間の1行に経過の秒数が出ていません：' + sub1
+        await pg.wait_for_function("() => /公募要領の本文を読み直して/.test(document.getElementById('tgBansoMsg').innerText)", timeout=20000)
+        await pg.wait_for_function("() => /締切の日から逆算して/.test(document.getElementById('tgBansoMsg').innerText)", timeout=20000)
+        if SHOTS:
+            os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'mitsumori_chuu.png'))
+        sub2 = await pg.inner_text('#tgBansoSub')
+        assert sub2 != sub1, '経過の秒数が進んでいません'
+        await pg.wait_for_timeout(1500)
+        said = ' '.join(await pg.evaluate("window.__koe.log"))
+        assert '読み取りが終わりました' in said and '公募要領の本文を読み直して' in said and '締切の日から逆算して' in said, '見積りの間の話が声で流れていません：' + said[:300]
+        assert (await pg.evaluate("window.__koe.max")) == 1, '見積りの間の話で声が重なりました'
+        await pg.evaluate("() => window.__nsRes({ msg:'今期に間に合う見込みです。' })")
+        await pg.wait_for_function("() => /今期に間に合う見込みです/.test(document.getElementById('tgBansoMsg').innerText)", timeout=10000)
+        await pg.wait_for_timeout(12000)
+        m = await pg.inner_text('#tgBansoMsg')
+        assert '今期に間に合う見込みです' in m, '見積りが届いた後も話が続いています：' + m
+        assert await pg.is_hidden('#tgBansoSub'), '見積りが届いた後も経過の秒数が出ています'
+        assert await pg.is_visible('#tgBansoNext [data-bs="cal"]'), '見積りが届いた後に「カレンダーで見る」が出ていません'
         assert not errs, '画面の中で誤りが出ました：' + errs[0]
     finally:
         await b.close(); srv.shutdown()

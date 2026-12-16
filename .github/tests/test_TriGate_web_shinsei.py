@@ -110,6 +110,27 @@ async def test(p):
         assert 'Web申請の一覧を作りました' in res and '打ち込む欄 3か所' in res and '添付書類 1点' in res, '一覧の見出しが違います：' + res
         assert 'ご本人がご記入ください' in res and '事業者番号' in res, 'ご本人が書く欄が知らされていません'
         assert '見積書の写し' in res and '公式ページ（申請システムの入口）を開く' in res, '添付書類か入口の案内が出ていません'
+        # 2026-12-16-05：一覧ができたら、ボタンを押さなくても申請の素に預けられる（同じ会社・同じ制度は置き換え）
+        assert '申請の素に預けました' in res and not await pg.query_selector('#digOut .tsAppMoto'), '一覧ができても申請の素に自動で預けられていません：' + res
+        moto = await pg.evaluate("JSON.parse(localStorage.getItem('tg_shinsei_moto') || '[]')")
+        assert len(moto) == 1 and moto[0]['items'] and moto[0]['docs'], '申請の素の中身が入っていません：%s' % moto
+        # 2026-12-16-05（宏史さんの指示 20:11）：一覧ができたら、あずさがご本人の欄 → ②添付する書類 → ③手順 → 注意 → 申請の素 を、光らせて一つずつ読む
+        await pg.wait_for_function("() => /ご本人がご記入ください.*欄が/.test(document.getElementById('tgBansoMsg').innerText)", timeout=10000)
+        m1 = await pg.inner_text('#tgBansoMsg')
+        assert '事業者番号' in m1, 'ご本人が書く欄の名前を読んでいません：' + m1
+        assert await pg.query_selector('#tgBansoNext [data-bs="wnext"]') and await pg.query_selector('#tgBansoNext [data-bs="ask"]'), '帯に「次へ」「あずさに聞く」が出ていません'
+        await pg.click('#tgBansoNext [data-bs="wnext"]'); await pg.wait_for_timeout(300)
+        m2 = await pg.inner_text('#tgBansoMsg')
+        assert '② 添付する書類は1点' in m2 and '見積書の写し' in m2, '②添付する書類を読んでいません：' + m2
+        assert await pg.evaluate("document.querySelector('#digOut .tsAppH-att').classList.contains('tgGlow')"), '②添付する書類が光っていません'
+        for _ in range(6):
+            if not await pg.query_selector('#tgBansoNext [data-bs="wnext"]'): break
+            await pg.click('#tgBansoNext [data-bs="wnext"]'); await pg.wait_for_timeout(300)
+            t = await pg.inner_text('#tgBansoMsg')
+            if t.startswith('注意です。'):
+                assert '金額は、必ず同じに' in t, '注意で金額をそろえることを言っていません：' + t
+        last = await pg.inner_text('#tgBansoMsg')
+        assert last.startswith('以上です。') and await pg.evaluate("document.getElementById('tgMotoTab').classList.contains('tgGlow')"), '最後に申請の素を案内していません：' + last
         copies = await pg.query_selector_all('#digOut .tsAppCopy')
         assert len(copies) == 2, '「写す」は中身のある欄だけに出すはず：%d' % len(copies)
         await copies[1].click(); await pg.wait_for_timeout(300)

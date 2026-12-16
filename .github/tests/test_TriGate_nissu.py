@@ -589,17 +589,30 @@ async def honban(b, base):
     bm = await pg.inner_text('#tgBansoMsg')
     assert bm.endswith('作業ごとの日数を見積っています。終わったら、カレンダーで見られるようになります。') and 'カレンダーで見るで確かめて' not in bm, '見積りの途中の帯の文が違います：' + bm
     await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(300)
-    await pg.click('#tgSchCal'); await pg.wait_for_selector('#calBox[data-month]', timeout=8000)   # 見積りが届く前に、獲得スケジュールの「カレンダーで見る」で予定表へ
+    # 2026-12-16-03：見積りの途中に獲得スケジュールの「カレンダーで見る」を押すと、予定表は別のタブで開き、この画面は開いたまま見積りを待つ
+    async with pg.context.expect_page() as npg:
+        await pg.click('#tgSchCal')
+    cal = await npg.value
+    await cal.wait_for_selector('#calBox[data-month]', timeout=8000)
+    assert 'TriGate.html' in pg.url, '見積りの途中なのに、トライゲイトの画面が予定表へ移ってしまいました'
+    assert '別のタブで開きました' in await pg.inner_text('#tgBansoSub'), '見積りの途中に予定表を別のタブで開いた知らせが出ていません'
+    await pg.wait_for_timeout(1500)
+    sb = await pg.inner_text('#tgBansoSub')
+    assert '別のタブで開きました' in sb and '秒）' in sb, '別のタブで開いた知らせが、経過の秒数の行で消されています：' + sb
+    if out:
+        await pg.screenshot(path=os.path.join(out, '0_betsu_tab.png'))
     raw = json.loads(await pg.evaluate("localStorage.getItem('tritask_inbox')"))
     assert not any(c.get('tg_nissu') for c in raw), '見積りが届く前のはずが、もう入っています（試験の前提が崩れています）'
-    await pg.go_back()
+    await cal.close()
     await pg.wait_for_function("(id) => (JSON.parse(localStorage.getItem('tritask_inbox') || '[]')).some(c => c.id === id && c.tg_nissu)", arg=cid, timeout=25000)
     await pg.wait_for_timeout(500)
     c = card_of(await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')"), cid)
-    await pg.click('#tgSchTab', force=True); await pg.wait_for_timeout(500)
+    if not await pg.evaluate("document.getElementById('tgSch').classList.contains('open')"):   # 引き出しは開いたまま（画面を移らなかったため）
+        await pg.click('#tgSchTab', force=True)
+    await pg.wait_for_timeout(500)
     await pg.evaluate("document.querySelectorAll('#tgSchBody details').forEach(d => d.open = true)")
     sch = await pg.inner_text('#tgSchBody')
-    assert c['tg_nissu']['msg'] in sch, '戻った後の獲得スケジュールに見積りの予定が出ていません'
+    assert c['tg_nissu']['msg'] in sch, '見積りが届いた後の獲得スケジュールに見積りの予定が出ていません'
     if out:
         h = await pg.evaluate("document.getElementById('tgSchBody').scrollHeight + 120")
         await pg.set_viewport_size({'width': 1400, 'height': max(950, min(h, 6000))}); await pg.wait_for_timeout(300)
@@ -638,6 +651,35 @@ async def honban(b, base):
     assert not errs, '画面の中で誤り（開いたままの予定表）：%s' % errs
     await pg.context.close()
 
+async def leave_resume(b, base):
+    """2026-12-16-03（宏史さんの本番の試験 11:31 の再現）：見積りの途中で画面を離れ、問い合わせが切れた。
+    直す前の作り：切れたことを失敗として「見積り待ち」の印を消し、次に開いても頼み直さなかった（予定表に事前準備が入らない）。
+    直した後：画面を離れる途中（pagehide の後）に切れたときは印を残し、次に開いたときに頼み直して見積りが入る"""
+    pg, errs = await page(b, init(), w=1400, h=950)
+    await routes(pg, 'a')
+    flag = {'cut': True}
+    async def cut(route):
+        q = {}
+        try: q = json.loads(route.request.post_data or '{}')
+        except Exception: pass
+        if q.get('task') == 'nissu' and flag['cut']:
+            await asyncio.sleep(1.5); await route.abort(); return
+        await route.fallback()
+    await pg.route('**/api/gate*', cut)
+    await open_gate(pg, base + 'TriGate.html')
+    cid = await take_and_read(pg, 'a')
+    await pg.evaluate("window.dispatchEvent(new Event('pagehide'))")   # 画面を離れる途中（予定表へ移る・閉じる）
+    await pg.wait_for_timeout(3000)
+    w = json.loads(await pg.evaluate("localStorage.getItem('tg_nissu_wait') || '{}'"))
+    assert cid in w, '画面を離れる途中で見積りが切れたのに、見積り待ちの印が消えています'
+    flag['cut'] = False
+    await open_gate(pg, base + 'TriGate.html')
+    await pg.wait_for_function("(id) => (JSON.parse(localStorage.getItem('tritask_inbox') || '[]')).some(c => c.id === id && c.tg_nissu)", arg=cid, timeout=25000)
+    c = card_of(await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')"), cid)
+    assert c['tg_nissu'].get('prep') is not None, '頼み直した見積りに事前準備の欄がありません'
+    assert not errs, '画面の中で誤り（離れた後の頼み直し）：%s' % errs
+    await pg.context.close()
+
 async def old_relay(b, base):
     """見積りの口が無い古い中継：これまでの組み方のまま、届かなかった理由が伴走の帯の下の行に出る"""
     pg, errs = await page(b, init(), w=1400, h=950)
@@ -668,6 +710,7 @@ async def test(p):
         await old_relay(b, base)
         await tanki_cases(b, base)
         await honban(b, base)
+        await leave_resume(b, base)
     finally:
         await b.close(); srv.shutdown()
 

@@ -110,6 +110,12 @@ async def test(p):
         assert 'Web申請の一覧を作りました' in res and '打ち込む欄 3か所' in res and '添付書類 1点' in res, '一覧の見出しが違います：' + res
         assert 'ご本人がご記入ください' in res and '事業者番号' in res, 'ご本人が書く欄が知らされていません'
         assert '見積書の写し' in res and '公式ページ（申請システムの入口）を開く' in res, '添付書類か入口の案内が出ていません'
+        # 2026-12-16-10（宏史さんの指摘 22:07〜12「ラップトップだと表が切れています」「ちゃんと改行をするように」）：詳細の中身は折り返し、表と添付書類の行が枠を超えない
+        # 本番の発掘一覧は table.digtbl（右端の欄は折り返さない決まり）。試験の一覧にも同じ印を付けて確かめる
+        await pg.evaluate("() => { const tb = document.querySelector('#digOut tr.digdetail').closest('table'); tb.classList.add('digtbl'); }")
+        lay = await pg.evaluate("""() => { const td = document.querySelector('#digOut tr.digdetail > td'), li = document.querySelector('#digOut .tsAppRes li'), t = document.querySelector('#digOut table.tgapp-web');
+          return { inTbl: !!td.closest('table.digtbl'), ws: getComputedStyle(td).whiteSpace, liws: li ? getComputedStyle(li).whiteSpace : '', fixed: getComputedStyle(t).tableLayout, over: t.scrollWidth - t.parentElement.clientWidth }; }""")
+        assert lay['ws'] == 'normal' and lay['liws'] == 'normal' and lay['fixed'] == 'fixed' and lay['over'] <= 0, '詳細の中身が折り返していないか、表が枠を超えています：%s' % lay
         # 2026-12-16-05：一覧ができたら、ボタンを押さなくても申請の素に預けられる（同じ会社・同じ制度は置き換え）
         assert '申請の素に預けました' in res and not await pg.query_selector('#digOut .tsAppMoto'), '一覧ができても申請の素に自動で預けられていません：' + res
         moto = await pg.evaluate("JSON.parse(localStorage.getItem('tg_shinsei_moto') || '[]')")
@@ -127,6 +133,9 @@ async def test(p):
         # 「もう一度読む」：段の最初から読み直す
         await pg.click('#tgBansoNext [data-bs="again"]'); await pg.wait_for_timeout(300)
         assert 'ご本人がご記入ください' in await pg.inner_text('#tgBansoMsg'), '「もう一度読む」で段の最初から読み直していません'
+        # 2026-12-16-10：段の終わりで黙らず「次へ」を押すよう言い、「次へ」を光らせる
+        await pg.wait_for_function("() => /確かめたら、帯の「次へ」を押してください。②の添付する書類へ進みます。/.test(document.getElementById('tgBansoMsg').innerText)", timeout=20000)
+        assert await pg.evaluate("document.querySelector('#tgBansoNext [data-bs=wnext]').classList.contains('tgGlow')"), '段の終わりに「次へ」が光っていません'
         await pg.click('#tgBansoNext [data-bs="wnext"]')
         await pg.wait_for_function("() => /見積書の写し/.test(document.getElementById('tgBansoMsg').innerText)", timeout=15000)
         assert await pg.evaluate("() => { const g = document.querySelector('.tgGlow'); return !!g && g.tagName === 'LI' && /見積書の写し/.test(g.innerText); }"), '読んでいる添付書類に光る枠が移っていません'

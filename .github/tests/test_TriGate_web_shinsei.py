@@ -32,7 +32,7 @@ WEB = {"申請方法": "補助金ホームページの申請システムでア�
              {"区分": "事業の内容", "項目": "事業の目的", "打ち込む内容": "事故防止コンサルティングの活用による安全性の向上", "ご本人": False},
              {"区分": "申請者情報", "項目": "事業者番号", "打ち込む内容": "", "ご本人": True}],
        "添付": [{"書類": "見積書の写し", "用意する人": "取引先", "注意": "宛名は申請者名"}],
-       "手順": ["アカウント登録", "交付申請"], "注意": ["予算に達すると受付終了"], "出所": "公募要領"}
+       "手順": ["1. 特設サイト（https://example.go.jp）でアカウント登録", "2. 交付申請（締切：2020年5月29日15:00）"], "注意": ["予算に達すると受付終了"], "出所": "公募要領"}
 
 def make_pdf():
     stream = b"BT /F1 12 Tf 72 700 Td (KOUBO-TEST shinsei system) Tj ET"
@@ -127,6 +127,9 @@ async def test(p):
             if not await pg.query_selector('#tgBansoNext [data-bs="wnext"]'): break
             await pg.click('#tgBansoNext [data-bs="wnext"]'); await pg.wait_for_timeout(300)
             t = await pg.inner_text('#tgBansoMsg')
+            if t.startswith('③ 申請の手順です。'):
+                # 2026-12-16-07：もとの番号と重ねて読まない・アドレスを読まない・過ぎた日付は前年度のものと断る
+                assert '1、特設サイト' in t and '1、1.' not in t and 'https://' not in t and '前年度の公募要領のもの' in t, '③手順の読み方が違います：' + t
             if t.startswith('注意です。'):
                 assert '金額は、必ず同じに' in t, '注意で金額をそろえることを言っていません：' + t
         last = await pg.inner_text('#tgBansoMsg')

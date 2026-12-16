@@ -154,7 +154,7 @@ function tsGoBack(){
    トライゲイトが「前もって覚えずに」その場で読み、申請の素（会社の情報・計画・金額・書類）から埋める。
    欄の対応はAI（中継 /api/gate の form_fill）が決める。この画面には欄と中身の対応を書いていない。
    同意・誓約の欄は印を付けずご本人に残す。送信は見本のため、どこにも送らない。 */
-const TRIJITSUEN_VERSION = '2026-12-16-01';   /* 2026-12-16-01（なぎさの本番の通し 20:55）：添付の欄に「ご本人がご記入ください」と出ていたのを「そろったら添付」に、空いた欄・そろっていない書類が残っているのに「送信を押せば申請は終わり」と出していたのを「まだ送信できません。残り〇か所・書類〇点」に直す */
+const TRIJITSUEN_VERSION = '2026-12-16-02';   /* 2026-12-16-02（宏史さんの指摘 22:06）：あずさの声で「申請の素」を「申請のもと」と読む。   /* 2026-12-16-01（なぎさの本番の通し 20:55）：添付の欄に「ご本人がご記入ください」と出ていたのを「そろったら添付」に、空いた欄・そろっていない書類が残っているのに「送信を押せば申請は終わり」と出していたのを「まだ送信できません。残り〇か所・書類〇点」に直す */
 /* 2026-12-08（宏史さんの決定・12/18 笛木氏への動画）：申請の素を、トライゲイトの右の引き出し「申請の素」に預けたもの（端末の tg_shinsei_moto）から読む。
    トライゲイトの「この申請の素でWeb申請の画面を埋める（実演）」で開くと、その申請の素を選んだ状態で開く（?moto=）。
    預けたものが無ければ、これまでの固定の見本で動く。添付は、書類集めの一覧で「そろった」にした書類だけを付け、そろっていない書類は埋めた後に知らせる */
@@ -274,6 +274,7 @@ function setVal(el, v){
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let speakReady = null;
 function speak(t){
+  t = String(t || '').replace(/申請の素/g, '申請のもと');   /* 2026-12-16-02：「申請の素」を「しんせいのそ」と読まないように */
   if(!$("voice").checked) return;
   const load = src => new Promise((ok, ng) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ng; document.head.appendChild(s); });
   if(!speakReady) speakReady = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.9")).then(() => window.TriSecretaries ? null : load("TriSecretaries.js"));

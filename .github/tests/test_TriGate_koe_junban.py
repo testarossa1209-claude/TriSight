@@ -81,6 +81,11 @@ async def test(p):
         await pg.evaluate("() => { window.tsAzusaSay('止めた後の声です。'); }")
         await pg.wait_for_function("() => window.__koe.log.length === 1 && window.__koe.log[0] !== '?' && window.__koe.now === 0", timeout=10000)
         assert '止めた後の声' in (await pg.evaluate("window.__koe.log[0]")), '止めた後の声が流れていません'
+        # 2026-12-16-10（宏史さんの指摘 22:06「申請のそと言っています」）：声にする前に「申請の素」を「申請のもと」に置き換える
+        await pg.evaluate("window.__koe.log = []")
+        await pg.evaluate("() => { window.tsAzusaSay('申請の素に預けました。'); }")
+        await pg.wait_for_function("() => window.__koe.log.length === 1 && window.__koe.log[0] !== '?' && window.__koe.now === 0", timeout=10000)
+        assert (await pg.evaluate("window.__koe.log[0]")) == '申請のもとに預けました。', '「申請の素」の読み方が直っていません'
         # ④ 伴走の「閉じる」で、待っている声ごと止める
         await pg.evaluate("window.__koe.log = []")
         await pg.evaluate("rows => window.tsDigSpeak(rows)", rows)

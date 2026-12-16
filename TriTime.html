@@ -495,7 +495,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-16-02</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-16-03</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -5291,7 +5291,7 @@ function applyDept(){
     d.kind === 'monitor' ? 'モニタリングの予定・面談の記録・' + d.client + 'の経過を、時間の流れで持つ（' + d.name + '）' :
     '各部署の予定のようすと、事務局からの連絡（' + d.name + '）';
   var show = function(id, on){ var el = $(id); if(el) el.style.display = on ? '' : 'none'; };
-  var tabOn = { plan:true, pt: d.kind !== 'office', intake: d.kind === 'visit', course: d.kind !== 'office', report: !!d.report, admin: d.kind === 'visit', slip: d.kind === 'visit' && canSched(), model: d.kind === 'visit', mihon: d.kind === 'visit', req:false, setup:true, nogi: !!R.zeus, josei: d.kind === 'office' };   /* 2026-11-04：伝票は予定を組む人の端末だけ */   /* 2026-11-03：ご要望は左の引き出しへ移した */
+  var tabOn = { plan:true, pt: d.kind !== 'office', intake: d.kind === 'visit', course: d.kind !== 'office', report: !!d.report, admin: d.kind === 'visit', slip: d.kind === 'visit' && canSched(), model: d.kind === 'visit', mihon: d.kind === 'visit', req:false, setup:true, nogi: !!R.zeus, mysch: !!R.zeus, josei: d.kind === 'office' };   /* 2026-12-16-03（宏史さんの指示 10:59）：スケジュール表のタブ（mysch）がこの一覧に無く、使う部署を選び直すたびに隠れていた。野木画面のタブと同じく、野木画面のときは出す */   /* 2026-11-04：伝票は予定を組む人の端末だけ */   /* 2026-11-03：ご要望は左の引き出しへ移した */
   /* 見る範囲（2026-10-27）：職員には管理者の窓とモデルコースを出さない。モデルコース（売上・評価）は管理者の端末だけ */
   if(R.lv === 'none') Object.keys(tabOn).forEach(function(k){ tabOn[k] = (k === 'setup'); });
   if(R.lv === 'staff' || R.lv === 'it') tabOn.admin = false;
@@ -9470,7 +9470,17 @@ function npIcs(){
     }
     dy.items.forEach(function(x){
       if(npEndOf(x)) return;   /* 2026-12-16-02：日をまたぐ札は、下で1件の予定として1回だけ出す */
-      if(!x.appo) return;
+      /* 2026-12-16-03（宏史さんの指示「1、2共に直してください」10:59）：時刻の無い1日だけの札（休暇1日など）は、終日の1件の予定として出す
+         （DTSTART;VALUE=DATE＝その日、DTEND＝翌日）。何日も続く終日の予定・公休と同じく、知らせは付けない */
+      if(!/^\d{2}:\d{2}$/.test(x.appo || '')){
+        var aDesc = (x.t === 'todo' ? [TD_DUR[x.dur] ? '時間：' + TD_DUR[x.dur] : '', (x.cats || []).length ? '業務：' + x.cats.join('・') : ''] : [x.purpose ? '目的：' + x.purpose : '', x.memo ? '内容：' + x.memo : '']).filter(Boolean).join('\n');
+        L.push('BEGIN:VEVENT','UID:' + x.id + '@trisight','DTSTAMP:' + stamp,'DTSTART;VALUE=DATE:' + dy.date.replace(/-/g, ''),'DTEND;VALUE=DATE:' + ymd(addDays(parseYmd(dy.date), 1)).replace(/-/g, ''),
+          'SUMMARY:' + npIcsEsc(x.t === 'todo' ? '［やること］' + (x.title || '') : (x.purpose ? '［' + x.purpose + '］' : '') + (x.title || '')));
+        if(x.t !== 'todo' && x.kind === 'go' && x.place) L.push('LOCATION:' + npIcsEsc(x.place));
+        if(aDesc) L.push('DESCRIPTION:' + npIcsEsc(aDesc));
+        L.push('END:VEVENT');
+        return;
+      }
       /* 2026-12-15-04（宏史さんの指示）：やることは、開始の1時間前と30分前に知らせる。終わりは時間（短1・中2・長3時間）から。終日は開始から日の終わりまで */
       if(x.t === 'todo'){
         var tm = { s:60, m:120, l:180 }[x.dur], tEn = tm ? npHm(Math.min(npMin(x.appo) + tm, 1439)) : (x.dur === 'all' ? '23:59' : npHm(npMin(x.appo) + 60));
@@ -9538,12 +9548,13 @@ function calCall(op, extra){
     .then(function(res){ return res.json().catch(function(){ return null; }).then(function(j){ if(!res.ok || !j || !j.ok){ var e = new Error((j && j.error) || ('中継の応答 ' + res.status)); e.status = res.status; throw e; } return j; }); });
 }
 function calCre(x){ var t = Date.parse(String(x.created || '').length === 16 ? x.created + ':00' : (x.created || '')); return isNaN(t) ? 0 : t; }
-/* 購読へ写す予定：日と時刻のある予定だけ。予定名・時刻・終わり・英訳・入れた時刻のほかは送らない */
-/* 2026-12-16-02：日をまたぐ札は、時刻が無くても載せる（endDate＝終わりの日。中継で何日も続く1件の予定にする）。1日の札はこれまでどおり時刻のあるものだけ */
+/* 購読へ写す予定：日のある予定（2026-12-16-03 から時刻の無い札も）。予定名・時刻・終わり・英訳・入れた時刻のほかは送らない */
+/* 2026-12-16-02：日をまたぐ札は、時刻が無くても載せる（endDate＝終わりの日。中継で何日も続く1件の予定にする） */
+/* 2026-12-16-03：時刻の無い1日だけの札も載せる（time 空・endDate 無し。中継で終日の1件の予定にし、知らせは付けない） */
 function calItems(){
-  return npData().items.filter(function(x){ return x && x.date && (/^\d{2}:\d{2}$/.test(x.appo || '') || npEndOf(x)); }).map(function(x){
+  return npData().items.filter(function(x){ return x && /^\d{4}-\d{2}-\d{2}$/.test(x.date || ''); }).map(function(x){
     var end = x.end || '';
-    if(x.t === 'todo'){ var tm = { s:60, m:120, l:180 }[x.dur]; end = tm ? npHm(Math.min(npMin(x.appo) + tm, 1439)) : (x.dur === 'all' ? '23:59' : ''); }
+    if(x.t === 'todo' && /^\d{2}:\d{2}$/.test(x.appo || '')){ var tm = { s:60, m:120, l:180 }[x.dur]; end = tm ? npHm(Math.min(npMin(x.appo) + tm, 1439)) : (x.dur === 'all' ? '23:59' : ''); }
     var o = { id:String(x.id), date:x.date, time:/^\d{2}:\d{2}$/.test(x.appo || '') ? x.appo : '', end:/^\d{2}:\d{2}$/.test(end) ? end : '', ja:String((x.t === 'todo' ? '' : (x.purpose && x.purpose !== '通常の社内業務' ? '［' + x.purpose + '］' : '')) + (x.title || '')).slice(0, 120), en:x.en || '', cre:calCre(x) };
     if(npEndOf(x)) o.endDate = npEndOf(x);
     return o;

@@ -73,7 +73,7 @@ async def test(p):
         await pg.wait_for_function("() => { const b = document.querySelector('#digOut [data-act=\"appform\"]'); return b && b.classList.contains('tgGlow'); }", timeout=10000)
         assert '申請書を作る' in await pg.inner_text('#tgBansoMsg'), '帯に「申請書を作る」の案内が出ていません'
         # 計画書作成窓が出た → 窓を開かずに、帯と声で案内し「この内容で…一覧を作る」が光る
-        await pg.evaluate("() => { document.querySelector('#digOut .tsAppBox').innerHTML = '<div class=\"tsAppPlan\"><div class=\"tsAppP1\"><b>① 計画</b><label><input type=\"checkbox\"> 計画A</label></div><div class=\"tsAppP2\"><b>② 金額</b></div><button type=\"button\" class=\"rbtn tsAppGo\">この内容でWeb申請の一覧を作る</button></div>'; }")
+        await pg.evaluate("() => { document.querySelector('#digOut .tsAppBox').innerHTML = '<div class=\"tsAppPlan\"><div class=\"tsAppP1\"><b>① 計画</b><label><input type=\"checkbox\"> 計画A</label></div><div class=\"tsAppP2\"><b>② 金額</b></div><button type=\"button\" class=\"rbtn tsAppGo\">この内容でWeb申請の一覧を作る</button></div><div class=\"tsAppStat\">選んだ内容を様式の言葉にまとめています…</div><div class=\"tsAppRes\"></div>'; }")
         # 2026-12-16-08：①計画 → ②金額 → 緑のボタン、と声に合わせて光らせる場所を移し、光らせた所の前に「→」
         await pg.wait_for_function("() => /計画書作成窓が出ました/.test(document.getElementById('tgBansoMsg').innerText)", timeout=10000)
         assert await pg.evaluate("document.querySelector('#digOut .tsAppP1').classList.contains('tgGlow')"), '①の計画の説明のときに①の欄が光っていません'
@@ -86,6 +86,12 @@ async def test(p):
         if SHOTS:
             os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'keikaku_annai.png'))
         assert await pg.is_hidden('#tgAzBox'), '窓を開かずに案内するはずが、あずさに聞くの窓が開いています'
+        # 2026-12-16-09：「この内容で…一覧を作る」を押した後の待ち時間も黙らない（経過の秒数・今していること）
+        await pg.click('#digOut .tsAppGo')
+        await pg.wait_for_function("() => /申請書類とWeb申請の一覧を作っています/.test(document.getElementById('tgBansoMsg').innerText)", timeout=10000)
+        s1 = await pg.inner_text('#tgBansoSub'); await pg.wait_for_timeout(2200); s2 = await pg.inner_text('#tgBansoSub')
+        assert '様式の言葉にまとめています' in s1 and '秒）' in s1 and s1 != s2, '一覧づくりの待ち時間に、進み具合と経過の秒数が出ていません：%s／%s' % (s1, s2)
+        await pg.wait_for_function("() => window.__koe.log.some(t => /一覧を作っています/.test(t))", timeout=10000)
         # 一覧ができた → 左の「申請の素」のつまみが光る
         await pg.evaluate("() => { document.querySelector('#digOut .tsAppBox').innerHTML = '<div class=\"tsAppRes\"><button class=\"rbtn tsAppWebSave\">一覧を保存する</button></div>'; }")
         await pg.wait_for_function("() => document.getElementById('tgMotoTab').classList.contains('tgGlow')", timeout=10000)

@@ -73,12 +73,18 @@ async def test(p):
         await pg.wait_for_function("() => { const b = document.querySelector('#digOut [data-act=\"appform\"]'); return b && b.classList.contains('tgGlow'); }", timeout=10000)
         assert '申請書を作る' in await pg.inner_text('#tgBansoMsg'), '帯に「申請書を作る」の案内が出ていません'
         # 計画書作成窓が出た → 窓を開かずに、帯と声で案内し「この内容で…一覧を作る」が光る
-        await pg.evaluate("() => { document.querySelector('#digOut .tsAppBox').innerHTML = '<label><input type=\"checkbox\"> 計画A</label><button type=\"button\" class=\"rbtn tsAppGo\">この内容でWeb申請の一覧を作る</button>'; }")
-        await pg.wait_for_function("() => document.querySelector('#digOut .tsAppGo').classList.contains('tgGlow')", timeout=10000)
-        assert '計画書作成窓が出ました' in await pg.inner_text('#tgBansoMsg'), '計画書作成窓の案内が帯に出ていません'
+        await pg.evaluate("() => { document.querySelector('#digOut .tsAppBox').innerHTML = '<div class=\"tsAppPlan\"><div class=\"tsAppP1\"><b>① 計画</b><label><input type=\"checkbox\"> 計画A</label></div><div class=\"tsAppP2\"><b>② 金額</b></div><button type=\"button\" class=\"rbtn tsAppGo\">この内容でWeb申請の一覧を作る</button></div>'; }")
+        # 2026-12-16-08：①計画 → ②金額 → 緑のボタン、と声に合わせて光らせる場所を移し、光らせた所の前に「→」
+        await pg.wait_for_function("() => /計画書作成窓が出ました/.test(document.getElementById('tgBansoMsg').innerText)", timeout=10000)
+        assert await pg.evaluate("document.querySelector('#digOut .tsAppP1').classList.contains('tgGlow')"), '①の計画の説明のときに①の欄が光っていません'
+        await pg.wait_for_function("() => document.querySelector('#digOut .tsAppP2').classList.contains('tgGlow')", timeout=10000)
+        await pg.wait_for_function("() => document.querySelector('#digOut .tsAppGo').classList.contains('tgGlow')", timeout=15000)
+        assert '緑のボタン' in await pg.inner_text('#tgBansoMsg'), '最後に緑のボタンを押す案内が出ていません'
+        assert await pg.evaluate("() => { const a = document.querySelector('.tgArrow'); return !!a && a.nextElementSibling === document.querySelector('#digOut .tsAppGo'); }"), '光らせた所の前に「→」が付いていません'
+        said = ' '.join(await pg.evaluate("window.__koe.log"))
+        assert '①の計画です' in said and '②の金額です' in said, '①②の説明を声で順に読んでいません：' + said[:300]
         if SHOTS:
             os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'keikaku_annai.png'))
-        await pg.wait_for_function("() => window.__koe.log.some(t => /計画書作成窓が出ました/.test(t))", timeout=10000)
         assert await pg.is_hidden('#tgAzBox'), '窓を開かずに案内するはずが、あずさに聞くの窓が開いています'
         # 一覧ができた → 左の「申請の素」のつまみが光る
         await pg.evaluate("() => { document.querySelector('#digOut .tsAppBox').innerHTML = '<div class=\"tsAppRes\"><button class=\"rbtn tsAppWebSave\">一覧を保存する</button></div>'; }")

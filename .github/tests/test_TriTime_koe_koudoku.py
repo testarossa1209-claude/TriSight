@@ -28,7 +28,7 @@ async def test(p):
                 body = {'ok': True, 'items': st['inbox']}
                 if not st.get('keep'): st['inbox'] = []   # 取り消しの知らせは、取り込んだと返すまで中継に残る（本物と同じ）
             elif op == 'put': st['puts'].append(q); body = {'ok': True}
-            elif op == 'key': body = {'ok': True, 'token': st['tok']}
+            elif op == 'key': body = {'ok': True, 'token': st['tok'], 'seen': st.get('seen', 0)}
             elif op == 'rotate': st['tok'] = 'R' * 43; body = {'ok': True, 'token': st['tok']}
         await route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
     await pg.route('**/api/gate*', gate)
@@ -78,6 +78,15 @@ async def test(p):
         os.makedirs(SHOTS, exist_ok=True)
         el = await pg.query_selector('#np_subBox'); await el.scroll_into_view_if_needed(); await el.screenshot(path=os.path.join(SHOTS, 'TriTime_koudoku.png'))
         el = await pg.query_selector(day); await el.screenshot(path=os.path.join(SHOTS, 'TriTime_koe_te_narabi.png'))
+    # 2026-12-16-04：iPhoneが一度読みに来ていれば、二次元コードの代わりに「登録は済んでいます」を出す。別のiPhone用にコードも出せる
+    st['seen'] = 1765875600000
+    await pg.click('#np_sub'); await pg.wait_for_timeout(300); await pg.click('#np_sub'); await pg.wait_for_timeout(500)
+    assert await pg.is_visible('#np_subDone') and not await pg.is_visible('#np_subQR'), '登録済みなのに二次元コードが出ます'
+    assert '購読の登録は済んでいます' in await pg.inner_text('#np_subDone'), '登録済みの知らせが出ません'
+    if SHOTS:
+        el = await pg.query_selector('#np_subBox'); await el.screenshot(path=os.path.join(SHOTS, 'TriTime_koudoku_sumi.png'))
+    await pg.click('#np_subAgain'); await pg.wait_for_timeout(300)
+    assert await pg.is_visible('#np_subQR'), '「二次元コードを出す」を押してもコードが出ません'
     await pg.click('#np_subRot'); await pg.wait_for_timeout(500)
     assert (await pg.get_attribute('#np_subLink', 'href')).endswith('R' * 43), '作り直しても新しい鍵に替わりません'
     # .ics の知らせは英語

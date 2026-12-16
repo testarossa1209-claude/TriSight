@@ -84,9 +84,17 @@ async def test(p):
         # 2026-11-03（宏史さん「仮スケジュール表を開くと同時に、左の使い方が何も記載されない形で開く。両サイドから一遍に開く」）
         lft = await pg.evaluate("['mnPanel','osPanel','rqPanel','kpPanel','nmPanel'].filter(function(id){ var r = document.getElementById(id).getBoundingClientRect(); return r.right > 0 && r.left < innerWidth; })")
         assert lft == [], '仮スケジュール表を開くと、ほかの引き出しも一緒に開きます：' + str(lft)
+        # 2026-12-16（宏史さんの指示・12-15 22:35の決まりに合わせる）：仮スケジュール表は、使う部署で選んだ部門の職員の表だけを出す。
+        # 経営企画事務職では訪問看護部の表は出ず、訪問看護部を選ぶと訪問看護部の表が出る
         sb = await pg.inner_text('#ssBody')
-        assert '訪問看護部' in sb and '試験 携帯' in sb, '経営企画事務職で開くと、仮スケジュール表に訪問看護部の表が出ません：' + sb[:200]
+        assert '試験 携帯' not in sb, '経営企画事務職で開くと、仮スケジュール表に訪問看護部の職員が出ます：' + sb[:200]
         await pg.click('#ssClose'); await pg.wait_for_timeout(300)
+        await pg.click('#deptBar [data-dept=nurse]'); await pg.wait_for_timeout(500)
+        await pg.click('#ssTab'); await pg.wait_for_timeout(500)
+        sb2 = await pg.inner_text('#ssPanel')
+        assert '訪問看護部' in sb2 and '試験 携帯' in sb2, '訪問看護部で開くと、仮スケジュール表に訪問看護部の表が出ません：' + sb2[:200]
+        await pg.click('#ssClose'); await pg.wait_for_timeout(300)
+        await pg.click('#deptBar [data-dept=office]'); await pg.wait_for_timeout(500)
         await pg.click('#kpTab'); await pg.wait_for_timeout(500)
         kb = await pg.inner_text('#kpBody')
         assert '試験 携帯' in kb, '経営企画事務職で開くと、対照表に訪問看護部の利用者さんが出ません：' + kb[:200]

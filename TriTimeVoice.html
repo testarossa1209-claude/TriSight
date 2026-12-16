@@ -34,6 +34,8 @@
      ・野木画面の中身（職員の評価など）は一切出さない。宏史さんの登録端末（登録名に「野木」を含む／区分が管理）だけで使える。
        認証コードは画面に埋め込まない（入れるのは宏史さん）。
      同日 09:07（宏史さんの追加の決定）：読み返しのあとに、あずさが「今週は〇件目です」と一言添える（数は中継の記録から数える）。
+     2026-12-16-02（宏史さんの依頼 2026-12-15・12-16再確認）：「12月20日から22日まで出張」のように話すと、何日も続く1件の予定（終わりの日 endDate）として入れる。
+       時刻を言わなければ終日。終わりの日が読めない・始まりの日より前なら保存しない（今の作りと同じく、推測で日を作らない）。
      ============================================================ -->
 <style>
   *{box-sizing:border-box}
@@ -74,7 +76,7 @@ if(!(history.length>1&&r===location.origin)||rp===location.pathname){var b=docum
 <button type="button" id="vc_big"><span id="vc_bigT">押して話す</span><small id="vc_bigS">「明日10時、〇〇さんと打ち合わせ」のように話してください</small><span class="lv"><i id="vc_lv"></i></span></button>
 <div id="vc_out"><div id="vc_say" aria-live="polite"></div><div id="vc_heard"></div></div>
 <div class="row"><button type="button" class="btn" id="vc_undo" style="display:none">取り消し（直前の1件を消す）</button></div>
-<div class="verline">版 <span id="verLabel">2026-12-16-01</span></div>
+<div class="verline">版 <span id="verLabel">2026-12-16-02</span></div>
 
 <div id="vc_gate"><div class="box">
   <div style="font-weight:800;font-size:18px;margin-bottom:6px">声で予定を入れる</div>
@@ -121,10 +123,11 @@ function prompt(text, t){
   return 'あなたは予定表の係です。話した言葉を、予定の日付・時刻・件名に分けます。\n' +
     '【決まり】\n' +
     '・出力はJSONオブジェクトだけ。前置き・説明・コードフェンスは付けない。\n' +
-    '・キー：ok（日付と開始の時刻の両方が話の中ではっきり分かるときだけ true）、date（YYYY-MM-DD）、time（開始 HH:MM・24時間）、end（終わりの時刻を話したときだけ HH:MM。無ければ空の文字列）、title（件名。日時の言葉を除いた残り。話していないことを足さない）、title_en（件名の短い英訳。人や会社の名前はローマ字）。\n' +
+    '・キー：ok（日付と開始の時刻の両方が話の中ではっきり分かるときだけ true。ただし「12月20日から22日まで出張」のように何日も続く予定を話したときは、始まりの日と終わりの日の両方がはっきり分かれば時刻が無くても true）、date（YYYY-MM-DD。何日も続く予定は始まりの日）、end_date（何日も続く予定を話したときだけ、終わりの日 YYYY-MM-DD。1日の予定は空の文字列）、time（開始 HH:MM・24時間。何日も続く予定で時刻を話していなければ空の文字列）、end（終わりの時刻を話したときだけ HH:MM。無ければ空の文字列）、title（件名。日時の言葉を除いた残り。話していないことを足さない）、title_en（件名の短い英訳。人や会社の名前はローマ字）。\n' +
     '・日付は下の表から選ぶ。週は月曜始まり。「来週火曜」は表の［来週］の火曜。曜日だけのとき（「金曜」）は、今日以降でいちばん近いその曜日。\n' +
     '・「午後3時」「15時」は 15:00、「朝9時」は 09:00、「10時半」は 10:30。午前・午後を言わない1〜6時は、仕事の予定として午後（13〜18時）とする（読み返しで「午後」と言うので、違えば取り消せる）。\n' +
-    '・日付か時刻のどちらかが話の中に無い・あいまい（「そのうち」「夕方ごろ」など）のときは、推し量って埋めず ok を false にする。\n' +
+    '・「20日から22日まで」のように終わりの日の月を言わないときは、始まりの日と同じ月（それより前の日なら次の月）とする。終わりの日も下の表か、表より先なら暦どおりに決める。\n' +
+    '・日付か時刻のどちらかが話の中に無い・あいまい（「そのうち」「夕方ごろ」など）のときは、推し量って埋めず ok を false にする（何日も続く予定は、始まりの日か終わりの日が無い・あいまいなときに false）。\n' +
     '【今日】' + t + '\n【日付の表】\n' + calendarHint(t) + '\n【話した言葉】\n' + text;
 }
 /* AIの答えを確かめる。日時が読めないものは保存しない（推測で日時を作らない） */
@@ -134,16 +137,27 @@ function parseAnswer(raw){
   if(!o || o.ok !== true) return null;
   var date = String(o.date || ''), time = String(o.time || ''), end = String(o.end || ''), title = String(o.title || '').trim();
   var tm = /^([01]\d|2[0-3]):[0-5]\d$/;
-  if(!dOf(date) || !tm.test(time) || !title) return null;
+  /* 2026-12-16-02（宏史さんの依頼）：「12月20日から22日まで出張」のような何日も続く予定。終わりの日が始まりの日より後なら、時刻が無くても入れる（終日）。
+     終わりの日が読めない・始まりの日より前のときは保存しない（推測で日を作らない）。1日の予定はこれまでどおり、日と時刻の両方が要る */
+  var ed = String(o.end_date || '');
+  if(ed && !(dOf(ed) && dOf(date) && ed >= date)) return null;
+  var multi = !!(ed && ed > date);
+  if(!dOf(date) || !title || !(tm.test(time) || (multi && !time))) return null;
   var d0 = dOf(today()), d = dOf(date), diff = (d - d0) / 86400000;
   if(diff < 0 || diff > 400) return null;   /* 今日より前・1年あまり先は、取り違えとみなして保存しない */
-  return { date:date, time:time, end: tm.test(end) && end > time ? end : '', ja:title.slice(0, 120), en:String(o.title_en || '').trim().slice(0, 160) };
+  if(multi && (dOf(ed) - d) / 86400000 > 400) return null;
+  var it = { date:date, time:time, end: time && tm.test(end) && (multi || end > time) ? end : '', ja:title.slice(0, 120), en:String(o.title_en || '').trim().slice(0, 160) };
+  if(multi) it.endDate = ed;
+  return it;
 }
 /* 読み返しの文（例「12月17日 午前10時、〇〇さんと打ち合わせを入れました」） */
 function readback(it){
-  var d = dOf(it.date), h = +it.time.slice(0, 2), mi = +it.time.slice(3, 5);
-  var ap = h < 12 ? '午前' : '午後', hh = h < 12 ? h : h - 12;
-  return (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日 ' + ap + hh + '時' + (mi ? mi + '分' : '') + '、' + it.ja + 'を入れました';
+  var d = dOf(it.date), md = function(x){ return (x.getUTCMonth() + 1) + '月' + x.getUTCDate() + '日'; };
+  var hm = '';
+  if(it.time){ var h = +it.time.slice(0, 2), mi = +it.time.slice(3, 5), ap = h < 12 ? '午前' : '午後', hh = h < 12 ? h : h - 12; hm = ' ' + ap + hh + '時' + (mi ? mi + '分' : ''); }
+  /* 2026-12-16-02：何日も続く予定は「12月20日から12月22日まで、出張を入れました」 */
+  if(it.endDate) return md(d) + hm + 'から' + md(dOf(it.endDate)) + 'まで、' + it.ja + 'を入れました';
+  return md(d) + hm + '、' + it.ja + 'を入れました';
 }
 function weekLine(n){ return (n > 0) ? '今週は' + n + '件目です。' : ''; }
 function isUndo(t){ var s = String(t || '').replace(/[\s　。、．，！？!?]/g, ''); return /^(取り消し|取消し?|とりけし|キャンセル)(して|してください|お願いします)?$/.test(s); }

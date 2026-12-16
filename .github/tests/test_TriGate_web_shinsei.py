@@ -110,6 +110,10 @@ async def test(p):
         assert 'Web申請の一覧を作りました' in res and '打ち込む欄 3か所' in res and '添付書類 1点' in res, '一覧の見出しが違います：' + res
         assert 'ご本人がご記入ください' in res and '事業者番号' in res, 'ご本人が書く欄が知らされていません'
         assert '見積書の写し' in res and '公式ページ（申請システムの入口）を開く' in res, '添付書類か入口の案内が出ていません'
+        # 2026-12-16-05：一覧ができたら、ボタンを押さなくても申請の素に預けられる（同じ会社・同じ制度は置き換え）
+        assert '申請の素に預けました' in res and not await pg.query_selector('#digOut .tsAppMoto'), '一覧ができても申請の素に自動で預けられていません：' + res
+        moto = await pg.evaluate("JSON.parse(localStorage.getItem('tg_shinsei_moto') || '[]')")
+        assert len(moto) == 1 and moto[0]['items'] and moto[0]['docs'], '申請の素の中身が入っていません：%s' % moto
         copies = await pg.query_selector_all('#digOut .tsAppCopy')
         assert len(copies) == 2, '「写す」は中身のある欄だけに出すはず：%d' % len(copies)
         await copies[1].click(); await pg.wait_for_timeout(300)

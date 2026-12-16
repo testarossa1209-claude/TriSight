@@ -2,7 +2,7 @@
 """トライゲイトのあずさの段階の案内の試験（2026-12-16-05・宏史さんの指摘「この辺の面倒なところでなぜ、あずさがだまってんの？」）
 ・予定表の見積りが届いたら、伴走の帯に「次へ：申請書を作る」が出て、押すとこの制度の詳細を開いて緑の「申請書を作る」が光る
 ・「申請書を作る」の計画書作成窓（「この内容で…一覧を作る」のボタン）が出たら、左下の「あずさに聞く」の窓を閉じていても、伴走の帯と声で案内し、そのボタンが光る
-・Web申請の一覧ができたら、「申請の素として預ける」が光り、帯と声で案内する。同じ段階では1回だけ"""
+・Web申請の一覧ができたら（その場で申請の素に預けられる）、左の「申請の素」のつまみが光り、帯と声で案内する。同じ段階では1回だけ"""
 import sys, os, json, threading, http.server, socketserver, functools, asyncio
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import run, ROOT, SHOTS
@@ -80,10 +80,10 @@ async def test(p):
             os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'keikaku_annai.png'))
         await pg.wait_for_function("() => window.__koe.log.some(t => /計画書作成窓が出ました/.test(t))", timeout=10000)
         assert await pg.is_hidden('#tgAzBox'), '窓を開かずに案内するはずが、あずさに聞くの窓が開いています'
-        # 一覧ができた → 「申請の素として預ける」が光る
-        await pg.evaluate("() => { document.querySelector('#digOut .tsAppBox').innerHTML = '<div class=\"tsAppRes\"><button class=\"rbtn tsAppWebSave\">一覧を保存する</button><button class=\"rbtn tsAppMoto\">申請の素として預ける</button></div>'; }")
-        await pg.wait_for_function("() => document.querySelector('#digOut .tsAppMoto').classList.contains('tgGlow')", timeout=10000)
-        assert '申請の素として預ける' in await pg.inner_text('#tgBansoMsg'), '一覧ができた後の案内が帯に出ていません'
+        # 一覧ができた → 左の「申請の素」のつまみが光る
+        await pg.evaluate("() => { document.querySelector('#digOut .tsAppBox').innerHTML = '<div class=\"tsAppRes\"><button class=\"rbtn tsAppWebSave\">一覧を保存する</button></div>'; }")
+        await pg.wait_for_function("() => document.getElementById('tgMotoTab').classList.contains('tgGlow')", timeout=10000)
+        assert '申請の素に預けました' in await pg.inner_text('#tgBansoMsg'), '一覧ができた後の案内が帯に出ていません'
         n = len([t for t in await pg.evaluate("window.__koe.log") if '一覧ができました' in t])
         await pg.evaluate("() => { document.querySelector('#digOut .tsAppBox').appendChild(document.createElement('div')); }")
         await pg.wait_for_timeout(2500)

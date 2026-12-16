@@ -282,6 +282,10 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   body.ngMode .sideTabs.lft{display:none}
   /* 2026-12-15-02（宏史さんの指示「私のスケジュール管理には両サイドの引き出しは必要ない。野木専用のスケジュール表として表示」）：野木専用の表示では左右の引き出しを全部しまう */
   body.ngMode.npOnly .sideTabs, body.ngMode.npOnly .ssPanel{display:none !important}
+  /* 2026-12-15-05（宏史さんの指示）：野木画面の横の「スケジュール表」タブ。予定表・助成金と補助金の期限・連絡板だけを出し、左右の引き出しは出さない */
+  body.msMode .sideTabs, body.msMode .ssPanel{display:none !important}
+  @media (min-width:1240px){ body.msMode{padding-left:0 !important;padding-right:0 !important} }
+  body.msMode #np_onlyBtn{display:none}
   @media (min-width:1240px){ body.ngMode.npOnly{padding-left:0 !important;padding-right:0 !important} }
   .npCal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
   .npCal .npH{font-size:13px;font-weight:700;text-align:center;padding:4px 0;color:var(--ink-soft,#555)}
@@ -326,6 +330,14 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   .npSkipped{display:block;margin:2px 0;font-size:10px;color:#888}
   .npRuleT td, .npRuleT th{padding:4px 6px;font-size:13px}
   .npCard .npEd{margin-top:3px;font:inherit;font-size:12px;padding:1px 10px;border:1px solid #2b4a6f;background:#fff;color:#2b4a6f;border-radius:6px;cursor:pointer}
+  .ktBox{margin:8px 0 10px;padding:6px 10px;border:1px solid #d7dce6;border-radius:10px;background:#fbfaf6}
+  .ktBox summary{font-weight:700;cursor:pointer}
+  .ktDots{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0}
+  .ktDots span{width:18px;height:18px;border-radius:4px;background:#e8ebf0;font-size:10px;line-height:18px;text-align:center;color:#5b6478}
+  .ktDots span.on{background:#2f7d4f;color:#fff}
+  .ktPast{margin:4px 0;padding:6px 8px;border-left:3px solid #9fb6cf;background:#fff}
+  .npSubBox{margin:8px 0;padding:10px;border:1px solid #c9d6e4;border-radius:10px;background:#f6f9fc}
+  #np_subQR svg{display:block;max-width:240px;height:auto}
   .npTray{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:6px;border:1px dashed var(--line);border-radius:8px;margin:6px 0 10px}
   .npTray .npCard{margin:0;max-width:240px}
   .osCnt{position:absolute;top:-7px;right:-9px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;background:var(--red);color:#fff;border-radius:9px;font-size:11px;font-weight:700;line-height:18px;text-align:center;box-shadow:0 0 0 2px #fff}
@@ -482,7 +494,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-15-04</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-16-01</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -592,6 +604,7 @@ function tsPortalAsk(){
 <aside class="ssPanel" id="ssPanel" aria-label="仮スケジュール表">
   <div class="ssHead"><h2 id="ssTitle">仮スケジュール表</h2><button type="button" class="btn sub small" id="ssEvBtn" title="この仮スケジュール表（下書き）を、AIならどうするかと比べて評価します" style="margin-left:auto;white-space:nowrap">予定の評価</button><button type="button" class="ssClose" id="ssClose" title="閉じる" aria-label="閉じる">×</button></div>
   <div class="ssNav"><b id="ssWeek"></b><input type="date" id="ssFrom" title="表の始まりの日（この日から7日分を出します）" style="font:inherit;font-size:13px;padding:3px 6px"><button type="button" class="btn sub small" id="ssPrev">前の週</button><button type="button" class="btn sub small" id="ssThis">今日から</button><button type="button" class="btn sub small" id="ssNext">次の週</button></div>
+  <div id="ssDeptWrap" style="display:none;padding:6px 16px 0"><label class="f" for="ssDeptSel" style="display:inline">見る部門：</label> <select id="ssDeptSel" style="font:inherit;font-size:14px;padding:3px 8px"></select></div>
   <div class="ssBody" id="ssBody"><div id="ssGrid"></div>
     <!-- 2026-11-08：AIのベース（地区で寄せる組み方）は、仮スケジュール表の中で組み直す（自動組みの引き出しはやめた） -->
     <details class="ssAi" id="ssAi"><summary>組み直しの結果と細かい設定（1日の件数の上限など）</summary><div id="ssAiBody"><div class="card" id="cardAuto" style="display:none">
@@ -670,6 +683,18 @@ function tsPortalAsk(){
   <div class="card" id="cardNgPlan" style="display:none">
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">野木の予定（1か月）</h2><button type="button" class="btn sub small" id="np_onlyBtn">野木専用の予定表で表示する</button></div>
     <p class="lead">下で札を作り、カレンダーの日へドラッグして置きます。公休や毎日の出勤の時間は、いちばん下の「毎週の決まりを変える」で一括で入れられます（1日だけ外すときは、その日の「外す」ボタン）。祝日はカレンダーに赤い字で出ます。置いた札もドラッグで別の日へ動かせます（タブレットでは、札を押してから日を押しても置けます）。札の中の「直す」ボタンで中身を直せます。外出の札には、アポの時刻とは別に「出発の時刻」が出ます。外出先から次のアポ先へ行くときは、同じ日・後の時刻で外出の札を作ると、出発地が自動で「前の予定地から」になります。</p>
+    <!-- 2026-12-16-01（宏史さんの追加の決定 09:07）：「さあ、やるぞ」のときに開く小さな引き出し。毎日使う物ではないので、ふだんは閉じておく。
+         決意を一言（手で書く・声で残す）、日付付きで残す（mgmt の own:ngketsui＝宏史さん専用の記録。職員の画面・購読の .ics には出さない）。
+         続けた記録＝予定（手で作った札・声で入れた予定の両方）を入れた日を印で並べ、今週の件数と続いている日数を、実際の記録から数えて出す。
+         途切れても責めない：記録は消さない。新しい決意を書いたとき、前の決意と、そのときに続いた日数を並べて見せる。責める文言・赤字・警告は使わない -->
+    <details id="kt_box" class="ktBox"><summary>さあ、やるぞ（決意と続けた記録）</summary>
+      <div id="kt_streak"></div>
+      <label class="f" for="kt_text">決意を一言</label>
+      <textarea id="kt_text" rows="2" maxlength="300" placeholder="例：毎朝、その日の予定を声で入れる"></textarea>
+      <div class="btns"><button type="button" class="btn" id="kt_save">決意を残す</button><button type="button" class="btn sub small" id="kt_mic">声で残す</button><span class="muted" id="kt_msg"></span></div>
+      <div id="kt_cmp"></div>
+      <div id="kt_list"></div>
+    </details>
     <!-- 2026-12-15-04（宏史さんの指示）：開始の時刻を足す。iPhoneのカレンダーに入れると、開始の1時間前と30分前に知らせが出る -->
     <!-- 2026-12-15-03（宏史さんの指示）：やること（todo）。日にち、時間（短・中・長・終日）、業務の区分（ノア・トライサイト・営業・会議・セミナーや情報収集）をチェックボックスで選ぶ -->
     <details id="td_new" open><summary id="td_formTitle">やること（todo）を入れる</summary>
@@ -728,6 +753,15 @@ function tsPortalAsk(){
       <button type="button" class="btn sub small" id="np_shLine">LINEで送る</button>
       <button type="button" class="btn sub small" id="np_shPrint">印刷・PDF</button>
       <button type="button" class="btn small" id="np_shIcs">iPhoneのカレンダーに入れる</button>
+      <!-- 2026-12-16-01（宏史さんの決定 09:01）：iPhoneのカレンダーへ「購読」で自動で届ける。手で作った札も声で入れた予定も載る -->
+      <button type="button" class="btn small" id="np_sub">iPhoneで購読する</button>
+    </div>
+    <div id="np_subBox" class="npSubBox" style="display:none">
+      <p class="sm" style="margin:0 0 6px">購読すると、この予定表の予定（手で作った札・声で入れた予定）が iPhone のカレンダーに自動で届き、開始の1時間前と30分前に英語で知らせが出ます（Siriが英語で読み上げます）。カレンダーに載るのは予定名と時刻だけです。</p>
+      <div id="np_subIos" style="display:none"><a id="np_subLink" class="btn" href="#">このiPhoneのカレンダーに登録する</a></div>
+      <div id="np_subPc"><p class="sm" style="margin:4px 0">iPhoneのカメラで、この二次元コードを読み取ってください。「カレンダーを照会」の画面が出たら「照会」を押します。</p><div id="np_subQR"></div></div>
+      <p class="muted sm" style="margin:6px 0 4px">このアドレスは合言葉の代わりです。人に渡さないでください。漏れたかもしれないときは、下のボタンで作り直すと古いアドレスは使えなくなります。</p>
+      <div class="btns"><button type="button" class="btn sub small" id="np_subRot">購読のアドレスを作り直す（古いアドレスを使えなくする）</button><span class="muted" id="np_subMsg"></span></div>
     </div>
     <p class="muted sm" style="margin:2px 0 0">「iPhoneのカレンダーに入れる」は、iPhoneのSafariで押すと「カレンダーに追加」の画面が出ます。入れた予定は、外出は出発の時刻に、そのほかはアポの15分前に知らせが出ます。Siriに「今日の予定は？」と聞くと読み上げます。</p>
     <div class="btns" style="margin-top:8px"><button type="button" class="btn sub small" id="np_ruleOpen">毎週の決まりを変える</button></div>
@@ -1828,6 +1862,7 @@ function tsPortalAsk(){
 </div>
 
 <script src="TriVoiceEngine.js"></script>
+<script src="TriQR.js"></script><!-- 2026-12-16-01：iPhoneで購読するための二次元コードを、端末の中だけで作る -->
 <script>
 (function(){
 'use strict';
@@ -4672,21 +4707,56 @@ function ngCard(s, p){
     '<div style="margin-top:6px"><label class="f" for="ng_career">経歴・特記</label><textarea id="ng_career" rows="3" style="width:100%">' + esc(p.career || '') + '</textarea></div>' +
     '<div class="btns"><button type="button" class="btn" id="ng_save" data-id="' + esc(s.id) + '">保存する</button></div></div>';
 }
+/* 2026-12-15-05（宏史さんの指示「予定表と助成金・補助金の期限と連絡板だけのページを、野木画面という名前ではなく、野木画面の横にもう一つスイッチを作って」）：
+   野木画面のタブの右に「スケジュール表」のタブを置く（野木画面を開いているときだけ）。押すと、予定タブにある「野木の予定（1か月）」「助成金・補助金の期限」と、
+   お知らせの引き出しにある「連絡板」を、このタブへ移して出す。ほかのタブを押すと元の場所へ戻す。左右の引き出しは出さない */
+var MS_IDS = ['cardNgPlan', 'cardJsSoon', 'cardBoard'];
+function msTab(ngBtn){
+  var nav = $('tabs'); if(!nav || nav.querySelector('[data-tab="mysch"]')) return;
+  var b = document.createElement('button'); b.setAttribute('data-tab', 'mysch'); b.textContent = 'スケジュール表';
+  b.setAttribute('style', 'background:#2b4a6f;color:#fff;border-color:#2b4a6f');
+  nav.insertBefore(b, ngBtn.nextSibling);
+  var sec = document.createElement('section'); sec.className = 'tab'; sec.id = 'tab-mysch';
+  var first = document.querySelector('section.tab'); first.parentNode.insertBefore(sec, first);
+  b.addEventListener('click', function(){
+    document.querySelectorAll('#tabs button').forEach(function(x){ x.classList.toggle('on', x === b); });
+    document.querySelectorAll('section.tab').forEach(function(s){ s.classList.toggle('on', s.id === 'tab-mysch'); });
+    msGo();
+  });
+}
+function msGo(){
+  var sec = $('tab-mysch'); if(!sec) return;
+  ['ss','kp','mn','nm','os','rq','jm','jl','hb','au','pl','nv','ev'].forEach(function(k){ if(document.body.classList.contains(k + 'Open')){ if(k === 'ss') ssOpen(false); else sideOpen(k, false); } });
+  MS_IDS.forEach(function(id){
+    var c = $(id); if(!c || c.parentNode === sec) return;
+    var ph = $('msHome_' + id); if(!ph){ ph = document.createElement('span'); ph.id = 'msHome_' + id; ph.style.display = 'none'; c.parentNode.insertBefore(ph, c); }
+    sec.appendChild(c);
+  });
+  document.body.classList.add('msMode');
+  try{ npRender(); }catch(e){} try{ jsSoonRender(); }catch(e){} try{ renderBoard(); }catch(e){}
+}
+function msBack(){
+  document.body.classList.remove('msMode');
+  MS_IDS.forEach(function(id){ var c = $(id), ph = $('msHome_' + id); if(c && ph && ph.parentNode){ ph.parentNode.insertBefore(c, ph); ph.remove(); } });
+}
+function msTabOff(){ msBack(); var b = document.querySelector('#tabs [data-tab="mysch"]'), sec = $('tab-mysch'); if(b) b.remove(); if(sec) sec.remove(); }
 /* 野木画面のタブ（野木画面を開いているときだけ作る。閉じたら消す） */
 function ngTab(on){
   var nav = $('tabs'), btn = nav ? nav.querySelector('[data-tab="nogi"]') : null, sec = $('tab-nogi');
-  if(!on){ ngEvHome(); ['ce_ref','ce_form','ce_list','cc_items','cc_classes','ce_total','ce_msg'].forEach(function(id){ var e = $(id); if(e) e.innerHTML = ''; }); var cn = $('ce_note'); if(cn) cn.value = ''; if(btn){ var wasOn = btn.classList.contains('on'); btn.remove(); if(wasOn){ var f = nav.querySelector('button[data-tab="plan"]'); if(f) f.click(); } } if(sec) sec.remove(); return; }
+  if(!on){ msTabOff(); ngEvHome(); ['ce_ref','ce_form','ce_list','cc_items','cc_classes','ce_total','ce_msg'].forEach(function(id){ var e = $(id); if(e) e.innerHTML = ''; }); var cn = $('ce_note'); if(cn) cn.value = ''; if(btn){ var wasOn = btn.classList.contains('on'); btn.remove(); if(wasOn){ var f = nav.querySelector('button[data-tab="plan"]'); if(f) f.click(); } } if(sec) sec.remove(); return; }
   if(!btn){
     btn = document.createElement('button'); btn.setAttribute('data-tab', 'nogi'); btn.textContent = '野木画面';
     btn.setAttribute('style', 'background:#0f1d3a;color:#fff;border-color:#0f1d3a');
     nav.insertBefore(btn, nav.firstChild);
     btn.addEventListener('click', function(){
       document.querySelectorAll('#tabs button').forEach(function(x){ x.classList.toggle('on', x === btn); });
+      msBack();
       document.querySelectorAll('section.tab').forEach(function(s){ s.classList.toggle('on', s.id === 'tab-nogi'); });
       ngRender();
     });
   }
   if(!sec){ sec = document.createElement('section'); sec.className = 'tab'; sec.id = 'tab-nogi'; var first = document.querySelector('section.tab'); first.parentNode.insertBefore(sec, first); }
+  msTab(btn);
   if(btn.classList.contains('on')) ngRender();
 }
 function pushChunks(items){
@@ -7119,6 +7189,7 @@ function jcPrint(){
 /* ---- 配線 ---- */
 document.querySelectorAll('#tabs button').forEach(function(b){
   b.addEventListener('click', function(){
+    msBack();   /* 2026-12-15-05：スケジュール表のタブから離れたら、移していた枠を元の場所へ戻す */
     document.querySelectorAll('#tabs button').forEach(function(x){ x.classList.toggle('on', x === b); });
     document.querySelectorAll('section.tab').forEach(function(s){ s.classList.toggle('on', s.id === 'tab-' + b.getAttribute('data-tab')); });
     var t = b.getAttribute('data-tab');
@@ -8437,15 +8508,23 @@ function ssRender(){
   $('ssTitle').innerHTML = '仮スケジュール表<small>' + esc(d.name) + '・1週間の見渡し</small>';
   var days = []; for(var i = 0; i < 7; i++) days.push(ymd(addDays(ssStart, i)));
   $('ssWeek').textContent = jpDate(days[0]) + ' 〜 ' + jpDate(days[6]); if($('ssFrom')) $('ssFrom').value = days[0];
-  /* 2026-11-03（各部統一）：経営企画事務職で開いたときは、訪問のある部署の表を部署ごとに並べる（見るだけ。札を動かすのは、その部署を選んで行う） */
-  if(d.kind === 'office'){
-    var hs = acrossDepts(function(x){ var g0 = ssGridHTML(days, {}); return g0.html ? ['<h3 style="margin:10px 0 4px;font-size:15px">' + esc(x.name) + '</h3>' + g0.html] : []; });
-    $('ssTitle').innerHTML = '仮スケジュール表<small>訪問のある全部署・1週間の見渡し</small>';
-    /* 2026-11-15（宏史さん「仮スケジュール表の一番上に３つのボタンがならんでいません」）：全体で開いたときも、いちばん上に部署ごとの「組み直す・確定する」入口を出し、押せばその部署の表に切り替える */
-    var gw = '<div class="ssdBar"><span>予定を組み直す・確定するのは部署ごとです。下のボタンを押すと、その部署の表に切り替わり、いちばん上に「予定を組み直す」「この内容で予定を確定する」が出ます。</span>' +
-      DEPTS.filter(function(x){ return x.kind === 'visit' && !x.paused; }).map(function(x){ return '<button type="button" class="btn" data-ssgo="' + x.k + '">' + esc(x.name) + 'の予定を組み直す・確定する</button>'; }).join('') + '</div>';
-    $('ssGrid').innerHTML = gw + (hs.length ? hs.join('') + '<p class="muted sm" style="margin:6px 0 0">ここでは見るだけです。札を動かすときは、上の「使う部署」でその部署を選んでください。</p>' : '<p class="empty">訪問のある部署に、まだ職員がいません。</p>');
-    $('ssGrid').querySelectorAll('[data-ssgo]').forEach(function(b){ b.onclick = function(){ try{ localStorage.setItem(DEPT_KEY, b.getAttribute('data-ssgo')); }catch(e){} applyDept(); refreshAll(); ssRender(); }; });
+  /* 2026-12-15-06（宏史さんの指示「部門を選んだら、引き出しの仮スケジュール表もその部門の職員のスケジュール表を引いてくる。野木画面だけは部門を選んでどの部門の職員のスケジュール表も引けるように」）：
+     ・野木画面：引き出しの上の「見る部門」で選んだ部門の職員の表を出す（見るだけ）
+     ・ふつうの画面：上の「使う部署」で選んだ部門の職員の表だけを出す。経営企画事務職を選んだときは経営企画事務職の職員の表（2026-11-03の「訪問のある全部署を並べる」は改めた） */
+  var sw = $('ssDeptWrap'); if(sw) sw.style.display = NP_ON ? '' : 'none';
+  if(NP_ON || d.kind === 'office'){
+    var vd = d;
+    if(NP_ON){
+      var opts = visitDepts().concat(DEPTS.filter(function(x){ return x.kind === 'office'; })), pick = '';
+      try{ pick = localStorage.getItem('tritime_ss_dept_ng') || ''; }catch(e){}
+      vd = opts.filter(function(x){ return x.k === pick; })[0] || opts[0];
+      var sel = $('ssDeptSel');
+      sel.innerHTML = opts.map(function(x){ return '<option value="' + x.k + '"' + (x === vd ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
+      sel.onchange = function(){ try{ localStorage.setItem('tritime_ss_dept_ng', sel.value); }catch(e){} ssRender(); };
+    }
+    var keep = DEPT_OV, g1; try{ DEPT_OV = vd; g1 = ssGridHTML(days, {}); } finally { DEPT_OV = keep; }
+    $('ssTitle').innerHTML = '仮スケジュール表<small>' + esc(vd.name) + '・1週間の見渡し（見るだけ）</small>';
+    $('ssGrid').innerHTML = g1.html ? g1.html + '<p class="muted sm" style="margin:6px 0 0">ここでは見るだけです。札を動かすときは、上の「使う部署」でその部門を選んでください。</p>' : (g1.empty || '<p class="empty">' + esc(vd.name) + 'の職員の予定はありません。</p>');
     return;
   }
   /* 2026-11-08：ここからは下書き。開いたときに下書きが無ければ、いまの本体の予定（AIのベースを管理者が直したもの）を写して始める */
@@ -9157,15 +9236,15 @@ function npApply(R, d){
     if(on){ if(rt && t.parentNode !== rt) rt.appendChild(t); }
     else if(lt && t.parentNode !== lt){ if(pl && pl.parentNode === lt) lt.insertBefore(t, pl); else lt.appendChild(t); } });
   if(on){
-    ['ssTab','kpTab','nmTab','jlTab'].forEach(function(id){ var t = $(id); if(t) t.style.display = 'none'; });
+    ['kpTab','nmTab','jlTab'].forEach(function(id){ var t = $(id); if(t) t.style.display = 'none'; });   /* 2026-12-15-06：仮スケジュール表は野木画面でも出す（部門を選んで見る） */
     ['kp','nm','jl'].forEach(function(k){ if(document.body.classList.contains(k + 'Open')) sideOpen(k, false); });
-    if(document.body.classList.contains('ssOpen')) ssOpen(false);
   }
   var ct = $('cardToday'); if(ct) ct.style.display = on ? 'none' : '';
   var cp = $('cardNgPlan'); if(cp) cp.style.display = on ? '' : 'none';
   var bd = $('cardBoard'), home = $('cardBoardHome'), nb = $('osNgBody');
-  if(on && bd && nb && bd.parentNode !== nb) nb.appendChild(bd);
-  if(!on && bd && home && bd.parentNode !== home.parentNode) home.parentNode.insertBefore(bd, home.nextSibling);
+  var inMs = document.body.classList.contains('msMode');   /* 2026-12-15-05：スケジュール表のタブに出している間は、連絡板を動かさない */
+  if(!inMs && on && bd && nb && bd.parentNode !== nb) nb.appendChild(bd);
+  if(!inMs && !on && bd && home && bd.parentNode !== home.parentNode) home.parentNode.insertBefore(bd, home.nextSibling);
   if(nb) nb.style.display = on ? '' : 'none';
   var ob = $('osBody'); if(ob) ob.style.display = on ? 'none' : '';
   var od = $('osDate'); if(od && od.parentNode) od.parentNode.style.display = on ? 'none' : '';
@@ -9179,7 +9258,7 @@ function npApply(R, d){
   var rf = $('rqFormCard'); if(rf) rf.style.display = on ? 'none' : '';
   osBadge(); rqBadge();
   npOnlyApply();
-  if(on) npRender();
+  if(on){ npRender(); calFirst(0); calPutSoon(); ktRender(); }
 }
 /* ご要望：まだ取り込んでいないもののうち、前に引き出しを開いたときより後に届いたものを赤い丸で数える */
 function npReqs(){ return events().filter(function(e){ return e.type === 'req' && reqOpen(e); }); }
@@ -9193,12 +9272,19 @@ function rqBadge(){
 }
 setInterval(rqBadge, 60000);
 /* 野木の予定（1か月） */
-function npData(){ var it = live('mgmt').filter(function(x){ return x.id === NP_KEY; })[0] || { id:NP_KEY }; return { items:Array.isArray(it.items) ? it.items : [], origins:it.origins || {}, rules:it.rules || null, skip:Array.isArray(it.skip) ? it.skip : [] }; }
+function npData(){ var it = live('mgmt').filter(function(x){ return x.id === NP_KEY; })[0] || { id:NP_KEY }; return { items:Array.isArray(it.items) ? it.items : [], origins:it.origins || {}, rules:it.rules || null, skip:Array.isArray(it.skip) ? it.skip : [], made:(it.made && typeof it.made === 'object') ? it.made : {} }; }   /* 2026-12-16-01：made＝予定を入れた日の記録（決意の引き出しの「続けた記録」。札を消しても残す） */
 function npSave(patch){
   var all = live('mgmt'), i = -1; all.forEach(function(x, j){ if(x.id === NP_KEY) i = j; });
+  /* 2026-12-16-01（宏史さんの追加の決定 09:07）：新しく入った予定（手で作った札・やること・声で入れた予定）を、入れた日として記録する。札を消しても記録は消さない */
+  if(patch && Array.isArray(patch.items)){
+    var made = Object.assign({}, (i >= 0 && all[i].made) || {}), add = false;
+    patch.items.forEach(function(x){ if(x && x.id && !made[x.id]){ made[x.id] = /^\d{4}-\d{2}-\d{2}/.test(x.created || '') ? x.created.slice(0, 10) : ymd(new Date()); add = true; } });
+    if(add) patch = Object.assign({}, patch, { made:made });
+  }
   var it = Object.assign({}, i >= 0 ? all[i] : { id:NP_KEY }, patch, { id:NP_KEY });
   if(i >= 0) all[i] = it; else all.push(it);
   saveCol('mgmt', all); scheduleSync();
+  calPutSoon();   /* 2026-12-16-01：iPhoneの購読へ写す */
 }
 function npMin(t){ var m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; }
 function npHm(n){ if(n == null) return ''; n = ((n % 1440) + 1440) % 1440; return pad(Math.floor(n / 60)) + ':' + pad(n % 60); }
@@ -9381,8 +9467,9 @@ function npIcs(){
           'SUMMARY:' + npIcsEsc('［やること］' + (x.title || '')));
         var tDesc = [TD_DUR[x.dur] ? '時間：' + TD_DUR[x.dur] : '', (x.cats || []).length ? '業務：' + x.cats.join('・') : ''].filter(Boolean).join('\n');
         if(tDesc) L.push('DESCRIPTION:' + npIcsEsc(tDesc));
-        L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:' + npIcsEsc('1時間後：' + (x.title || '')),'TRIGGER:-PT60M','END:VALARM');
-        L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:' + npIcsEsc('30分後：' + (x.title || '')),'TRIGGER:-PT30M','END:VALARM','END:VEVENT');
+        /* 2026-12-16-01（宏史さんの決定 09:01）：Siriが英語で読み上げるよう、知らせの文を英語にする（英訳のある予定は予定名も英語） */
+        L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:' + npIcsEsc('In 1 hour: ' + (x.en || x.title || '')),'TRIGGER:-PT60M','END:VALARM');
+        L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:' + npIcsEsc('In 30 minutes: ' + (x.en || x.title || '')),'TRIGGER:-PT30M','END:VALARM','END:VEVENT');
         return;
       }
       var st = npDepart(x) || x.appo, en = x.end || npHm(npMin(x.appo) + 60);
@@ -9404,6 +9491,117 @@ $('np_shIcs').addEventListener('click', function(){
   a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   $('np_msg').textContent = name + ' を作りました。iPhoneへはメールで送って開くか、iPhoneのSafariでこのボタンを押してください。';
 });
+/* ===== 2026-12-16-01 声で入れた予定の取り込み・iPhoneの購読（宏史さんの決定 2026-12-16 09:01・承認済み）=====
+   ・声の予定入力の画面（TriTimeVoice.html）で入れた予定は、中継（task tritime_cal）に置かれる。野木画面が開いている間は1分ごとに取りに行き、
+     野木の予定（own:ngplan の items）へ、手で作った札と同じ形で入れる。声の画面で「取り消し」された予定は、ここで外す。
+   ・野木の予定が変わるたびに、日と時刻のある予定（手で作った札・やること・声の予定）の予定名と時刻だけを中継へ写す。
+     iPhoneのカレンダーは、その写しを購読のアドレスから読む（知らせは1時間前と30分前・英語）。職員の評価など野木画面のほかの中身は送らない。
+   ・購読のアドレスの鍵は中継が作る（画面には埋め込まない）。作り直すと古いアドレスは使えなくなる。
+   ・手で作る札（札を作る・やることを入れる）は、これまでどおり残す（宏史さんの追加の指示 09:06） */
+var CAL_TIMER = null, CAL_TOOK = [], CAL_OFF = false;
+/* 開いた直後は、野木の予定（鍵つき）がまだ中継から届いていないことがある。届く前に取り込み・写しをすると、空の予定で上書きしてしまうため、
+   この画面を開いてから共有（中継とのやり取り）が一度済むまでは、取り込み・写しをしない */
+var CAL_T0 = Date.now();
+function calReady(){ var s = lj(SYNC_KEY, {}); return NP_ON && !CAL_OFF && hasOwnKey() && (s.last || 0) > CAL_T0 && !s.err; }
+function calCall(op, extra){
+  var c = tsCodeQuiet(); if(!c) return Promise.reject(new Error('認証コードが入っていません。'));
+  return fetch(GATE_URL, { method:'POST', headers:{ 'Content-Type':'application/json', 'x-trisight-code':c }, body:JSON.stringify({ task:'tritime_cal', payload:Object.assign({ op:op }, extra || {}) }) })
+    .then(function(res){ return res.json().catch(function(){ return null; }).then(function(j){ if(!res.ok || !j || !j.ok){ var e = new Error((j && j.error) || ('中継の応答 ' + res.status)); e.status = res.status; throw e; } return j; }); });
+}
+function calCre(x){ var t = Date.parse(String(x.created || '').length === 16 ? x.created + ':00' : (x.created || '')); return isNaN(t) ? 0 : t; }
+/* 購読へ写す予定：日と時刻のある予定だけ。予定名・時刻・終わり・英訳・入れた時刻のほかは送らない */
+function calItems(){
+  return npData().items.filter(function(x){ return x && x.date && /^\d{2}:\d{2}$/.test(x.appo || ''); }).map(function(x){
+    var end = x.end || '';
+    if(x.t === 'todo'){ var tm = { s:60, m:120, l:180 }[x.dur]; end = tm ? npHm(Math.min(npMin(x.appo) + tm, 1439)) : (x.dur === 'all' ? '23:59' : ''); }
+    return { id:String(x.id), date:x.date, time:x.appo, end:/^\d{2}:\d{2}$/.test(end) ? end : '', ja:String((x.t === 'todo' ? '' : (x.purpose && x.purpose !== '通常の社内業務' ? '［' + x.purpose + '］' : '')) + (x.title || '')).slice(0, 120), en:x.en || '', cre:calCre(x) };
+  });
+}
+function calPutSoon(){
+  if(!NP_ON || CAL_OFF) return;
+  clearTimeout(CAL_TIMER);
+  CAL_TIMER = setTimeout(function(){
+    if(!calReady()){ if(NP_ON && dev().share && hasOwnKey() && !CAL_OFF) calPutSoon(); return; }   /* 共有が済むまで待って、あらためて写す */
+    var took = CAL_TOOK.slice();
+    calCall('put', { items:calItems(), took:took }).then(function(){ CAL_TOOK = CAL_TOOK.filter(function(id){ return took.indexOf(id) < 0; }); }, function(e){ if(e.status === 403) CAL_OFF = true; });
+  }, 1500);
+}
+function calInbox(){
+  if(!calReady()) return Promise.resolve(0);
+  return calCall('inbox').then(function(j){
+    var inc = Array.isArray(j.items) ? j.items : []; if(!inc.length) return 0;
+    var D0 = npData(), n = 0;
+    inc.forEach(function(o){
+      if(!o || !o.id) return;
+      if(o.del) D0.items = D0.items.filter(function(x){ return x.id !== o.id; });
+      else if(!D0.items.some(function(x){ return x.id === o.id; })){
+        var c = o.cre ? new Date(o.cre) : new Date();
+        D0.items.push({ id:o.id, title:o.ja || '', date:o.date || '', appo:o.time || '', end:o.end || '', kind:'', purpose:'', memo:'', en:o.en || '', src:'voice', created:ymd(c) + 'T' + pad(c.getHours()) + ':' + pad(c.getMinutes()) });
+        n++;
+      }
+      if(CAL_TOOK.indexOf(o.id) < 0) CAL_TOOK.push(o.id);
+    });
+    npSave({ items:D0.items }); npRender(); ktRender();
+    if(n) $('np_msg').textContent = '声で入れた予定を ' + n + '件 取り込みました。';
+    return n;
+  }, function(e){ if(e.status === 403) CAL_OFF = true; return 0; });
+}
+setInterval(function(){ if(NP_ON) calInbox(); }, 60000);
+/* 開いた直後の取り込み：共有が一度済むのを待ってから（最長2分、5秒ごとに見る） */
+function calFirst(n){ if(!NP_ON || n > 24) return; if(calReady()) calInbox(); else setTimeout(function(){ calFirst(n + 1); }, 5000); }
+function calIos(){ return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function calShow(tok){
+  var w = String(GATE_URL).split('?')[0].replace(/^https?:/, 'webcal:') + '?cal=' + encodeURIComponent(tok), ios = calIos();
+  $('np_subLink').setAttribute('href', w);
+  $('np_subIos').style.display = ios ? '' : 'none'; $('np_subPc').style.display = ios ? 'none' : '';
+  $('np_subQR').innerHTML = (window.TriQR && TriQR.svg(w, 5)) || '二次元コードを作れませんでした。';
+}
+$('np_sub').addEventListener('click', function(){
+  var box = $('np_subBox'); if(box.style.display !== 'none'){ box.style.display = 'none'; return; }
+  box.style.display = ''; $('np_subMsg').textContent = '購読のアドレスを用意しています…';
+  calCall('key').then(function(j){ calShow(j.token); $('np_subMsg').textContent = ''; calPutSoon(); }, function(e){ $('np_subMsg').textContent = '用意できませんでした。' + e.message; });
+});
+$('np_subRot').addEventListener('click', function(){
+  if(!confirm('購読のアドレスを作り直します。古いアドレスで購読しているカレンダーには、予定が届かなくなります。作り直しますか？')) return;
+  calCall('rotate').then(function(j){ calShow(j.token); $('np_subMsg').textContent = '作り直しました。iPhoneの設定（カレンダー → アカウント → 照会したカレンダー）で古い購読を削除し、新しいアドレスで登録し直してください。'; }, function(e){ $('np_subMsg').textContent = '作り直せませんでした。' + e.message; });
+});
+/* ===== 2026-12-16-01 さあ、やるぞ（決意と続けた記録）（宏史さんの追加の決定 09:07）===== */
+var KT_KEY = 'own:ngketsui';
+function ktData(){ var it = live('mgmt').filter(function(x){ return x.id === KT_KEY; })[0] || { id:KT_KEY }; return Array.isArray(it.list) ? it.list.slice() : []; }
+function ktSaveList(list){ var all = live('mgmt').filter(function(x){ return x.id !== KT_KEY; }); all.push({ id:KT_KEY, list:list, upd:Date.now() }); saveCol('mgmt', all); scheduleSync(); }
+/* 日ごとの入れた件数（made の記録から数える） */
+function ktDays(){ var m = npData().made, c = {}; Object.keys(m).forEach(function(k){ var d = m[k]; if(/^\d{4}-\d{2}-\d{2}$/.test(d)) c[d] = (c[d] || 0) + 1; }); return c; }
+function ktRunTo(c, day){ var n = 0, d = parseYmd(day); while(d && c[ymd(d)]){ n++; d = addDays(d, -1); } return n; }
+function ktStreak(c){ var t = ymd(new Date()); return c[t] ? ktRunTo(c, t) : ktRunTo(c, ymd(addDays(new Date(), -1))); }
+function ktWeek(c){ var a = ymd(mondayOf(new Date())), t = ymd(new Date()), n = 0; Object.keys(c).forEach(function(d){ if(d >= a && d <= t) n += c[d]; }); return n; }
+/* from〜to の間で、いちばん長く続いた日数 */
+function ktLongest(c, from, to){ var best = 0, run = 0, d = parseYmd(from), e = parseYmd(to); if(!d || !e) return 0; for(; d <= e; d = addDays(d, 1)){ if(c[ymd(d)]){ run++; if(run > best) best = run; } else run = 0; } return best; }
+function ktRender(){
+  if(!$('kt_streak')) return;
+  var c = ktDays(), st = ktStreak(c), wk = ktWeek(c), dots = '', t0 = new Date();
+  for(var i = 27; i >= 0; i--){ var d = addDays(t0, -i), k = ymd(d); dots += '<span class="' + (c[k] ? 'on' : '') + '" title="' + esc(jpDate(k)) + (c[k] ? '：' + c[k] + '件' : '') + '">' + d.getDate() + '</span>'; }
+  $('kt_streak').innerHTML = '<div><b>今週は' + wk + '件入れました。</b>' + (st ? '　<b>' + st + '日続いています。</b>' : '') + '</div>' +
+    '<div class="muted sm">この4週間で予定を入れた日（手で作った札・やること・声で入れた予定）</div><div class="ktDots">' + dots + '</div>';
+  var L = ktData();
+  $('kt_list').innerHTML = L.length ? '<div class="muted sm" style="margin-top:6px">これまでの決意（新しい順）</div>' + L.slice().reverse().map(function(r){
+    return '<div class="ktPast"><b>' + esc(jpDate(r.at)) + '</b>　' + esc(r.text) + (r.run != null ? '<div class="muted sm">この決意のあいだに続いた日数：' + r.run + '日</div>' : '') + '</div>';
+  }).join('') : '';
+}
+$('kt_save').addEventListener('click', function(){
+  var t = $('kt_text').value.trim(); if(!t){ $('kt_msg').textContent = '決意を一言、書くか話してください。'; return; }
+  var L = ktData(), today = ymd(new Date()), c = ktDays(), prev = L.length ? L[L.length - 1] : null;
+  if(prev) prev.run = ktLongest(c, prev.at, today);
+  L.push({ at:today, text:t.slice(0, 300) });
+  ktSaveList(L); $('kt_text').value = '';
+  $('kt_cmp').innerHTML = prev ? '<div class="ktPast"><div class="muted sm">前の決意（' + esc(jpDate(prev.at)) + '）</div>' + esc(prev.text) + '<div>このときは <b>' + prev.run + '日</b> 続きました。</div><div style="margin-top:4px">新しい決意（' + esc(jpDate(today)) + '）：' + esc(t) + '</div></div>' : '';
+  $('kt_msg').textContent = '残しました。';
+  ktRender();
+});
+$('kt_mic').addEventListener('click', function(){
+  if(!window.TriVoice || !TriVoice.listen){ $('kt_msg').textContent = 'この端末は声の入力に対応していません。'; return; }
+  TriVoice.listen({ sttPath:'/api/transcribe?p=tritime', status:function(m){ $('kt_msg').textContent = m || ''; }, onText:function(tx){ $('kt_text').value = ($('kt_text').value ? $('kt_text').value + ' ' : '') + tx; $('kt_msg').textContent = '入れました。よければ「決意を残す」を押してください。'; } });
+});
+$('kt_box').addEventListener('toggle', function(){ if(this.open) ktRender(); });
 $('np_ruleOpen').addEventListener('click', function(){ npRuleRender(); $('np_ruleBox').style.display = ''; this.style.display = 'none'; try{ $('np_ruleBox').scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){} });
 function npDropId(ev){ var id = ''; try{ id = ev.dataTransfer.getData('text/plain'); }catch(e){} return id; }
 function npWire(){

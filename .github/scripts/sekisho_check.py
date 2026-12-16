@@ -80,6 +80,7 @@ VERSION_MAP = {
     'trijitsuen': 'TriJitsuen.html',
     'numrobo': 'TriSight_NumericParser_v3.html', 'patriot': 'HN_Patriot.html',
     'tritimecal': 'TriTimeCal.html',
+    'tritimevoice': 'TriTimeVoice.html',   # 2026-12-16：声で予定を入れる画面
 }
 # 戻るボタンを付けない画面（表札そのものと、使っていない古い控え）
 BACK_SKIP = {'index.html', 'TriBase_20260802.html', 'TriReward_kourei_20260802.html'}

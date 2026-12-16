@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="TriDevice.js"></script>
+<script>
+/* 中継へ送るときに、この画面の製品の名前（?p=）を付ける（他の画面と同じ。声の予定入力はトライタイムの契約で使う） */
+(function(){var P="tritime",f=window.fetch;if(!f)return;window.fetch=function(u,o){try{var s=typeof u==="string"?u:(u&&u.url)||"";if(s.indexOf("trisight-relay.vercel.app/api/")>=0&&!/[?&]p=/.test(s)){var n=s+(s.indexOf("?")>=0?"&":"?")+"p="+P;u=(typeof u==="string")?n:new Request(n,u);}}catch(e){}return f.call(this,u,o);};})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="予定を声で">
+<meta name="theme-color" content="#10243b">
+<link rel="manifest" href="manifest_tritimevoice.json">
+<link rel="apple-touch-icon" href="TriTime_icon_192.png">
+<link rel="icon" href="TriTime_icon_192.png">
+<title>トライタイム 声で予定を入れる｜TriSight®</title>
+<!-- ============================================================
+     TriTimeVoice.html — トライタイム 声で予定を入れる（2026-12-16-01 新設）
+     宏史さんの決定（2026-12-16 09:01・承認済み）：
+       予定を入れるたびの「端末を出す・開く・書く・保存する・確認する」が面倒で、昔の手帳も使わなくなった。
+       この一連の動作をすべてシステム側に持たせ、声で予定を入れる。
+     ・ホーム画面のアイコンから開くと、すぐ聞き取りを始める（入力欄を選ぶ手間なし）。
+       iPhoneのSafariは、画面を押さないうちはマイクの音の解析・声の再生を止めておく作りのため、始まらないときは
+       画面いっぱいの大きなボタン1つを押せば始まる（押す前に始まるかは端末の決まりによる。なぎさは実機で確かめていない）。
+     ・「明日10時、〇〇さんと打ち合わせ」と話す → 日時と件名に分けて保存する（保存ボタンなし）。
+       「明日」「来週火曜」などは、端末の今日（日本時間）から決める。日時が読めないときは保存せず、
+       あずさが「日時が聞き取れませんでした。もう一度お話しください」と言う（推測で日時を作らない）。分けるのは中継の /api/anthropic。
+     ・あずさの声で読み返す（「12月17日 午前10時、〇〇さんと打ち合わせを入れました」）。画面にも同じ文を出す。
+       「取り消し」のボタン（声で「取り消し」でも）で、直前の1件を消す。
+     ・入れた予定は中継（task tritime_cal）に置き、野木画面（TriTime.html）が開いたときに野木の予定（mgmt の own:ngplan）へ取り込む。
+       トライサイトPC・ラップトップの野木画面に、手で作った札と同じ並びで出る。iPhoneのカレンダーの購読にも載る（英語の知らせ）。
+     ・野木画面の中身（職員の評価など）は一切出さない。宏史さんの登録端末（登録名に「野木」を含む／区分が管理）だけで使える。
+       認証コードは画面に埋め込まない（入れるのは宏史さん）。
+     同日 09:07（宏史さんの追加の決定）：読み返しのあとに、あずさが「今週は〇件目です」と一言添える（数は中継の記録から数える）。
+     ============================================================ -->
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:#10243b;color:#fff;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;-webkit-user-select:none;user-select:none}
+  header{display:flex;align-items:center;gap:8px;padding:10px 14px 4px;font-size:14px;font-weight:700}
+  header img{width:28px;height:28px;border-radius:7px}
+  #vc_big{flex:1 1 auto;margin:10px 14px;border:0;border-radius:28px;background:#1d4f7c;color:#fff;font-family:inherit;font-size:30px;font-weight:800;line-height:1.5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:46vh;cursor:pointer;touch-action:manipulation;box-shadow:inset 0 0 0 3px rgba(255,255,255,.15)}
+  #vc_big small{font-size:15px;font-weight:600;opacity:.85}
+  #vc_big.on{background:#b3541e}
+  #vc_big.busy{background:#3a4a63}
+  #vc_big:disabled{opacity:.6}
+  .lv{width:60%;height:8px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden}
+  .lv i{display:block;height:100%;width:0;background:#ffd27a}
+  #vc_out{padding:4px 16px 6px}
+  #vc_say{font-size:20px;font-weight:700;line-height:1.6;min-height:1.6em}
+  #vc_heard{font-size:13px;opacity:.8;min-height:1.4em;margin-top:2px}
+  .row{display:flex;gap:10px;padding:6px 14px 10px;flex-wrap:wrap}
+  .btn{font-family:inherit;font-size:16px;font-weight:700;padding:12px 18px;border:0;border-radius:14px;cursor:pointer;touch-action:manipulation}
+  #vc_undo{background:#fff;color:#10243b}
+  #vc_gate,#vc_block{position:fixed;inset:0;background:#10243b;display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+  .box{background:#fff;color:#10243b;border-radius:16px;padding:22px 20px;max-width:400px;width:100%;line-height:1.7}
+  .box input{width:100%;font-size:16px;padding:11px 12px;border:1px solid #afb8c1;border-radius:10px;-webkit-user-select:text;user-select:text}
+  .box .btn{width:100%;background:#10243b;color:#fff;margin-top:8px}
+  .msg{color:#b42318;min-height:1.6em;font-size:13px}
+  .verline{font-size:11px;opacity:.7;padding:0 14px 10px}
+  .verline button{font-size:11px}
+</style>
+</head>
+<body>
+<!-- 2026-12-16：前のページに戻るボタン（全画面共通。前の画面が無いとき＝ホーム画面のアイコンから開いたときは出さない） -->
+<div id="tsBackBar" style="padding:8px 14px 0;text-align:left"><button type="button" onclick="history.back()" style="font-family:inherit;font-size:13px;color:#1f2328;background:#fff;border:1px solid #afb8c1;border-radius:999px;padding:4px 14px;cursor:pointer">‹ 前のページに戻る</button></div>
+<script>
+(function(){var r="",rp="";try{if(document.referrer){var u=new URL(document.referrer);r=u.origin;rp=u.pathname;}}catch(e){}
+if(!(history.length>1&&r===location.origin)||rp===location.pathname){var b=document.getElementById("tsBackBar");if(b)b.style.display="none";}})();
+</script>
+<header><img src="TriTime_icon_192.png" alt="">トライタイム　声で予定を入れる</header>
+<button type="button" id="vc_big"><span id="vc_bigT">押して話す</span><small id="vc_bigS">「明日10時、〇〇さんと打ち合わせ」のように話してください</small><span class="lv"><i id="vc_lv"></i></span></button>
+<div id="vc_out"><div id="vc_say" aria-live="polite"></div><div id="vc_heard"></div></div>
+<div class="row"><button type="button" class="btn" id="vc_undo" style="display:none">取り消し（直前の1件を消す）</button></div>
+<div class="verline">版 <span id="verLabel">2026-12-16-01</span></div>
+
+<div id="vc_gate"><div class="box">
+  <div style="font-weight:800;font-size:18px;margin-bottom:6px">声で予定を入れる</div>
+  <div style="font-size:13px;color:#3a4a63;margin-bottom:10px">この端末で初めて開くときだけ、認証コードを入れてください。次からは聞きません。</div>
+  <label for="vc_code" style="font-size:13px;font-weight:700">認証コード</label>
+  <input id="vc_code" type="password" autocomplete="off">
+  <div class="msg" id="vc_codeMsg"></div>
+  <button type="button" class="btn" id="vc_codeGo">確かめて開く</button>
+</div></div>
+<div id="vc_block"><div class="box"><div style="font-weight:800;font-size:17px;margin-bottom:6px">この画面は使えません</div><div id="vc_blockMsg" style="font-size:14px"></div></div></div>
+
+<script src="TriVoiceEngine.js"></script>
+<script src="TriSecretaries.js"></script>
+<script>
+(function(){
+'use strict';
+var RELAY = 'https://trisight-relay.vercel.app', GATE = RELAY + '/api/gate';
+var LAST = 'tritime_vc_last', CK = 'trisight_open_tritime_code';
+var ERR_DT = '日時が聞き取れませんでした。もう一度お話しください';
+var $ = function(id){ return document.getElementById(id); };
+function lsGet(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+function pad(n){ return (n < 10 ? '0' : '') + n; }
+
+/* ---- 端末の今日（日本時間）と、話の中の日付の手がかり ---- */
+function today(){
+  if(window.__VC_TODAY) return window.__VC_TODAY;   /* 試験のときだけ、今日を決めて渡す */
+  try{ var p = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date()); if(/^\d{4}-\d{2}-\d{2}$/.test(p)) return p; }catch(e){}
+  var d = new Date(Date.now() + 9 * 3600000); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+}
+function dOf(s){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if(!m) return null; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return (d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]) ? d : null; }
+function fmt(d){ return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+var W = ['日','月','火','水','木','金','土'];
+/* 今日から35日分の日付と曜日、今週・来週の区切りを並べてAIへ渡す（AIに日付の計算をさせない） */
+function calendarHint(t){
+  var d0 = dOf(t), out = [], wd = (d0.getUTCDay() + 6) % 7, mon = new Date(d0.getTime() - wd * 86400000);
+  for(var i = 0; i < 35; i++){
+    var d = new Date(d0.getTime() + i * 86400000), k = Math.floor((d.getTime() - mon.getTime()) / (7 * 86400000));
+    out.push(fmt(d) + '（' + W[d.getUTCDay()] + '）' + (i === 0 ? '今日' : i === 1 ? '明日' : i === 2 ? 'あさって' : '') + '［' + (k === 0 ? '今週' : k === 1 ? '来週' : k === 2 ? '再来週' : (k + '週先')) + '］');
+  }
+  return out.join('\n');
+}
+function prompt(text, t){
+  return 'あなたは予定表の係です。話した言葉を、予定の日付・時刻・件名に分けます。\n' +
+    '【決まり】\n' +
+    '・出力はJSONオブジェクトだけ。前置き・説明・コードフェンスは付けない。\n' +
+    '・キー：ok（日付と開始の時刻の両方が話の中ではっきり分かるときだけ true）、date（YYYY-MM-DD）、time（開始 HH:MM・24時間）、end（終わりの時刻を話したときだけ HH:MM。無ければ空の文字列）、title（件名。日時の言葉を除いた残り。話していないことを足さない）、title_en（件名の短い英訳。人や会社の名前はローマ字）。\n' +
+    '・日付は下の表から選ぶ。週は月曜始まり。「来週火曜」は表の［来週］の火曜。曜日だけのとき（「金曜」）は、今日以降でいちばん近いその曜日。\n' +
+    '・「午後3時」「15時」は 15:00、「朝9時」は 09:00、「10時半」は 10:30。午前・午後を言わない1〜6時は、仕事の予定として午後（13〜18時）とする（読み返しで「午後」と言うので、違えば取り消せる）。\n' +
+    '・日付か時刻のどちらかが話の中に無い・あいまい（「そのうち」「夕方ごろ」など）のときは、推し量って埋めず ok を false にする。\n' +
+    '【今日】' + t + '\n【日付の表】\n' + calendarHint(t) + '\n【話した言葉】\n' + text;
+}
+/* AIの答えを確かめる。日時が読めないものは保存しない（推測で日時を作らない） */
+function parseAnswer(raw){
+  var t = String(raw || ''), m = t.match(/\{[\s\S]*\}/), o = null;
+  try{ o = m ? JSON.parse(m[0]) : null; }catch(e){ o = null; }
+  if(!o || o.ok !== true) return null;
+  var date = String(o.date || ''), time = String(o.time || ''), end = String(o.end || ''), title = String(o.title || '').trim();
+  var tm = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if(!dOf(date) || !tm.test(time) || !title) return null;
+  var d0 = dOf(today()), d = dOf(date), diff = (d - d0) / 86400000;
+  if(diff < 0 || diff > 400) return null;   /* 今日より前・1年あまり先は、取り違えとみなして保存しない */
+  return { date:date, time:time, end: tm.test(end) && end > time ? end : '', ja:title.slice(0, 120), en:String(o.title_en || '').trim().slice(0, 160) };
+}
+/* 読み返しの文（例「12月17日 午前10時、〇〇さんと打ち合わせを入れました」） */
+function readback(it){
+  var d = dOf(it.date), h = +it.time.slice(0, 2), mi = +it.time.slice(3, 5);
+  var ap = h < 12 ? '午前' : '午後', hh = h < 12 ? h : h - 12;
+  return (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日 ' + ap + hh + '時' + (mi ? mi + '分' : '') + '、' + it.ja + 'を入れました';
+}
+function weekLine(n){ return (n > 0) ? '今週は' + n + '件目です。' : ''; }
+function isUndo(t){ var s = String(t || '').replace(/[\s　。、．，！？!?]/g, ''); return /^(取り消し|取消し?|とりけし|キャンセル)(して|してください|お願いします)?$/.test(s); }
+function newId(){ var a = 'abcdefghijkmnpqrstuvwxyz23456789', b = new Uint8Array(14), s = 'vc'; crypto.getRandomValues(b); for(var i = 0; i < b.length; i++) s += a[b[i] % a.length]; return s; }
+
+/* ---- 中継 ---- */
+function code(){ return lsGet(CK) || lsGet('trisight_access_code'); }
+function gate(task, payload){
+  return fetch(GATE, { method:'POST', headers:{ 'Content-Type':'application/json', 'x-trisight-code':code() }, body:JSON.stringify({ task:task, payload:payload || {} }) })
+    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { s:r.status, j:j }; }); });
+}
+function cal(op, extra){
+  var p = { op:op }; for(var k in (extra || {})) p[k] = extra[k];
+  return gate('tritime_cal', p).then(function(o){ if(o.s !== 200 || !o.j || !o.j.ok) throw new Error((o.j && o.j.error) || ('中継の応答 ' + o.s)); return o.j; });
+}
+function askAI(text){
+  return fetch(RELAY + '/api/anthropic', { method:'POST', headers:{ 'Content-Type':'application/json', 'x-trisight-code':code() },
+    body:JSON.stringify({ model:'claude-sonnet-4-6', max_tokens:400, messages:[{ role:'user', content:prompt(text, today()) }] }) })
+    .then(function(r){ return r.json(); })
+    .then(function(d){ return ((d && d.content) || []).filter(function(c){ return c.type === 'text'; }).map(function(c){ return c.text; }).join(''); });
+}
+
+/* ---- あずさの声（iPhoneは押した直後に一度鳴らしておかないと、後から声を出せないため、押したときに無音を鳴らして同じ再生器を使う） ---- */
+var AU = null;
+function unlockAudio(){
+  try{ if(!AU){ AU = new Audio(); AU.setAttribute('playsinline', ''); }
+    AU.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='; var p = AU.play(); if(p && p.catch) p.catch(function(){}); }catch(e){}
+}
+function say(text){
+  $('vc_say').textContent = text;
+  var v = (window.TriSecretaries && TriSecretaries.SEC && TriSecretaries.SEC.azusa && TriSecretaries.SEC.azusa.voice) || { vendor:'google', voice:'Sulafat' };
+  if(!window.TriVoice || !TriVoice.synth) return Promise.resolve();
+  return TriVoice.synth(text, v).then(function(o){
+    return new Promise(function(res){
+      try{ if(!AU) AU = new Audio(); var u = URL.createObjectURL(o.blob); AU.onended = AU.onerror = function(){ URL.revokeObjectURL(u); res(); }; AU.src = u; var p = AU.play(); if(p && p.catch) p.catch(function(){ res(); }); }
+      catch(e){ res(); }
+    });
+  }, function(){ /* 声が作れなくても、画面の文は出ている */ });
+}
+
+/* ---- 流れ ---- */
+var busy = false;
+function big(state, sub){
+  var b = $('vc_big'); b.className = state === 'listen' ? 'on' : state === 'busy' ? 'busy' : '';
+  $('vc_bigT').textContent = state === 'listen' ? '聞いています…' : state === 'busy' ? '入れています…' : '押して話す';
+  $('vc_bigS').textContent = sub || (state === 'listen' ? '話し終えると自動で入れます' : '「明日10時、〇〇さんと打ち合わせ」のように話してください');
+  b.disabled = state === 'busy';
+}
+function lastGet(){ try{ return JSON.parse(lsGet(LAST) || 'null'); }catch(e){ return null; } }
+function showUndo(){ $('vc_undo').style.display = lastGet() ? '' : 'none'; }
+function undo(){
+  var l = lastGet(); if(!l){ return say('取り消す予定がありません'); }
+  busy = true; big('busy');
+  return cal('del', { id:l.id }).then(function(){
+    try{ localStorage.removeItem(LAST); }catch(e){}
+    showUndo(); return say(l.ja + 'を取り消しました');
+  }, function(e){ return say('取り消せませんでした。' + e.message); }).then(function(){ busy = false; big(''); });
+}
+function handle(text){
+  $('vc_heard').textContent = text ? '聞き取った言葉：' + text : '';
+  if(isUndo(text)) return undo();
+  busy = true; big('busy');
+  return askAI(text).then(function(ans){
+    var it = parseAnswer(ans);
+    if(!it) return say(ERR_DT);
+    it.id = newId();
+    return cal('add', { item:it }).then(function(j){
+      lsSet(LAST, JSON.stringify({ id:it.id, ja:it.ja })); showUndo();
+      return say(readback(it) + '。' + weekLine(j.week));
+    }, function(e){ return say('入れられませんでした。' + e.message); });
+  }, function(){ return say('中継につながりませんでした。少しおいて、もう一度お話しください'); })
+  .then(function(){ busy = false; big(''); });
+}
+function start(byTap){
+  if(busy) return;
+  if(byTap) unlockAudio();
+  if(!window.TriVoice || !TriVoice.listen){ big('', 'この端末は聞き取りに対応していません'); return; }
+  big('listen');
+  TriVoice.listen({ status:function(){}, onLevel:function(v, thr){ var w = Math.min(100, Math.round(v / Math.max(thr * 3, 0.01) * 100)); $('vc_lv').style.width = w + '%'; },
+    onText:function(t){ $('vc_lv').style.width = '0'; handle(t); },
+    onEnd:function(why){ $('vc_lv').style.width = '0'; if(!busy) big('', why === 'nospeech' ? '声が聞こえませんでした。押して、もう一度お話しください' : why === 'unsupported' ? 'この端末は聞き取りに対応していません' : why === 'error' ? 'マイクを使えませんでした。押して、もう一度お試しください' : ''); } });
+}
+$('vc_big').addEventListener('click', function(){ if($('vc_big').className === 'on'){ if(TriVoice.endListen) TriVoice.endListen(); return; } start(true); });
+$('vc_undo').addEventListener('click', function(){ unlockAudio(); if(!busy) undo(); });
+
+/* ---- 開くときの確かめ：認証コード → 宏史さんの登録端末か ---- */
+function blocked(msg){ $('vc_block').style.display = 'flex'; $('vc_blockMsg').textContent = msg; }
+function checkDevice(){
+  return gate('whoami').then(function(o){
+    if(o.s === 401){ try{ localStorage.removeItem(CK); }catch(e){} showGate('認証コードが一致しませんでした。'); return; }
+    if(o.s !== 200){ blocked((o.j && o.j.error) || 'この端末は登録されていません。端末の登録を受けてから開き直してください。'); return; }
+    var d = o.j && o.j.dev;
+    if(!(d && (/野木/.test(d.name || '') || /^管理/.test(d.kind || '')))){ blocked('この画面は、野木さんの登録端末だけで使えます。'); return; }
+    showUndo(); start(false);   /* 開いたらすぐ聞き取りを始める（始まらない端末では、大きなボタンを押す） */
+  }, function(){ big('', '中継につながりませんでした。通信を確かめて、押してください'); });
+}
+function showGate(msg){ $('vc_gate').style.display = 'flex'; $('vc_codeMsg').textContent = msg || ''; }
+$('vc_codeGo').addEventListener('click', function(){
+  var c = $('vc_code').value.trim(); if(!c){ $('vc_codeMsg').textContent = '認証コードを入れてください。'; return; }
+  fetch(GATE, { method:'POST', headers:{ 'Content-Type':'application/json', 'x-trisight-code':c }, body:JSON.stringify({ task:'portal', payload:{ product:'tritime' } }) })
+    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { s:r.status, j:j }; }); })
+    .then(function(o){
+      if(o.s === 200 && o.j && o.j.portal === true){ lsSet(CK, c); if(!lsGet('trisight_access_code')) lsSet('trisight_access_code', c); $('vc_gate').style.display = 'none'; $('vc_code').value = ''; checkDevice(); return; }
+      $('vc_codeMsg').textContent = o.s === 401 ? '認証コードが一致しませんでした。' : o.s === 403 ? ((o.j && o.j.error) || 'この端末は登録されていません。') : o.s === 200 ? 'この認証コードのご契約には、トライタイムが含まれていません。' : '確かめられませんでした（' + o.s + '）。';
+    }, function(){ $('vc_codeMsg').textContent = '中継につながりませんでした。'; });
+});
+$('vc_code').addEventListener('keydown', function(e){ if(e.key === 'Enter') $('vc_codeGo').click(); });
+
+window.VC = { today:today, calendarHint:calendarHint, prompt:prompt, parseAnswer:parseAnswer, readback:readback, weekLine:weekLine, isUndo:isUndo, handle:handle, undo:undo, start:start, ERR_DT:ERR_DT };
+if(code()) checkDevice(); else showGate();
+})();
+</script>
+<script src="TriVersions.js"></script>
+</body>
+</html>

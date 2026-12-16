@@ -332,6 +332,11 @@ async def one(b, base, state):
     assert wh['交付申請フォームに入れる内容を作る'] == '当社' and wh['要否を確かめる書類（14点）'] == '当社', '[%s] 内容の作成・要否の確かめが当社のままになっていません：%s' % (state, wh)
     # 2026-12-15-11：事前準備。要否を確かめるもの（賃上げの計画）は1つにまとめる
     assert prp and prp[0]['title'] == '事前準備の要否を確かめる（1点）' and prp[0]['who'] == '当社', '[%s] 事前準備の要否を確かめる段がありません：%s' % (state, prp[:1])
+    # 2026-12-16-06：要否を確かめるもの（賃上げの計画）も、要った場合の準備を逆算して置き、「要否を確かめる」はそれより前（同じか早い日）
+    ck = [s for s in prp if s['title'].startswith('事前準備（要るか確かめてから）：賃上げの計画')]
+    assert ck and ck[0].get('check') and ck[0].get('due'), '[%s] 要否を確かめる事前準備の予定が置かれていません：%s' % (state, [s['title'] for s in prp])
+    if state in ('a', 'b'):
+        assert P(prp[0]['due']) <= P(ck[0]['due']), '[%s] 「要否を確かめる」が、要った場合の準備を始める日より後になっています：%s／%s' % (state, prp[0], ck[0])
     pt = {x: [s for s in prp if s['title'].startswith('事前準備：' + x)][0] for x in PREP}
     assert pt[PREP[2]]['who'] == '御社', '[%s] 認証の取得（事前準備）が御社になっていません：%s' % (state, pt[PREP[2]])
     if state in ('c', 'd'):

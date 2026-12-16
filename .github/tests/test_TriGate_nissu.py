@@ -656,7 +656,7 @@ async def leave_resume(b, base):
     直す前の作り：切れたことを失敗として「見積り待ち」の印を消し、次に開いても頼み直さなかった（予定表に事前準備が入らない）。
     直した後：画面を離れる途中（pagehide の後）に切れたときは印を残し、次に開いたときに頼み直して見積りが入る"""
     pg, errs = await page(b, init(), w=1400, h=950)
-    await routes(pg, 'a')
+    calls = await routes(pg, 'a')
     flag = {'cut': True}
     async def cut(route):
         q = {}
@@ -677,6 +677,9 @@ async def leave_resume(b, base):
     await pg.wait_for_function("(id) => (JSON.parse(localStorage.getItem('tritask_inbox') || '[]')).some(c => c.id === id && c.tg_nissu)", arg=cid, timeout=25000)
     c = card_of(await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')"), cid)
     assert c['tg_nissu'].get('prep') is not None, '頼み直した見積りに事前準備の欄がありません'
+    # 2026-12-16-04：公募要領が6つの事業を1冊にまとめていても、発掘一覧で選んだ制度の名前を「申請する事業」として見積りへ渡す
+    ms = [q.get('menu') for t, q in calls if t == 'nissu']
+    assert ms and all(x == c['program_name'] for x in ms) and c['program_name'] != read_of('a')['program_name'], '見積りに、発掘一覧で選んだ制度の名前が渡っていません：%s' % ms
     assert not errs, '画面の中で誤り（離れた後の頼み直し）：%s' % errs
     await pg.context.close()
 

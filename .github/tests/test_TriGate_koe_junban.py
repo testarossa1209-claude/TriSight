@@ -89,6 +89,21 @@ async def test(p):
         await pg.wait_for_timeout(2500)
         k = await pg.evaluate("window.__koe")
         assert not k['log'] and k['now'] == 0, '伴走を閉じたのに声が流れました：' + json.dumps(k['log'], ensure_ascii=False)[:200]
+        # ⑥（2026-12-16-04）声が鳴っている最中に止めても、その後の声が出なくならない（直す前は、鳴っている声を止めると列が詰まり、以後あずさの声が一切出なかった）
+        await pg.evaluate("window.__koe.log = []")
+        await pg.evaluate("() => { window.tsAzusaSay('鳴っている最中の声です。'); }")
+        await pg.wait_for_function("() => window.__koe.now === 1", timeout=10000)
+        await pg.click('#digSpeakStop')
+        await pg.evaluate("() => { window.tsAzusaSay('止めた後にまた出す声です。'); }")
+        await pg.wait_for_function("() => window.__koe.log.some(t => /止めた後にまた出す声/.test(t))", timeout=10000)
+        # 伴走の「閉じる」で鳴っている声を止めた後も同じ
+        await pg.evaluate("window.__koe.log = []")
+        await pg.evaluate("() => window.tgBanso.start({ cardId:'c9', srcId:'t9', name:'試験の補助金9', box:null })")
+        await pg.wait_for_function("() => window.__koe.now === 1", timeout=10000)
+        await pg.click('#tgBansoEnd')
+        await pg.evaluate("rows => window.tsDigSpeak(rows)", rows)
+        await pg.wait_for_function("() => window.__koe.log.some(t => /発掘が終わりました/.test(t))", timeout=10000)
+        await pg.wait_for_function("() => window.__koe.now === 0", timeout=10000)
         # ⑤ 見積りの間は黙らない（経過の秒数・今していること・よもやま話）。届いたらやめる
         await pg.evaluate("window.__koe.log = []")
         await pg.evaluate("""() => {

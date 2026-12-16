@@ -7,7 +7,7 @@
 中継は試験の側で答える。会社は実演用ダミー。"""
 import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
-from tt_helper import run, ROOT
+from tt_helper import run, SHOTS, ROOT
 from playwright.async_api import async_playwright
 
 CORS = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS'}
@@ -22,7 +22,8 @@ def answer(q):
     fill = [{'id': k, 'value': x} for k, x in v.items() if k in fields]
     files = [{'id': 'f_mitsu1', 'file': '見積書_A自動車販売.pdf'}, {'id': 'f_tsucho', 'file': '通帳の写し.pdf'},
              {'id': 'f_kyoka', 'file': 'どこにも無い書類.pdf'}]
-    human = [{'id': 'f_bouryoku', 'label': '暴力団排除に関する誓約', 'reason': 'ご本人が内容を読んで同意する欄です'}]
+    human = [{'id': 'f_bouryoku', 'label': '暴力団排除に関する誓約', 'reason': 'ご本人が内容を読んで同意する欄です'},
+             {'id': 'f_kyoka', 'label': '旅客自動車運送事業の許可証の写し', 'reason': '申請の素に無いため、ご本人がご記入ください'}]
     return '前置き ' + json.dumps({'fill': fill, 'files': files, 'human': human}, ensure_ascii=False)
 
 async def test(p):
@@ -61,6 +62,11 @@ async def test(p):
     st = await pg.inner_text('#st'); res = await pg.inner_text('#res')
     assert '10か所' in st and '2点' in st, '結果の表示が違います：' + st
     assert '暴力団排除' in res, 'ご本人が行うことが出ていません'
+    # 2026-12-16-01（なぎさの本番の通し 20:55）：添付の欄は「そろったら添付」、残りがあるうちは送信を勧めない
+    assert '許可証の写し：書類がそろったら、この欄に添付してください' in res and 'ご本人がご記入ください' not in res, '添付の欄の知らせが違います：' + res
+    assert 'まだ送信できません' in res and '送信」を押せば申請は終わりです' not in res, '残りがあるのに送信を勧めています：' + res
+    if SHOTS:
+        os.makedirs(SHOTS, exist_ok=True); el = await pg.query_selector('#res'); await el.screenshot(path=os.path.join(SHOTS, 'jitsuen_nokori.png'))
     await pg.click('#btnSend'); m = await pg.inner_text('#msg')
     assert '印が付いていません' in m, '同意前の送信の知らせが違います：' + m
     await pg.check('#f_bouryoku'); await pg.check('#f_kyogi'); await pg.click('#btnSend')

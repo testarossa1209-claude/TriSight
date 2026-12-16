@@ -154,7 +154,7 @@ function tsGoBack(){
    トライゲイトが「前もって覚えずに」その場で読み、申請の素（会社の情報・計画・金額・書類）から埋める。
    欄の対応はAI（中継 /api/gate の form_fill）が決める。この画面には欄と中身の対応を書いていない。
    同意・誓約の欄は印を付けずご本人に残す。送信は見本のため、どこにも送らない。 */
-const TRIJITSUEN_VERSION = '2026-12-08-01';
+const TRIJITSUEN_VERSION = '2026-12-16-01';   /* 2026-12-16-01（なぎさの本番の通し 20:55）：添付の欄に「ご本人がご記入ください」と出ていたのを「そろったら添付」に、空いた欄・そろっていない書類が残っているのに「送信を押せば申請は終わり」と出していたのを「まだ送信できません。残り〇か所・書類〇点」に直す */
 /* 2026-12-08（宏史さんの決定・12/18 笛木氏への動画）：申請の素を、トライゲイトの右の引き出し「申請の素」に預けたもの（端末の tg_shinsei_moto）から読む。
    トライゲイトの「この申請の素でWeb申請の画面を埋める（実演）」で開くと、その申請の素を選んだ状態で開く（?moto=）。
    預けたものが無ければ、これまでの固定の見本で動く。添付は、書類集めの一覧で「そろった」にした書類だけを付け、そろっていない書類は埋めた後に知らせる */
@@ -309,14 +309,21 @@ $("go").addEventListener("click", async () => {
     try{ const dt = new DataTransfer(); dt.items.add(dummyPdf(String(f.file))); el.files = dt.files; el.dispatchEvent(new Event("change", { bubbles: true })); el.classList.add("filled"); nf++; await sleep(140); }catch(_){}
   }
   const left = human.filter(h => h && $(h.id));
+  /* 2026-12-16-01（なぎさの本番の通し 20:55）：添付の欄（ファイル）にまで「ご本人がご記入ください」と出ていた。添付の欄は「そろったら添付」と出す */
+  left.forEach(h => { const el = $(h.id); if(el && el.type === "file") h.reason = "書類がそろったら、この欄に添付してください（申請の素の書類集めの一覧で「そろった」にすると、次に埋めるときに付きます）"; });
   left.forEach(h => $(h.id).classList.add("need"));
   const firstNeed = left[0] && $(left[0].id); if(firstNeed) firstNeed.scrollIntoView({ block: "center", behavior: "smooth" });
   $("st").innerHTML = '<b style="color:var(--ok)">' + n + "か所を埋め、書類を" + nf + "点添付しました（緑の枠）。</b>";
   const notYet = MOTO ? (MOTO.docs || []).filter(d => d && d.状態 !== "そろった") : [];
   $("res").innerHTML = (left.length ? "<b>ご本人が行うこと（オレンジの点線の枠）</b><ul>" + left.map(h => "<li>" + String(h.label || h.id).replace(/[<>&]/g, "") + "：" + String(h.reason || "").replace(/[<>&]/g, "") + "</li>").join("") + "</ul>" : "")
     + (notYet.length ? "<b>まだそろっていない書類・作業（申請の素の書類集めの一覧より）</b><ul>" + notYet.map(d => "<li>" + String(d.名前 + "：" + d.状態 + (d.依頼先 ? "（" + d.依頼先 + "）" : "") + (d.予定日 ? "・そろう予定 " + String(d.予定日).replace(/^(\d{4})-0?(\d{1,2})-0?(\d{1,2})$/, "$1年$2月$3日") : "")).replace(/[<>&]/g, "") + "</li>").join("") + "</ul>" : "")
-    + "<div style=\"margin-top:6px\">中身を確かめて、いちばん下の「送信」を押せば申請は終わりです。</div>";
-  speak("全部埋めました。" + (left.length ? "残りは、同意の欄など" + left.length + "か所だけです。" : "") + (notYet.length ? "まだそろっていない書類が" + notYet.length + "点あります。" : "") + "中身を確かめて、送信を押してください。");
+    /* 2026-12-16-01（なぎさの本番の通し 20:55）：空いた欄やそろっていない書類が残っているのに「送信を押せば申請は終わり」と出していた。残っているうちは送信を勧めない */
+    + (left.length || notYet.length
+      ? "<div style=\"margin-top:6px;color:#b42318;font-weight:bold\">まだ送信できません。ご本人が行うことが" + left.length + "か所" + (notYet.length ? "、まだそろっていない書類が" + notYet.length + "点" : "") + "残っています。全部済んだら、中身を確かめて、いちばん下の「送信」を押します。</div>"
+      : "<div style=\"margin-top:6px\">中身を確かめて、いちばん下の「送信」を押せば申請は終わりです。</div>");
+  speak((left.length || notYet.length)
+    ? n + "か所を埋めました。まだ送信はできません。ご本人が行うことが" + left.length + "か所" + (notYet.length ? "、まだそろっていない書類が" + notYet.length + "点" : "") + "残っています。オレンジの点線の枠と、下の一覧を確かめてください。"
+    : "全部埋めました。中身を確かめて、送信を押してください。");
 });
 $("btnSend").addEventListener("click", () => {
   const m = $("msg"); m.style.display = "block";

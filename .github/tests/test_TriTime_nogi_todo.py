@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """野木画面「野木の予定（1か月）」の改修（2026-12-15・宏史さんの指示）の試験
 ・野木専用の予定表で表示する：押すと左右の引き出しのつまみが全部消え、開き直しても消えたまま。元に戻すと引き出しが戻る
+・カレンダーの7つの曜日は、長い札があっても同じ幅（2026-12-16-05）
 ・やること（todo）：やること・日にち・開始の時刻・時間（短・中・長・終日はどれか1つ）・業務（ノア・トライサイト・営業・会議・セミナー・情報収集は複数可）
   入れるとカレンダーの日に札が出る。直すと、その1件だけが変わる。日にちを空けると置き場に入る
 ・画面の中で誤りが出ない"""
@@ -35,6 +36,10 @@ async def test(p):
     await pg.click('#td_save'); await pg.wait_for_timeout(300)
     day = '[data-npday="%s"]' % D
     t = await pg.inner_text(day); assert '10:00 ［中］試験のやること' in t, 'カレンダーにやることが出ません：' + t
+    # 2026-12-16-05（宏史さんの指摘「予定のない曜日の幅が細くなるのは見にくい」）：長い札があっても7つの曜日は同じ幅
+    await pg.fill('#td_text', 'とても長いやることの名前。今井タクシー様の契約書と見積書の最終確認と送付'); await pg.fill('#td_date', D); await pg.click('#td_save'); await pg.wait_for_timeout(300)
+    ws = await pg.evaluate("[].slice.call(document.querySelectorAll('#np_cal .npDay'), 0, 7).map(function(e){ return Math.round(e.getBoundingClientRect().width); })")
+    assert max(ws) - min(ws) <= 1, '曜日の幅がそろっていません：' + str(ws)
     await pg.evaluate("document.querySelector('%s .npEd').click()" % day.replace('"', '\\"')); await pg.wait_for_timeout(300)
     got = await pg.evaluate("[].map.call(document.querySelectorAll('#td_dur input:checked,#td_cat input:checked'), function(c){ return c.value; })")
     assert got == ['m', 'ノア', '会議'] and await pg.input_value('#td_time') == '10:00', '直す欄にその1件の中身が戻りません：' + str(got)

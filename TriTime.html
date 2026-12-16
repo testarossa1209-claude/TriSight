@@ -287,7 +287,9 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   @media (min-width:1240px){ body.msMode{padding-left:0 !important;padding-right:0 !important} }
   body.msMode #np_onlyBtn{display:none}
   @media (min-width:1240px){ body.ngMode.npOnly{padding-left:0 !important;padding-right:0 !important} }
-  .npCal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  /* 2026-12-16-05（宏史さんの指摘「予定のない曜日の幅が細くなるのはとても見にくい」）：7つの曜日の幅を中身に関係なく同じにする。長い札は升の中で折り返す */
+  .npCal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  .npCal .npDay{min-width:0;overflow-wrap:anywhere}
   .npCal .npH{font-size:13px;font-weight:700;text-align:center;padding:4px 0;color:var(--ink-soft,#555)}
   .npDay{min-height:96px;border:1px solid var(--line);border-radius:8px;padding:4px;background:#fff;cursor:pointer}
   .npDay.out{background:#f6f6f4;color:#aaa}
@@ -495,7 +497,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-16-04</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-16-05</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->

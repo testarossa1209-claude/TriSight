@@ -839,7 +839,7 @@ function tsGoBack(){
   <div class="wf-footer">© 2026 合同会社トライサイト　TriSight® is a registered trademark.</div>
 </div>
 <!-- 2026-10-27：版の表示は実行前の画面でも見えるよう、開いた時点で画面本体（body）のいちばん下へ移す（宏史さんの指摘「一番下にスクロールしても版は表示されていません」。結果の区画の中に閉じていない区画があり、置き場所だけでは外に出せないため） -->
-<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-15-01</span>（AI連携オプション）</div>
+<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-20-01</span>（AI連携オプション）</div>
 <script>document.addEventListener('DOMContentLoaded',function(){var v=document.getElementById('verLabel');if(v&&v.parentElement)document.body.appendChild(v.parentElement);});</script>
 
 <script>
@@ -897,7 +897,8 @@ function tsAuthFail(status){
 }
 
 /* ===== 使うAIの表（2026-09-26）=====
-   定期更新はここだけを書き換える。primary＝標準で使うモデル、fallback＝primaryが呼べなかったときに使う前のモデル。
+   定期更新はここだけを書き換える。primary＝標準で使うモデル、fallback＝前のモデル（記録として残す）。
+   2026-12-20-01（宏史さんの指示）：primaryが失敗しても前のモデルへ黙って切り替えない（回によって答えるモデルが変わると精度がそろわない）。止めて利用者に知らせる。
    確認日：各社の公式のモデル一覧で名前を確かめた日。当社で動作を確かめてから切り替える（自動で最新版を追いかけない）。 */
 const TS_MODELS = {
   checked: '2026-09-26',
@@ -917,31 +918,29 @@ function tsModelLine(){
 }
 /* 今日の日付：AIは今日の日付を知らないため、すべての呼び出しの先頭に添える（期間の数え違いを防ぐ） */
 function tsToday(){ const d = new Date(); return '【今日の日付】' + d.getFullYear() + '年' + (d.getMonth()+1) + '月' + d.getDate() + '日（期間や残り月数は、この日付を基準に数えること）\n\n'; }
-/* OpenAIの口：新しいモデルは max_completion_tokens、前のモデルは max_tokens で呼ぶ。失敗・空の答えなら前のモデルで呼び直す */
+/* OpenAIの口：新しいモデルは max_completion_tokens、前のモデルは max_tokens で呼ぶ。
+   2026-12-20-01：primaryだけを呼ぶ。失敗・空の答えなら前のモデルで呼び直さず、止めて知らせる */
+function tsNoSwitchMsg(model, why){
+  return model + ' で失敗しました（中継の理由：' + why + '）。前のモデルへの自動の切り替えは行いません。時間をおいてもう一度実行してください。';
+}
 async function tsCallOpenAI(role, messages, errLabel){
   const cfg = TS_MODELS[role];
-  const tries = [cfg.primary, cfg.fallback].filter(function(m, i, a){ return m && a.indexOf(m) === i; });
-  let lastErr = null;
-  for (let i = 0; i < tries.length; i++){
-    const model = tries[i];
-    const msgs = messages.map(function(m, k){ return (k === 0) ? { role: m.role, content: tsToday() + m.content } : m; });
-    const body = { model: model, messages: msgs };
-    if (/^gpt-4/.test(model)) body.max_tokens = 16000; else body.max_completion_tokens = 16000;
-    const r = await fetch('https://trisight-relay.vercel.app/api/openai', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': tsCode() }, body: JSON.stringify(body)
-    });
-    if (r.status === 401){ tsAuthFail(401); throw new Error(errLabel + '認証コードが合いません'); }
-    if (r.ok){
-      let t = '';
-      try{ const j = await r.json(); t = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || ''; if (t && j.choices[0].finish_reason === 'length') t += '\n\n（出力が上限で途切れました。この先は表示されていません）'; }catch(_){ t = ''; }
-      if (t && String(t).trim()){ window.TS_AI_USED[role] = { model: model, fellBack: i > 0 }; tsModelLine(); return t; }
-      lastErr = new Error(errLabel + '空の答えが返りました（' + model + '）');
-    } else {
-      let e = null; try{ e = await r.json(); }catch(_){}
-      lastErr = new Error(errLabel + ((e && e.error && (e.error.message || e.error)) || r.status) + '（' + model + '）');
-    }
+  const model = cfg.primary;
+  const msgs = messages.map(function(m, k){ return (k === 0) ? { role: m.role, content: tsToday() + m.content } : m; });
+  const body = { model: model, messages: msgs };
+  if (/^gpt-4/.test(model)) body.max_tokens = 16000; else body.max_completion_tokens = 16000;
+  const r = await fetch('https://trisight-relay.vercel.app/api/openai', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': tsCode() }, body: JSON.stringify(body)
+  });
+  if (r.status === 401){ tsAuthFail(401); throw new Error(errLabel + '認証コードが合いません'); }
+  if (r.ok){
+    let t = '';
+    try{ const j = await r.json(); t = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || ''; if (t && j.choices[0].finish_reason === 'length') t += '\n\n（出力が上限で途切れました。この先は表示されていません）'; }catch(_){ t = ''; }
+    if (t && String(t).trim()){ window.TS_AI_USED[role] = { model: model }; tsModelLine(); return t; }
+    throw new Error(errLabel + tsNoSwitchMsg(model, '空の答えが返りました'));
   }
-  throw lastErr;
+  let e = null; try{ e = await r.json(); }catch(_){}
+  throw new Error(errLabel + tsNoSwitchMsg(model, String((e && e.error && (e.error.message || e.error)) || r.status)));
 }
 /* 2026-12-08-01：なぎさが上限で切れたとき、上限をどこで使ったかを出力の末尾に記録する（宏史さんの指摘「再確認の無限ループがでたんじゃないの？」）。
    画面に出る文字の量と、AIが使った量の差を見れば、画面に出ない部分（考える過程など）で使い切ったかが分かる。原因を確かめてから直すための記録 */
@@ -954,30 +953,24 @@ function tsCutNote(j, t, cap){
     return '\n【上限の内訳（原因を確かめるための記録）】出力の上限 ' + (cap || '不明') + '／AIが使った出力の量 ' + (u.output_tokens != null ? u.output_tokens : '不明') + '／画面に出た文字 ' + String(t || '').length + '字／答えの部品 ' + parts + '／モデル ' + (j.model || '不明');
   } catch (e) { return ''; }
 }
-/* Anthropicの口：失敗・空の答えなら前のモデルで呼び直す */
+/* Anthropicの口：2026-12-20-01：primaryだけを呼ぶ。失敗・空の答えなら前のモデルで呼び直さず、止めて知らせる */
 async function tsCallAnthropic(role, system, user, temperature){
   const cfg = TS_MODELS[role];
-  const tries = [cfg.primary, cfg.fallback].filter(function(m, i, a){ return m && a.indexOf(m) === i; });
-  let lastErr = null;
-  for (let i = 0; i < tries.length; i++){
-    const model = tries[i];
-    const body = { model: model, max_tokens: 16000, system: tsToday() + system, messages: [{ role: 'user', content: user }] };
-    if (typeof temperature === 'number') body.temperature = temperature;
-    const r = await fetch('https://trisight-relay.vercel.app/api/anthropic', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': tsCode() }, body: JSON.stringify(body)
-    });
-    if (r.status === 401){ tsAuthFail(401); throw new Error('認証コードが合いません'); }
-    if (r.ok){
-      let t = '';
-      try{ const j = await r.json(); t = (j.content || []).map(function(c){ return c && c.text || ''; }).join(''); if (t && j.stop_reason === 'max_tokens') t += '\n\n（出力が上限で途切れました。この先は表示されていません）' + tsCutNote(j, t, body.max_tokens); }catch(_){ t = ''; }
-      if (t && t.trim()){ window.TS_AI_USED[role] = { model: model, fellBack: i > 0 }; tsModelLine(); return t; }
-      lastErr = new Error('空の答えが返りました（' + model + '）');
-    } else {
-      let e = null; try{ e = await r.json(); }catch(_){}
-      lastErr = new Error(((e && e.error && (e.error.message || e.error)) || r.status) + '（' + model + '）');
-    }
+  const model = cfg.primary;
+  const body = { model: model, max_tokens: 16000, system: tsToday() + system, messages: [{ role: 'user', content: user }] };
+  if (typeof temperature === 'number') body.temperature = temperature;
+  const r = await fetch('https://trisight-relay.vercel.app/api/anthropic', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': tsCode() }, body: JSON.stringify(body)
+  });
+  if (r.status === 401){ tsAuthFail(401); throw new Error('認証コードが合いません'); }
+  if (r.ok){
+    let t = '';
+    try{ const j = await r.json(); t = (j.content || []).map(function(c){ return c && c.text || ''; }).join(''); if (t && j.stop_reason === 'max_tokens') t += '\n\n（出力が上限で途切れました。この先は表示されていません）' + tsCutNote(j, t, body.max_tokens); }catch(_){ t = ''; }
+    if (t && t.trim()){ window.TS_AI_USED[role] = { model: model }; tsModelLine(); return t; }
+    throw new Error(tsNoSwitchMsg(model, '空の答えが返りました'));
   }
-  throw lastErr;
+  let e = null; try{ e = await r.json(); }catch(_){}
+  throw new Error(tsNoSwitchMsg(model, String((e && e.error && (e.error.message || e.error)) || r.status)));
 }
 
 async function callAzusa(input, key, sysOverride) {

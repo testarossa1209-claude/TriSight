@@ -15,6 +15,16 @@
        ① needAsk()：選んだフォルダのうち、読む許可が切れているものがあるか。アゴラでは、宏史さんの最初の操作のときに rescan(true) で許可を求め直す（ボタンを探させない）。
        ② parts の opts.vault：保管庫（学習フォルダ）が紐付いていない・中身が空のとき、秘書に「何が足りないかを具体的に言う」決まりを渡す。
        ③ count(slot)：読んでいる資料の件数（画面の表示用）。
+   ・2026-12-21 v1.3（保管庫の控え・宏史さんの指示「一度SSDから引いた情報は、そのPC独自で保存して答える。
+       再度聞かれてもSSDへ見に行かず、そのPC内で答えを持っている形に。SSDをつなぐのはトライサイトPCとラップトップだけ」）：
+       ① checkTrust()：管理用の端末か（中継の task 'whoami' の区分が「管理」で始まる＝トライサイトPC・トライサイトラップトップ）を一度だけ聞く。
+          呼ぶのはトライサイト本体（アゴラ）だけ。トライトークは呼ばないので、トライトークの動きは v1.2 と同じ（控えは使わず・残さず、端末の名前も問い合わせない）。
+       ② 管理用の端末では、学習フォルダ（一般・マル秘）から読み取った文字を、そのPCのブラウザの中（IndexedDB 'trilearn_vault'）に控えとして残す。
+          SSDがつながっていない・マル秘の区画が開けない・許可が切れているときは、その控えで答え、状態欄に「前回〇月〇日〇時に読んだ控え（〇件）で答えています」と出す。
+          SSDがつながったときは従来どおり見に行き、変わった資料だけ読み直して控えも新しくする。SSDから消えた資料は控えからも消す。
+       ③ 管理用でない端末（区分が「管理」で始まらない・登録の無い端末）では控えを一切残さず、残っていれば消す（従来どおり画面のメモリだけ）。
+          中継に聞けなかったとき（通信の失敗など）は、控えを使わず、消しもしない（確かめられないまま消さないため）。
+       ④ cached(slot)：控えで答えているときは控えの時刻（ミリ秒）、そうでなければ 0。chosen(slot) は控えで答えているときも真。
    ============================================================ */
 (function(global){
   'use strict';
@@ -22,6 +32,7 @@
   var H = { gen: null, sec: null }, DOCS = { gen: {}, sec: {} }, OK = { gen: false, sec: false };
   var busy = false, cache = { key: '', chunks: [] }, onState = function(){}, started = false;
   var EXT = /\.(pdf|docx|txt|md|csv|json)$/i, MAX_FILES = 300, MAX_DOC = 200000;
+  var TRUST = null, trustP = null, CACHED = { gen: 0, sec: 0 }, GATE = 'https://trisight-relay.vercel.app/api/gate';
 
   /* ---- 資料の文字を読む（PDF・Word・テキスト）。読み取りの部品が無い画面では、使うときに読み込む ---- */
   var libP = {};
@@ -61,6 +72,45 @@
   async function put(k, v){ try{ var d = await db(); return await new Promise(function(res){ var t = d.transaction('h', 'readwrite'); t.objectStore('h').put(v, k); t.oncomplete = function(){ res(true); }; t.onerror = function(){ res(false); }; }); }catch(_){ return false; } }
   function say(slot, t, warn){ try{ onState(slot, t, !!warn); }catch(_){} }
 
+  /* ---- v1.3 保管庫の控え（管理用の端末だけ。IndexedDB 'trilearn_vault'。localStorage は使わない） ---- */
+  function vdb(){ return new Promise(function(res, rej){ var r = indexedDB.open('trilearn_vault', 1); r.onupgradeneeded = function(){ r.result.createObjectStore('docs'); }; r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error); }; }); }
+  async function vget(slot){ try{ var d = await vdb(); return await new Promise(function(res){ var q = d.transaction('docs').objectStore('docs').get(slot); q.onsuccess = function(){ res(q.result || null); }; q.onerror = function(){ res(null); }; }); }catch(_){ return null; } }
+  async function vput(slot, v){ if(TRUST !== true) return false; try{ var d = await vdb(); return await new Promise(function(res){ var t = d.transaction('docs', 'readwrite'); t.objectStore('docs').put(v, slot); t.oncomplete = function(){ res(true); }; t.onerror = function(){ res(false); }; }); }catch(_){ return false; } }
+  function vclear(){ return new Promise(function(res){ try{ var r = indexedDB.deleteDatabase('trilearn_vault'); r.onsuccess = r.onerror = r.onblocked = function(){ res(true); }; }catch(_){ res(false); } }); }
+  function when(at){ var d = new Date(at); return (d.getMonth() + 1) + '月' + d.getDate() + '日' + d.getHours() + '時' + ('0' + d.getMinutes()).slice(-2) + '分'; }
+  /* 控えで答える。管理用の端末で控えがあるときだけ真 */
+  async function fromCache(slot, why){
+    if(TRUST !== true) return false;
+    var c = await vget(slot);
+    if(!c || !c.docs || !Object.keys(c.docs).length) return false;
+    DOCS[slot] = c.docs; OK[slot] = true; CACHED[slot] = c.at || 1; cache.key = '';
+    say(slot, why + '前回' + when(c.at) + 'に読んだ控え（' + Object.keys(c.docs).length + '件）で答えています。', false);
+    return true;
+  }
+  async function keep(slot){ CACHED[slot] = 0; if(TRUST === true) await vput(slot, { at: Date.now(), docs: DOCS[slot] }); }
+  /* 管理用の端末か。中継に一度だけ聞く。true／false、聞けなかったときは null */
+  function checkTrust(){
+    if(trustP) return trustP;
+    trustP = (async function(){
+      var c = ''; try{ c = global.localStorage.getItem('trisight_access_code') || ''; }catch(_){}
+      if(!c) return TRUST;
+      try{
+        var r = await fetch(GATE, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': c }, body: JSON.stringify({ task: 'whoami' }) });
+        if(!r.ok) return TRUST;
+        var j = await r.json();
+        TRUST = !!(j && j.dev && /^管理/.test(String(j.dev.kind || '')));
+      }catch(_){ return TRUST; }
+      if(TRUST === false){ await vclear(); return false; }
+      for(var i = 0; i < SLOTS.length; i++){
+        var sl = SLOTS[i];
+        if(OK[sl] && !CACHED[sl]) await keep(sl);   /* 見分けがつく前に読めた分も控えに残す */
+        else if(!OK[sl]) await fromCache(sl, H[sl] ? (sl === 'sec' ? 'マル秘の区画が開けません（SSDがつながっていないか、鍵がかかっています）。' : 'SSDはつながっていません。') : 'フォルダの場所が選ばれていません。');
+      }
+      return true;
+    })();
+    return trustP;
+  }
+
   async function walk(dir, path, out){
     for await (var h of dir.values()){
       if(out.length >= MAX_FILES) return;
@@ -70,13 +120,14 @@
   }
   async function scan(slot, ask){
     var h = H[slot];
-    if(!h){ OK[slot] = false; DOCS[slot] = {}; return; }
+    if(!h){ if(await fromCache(slot, 'フォルダの場所が選ばれていません。')) return; OK[slot] = false; DOCS[slot] = {}; return; }
     var p = 'denied';
     try{ p = await h.queryPermission({ mode: 'read' }); if(p !== 'granted' && ask) p = await h.requestPermission({ mode: 'read' }); }catch(_){}
-    if(p !== 'granted'){ OK[slot] = false; DOCS[slot] = {}; say(slot, '「' + h.name + '」を読む許可がまだありません。「いま読み直す」を押して許可してください。', true); return; }
+    if(p !== 'granted'){ if(await fromCache(slot, '「' + h.name + '」を読む許可が切れています（「いま読み直す」で許可できます）。')) return; OK[slot] = false; DOCS[slot] = {}; say(slot, '「' + h.name + '」を読む許可がまだありません。「いま読み直す」を押して許可してください。', true); return; }
     var list = [];
     try{ await walk(h, '', list); }
     catch(e){
+      if(await fromCache(slot, slot === 'sec' ? 'マル秘の区画が開けません（SSDがつながっていないか、鍵がかかっています）。' : 'SSDはつながっていません。')) return;
       OK[slot] = false; DOCS[slot] = {};
       say(slot, slot === 'sec'
         ? '「' + h.name + '」が開けません。SSDが挿さっていないか、マル秘の区画に鍵がかかっています。パスワードで区画を開いてから「いま読み直す」を押してください。それまで秘書はマル秘の資料を使いません。'
@@ -94,6 +145,7 @@
       }catch(_){ bad++; }
     }
     DOCS[slot] = now; OK[slot] = true; cache.key = '';
+    await keep(slot);   /* v1.3：管理用の端末では控えも新しくする（SSDから消えた資料は控えからも消える） */
     var d = new Date();
     say(slot, '「' + h.name + '」：' + Object.keys(now).length + '件の資料を読んでいます' + (fresh ? '（今回新しく読んだもの' + fresh + '件）' : '') + (bad ? '。文字を読み取れなかったもの' + bad + '件' : '') + '。最後に見た時刻 ' + d.getHours() + '時' + ('0' + d.getMinutes()).slice(-2) + '分', false);
   }
@@ -121,7 +173,8 @@
       return '';
     }catch(e){ if(e && e.name === 'AbortError') return ''; return NAME[slot] + 'を選べませんでした：' + (e && e.message); }
   }
-  function chosen(slot){ return !!H[slot]; }
+  function chosen(slot){ return !!H[slot] || !!CACHED[slot]; }
+  function cached(slot){ return CACHED[slot] || 0; }
   function count(slot){ return OK[slot] ? Object.keys(DOCS[slot]).length : 0; }
   async function needAsk(){
     for(var i = 0; i < SLOTS.length; i++){ var h = H[SLOTS[i]]; if(!h) continue; try{ if(await h.queryPermission({ mode: 'read' }) !== 'granted') return true; }catch(_){} }
@@ -173,5 +226,5 @@
     return out;
   }
 
-  global.TriLearn = { SLOTS: SLOTS, NAME: NAME, MAX_DOC: MAX_DOC, start: start, pick: pick, rescan: rescan, chosen: chosen, readFile: readFile, parts: parts, chunks: chunks, gateChunks: gateChunks, count: count, needAsk: needAsk, version: '1.2' };
+  global.TriLearn = { SLOTS: SLOTS, NAME: NAME, MAX_DOC: MAX_DOC, start: start, pick: pick, rescan: rescan, chosen: chosen, readFile: readFile, parts: parts, chunks: chunks, gateChunks: gateChunks, count: count, needAsk: needAsk, checkTrust: checkTrust, cached: cached, trusted: function(){ return TRUST; }, version: '1.3' };
 })(typeof window !== 'undefined' ? window : this);

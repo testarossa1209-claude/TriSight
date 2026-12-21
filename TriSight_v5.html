@@ -610,7 +610,7 @@ function tsGoBack(){
 <!-- 2026-12-15-03（宏史さんの決定「いま見ているものが何版かは知らないとならない」）：版の行と「版の一覧」（ボタンは TriVersions.js が版の横に付ける）を、
      画面のいちばん下から、上の「この画面は本体（基本）です」の帯のすぐ下へ移した。入口の画面でもワークフローの画面でも同じ場所に見える。
      2026-10-27 に入れた「開いた時点で画面のいちばん下へ移す」処理は、置き場所が入口・ワークフローの区画の外になったので外した -->
-<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-21-04</span></div>
+<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-21-05</span></div>
 <div id="launcher">
   <div class="launcher-header">
     <img class="launcher-logo" src="TriSight_icon_512.png" alt="TriSight®"
@@ -2365,7 +2365,13 @@ function tsApplyParserOutput() {
           マル秘の学習フォルダも制限なく渡す。それ以外の端末では、記録が端末に残るのでマル秘は渡さない（従来どおり）。区分は中継の task 'whoami' で確かめる（札とコードは返らない）。
           読む許可が切れていれば、アゴラでの最初の操作で自動的に求め直す。紐付いていない・空のときは、アゴラの画面に出してその場で選べるようにし、秘書は何の資料が足りないかを具体的に言う。
        ② アゴラのときは、パネルを画面のほぼ全体に広げ、文字で話す欄を4行以上（打つにつれて伸びる）にする。答えは頭が見える位置に出す（TriAgora.js 1.2）。
-       ③ アゴラでは、答えた秘書がその秘書の声で答えを読み上げる。続けて答えるときは順番に。まとめはまとめを書いた秘書の声。第三者委員会は文字だけ（TriAgora.js 1.2）。 -->
+       ③ アゴラでは、答えた秘書がその秘書の声で答えを読み上げる。続けて答えるときは順番に。まとめはまとめを書いた秘書の声。第三者委員会は文字だけ（TriAgora.js 1.2）。
+     ・2026-12-21-05（宏史さんの指示 12/21 18:14「一度SSDから引いた情報は、そのPC独自で保存して答える。再度聞かれてもSSDへ見に行かず、そのPC内で答えを持っている形に」）：
+       管理用の端末（トライサイトPC・トライサイトラップトップ）では、学習フォルダ（一般・マル秘）から読んだ文字をPCのブラウザの中（IndexedDB）に控えとして残し、
+       SSDがつながっていない・マル秘の区画が開けないときは、その控えで答える。保管庫の欄に「前回〇月〇日〇時に読んだ控え（〇件）で答えています」と出す。
+       SSDがつながったら従来どおり見に行き、変わった資料だけ読み直して控えも新しくする。SSDから消えた資料は控えからも消す。
+       それ以外の端末では控えを残さず、残っていれば消す。管理用の端末かの見分けは共通部品 TriLearn.js 1.3 の checkTrust（中継の task 'whoami'）に移した。
+       あわせて、アゴラに入って最初に保管庫の欄のボタンを押したとき、その一押しが効かないことがあったのを直した（許可を求め直さないときは欄を描き直さない）。 -->
 <style>
   #tkOpen{position:fixed;left:20px;bottom:20px;z-index:99998;border:none;border-radius:999px;background:#0f1d3a;color:#f5f0e8;font:inherit;font-size:15px;font-weight:700;padding:12px 20px;box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer}
   #tkOpen:hover{background:#16213a}
@@ -2453,23 +2459,17 @@ function tsApplyParserOutput() {
     var t = ['gen', 'sec'].filter(function(sl){ return TL && TL.chosen(sl) && lrn[sl]; }).map(function(sl){ return TL.NAME[sl] + '：' + lrn[sl]; }).join('／');
     $('tkLearnText').textContent = t; $('tkLearnText').style.color = (lrnWarn.gen || lrnWarn.sec) ? '#b42318' : '';
   }
-  /* 2026-12-21-04：アゴラの保管庫（学習フォルダ）。管理用の端末かどうか（区分が「管理」で始まる）を中継に一度だけ聞く */
+  /* 2026-12-21-04：アゴラの保管庫（学習フォルダ）。管理用の端末かどうか（区分が「管理」で始まる）を中継に一度だけ聞く
+     2026-12-21-05：聞く処理は共通部品 TriLearn.js（checkTrust）に移した。管理用の端末では、SSDから読んだ文字をPCの中に控えとして残し、
+     SSDがつながっていないときはその控えで答える（宏史さんの指示「一度SSDから引いた情報は、そのPC独自で保存して答える」） */
   var trusted = false, askedPerm = false;
-  (async function(){
-    try{
-      var c = localStorage.getItem('trisight_access_code') || ''; if(!c) return;
-      var r = await fetch('https://trisight-relay.vercel.app/api/gate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': c }, body: JSON.stringify({ task: 'whoami' }) });
-      var j = await r.json().catch(function(){ return {}; });
-      trusted = !!(j && j.dev && /^管理/.test(String(j.dev.kind || '')));
-    }catch(_){}
-    vaultShow();
-  })();
+  if(TL && TL.checkTrust) TL.checkTrust().then(function(t){ trusted = (t === true); vaultShow(); }, function(){ vaultShow(); });
   function vaultShow(){
     var V = $('agVault'); if(!V) return; V.textContent = ''; V.className = '';
     if(!TL){ V.textContent = '保管庫（学習フォルダ）はこの画面では使えません。'; return; }
     var n = TL.count('gen') + (trusted ? TL.count('sec') : 0), any = TL.chosen('gen') || TL.chosen('sec');
     var t = !any ? '保管庫（学習フォルダ）がまだ紐付いていません。秘書は資料に無いことを推測で答えず、何が足りないかを言います。'
-      : n ? '保管庫：' + ['gen', 'sec'].filter(function(sl){ return TL.chosen(sl) && (sl === 'gen' || trusted); }).map(function(sl){ return TL.NAME[sl] + ' ' + TL.count(sl) + '件'; }).join('／') + (trusted ? '' : (TL.chosen('sec') ? '（この端末ではマル秘は使いません）' : ''))
+      : n ? '保管庫：' + ['gen', 'sec'].filter(function(sl){ return TL.chosen(sl) && (sl === 'gen' || trusted); }).map(function(sl){ return TL.NAME[sl] + ' ' + TL.count(sl) + '件' + ((TL.cached && TL.cached(sl) && lrn[sl]) ? '（' + lrn[sl] + '）' : ''); }).join('／') + (trusted ? '' : (TL.chosen('sec') ? '（この端末ではマル秘は使いません）' : ''))
       : '保管庫は紐付いていますが、いま読める資料がありません（SSD・許可・中身を確かめてください）。' + [lrn.gen, lrn.sec].filter(function(x){ return x; }).join('／');
     V.appendChild(document.createTextNode(t + ' '));
     if(!any || !n) V.className = 'warn';
@@ -2488,7 +2488,8 @@ function tsApplyParserOutput() {
   panel.addEventListener('pointerdown', function(){
     if(!TL || askedPerm || !panel.classList.contains('ag-on')) return;
     askedPerm = true;
-    TL.needAsk().then(function(need){ if(need) return TL.rescan(true); }).then(vaultShow, vaultShow);
+    /* 2026-12-21-05：許可を求め直したときだけ保管庫の欄を描き直す（描き直すと、押した最中のボタンが入れ替わり、最初の一押しが効かなかったため） */
+    TL.needAsk().then(function(need){ if(need) return TL.rescan(true).then(vaultShow, vaultShow); });
   }, true);
   /* 文字で話す欄は、アゴラのときは打つにつれて伸ばす */
   (function(){ var ta = $('tkText'); function grow(){ if(!panel.classList.contains('ag-on')){ ta.style.height = ''; return; } ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, Math.round(window.innerHeight * 0.4)) + 'px'; } ta.addEventListener('input', grow); new MutationObserver(function(){ grow(); vaultShow(); }).observe(panel, { attributes: true, attributeFilter: ['class'] }); })();

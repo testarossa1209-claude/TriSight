@@ -5,6 +5,11 @@ on:
   pull_request:
     branches: [main]
     types: [opened, edited, synchronize, reopened]
+# 2026-12-22：印を続けて押すと点検が同時に走り、「まだそろっていない」という古い結果が最後に残ることがあった。
+#   同じ申請で新しい点検が始まったら古い方を止め（sekisho.yml と同じ形）、本文は起動したときの写しではなく、いまの本文を読む。
+concurrency:
+  group: kakunin-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 permissions:
   contents: read
   checks: write

@@ -610,7 +610,7 @@ function tsGoBack(){
 <!-- 2026-12-15-03（宏史さんの決定「いま見ているものが何版かは知らないとならない」）：版の行と「版の一覧」（ボタンは TriVersions.js が版の横に付ける）を、
      画面のいちばん下から、上の「この画面は本体（基本）です」の帯のすぐ下へ移した。入口の画面でもワークフローの画面でも同じ場所に見える。
      2026-10-27 に入れた「開いた時点で画面のいちばん下へ移す」処理は、置き場所が入口・ワークフローの区画の外になったので外した -->
-<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-15-03</span></div>
+<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-21-01</span></div>
 <div id="launcher">
   <div class="launcher-header">
     <img class="launcher-logo" src="TriSight_icon_512.png" alt="TriSight®"
@@ -901,7 +901,8 @@ function tsAuthFail(status){
 }
 
 /* ===== 使うAIの表（2026-09-26）=====
-   定期更新はここだけを書き換える。primary＝標準で使うモデル、fallback＝primaryが呼べなかったときに使う前のモデル。
+   定期更新はここだけを書き換える。primary＝標準で使うモデル、fallback＝前のモデル（記録として残す）。
+   2026-12-20-01（宏史さんの指示）：primaryが失敗しても前のモデルへ黙って切り替えない（回によって答えるモデルが変わると精度がそろわない）。止めて利用者に知らせる。
    確認日：各社の公式のモデル一覧で名前を確かめた日。当社で動作を確かめてから切り替える（自動で最新版を追いかけない）。 */
 const TS_MODELS = {
   checked: '2026-09-26',
@@ -921,31 +922,42 @@ function tsModelLine(){
 }
 /* 今日の日付：AIは今日の日付を知らないため、すべての呼び出しの先頭に添える（期間の数え違いを防ぐ） */
 function tsToday(){ const d = new Date(); return '【今日の日付】' + d.getFullYear() + '年' + (d.getMonth()+1) + '月' + d.getDate() + '日（期間や残り月数は、この日付を基準に数えること）\n\n'; }
-/* OpenAIの口：新しいモデルは max_completion_tokens、前のモデルは max_tokens で呼ぶ。失敗・空の答えなら前のモデルで呼び直す */
+/* OpenAIの口：新しいモデルは max_completion_tokens、前のモデルは max_tokens で呼ぶ。
+   2026-12-20-01：primaryだけを呼ぶ。失敗・空の答えなら前のモデルで呼び直さず、止めて知らせる */
+function tsNoSwitchMsg(model, why, role){
+  tsFailVoice(role);
+  return model + ' で失敗しました（中継の理由：' + why + '）。前のモデルへの自動の切り替えは行いません。時間をおいてもう一度実行してください。';
+}
+/* 2026-12-21-01（宏史さんの決定 2026-12-20「失敗時は秘書が連動して口頭でもアナウンス」）：新しいモデルの失敗で止めたとき、文字の知らせに加えて秘書が声でも知らせる。
+   声は TriSecretaries.js の秘書の声（その役の秘書）。続けて失敗が重なったときに声が重ならないよう、30秒の間は1回だけ言う。声にできないときは文字の知らせだけになる */
+function tsFailVoice(role){
+  try{
+    const S = window.TriSecretaries, TV = window.TriVoice;
+    if(!S || !TV || !TV.speak) return;
+    const k = (role && S.SEC[role]) ? role : 'nagisa', now = Date.now();
+    if(window.__tsFailSaidAt && now - window.__tsFailSaidAt < 30000) return;
+    window.__tsFailSaidAt = now;
+    Promise.resolve(TV.speak(S.failSay(k), S.SEC[k].voice)).catch(function(){});
+  }catch(_){}
+}
 async function tsCallOpenAI(role, messages, errLabel){
   const cfg = TS_MODELS[role];
-  const tries = [cfg.primary, cfg.fallback].filter(function(m, i, a){ return m && a.indexOf(m) === i; });
-  let lastErr = null;
-  for (let i = 0; i < tries.length; i++){
-    const model = tries[i];
-    const msgs = messages.map(function(m, k){ return (k === 0) ? { role: m.role, content: tsToday() + m.content } : m; });
-    const body = { model: model, messages: msgs };
-    if (/^gpt-4/.test(model)) body.max_tokens = 16000; else body.max_completion_tokens = 16000;
-    const r = await fetch('https://trisight-relay.vercel.app/api/openai', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': tsCode() }, body: JSON.stringify(body)
-    });
-    if (r.status === 401){ tsAuthFail(401); throw new Error(errLabel + '認証コードが合いません'); }
-    if (r.ok){
-      let t = '';
-      try{ const j = await r.json(); t = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || ''; if (t && j.choices[0].finish_reason === 'length') t += '\n\n（出力が上限で途切れました。この先は表示されていません）'; }catch(_){ t = ''; }
-      if (t && String(t).trim()){ window.TS_AI_USED[role] = { model: model, fellBack: i > 0 }; tsModelLine(); return t; }
-      lastErr = new Error(errLabel + '空の答えが返りました（' + model + '）');
-    } else {
-      let e = null; try{ e = await r.json(); }catch(_){}
-      lastErr = new Error(errLabel + ((e && e.error && (e.error.message || e.error)) || r.status) + '（' + model + '）');
-    }
+  const model = cfg.primary;
+  const msgs = messages.map(function(m, k){ return (k === 0) ? { role: m.role, content: tsToday() + m.content } : m; });
+  const body = { model: model, messages: msgs };
+  if (/^gpt-4/.test(model)) body.max_tokens = 16000; else body.max_completion_tokens = 16000;
+  const r = await fetch('https://trisight-relay.vercel.app/api/openai', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': tsCode() }, body: JSON.stringify(body)
+  });
+  if (r.status === 401){ tsAuthFail(401); throw new Error(errLabel + '認証コードが合いません'); }
+  if (r.ok){
+    let t = '';
+    try{ const j = await r.json(); t = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || ''; if (t && j.choices[0].finish_reason === 'length') t += '\n\n（出力が上限で途切れました。この先は表示されていません）'; }catch(_){ t = ''; }
+    if (t && String(t).trim()){ window.TS_AI_USED[role] = { model: model }; tsModelLine(); return t; }
+    throw new Error(errLabel + tsNoSwitchMsg(model, '空の答えが返りました', role));
   }
-  throw lastErr;
+  let e = null; try{ e = await r.json(); }catch(_){}
+  throw new Error(errLabel + tsNoSwitchMsg(model, String((e && e.error && (e.error.message || e.error)) || r.status), role));
 }
 /* 2026-12-08-01：なぎさが上限で切れたとき、上限をどこで使ったかを出力の末尾に記録する（宏史さんの指摘「再確認の無限ループがでたんじゃないの？」）。
    画面に出る文字の量と、AIが使った量の差を見れば、画面に出ない部分（考える過程など）で使い切ったかが分かる。原因を確かめてから直すための記録 */
@@ -958,30 +970,24 @@ function tsCutNote(j, t, cap){
     return '\n【上限の内訳（原因を確かめるための記録）】出力の上限 ' + (cap || '不明') + '／AIが使った出力の量 ' + (u.output_tokens != null ? u.output_tokens : '不明') + '／画面に出た文字 ' + String(t || '').length + '字／答えの部品 ' + parts + '／モデル ' + (j.model || '不明');
   } catch (e) { return ''; }
 }
-/* Anthropicの口：失敗・空の答えなら前のモデルで呼び直す */
+/* Anthropicの口：2026-12-20-01：primaryだけを呼ぶ。失敗・空の答えなら前のモデルで呼び直さず、止めて知らせる */
 async function tsCallAnthropic(role, system, user, temperature){
   const cfg = TS_MODELS[role];
-  const tries = [cfg.primary, cfg.fallback].filter(function(m, i, a){ return m && a.indexOf(m) === i; });
-  let lastErr = null;
-  for (let i = 0; i < tries.length; i++){
-    const model = tries[i];
-    const body = { model: model, max_tokens: 16000, system: tsToday() + system, messages: [{ role: 'user', content: user }] };
-    if (typeof temperature === 'number') body.temperature = temperature;
-    const r = await fetch('https://trisight-relay.vercel.app/api/anthropic', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': tsCode() }, body: JSON.stringify(body)
-    });
-    if (r.status === 401){ tsAuthFail(401); throw new Error('認証コードが合いません'); }
-    if (r.ok){
-      let t = '';
-      try{ const j = await r.json(); t = (j.content || []).map(function(c){ return c && c.text || ''; }).join(''); if (t && j.stop_reason === 'max_tokens') t += '\n\n（出力が上限で途切れました。この先は表示されていません）' + tsCutNote(j, t, body.max_tokens); }catch(_){ t = ''; }
-      if (t && t.trim()){ window.TS_AI_USED[role] = { model: model, fellBack: i > 0 }; tsModelLine(); return t; }
-      lastErr = new Error('空の答えが返りました（' + model + '）');
-    } else {
-      let e = null; try{ e = await r.json(); }catch(_){}
-      lastErr = new Error(((e && e.error && (e.error.message || e.error)) || r.status) + '（' + model + '）');
-    }
+  const model = cfg.primary;
+  const body = { model: model, max_tokens: 16000, system: tsToday() + system, messages: [{ role: 'user', content: user }] };
+  if (typeof temperature === 'number') body.temperature = temperature;
+  const r = await fetch('https://trisight-relay.vercel.app/api/anthropic', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': tsCode() }, body: JSON.stringify(body)
+  });
+  if (r.status === 401){ tsAuthFail(401); throw new Error('認証コードが合いません'); }
+  if (r.ok){
+    let t = '';
+    try{ const j = await r.json(); t = (j.content || []).map(function(c){ return c && c.text || ''; }).join(''); if (t && j.stop_reason === 'max_tokens') t += '\n\n（出力が上限で途切れました。この先は表示されていません）' + tsCutNote(j, t, body.max_tokens); }catch(_){ t = ''; }
+    if (t && t.trim()){ window.TS_AI_USED[role] = { model: model }; tsModelLine(); return t; }
+    throw new Error(tsNoSwitchMsg(model, '空の答えが返りました', role));
   }
-  throw lastErr;
+  let e = null; try{ e = await r.json(); }catch(_){}
+  throw new Error(tsNoSwitchMsg(model, String((e && e.error && (e.error.message || e.error)) || r.status), role));
 }
 
 async function callAzusa(input, key, sysOverride) {
@@ -2347,7 +2353,11 @@ function tsApplyParserOutput() {
      ・指名した秘書が文字と声で返答し、返答が終わると自動でまた聞き取りに戻る。もう一度押すと会話を終える。
      ・秘書の指名は、上のボタン（あずさ／なぎさ／つかさ）でも、話の頭に名前を言っても（例「なぎさ、〜」）できる。
      ・声：あずさ＝Google Sulafat／なぎさ＝Google Achernar（Gemini 3.1 Flash TTS・Vertex AI経由）／つかさ＝OpenAI Marin。
-       声はリレーの /api/tts で作る。窓口が無い・つながらないときは文字だけで返答する。 -->
+       声はリレーの /api/tts で作る。窓口が無い・つながらないときは文字だけで返答する。
+     ・2026-12-21-01（音声伴走の改修・宏史さんの決定）：トライトークと同じ音声伴走にした。
+       答えを書きながら受け取り、声の会話中は最初の一文ができた時点で話し始める。最初に「はい。」とだけ受け止める。声の答えは最初の一文で結論・全体2〜3文。
+       学習フォルダ（SSD）とトライゲイトの記録を、トライトークと同じ共通部品（TriLearn.js）で秘書に渡す。フォルダはトライトークの学習窓で選ぶ（同じ端末の札を使う）。
+       前のモデルへ黙って切り替えず、新しいモデルが失敗したら止めて、文字と秘書の声で知らせる。 -->
 <style>
   #tkOpen{position:fixed;left:20px;bottom:20px;z-index:99998;border:none;border-radius:999px;background:#0f1d3a;color:#f5f0e8;font:inherit;font-size:15px;font-weight:700;padding:12px 20px;box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer}
   #tkOpen:hover{background:#16213a}
@@ -2387,6 +2397,7 @@ function tsApplyParserOutput() {
   </div>
   <div id="tkLog"><div class="tk-note">秘書を選んで、下の赤い「🎙 会話を始める」を押してください。話の頭に「なぎさ、」のように名前を言っても指名できます。</div></div>
   <div id="tkStatus"></div>
+  <div id="tkLearn" style="display:none;font-size:12px;color:#5b6680;padding:2px 12px 4px"><span id="tkLearnText"></span> <button type="button" id="tkLearnReload" style="font:inherit;font-size:12px;padding:1px 8px;border:1px solid #c9a84c;border-radius:6px;background:#fff;cursor:pointer">学習フォルダを読み直す</button></div>
   <div class="tk-foot">
     <textarea id="tkText" placeholder="文字で話すときはここに入力"></textarea>
     <button type="button" id="tkSend">送る</button>
@@ -2395,6 +2406,7 @@ function tsApplyParserOutput() {
 </div>
 <script src="TriSecretaries.js"></script>
 <script src="TriTalkKnowledge.js"></script>
+<script src="TriLearn.js"></script>
 <script>
 (function(){
   var TSX = window.TriSecretaries, SEC = TSX.SEC;   /* 秘書の役割・声・指名・返答の取り方は TriSecretaries.js（よろず相談の舞台と共通） */
@@ -2411,7 +2423,21 @@ function tsApplyParserOutput() {
     if(who){ var b = document.createElement('b'); b.textContent = who; d.appendChild(b); }
     d.appendChild(document.createTextNode(text));
     log.appendChild(d); log.scrollTop = log.scrollHeight;
+    return d;
   }
+  /* 2026-12-21-01：学習フォルダ（SSD）の状態。選んでいる札があるときだけ、パネルの下に1行で出す（選ぶのはトライトークの学習窓） */
+  var TL = window.TriLearn, lrn = { gen: '', sec: '' }, lrnWarn = { gen: false, sec: false };
+  function lrnShow(){
+    var on = TL && (TL.chosen('gen') || TL.chosen('sec'));
+    $('tkLearn').style.display = on ? '' : 'none';
+    var t = ['gen', 'sec'].filter(function(sl){ return TL && TL.chosen(sl) && lrn[sl]; }).map(function(sl){ return TL.NAME[sl] + '：' + lrn[sl]; }).join('／');
+    $('tkLearnText').textContent = t; $('tkLearnText').style.color = (lrnWarn.gen || lrnWarn.sec) ? '#b42318' : '';
+  }
+  if(TL){
+    TL.start({ onState: function(sl, t, warn){ lrn[sl] = t; lrnWarn[sl] = warn; lrnShow(); } });
+    $('tkLearnReload').addEventListener('click', function(){ TL.rescan(true); });
+  }
+  var vo = null;   /* 声にしている最中の流し（会話を終えるときに止める） */
   async function handle(text){
     var tn = TSX.takeName(text); if(tn.who) pick(tn.who); text = tn.text;
     if(!text){ status(SEC[cur].name + 'に替えました。続けてどうぞ。'); return next(); }
@@ -2421,14 +2447,31 @@ function tsApplyParserOutput() {
     busy = true; status(SEC[k].name + 'が考えています…');
     var reply;
     var kn = ''; try{ if(window.TriTalkKnowledge) kn = await window.TriTalkKnowledge.forQuery(text); }catch(e){ kn = ''; }   /* 2026-11-27：トライトークと同じ基礎知識を添える（無いと「知らない」と答えていた） */
-    try{ reply = await TSX.ask(k, hist, { extra: kn }); }
-    catch(e){ busy = false; status('返答を得られませんでした：' + e.message); return next(); }
+    /* 2026-12-21-01：学習フォルダ（SSD）とトライゲイトの記録（共通部品 TriLearn.js） */
+    try{ var KN = window.TriTalkKnowledge; if(TL && KN && KN.pick){ var lp = TL.parts(text, KN.pick); if(lp.length) kn += '\n\n' + lp.join('\n\n'); } }catch(_){}
+    /* 2026-12-21-01（音声伴走）：書きながら受け取り、声の会話中は最初の一文から話す。最初に「はい。」と受け止める */
+    var voice = talking && typeof TriVoice !== 'undefined' && TSX.streamVoice;
+    vo = voice ? TSX.streamVoice(k, { ack: true }) : null;
+    var bd = null, sv = vo;
+    try{
+      reply = await TSX.askStream(k, hist, { extra: kn + (voice ? TSX.EXTRA_SHORT : ''), noFallback: true }, function(t, done){
+        if(!bd){ bd = add('tk-ai', SEC[k].name + '（' + SEC[k].role + '）', t); status(voice ? SEC[k].name + 'が話しています…' : ''); }
+        else if(bd.lastChild && bd.lastChild.nodeType === 3){ bd.lastChild.nodeValue = t; log.scrollTop = log.scrollHeight; }
+        if(sv) sv.feed(t, done);
+      });
+    }
+    catch(e){
+      if(sv) sv.stop(); vo = null; busy = false;
+      status(e && /認証コード/.test(e.message) ? '返答を得られませんでした：' + e.message : '返答を得られませんでした：' + e.message + '。前のAIへの自動の切り替えは行いません。時間をおいてもう一度お試しください。');
+      /* 2026-12-20の決定：失敗は秘書が声でも知らせる */
+      if(!(e && /認証コード/.test(e.message)) && typeof TriVoice !== 'undefined' && TriVoice.speak){ try{ await TriVoice.speak(TSX.failSay(k), SEC[k].voice); }catch(_){} }
+      return next();
+    }
     hist.push({ role:'assistant', content: reply });
-    add('tk-ai', SEC[k].name + '（' + SEC[k].role + '）', reply);
-    status(SEC[k].name + 'が話しています…');
-    try{ if(talking) await TriVoice.speak(reply, SEC[k].voice); status(''); }
-    catch(e){ status('声にできませんでした（文字で返答しています）：' + e.message); }
-    busy = false;
+    if(!bd) add('tk-ai', SEC[k].name + '（' + SEC[k].role + '）', reply); else if(bd.lastChild && bd.lastChild.nodeType === 3) bd.lastChild.nodeValue = reply;
+    if(sv){ var r = await sv.end(); status(r.spoke ? '' : (r.why ? '声にできませんでした（文字で返答しています）：' + r.why : '')); }
+    else status('');
+    vo = null; busy = false;
     next();
   }
   function next(){
@@ -2448,6 +2491,7 @@ function tsApplyParserOutput() {
   function stop(){
     talking = false; talkBtn.classList.remove('on'); talkBtn.textContent = '🎙 会話を始める';
     try{ TriVoice.stopListen(); TriVoice.stopSpeak(); }catch(e){}
+    if(vo){ try{ vo.stop(); }catch(_){} vo = null; }
     if(!busy) status('');
   }
   Array.prototype.forEach.call($('tkSec').querySelectorAll('button'), function(b){ b.addEventListener('click', function(){ pick(b.getAttribute('data-s')); }); });

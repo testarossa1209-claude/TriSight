@@ -14,6 +14,11 @@
      画面ごとに添える作りでは、本体の「秘書と話す」・同時通訳の板などで渡し忘れが3度起きたため。
      画面が既に添えているとき（「【トライサイトの基礎知識」を含むとき）は二重に添えない。部品が読み込まれていない画面では、ここで読み込む。
    ・2026-12-21 v1.6（音声伴走の改修）：askStream を足した。答えを書き終わるのを待たずに、書いた所から受け取って声にし始めるため。
+   ・2026-12-21 v1.7（本体の「秘書と話す」の音声伴走）：
+       streamVoice … 書きながら届く答えを、最初の一文ができた時点から順に声にする（最初に答える秘書の「はい。」の受け止めも言える）。
+                    トライトークは画面の中に同じ働きを持つため、本体など画面に持たない所がこれを使う。
+       failSay     … 新しいモデルの失敗で止めたとき、秘書が声でも知らせる文（2026-12-20 宏史さんの決定「失敗時は秘書が口頭でもアナウンス」）。
+       ask・askStream の opts.noFallback … 前のモデルへ黙って切り替えず、失敗をそのまま返す（2026-12-20 本体の決まり）。
    ============================================================ */
 (function(global){
   'use strict';
@@ -124,7 +129,7 @@
     var extra = await withKnowledge((opts && opts.extra) ? String(opts.extra) : '', history);   /* 3人とも、どの画面からでも知識を添える（2026-11-27） */
     var system = today() + sysPrompt(k) + (extra ? '\n' + extra : '');
     var msgs = history.slice(-20).map(function(m){ return { role: m.role, content: m.content }; });
-    var tries = [cfg.primary, cfg.fallback].filter(function(m, i, a){ return m && a.indexOf(m) === i; }), lastErr = null;
+    var tries = ((opts && opts.noFallback) ? [cfg.primary] : [cfg.primary, cfg.fallback]).filter(function(m, i, a){ return m && a.indexOf(m) === i; }), lastErr = null;   /* 2026-12-21 v1.7：noFallback＝前のモデルへ黙って切り替えない（本体の決まり） */
     for(var i = 0; i < tries.length; i++){
       var model = tries[i], r, url, body;
       if(cfg.vendor === 'anthropic'){
@@ -166,7 +171,7 @@
     var extra = await withKnowledge((opts && opts.extra) ? String(opts.extra) : '', history);
     var system = today() + sysPrompt(k) + (extra ? '\n' + extra : '');
     var msgs = history.slice(-20).map(function(m){ return { role: m.role, content: m.content }; });
-    var tries = [cfg.primary, cfg.fallback].filter(function(m, i, a){ return m && a.indexOf(m) === i; }), lastErr = null;
+    var tries = ((opts && opts.noFallback) ? [cfg.primary] : [cfg.primary, cfg.fallback]).filter(function(m, i, a){ return m && a.indexOf(m) === i; }), lastErr = null;   /* 2026-12-21 v1.7：noFallback＝前のモデルへ黙って切り替えない（本体の決まり） */
     for(var i = 0; i < tries.length; i++){
       var model = tries[i], r, url, body;
       if(cfg.vendor === 'anthropic'){
@@ -222,5 +227,57 @@
     }
     throw lastErr;
   }
-  global.TriSecretaries = { SEC: SEC, ROLE_TEXT: ROLE_TEXT, sysPrompt: sysPrompt, takeName: takeName, LEAD: LEAD, ask: ask, askStream: askStream, ORDER: ['azusa','nagisa','tsukasa'], version: '1.6' };
+  /* ---- 書きながら届く答えを、順に声にする（2026-12-21 v1.7）----
+     使い方：var sv = streamVoice(k, { ack: true }); askStream(..., function(t, done){ sv.feed(t, done); }); await sv.end();  止めるときは sv.stop()
+     ・最初の一文は単独ですぐ声を頼み、二文目からはある程度たまってから頼む（呼ぶ回数を増やしすぎない）。声は文の順に鳴らす。
+     ・ack：最初に「はい。」とだけ言う（問いの中身は復唱しない。2026-11-30の決まり「〜ということですね、の確認はしない」と相反しないため）。
+       「はい。」の声は秘書ごとに一度だけ作り、画面を開いている間は使い回す。 */
+  var ACK_SAY = 'はい。', ackCache = {};
+  var EXTRA_SHORT = '\n\n【声の会話の答え方】最初の一文で結論を言ってください。全体は2〜3文に収め、続きは相手に聞かれたら話してください。';
+  function forSpeech(t){ return String(t).replace(/https?:\/\/\S+/g, '').replace(/[#＃*＊`>|]/g, '').replace(/^\s*[-・]\s*/gm, '').trim(); }
+  function streamVoice(k, opts){
+    var TV = global.TriVoice, v = SEC[k].voice, said = 0, first = true, dead = false, cur = null, failed = '';
+    var chain = Promise.resolve(true), alive = !!(TV && TV.synth);
+    function playBlob(b){
+      return new Promise(function(res){
+        if(dead) return res(false);
+        var url = URL.createObjectURL(b), a = new Audio(url); cur = a;
+        a.onended = function(){ URL.revokeObjectURL(url); if(cur === a) cur = null; res(true); };
+        a.onerror = function(){ URL.revokeObjectURL(url); if(cur === a) cur = null; failed = failed || '音を鳴らせませんでした'; res(false); };
+        a.play().catch(function(e){ if(cur === a) cur = null; failed = failed || ((e && e.name) || '音を鳴らせませんでした'); res(false); });
+      });
+    }
+    function say(t){
+      t = forSpeech(t); if(!t || !alive || dead) return;
+      var job = TV.synth(t, v); job.catch(function(){});
+      chain = chain.then(async function(ok){
+        if(!ok || dead) return false;
+        var o; try{ o = await job; }catch(e){ failed = (e && e.message) || '声を作れませんでした'; return false; }
+        return playBlob(o.blob);
+      });
+    }
+    if(alive && opts && opts.ack){
+      if(!ackCache[k]){ ackCache[k] = TV.synth(ACK_SAY, v); ackCache[k].catch(function(){ ackCache[k] = null; }); }
+      var aj = ackCache[k];
+      chain = chain.then(async function(){ try{ var o = await aj; if(!dead) await playBlob(o.blob); }catch(_){} failed = ''; return true; });
+    }
+    return {
+      feed: function(full, done){
+        if(!alive || dead) return;
+        var rest = String(full).slice(said), cut = -1, m, re = /[。！？!?\n]/g;
+        while((m = re.exec(rest))){ cut = m.index + 1; if(first) break; }
+        if(done) cut = rest.length;
+        if(cut <= 0) return;
+        if(!first && !done && cut < 60) return;
+        say(rest.slice(0, cut)); said += cut; first = false;
+      },
+      end: function(){ return chain.then(function(ok){ return { spoke: !!ok && !dead && !failed, why: failed }; }); },
+      stop: function(){ dead = true; if(cur){ try{ cur.pause(); }catch(_){} cur = null; } }
+    };
+  }
+  /* 新しいモデルの失敗で止めたときに、秘書が声で知らせる文（2026-12-21 v1.7） */
+  function failSay(k){
+    return (SEC[k] ? SEC[k].name : '秘書') + 'です。新しいAIでの処理に失敗したため、前のAIには切り替えずに、ここで止めました。時間をおいて、もう一度お試しください。';
+  }
+  global.TriSecretaries = { SEC: SEC, ROLE_TEXT: ROLE_TEXT, sysPrompt: sysPrompt, takeName: takeName, LEAD: LEAD, ask: ask, askStream: askStream, streamVoice: streamVoice, failSay: failSay, EXTRA_SHORT: EXTRA_SHORT, ACK_SAY: ACK_SAY, ORDER: ['azusa','nagisa','tsukasa'], version: '1.7' };
 })(typeof window !== 'undefined' ? window : this);

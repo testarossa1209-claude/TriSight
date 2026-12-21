@@ -8,7 +8,7 @@
 //   忘れたら黙って壊れる仕組みそのものが誤りだったため、
 //   当アプリ自身のHTML・JS・JSONについてはHTTPキャッシュを迂回して常に取り直す方式へ変更する。
 //   これにより、GitHubへ上げた内容が次回起動時に必ず反映される。VERSIONは識別用に残すのみ。
-const VERSION = 'trigate-v0.4.0-20260809';
+const VERSION = 'trigate-v0.5.0-20261221';
 
 // キャッシュを迂回して取り直す対象（同一オリジンの、このアプリ自身のファイル）
 function mustBeFresh(request){
@@ -28,6 +28,13 @@ self.addEventListener('install', () => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(self.clients.claim());
 });
+
+// 2026-12-21：アゴラの報告の知らせ（宏史さんのiPhoneだけ。登録は TriTimeVoice.html）。
+//   中継からの知らせには中身が無く、文はここで決めた英語だけを出す（会議の中身を通知に載せない）。
+self.addEventListener('push', (e) => {
+  e.waitUntil(self.registration.showNotification('Agora Meeting. Report Ready.', { lang: 'en', tag: 'agora-report', renotify: true, icon: 'TriSight_icon_192.png' }));
+});
+self.addEventListener('notificationclick', (e) => { e.notification.close(); });
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;

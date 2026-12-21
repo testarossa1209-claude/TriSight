@@ -37,6 +37,7 @@
      2026-12-16-02（宏史さんの依頼 2026-12-15・12-16再確認）：「12月20日から22日まで出張」のように話すと、何日も続く1件の予定（終わりの日 endDate）として入れる。
        時刻を言わなければ終日。終わりの日が読めない・始まりの日より前なら保存しない（今の作りと同じく、推測で日を作らない）。
      2026-12-16-03（宏史さんの指示 12:58）：聞き取りの区切りを2.5秒に延ばし、文字にするAIへ日付・時刻・予定の手がかりを渡す。
+     2026-12-21-01（宏史さんの決定）：アゴラの報告の知らせを、このiPhoneで受け取る登録のボタンを足した（ホーム画面のアイコンから開いたときだけ出る。登録が済むと消える）。
      ============================================================ -->
 <style>
   *{box-sizing:border-box}
@@ -76,8 +77,8 @@ if(!(history.length>1&&r===location.origin)||rp===location.pathname){var b=docum
 <header><img src="TriTime_icon_192.png" alt="">トライタイム　声で予定を入れる</header>
 <button type="button" id="vc_big"><span id="vc_bigT">押して話す</span><small id="vc_bigS">「明日10時、〇〇さんと打ち合わせ」のように話してください</small><span class="lv"><i id="vc_lv"></i></span></button>
 <div id="vc_out"><div id="vc_say" aria-live="polite"></div><div id="vc_heard"></div></div>
-<div class="row"><button type="button" class="btn" id="vc_undo" style="display:none">取り消し（直前の1件を消す）</button></div>
-<div class="verline">版 <span id="verLabel">2026-12-16-03</span></div>
+<div class="row"><button type="button" class="btn" id="vc_undo" style="display:none">取り消し（直前の1件を消す）</button><button type="button" class="btn" id="vc_agora" style="display:none;background:#fff;color:#10243b">アゴラの知らせをこのiPhoneで受け取る</button></div>
+<div class="verline">版 <span id="verLabel">2026-12-21-01</span></div>
 
 <div id="vc_gate"><div class="box">
   <div style="font-weight:800;font-size:18px;margin-bottom:6px">声で予定を入れる</div>
@@ -256,9 +257,28 @@ function checkDevice(){
     if(o.s !== 200){ blocked((o.j && o.j.error) || 'この端末は登録されていません。端末の登録を受けてから開き直してください。'); return; }
     var d = o.j && o.j.dev;
     if(!(d && (/野木/.test(d.name || '') || /^管理/.test(d.kind || '')))){ blocked('この画面は、野木さんの登録端末だけで使えます。'); return; }
-    showUndo(); start(false);   /* 開いたらすぐ聞き取りを始める（始まらない端末では、大きなボタンを押す） */
+    showUndo(); agoraReady(); start(false);   /* 開いたらすぐ聞き取りを始める（始まらない端末では、大きなボタンを押す） */
   }, function(){ big('', '中継につながりませんでした。通信を確かめて、押してください'); });
 }
+/* 2026-12-21-01：アゴラの報告の知らせの登録。通知の許可は、押したその場でしか頼めない決まりなので、鍵は先に取っておく */
+var agKey = '', agReg = null;
+function agora(p){ return gate('agora', p).then(function(o){ if(o.s !== 200 || !o.j || !o.j.ok) throw new Error((o.j && o.j.error) || ('中継の応答 ' + o.s)); return o.j; }); }
+function agoraReady(){
+  if(!('serviceWorker' in navigator) || !window.PushManager || !window.Notification) return Promise.resolve();
+  return navigator.serviceWorker.register('sw.js').then(function(){ return navigator.serviceWorker.ready; }).then(function(r){ agReg = r; return Promise.all([agora({ op:'key' }), r.pushManager.getSubscription()]); })
+    .then(function(a){ agKey = a[0].key; $('vc_agora').style.display = (a[0].on && a[1] && Notification.permission === 'granted') ? 'none' : ''; }, function(){});
+}
+$('vc_agora').addEventListener('click', function(){
+  var b = $('vc_agora'); if(window.TriVoice && TriVoice.stopListen) TriVoice.stopListen(); big('');
+  b.disabled = true;
+  Notification.requestPermission().then(function(p){
+    if(p !== 'granted') throw new Error('通知が許可されていません。iPhoneの「設定」→「通知」→「予定を声で」で許可してください');
+    var raw = atob(agKey.replace(/-/g, '+').replace(/_/g, '/')), k = new Uint8Array(raw.length); for(var i = 0; i < raw.length; i++) k[i] = raw.charCodeAt(i);
+    return agReg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:k });
+  }).then(function(s){ return agora({ op:'sub', endpoint:s.endpoint }); })
+  .then(function(j){ b.disabled = false; if(!j.sent) throw new Error('登録はできましたが、試しの知らせを送れませんでした。' + (j.why || '')); b.style.display = 'none'; $('vc_say').textContent = '登録しました。いま試しの知らせを1回送りました。'; })
+  .catch(function(e){ b.disabled = false; $('vc_say').textContent = '登録できませんでした。' + ((e && e.message) || e); });
+});
 function showGate(msg){ $('vc_gate').style.display = 'flex'; $('vc_codeMsg').textContent = msg || ''; }
 $('vc_codeGo').addEventListener('click', function(){
   var c = $('vc_code').value.trim(); if(!c){ $('vc_codeMsg').textContent = '認証コードを入れてください。'; return; }

@@ -145,16 +145,19 @@
   }
 
   /* 秘書へ渡す知識の部分（学習フォルダ・マル秘が開けない旨・トライゲイトの記録）。pickFn は TriTalkKnowledge.pick */
-  function parts(q, pickFn){
+  /* opts.noSecret（2026-12-21 v1.1）：マル秘の資料を渡さない。中身が端末の記録に残るアゴラで使う */
+  function parts(q, pickFn, opts){
+    var ns = !!(opts && opts.noSecret);
     var out = [];
     if(typeof pickFn !== 'function') return out;
-    var fc = pickFn(q, chunks(), 4000);
+    var fc = pickFn(q, ns ? chunks().filter(function(c){ return c.text.indexOf('【マル秘') !== 0; }) : chunks(), 4000);
     if(fc.length) out.push('【学習フォルダの資料】宏史さんがSSDの学習フォルダに入れた資料から、問いに関係する部分の抜き出し。答えに使うときは、どの資料かを名前で示す。「マル秘」と付いた資料は、秘密を守る約束のある相手の資料なので、相手先の外へ出す文案などには写さない。\n' + fc.map(function(c){ return c.text; }).join('\n'));
-    if(H.sec && !OK.sec) out.push('【マル秘の学習フォルダ】いまは鍵がかかっている等で開けないため、マル秘の資料は使っていない。マル秘の資料にあるはずのことを聞かれたら、資料が開けていないと伝える。');
+    if(ns && H.sec) out.push('【マル秘の学習フォルダ】この場は話した中身が記録に残るため、マル秘の資料は使っていない。マル秘の資料にあるはずのことを聞かれたら、ここでは使えないと伝える。');
+    else if(H.sec && !OK.sec) out.push('【マル秘の学習フォルダ】いまは鍵がかかっている等で開けないため、マル秘の資料は使っていない。マル秘の資料にあるはずのことを聞かれたら、資料が開けていないと伝える。');
     var gc = pickFn(q, gateChunks(), 3500);
     if(gc.length) out.push('【トライゲイトの記録】この端末のトライゲイトが実際に掘り、読み取って控えた制度の記録から、問いに関係する部分の抜き出し。補助金・助成金の中身はまずこれを根拠に答え、記録に無いことは記録に無いと言う。\n' + gc.map(function(c){ return c.text; }).join('\n'));
     return out;
   }
 
-  global.TriLearn = { SLOTS: SLOTS, NAME: NAME, MAX_DOC: MAX_DOC, start: start, pick: pick, rescan: rescan, chosen: chosen, readFile: readFile, parts: parts, chunks: chunks, gateChunks: gateChunks, version: '1.0' };
+  global.TriLearn = { SLOTS: SLOTS, NAME: NAME, MAX_DOC: MAX_DOC, start: start, pick: pick, rescan: rescan, chosen: chosen, readFile: readFile, parts: parts, chunks: chunks, gateChunks: gateChunks, version: '1.1' };
 })(typeof window !== 'undefined' ? window : this);

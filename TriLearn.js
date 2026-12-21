@@ -1,0 +1,160 @@
+/* ============================================================
+   TriLearn.js — 秘書の学習フォルダ（SSD）とトライゲイトの記録の共通部品（2026-12-21）
+   ------------------------------------------------------------
+   ・トライトーク（TriTalk.html）とトライサイト本体の「秘書と話す」（TriSight_v5.html）が同じものを使う（音声伴走の改修・宏史さんの決定）。
+     片方だけ直して食い違うのを防ぐため、学習フォルダの読み方・トライゲイトの記録の渡し方はここだけを直す。
+   ・学習フォルダ（SSD）：
+       SSDに一般の学習フォルダとマル秘の学習フォルダ（BitLockerで鍵のかかった区画）を置き、各PCで最初に1回だけ選ぶ（選ぶ口はトライトークの学習窓）。
+       選んだフォルダの「場所の札」だけを、この端末の IndexedDB（'tritalk_folders'）に残す（中身は残さない）。同じ画面の置き場の画面どうしで札を共有する。
+       開いたときと、開いている間は5分ごとに中を見に行く。更新日時と大きさが前と同じファイルは読み直さない（PCの中で読むだけなのでトークンは使わない）。
+       読んだ中身は画面のメモリにだけ置く。localStorage には入れない（マル秘の資料を、鍵の外の端末に残さないため）。
+       マル秘の区画に鍵がかかっている・SSDが挿さっていないときは、その資料を使わず、画面にその旨を出す。
+   ・トライゲイトの記録：同じ端末のトライゲイトが残している控え（画面の一覧・制度の詳細・公募要領の読み取りの記憶）から、
+       問いに関係する部分だけを秘書に渡す。控えを読むだけで、トライゲイトの中身は書き換えない。
+   ============================================================ */
+(function(global){
+  'use strict';
+  var SLOTS = ['gen', 'sec'], NAME = { gen: '一般の学習フォルダ', sec: 'マル秘の学習フォルダ' };
+  var H = { gen: null, sec: null }, DOCS = { gen: {}, sec: {} }, OK = { gen: false, sec: false };
+  var busy = false, cache = { key: '', chunks: [] }, onState = function(){}, started = false;
+  var EXT = /\.(pdf|docx|txt|md|csv|json)$/i, MAX_FILES = 300, MAX_DOC = 200000;
+
+  /* ---- 資料の文字を読む（PDF・Word・テキスト）。読み取りの部品が無い画面では、使うときに読み込む ---- */
+  var libP = {};
+  function lib(name, src){
+    if(global[name]) return Promise.resolve(global[name]);
+    if(typeof document === 'undefined') return Promise.resolve(null);
+    if(!libP[src]) libP[src] = new Promise(function(res){
+      var sc = document.createElement('script'); sc.src = src;
+      sc.onload = function(){ res(global[name] || null); }; sc.onerror = function(){ res(null); };
+      document.head.appendChild(sc);
+    });
+    return libP[src];
+  }
+  async function readFile(f){
+    var n = f.name, ext = (n.split('.').pop() || '').toLowerCase();
+    if(ext === 'pdf'){
+      var pdfjsLib = await lib('pdfjsLib', 'pdf.min.js');
+      if(!pdfjsLib) throw new Error('PDFの読み取り部品が読み込めていません');
+      if(!pdfjsLib.GlobalWorkerOptions.workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
+      var pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise, out = [];
+      for(var i = 1; i <= pdf.numPages; i++){ var pg = await pdf.getPage(i), tc = await pg.getTextContent(); out.push(tc.items.map(function(x){ return x.str + (x.hasEOL ? '\n' : ''); }).join('')); }
+      return { kind: 'PDF', text: out.join('\n') };
+    }
+    if(ext === 'docx'){
+      var mammoth = await lib('mammoth', 'mammoth.browser.min.js');
+      if(!mammoth) throw new Error('Wordの読み取り部品が読み込めていません');
+      var r = await mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() });
+      return { kind: 'Word', text: r.value };
+    }
+    if(ext === 'doc') throw new Error('古い形式のWord（.doc）は読めません。Wordで「名前を付けて保存」から .docx にしてください');
+    return { kind: 'テキスト', text: await f.text() };
+  }
+
+  /* ---- 場所の札（IndexedDB） ---- */
+  function db(){ return new Promise(function(res, rej){ var r = indexedDB.open('tritalk_folders', 1); r.onupgradeneeded = function(){ r.result.createObjectStore('h'); }; r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error); }; }); }
+  async function get(k){ try{ var d = await db(); return await new Promise(function(res){ var q = d.transaction('h').objectStore('h').get(k); q.onsuccess = function(){ res(q.result || null); }; q.onerror = function(){ res(null); }; }); }catch(_){ return null; } }
+  async function put(k, v){ try{ var d = await db(); return await new Promise(function(res){ var t = d.transaction('h', 'readwrite'); t.objectStore('h').put(v, k); t.oncomplete = function(){ res(true); }; t.onerror = function(){ res(false); }; }); }catch(_){ return false; } }
+  function say(slot, t, warn){ try{ onState(slot, t, !!warn); }catch(_){} }
+
+  async function walk(dir, path, out){
+    for await (var h of dir.values()){
+      if(out.length >= MAX_FILES) return;
+      if(h.kind === 'directory') await walk(h, path + h.name + '/', out);
+      else if(EXT.test(h.name)) out.push({ path: path + h.name, h: h });
+    }
+  }
+  async function scan(slot, ask){
+    var h = H[slot];
+    if(!h){ OK[slot] = false; DOCS[slot] = {}; return; }
+    var p = 'denied';
+    try{ p = await h.queryPermission({ mode: 'read' }); if(p !== 'granted' && ask) p = await h.requestPermission({ mode: 'read' }); }catch(_){}
+    if(p !== 'granted'){ OK[slot] = false; DOCS[slot] = {}; say(slot, '「' + h.name + '」を読む許可がまだありません。「いま読み直す」を押して許可してください。', true); return; }
+    var list = [];
+    try{ await walk(h, '', list); }
+    catch(e){
+      OK[slot] = false; DOCS[slot] = {};
+      say(slot, slot === 'sec'
+        ? '「' + h.name + '」が開けません。SSDが挿さっていないか、マル秘の区画に鍵がかかっています。パスワードで区画を開いてから「いま読み直す」を押してください。それまで秘書はマル秘の資料を使いません。'
+        : '「' + h.name + '」が見つかりません。SSDが挿さっているか確かめてから「いま読み直す」を押してください。', true);
+      return;
+    }
+    var old = DOCS[slot], now = {}, fresh = 0, bad = 0;
+    for(var i = 0; i < list.length; i++){
+      var f; try{ f = await list[i].h.getFile(); }catch(_){ bad++; continue; }
+      var key = list[i].path, o = old[key];
+      if(o && o.mod === f.lastModified && o.size === f.size){ now[key] = o; continue; }
+      try{
+        var r = await readFile(f), tx = String(r.text || '').replace(/\r/g, '').replace(/[ \t　]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+        if(tx.length >= 20){ now[key] = { name: key.replace(/\.[^.]+$/, ''), mod: f.lastModified, size: f.size, text: tx.slice(0, MAX_DOC) }; fresh++; } else bad++;
+      }catch(_){ bad++; }
+    }
+    DOCS[slot] = now; OK[slot] = true; cache.key = '';
+    var d = new Date();
+    say(slot, '「' + h.name + '」：' + Object.keys(now).length + '件の資料を読んでいます' + (fresh ? '（今回新しく読んだもの' + fresh + '件）' : '') + (bad ? '。文字を読み取れなかったもの' + bad + '件' : '') + '。最後に見た時刻 ' + d.getHours() + '時' + ('0' + d.getMinutes()).slice(-2) + '分', false);
+  }
+  async function rescan(ask){
+    if(busy) return; busy = true;
+    try{ for(var i = 0; i < SLOTS.length; i++) await scan(SLOTS[i], ask); } finally { busy = false; }
+  }
+  /* 画面を開いたときに1回呼ぶ。opts.onState(slot, 文, 注意か) で状態を画面に出す */
+  async function start(opts){
+    if(opts && typeof opts.onState === 'function') onState = opts.onState;
+    if(started) return; started = true;
+    if(!global.showDirectoryPicker){ SLOTS.forEach(function(slot){ say(slot, 'このブラウザではフォルダを選べません（パソコンのChromeで使えます）。', true); }); return; }
+    for(var i = 0; i < SLOTS.length; i++){ var h = await get(SLOTS[i]); if(h) H[SLOTS[i]] = h; }
+    await rescan(false);
+    setInterval(function(){ rescan(false); }, 5 * 60 * 1000);
+  }
+  /* フォルダを選ぶ（トライトークの学習窓のボタンから）。返り値：選べなかったときの理由の文（選べた・取りやめたときは空） */
+  async function pick(slot){
+    if(!global.showDirectoryPicker) return 'このブラウザではフォルダを選べません。パソコンのChromeで開いてください。';
+    try{
+      var h = await global.showDirectoryPicker({ id: 'tritalk_' + slot, mode: 'read' });
+      H[slot] = h; await put(slot, h);
+      say(slot, '「' + h.name + '」を読んでいます…', false);
+      await scan(slot, true);
+      return '';
+    }catch(e){ if(e && e.name === 'AbortError') return ''; return NAME[slot] + 'を選べませんでした：' + (e && e.message); }
+  }
+  function chosen(slot){ return !!H[slot]; }
+  function chunks(){
+    var key = SLOTS.map(function(sl){ return OK[sl] ? Object.keys(DOCS[sl]).map(function(k){ return k + ':' + DOCS[sl][k].mod; }).join('|') : '-'; }).join('#');
+    if(key === cache.key) return cache.chunks;
+    var out = [];
+    SLOTS.forEach(function(sl){
+      if(!OK[sl]) return;
+      Object.keys(DOCS[sl]).forEach(function(k){ var d = DOCS[sl][k], tag = sl === 'sec' ? '【マル秘の学習資料「' : '【学習フォルダの資料「';
+        for(var i = 0; i < d.text.length; i += 600) out.push({ text: tag + d.name + '」】' + d.text.slice(Math.max(0, i - 100), i + 600) }); });
+    });
+    cache = { key: key, chunks: out }; return out;
+  }
+
+  /* ---- トライゲイトの記録 ---- */
+  function lj(k, d){ try{ var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; }catch(_){ return d; } }
+  function brief(o, n){ var t = ''; try{ t = JSON.stringify(o, function(k, v){ return (k && k.charAt(0) === '_') ? undefined : v; }); }catch(_){ t = String(o); } return t.length > n ? t.slice(0, n) + '…' : t; }
+  function gateChunks(){
+    var out = [];
+    var sv = lj('trisight_dig_saved', null), rows = (sv && Array.isArray(sv.rows)) ? sv.rows : [];
+    rows.slice(0, 200).forEach(function(it){ if(it && (it.title || it.name)) out.push({ text: '【トライゲイトで掘った一覧の制度】' + brief(it, 600) }); });
+    var wi = lj('trisight_dig_web_items', {}) || {};
+    Object.keys(wi).slice(0, 300).forEach(function(id){ out.push({ text: '【トライゲイトが控えた制度の詳細】' + brief(wi[id], 700) }); });
+    var rm = lj('trisight_read_memo', {}) || {};
+    Object.keys(rm).forEach(function(k){ var t = String((rm[k] && rm[k].t) || ''); for(var i = 0; i < t.length && i < 6000; i += 600) out.push({ text: '【トライゲイトで読み取った公募要領】' + t.slice(i, i + 700) }); });
+    return out;
+  }
+
+  /* 秘書へ渡す知識の部分（学習フォルダ・マル秘が開けない旨・トライゲイトの記録）。pickFn は TriTalkKnowledge.pick */
+  function parts(q, pickFn){
+    var out = [];
+    if(typeof pickFn !== 'function') return out;
+    var fc = pickFn(q, chunks(), 4000);
+    if(fc.length) out.push('【学習フォルダの資料】宏史さんがSSDの学習フォルダに入れた資料から、問いに関係する部分の抜き出し。答えに使うときは、どの資料かを名前で示す。「マル秘」と付いた資料は、秘密を守る約束のある相手の資料なので、相手先の外へ出す文案などには写さない。\n' + fc.map(function(c){ return c.text; }).join('\n'));
+    if(H.sec && !OK.sec) out.push('【マル秘の学習フォルダ】いまは鍵がかかっている等で開けないため、マル秘の資料は使っていない。マル秘の資料にあるはずのことを聞かれたら、資料が開けていないと伝える。');
+    var gc = pickFn(q, gateChunks(), 3500);
+    if(gc.length) out.push('【トライゲイトの記録】この端末のトライゲイトが実際に掘り、読み取って控えた制度の記録から、問いに関係する部分の抜き出し。補助金・助成金の中身はまずこれを根拠に答え、記録に無いことは記録に無いと言う。\n' + gc.map(function(c){ return c.text; }).join('\n'));
+    return out;
+  }
+
+  global.TriLearn = { SLOTS: SLOTS, NAME: NAME, MAX_DOC: MAX_DOC, start: start, pick: pick, rescan: rescan, chosen: chosen, readFile: readFile, parts: parts, chunks: chunks, gateChunks: gateChunks, version: '1.0' };
+})(typeof window !== 'undefined' ? window : this);

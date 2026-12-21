@@ -14,6 +14,14 @@
    ・2026-12-21 v1.1：報告はラップトップを開いたときだけ受ける。別の端末でした会議の報告も、中継（task 'agora'）を通してラップトップへ届く。
      ラップトップが報告を出すとき、登録したiPhoneも英語で知らせる（iPhone側の登録は TriTimeVoice.html）。
      中継を使えるのは宏史さんの登録端末だけ。ほかの利用者・中継につながらないときは、会議をした端末でそのまま報告する。
+   ・2026-12-21 v1.2（宏史さんの指示「答えの欄が小さく、どんどんスクロールしないと見えず、読むのに戻らないとならない」）：
+     AIの答え・まとめ・第三者委員会の意見が出たら、一番下ではなく「その答えの頭」が見える位置に送る。書きながら届く間も、頭を画面から押し出さない。
+     会議の吹き出しは横幅いっぱい近くまで広げ、文字を一回り大きくする（パネルと入力欄の大きさは、組み込む画面の側で決める）。
+   ・2026-12-21 v1.2（宏史さんの指示「回答を返すときは、それぞれ回答を返すAIの声で、その解答をなぞって音声で答えて」）：
+     起案者も入る会議では、声の会話中でなくても、答えた秘書がその秘書の声で答えの文を読み上げる（書きながら届く答えを最初の一文から声にする）。
+     何人か続けて答えるときは、前の秘書が話し終わってから次の秘書が話す（声を重ねない）。止める・会話を終えると、その会議の続きの声も止まる。
+     まとめ（総意・根拠・割れた点）は、まとめを書いた秘書の声で読む。第三者委員会の意見は声にしない（文字だけ）。AIだけの会議は裏で進むので声にしない。
+     声にできなかったときは文字だけで返し、その旨を会議ごとに一度だけ出す。
    決めごと：
    ・記録はこの端末の localStorage（1会議1件＝'trisight_agora_r_' + id）。消す仕組みは持たない（いっぱいになったら会議を始めずに知らせる）。
    ・記録が端末に残るため、マル秘の学習フォルダの資料はアゴラでは使わない（渡す側の画面で外す）。
@@ -77,7 +85,7 @@
 
   /* ---- 画面 ---- */
   var CSS = '#agBar{display:none;background:#f0e7cd;border-bottom:1px solid #c9a84c;padding:7px 10px;font-size:13px;color:#0f1d3a;line-height:1.7}'
-    + '.ag-on #agBar{display:block}.ag-on #tkSec{display:none}.ag-on #tkLog{display:none}#agLog{display:none;flex:1;overflow-y:auto;padding:12px;background:#fbf8ef;font-size:15px;line-height:1.7}.ag-on #agLog{display:block}'
+    + '.ag-on #agBar{display:block}.ag-on #tkSec{display:none}.ag-on #tkLog{display:none}#agLog{display:none;position:relative;flex:1;overflow-y:auto;padding:14px 16px;background:#fbf8ef;font-size:16px;line-height:1.8}#agLog .tk-msg{max-width:96%}.ag-on #agLog{display:block}'
     + '.ag-btn{font:inherit;font-size:13px;padding:4px 10px;margin:3px 6px 0 0;border:1px solid #c9a84c;border-radius:7px;background:#fff;color:#0f1d3a;cursor:pointer}'
     + '.ag-seat{font:inherit;font-size:13px;padding:3px 9px;margin:0 4px 0 0;border-radius:999px;border:1px dashed #8a93a6;background:transparent;color:#5b6680;cursor:pointer}.ag-seat.on{border:1px solid #0f1d3a;background:#0f1d3a;color:#f5f0e8;font-weight:700}.ag-seat.ob{border:1px solid #8a6d1f;background:#fff;color:#8a6d1f}'
     + '.ag-box{background:#fff;border:1px solid #c9a84c;border-radius:10px;padding:10px 12px;margin:0 0 12px;white-space:pre-wrap;word-break:break-word}.ag-box>b{display:block;color:#8a6d1f;font-size:13px;margin-bottom:4px}.ag-third{border:2px solid #993c1d}.ag-third>b{color:#993c1d}'
@@ -86,6 +94,8 @@
     + '@media print{#agReport{display:none}}';
   function box(title, text, cls){ var d = el('div', 'ag-box ' + (cls || '')); d.appendChild(el('b', '', title)); d.appendChild(document.createTextNode(text)); return d; }
   function put(node){ var L = $('agLog'); L.appendChild(node); L.scrollTop = L.scrollHeight; return node; }
+  /* v1.2：答えの頭を見える位置に置く（一番下へは送らない）。読み始めから読めて、戻らなくて済む */
+  function head(node){ var L = $('agLog'); L.appendChild(node); L.scrollTop = Math.max(0, node.offsetTop - 10); return node; }
   function bubble(k, text){ var d = el('div', 'tk-msg ' + (k === 'me' ? 'tk-me' : 'tk-ai')); if(k !== 'me') d.appendChild(el('b', '', nm(k) + (SEC[k] ? '（' + SEC[k].role + '）' : ''))); d.appendChild(document.createTextNode(text)); return d; }
   function note(t){ return put(el('div', 'tk-note', t)); }
   function setOn(on){ O.panel.classList.toggle('ag-on', on); $('agEnter').style.display = on ? 'none' : ''; O.title.textContent = on ? 'アゴラ' : '秘書と話す'; }
@@ -172,7 +182,10 @@
     return ex.indexOf('【トライサイトの基礎知識') >= 0 ? ex : ex + '\n'; }
 
   /* ---- ① 起案者も入る会議 ---- */
-  function hush(){ if(sv){ try{ sv.stop(); }catch(_){} sv = null; } }
+  var muted = false, warned = null;   /* v1.2：止めた会議の続きは声にしない／声にできなかった旨は会議ごとに一度だけ出す */
+  function hush(){ muted = true; if(sv){ try{ sv.stop(); }catch(_){} sv = null; } }
+  function canVoice(){ return !muted && !!(T.streamVoice && global.TriVoice && TriVoice.synth); }
+  async function voiceDone(vc, me){ if(!vc) return; var r = null; try{ r = await vc.end(); }catch(_){} if(r && !r.spoke && r.why && !muted && warned !== me){ warned = me; O.status('声にできませんでした（文字で返しています）：' + r.why); } }
   async function join(who, first){
     var isNew = !live;
     if(isNew){ live = make('live', [], ''); view(''); }
@@ -190,19 +203,20 @@
     if(!live.topic) live.topic = text.slice(0, 200);
     if(live.sum || live.third){ live.log.push({ k: 'note', t: 'ここまでのまとめの後も、話が続きました。', at: Date.now() }); if(live.sum) live.past = (live.past || []).concat([{ sum: live.sum, third: live.third, at: Date.now() }]); live.sum = ''; live.third = ''; }
     live.log.push({ k: 'me', t: text, at: Date.now() }); save(live); put(bubble('me', text));
+    muted = false;
     var me = live, ex = await material(live), order = ORDER.filter(function(k){ return who.indexOf(k) >= 0; });
     for(var i = 0; i < order.length; i++){
       if(live !== me) return;   /* 途中でアゴラを出た */
-      var k = order[i], voice = O.talking() && T.streamVoice, bd = null; O.status(nm(k) + 'が考えています…');
+      var k = order[i], voice = canVoice(), bd = null; O.status(nm(k) + 'が考えています…');
       sv = voice ? T.streamVoice(k, { ack: i === 0 }) : null; var mine = sv;
       var rule = '\n\n【アゴラの答え方】ここは会議の場。席にいるのは起案者と' + names(me.who) + '。先に出た発言と同じことは繰り返さず、自分の担当の目で足すか、違うと思えば理由を言って反対する。全体は2〜4文。';
-      var a = await T.askStream(k, [{ role: 'user', content: '【ここまでの会議】\n' + transcript(me) + '\n\n' + nm(k) + 'の番です。最後の起案者の発言に答えてください。自分の名前は付けないこと。' }], { extra: ex + rule + (voice ? T.EXTRA_SHORT : ''), noFallback: true }, function(t, done){
+      var a = await T.askStream(k, [{ role: 'user', content: '【ここまでの会議】\n' + transcript(me) + '\n\n' + nm(k) + 'の番です。最後の起案者の発言に答えてください。自分の名前は付けないこと。' }], { extra: ex + rule + (O.talking() ? T.EXTRA_SHORT : ''), noFallback: true }, function(t, done){
         if(live !== me) return;
-        if(!bd){ bd = put(bubble(k, t)); O.status(voice ? nm(k) + 'が話しています…' : ''); } else bd.lastChild.nodeValue = t;
-        $('agLog').scrollTop = $('agLog').scrollHeight; if(mine) mine.feed(t, done);
+        if(!bd){ bd = head(bubble(k, t)); O.status(voice ? nm(k) + 'が話しています…' : ''); } else bd.lastChild.nodeValue = t;
+        if(mine && sv === mine) mine.feed(t, done);
       });
       me.log.push({ k: k, t: a, at: Date.now() }); save(me);
-      if(mine) await mine.end();
+      if(mine) await voiceDone(mine, me);   /* 話し終わってから次の秘書へ（声を重ねない） */
       if(sv === mine) sv = null;
     }
     O.status('');
@@ -211,11 +225,15 @@
     if(!live || !live.log.some(function(m){ return SEC[m.k]; })){ O.status('まとめる話し合いがまだありません。'); return; }
     if($('agLog').getAttribute('data-view')) showLive();
     var me = live, ex = await material(me);
-    if(me.obs){ O.status('オブザーバーの' + nm(me.obs) + 'が指摘を書いています…'); var o = await observe(me, ex); me.log.push({ k: me.obs, r: 'obs', t: o, at: Date.now() }); save(me); if(live === me) L1(me.log[me.log.length - 1]); }
-    O.status('まとめています…'); me.sum = await makeSum(me, ex); me.third = ''; save(me); if(live === me) put(box('まとめ', me.sum));
-    O.status('第三者委員会が、まとめを調べています…'); me.third = await makeThird(me, ex); save(me); if(live === me) put(box('第三者委員会（H&Nパトリオット）から起案者へ', me.third, 'ag-third'));
+    if(me.obs){ O.status('オブザーバーの' + nm(me.obs) + 'が指摘を書いています…'); var o = await observe(me, ex); me.log.push({ k: me.obs, r: 'obs', t: o, at: Date.now() }); save(me); if(live === me) head(box('オブザーバー ' + nm(me.obs), o)); }
+    muted = false;
+    O.status('まとめています…'); me.sum = await makeSum(me, ex); me.third = ''; save(me); if(live === me) head(box('まとめ', me.sum));
+    /* v1.2：まとめは、まとめを書いた秘書の声で読む。第三者委員会を調べている間に読み、意見が出たら文字だけで出す（声にしない） */
+    var rd = null; if(live === me && canVoice()){ rd = T.streamVoice(me.sumBy || 'nagisa', {}); sv = rd; rd.feed(me.sum, true); }
+    O.status('第三者委員会が、まとめを調べています…'); me.third = await makeThird(me, ex); save(me);
+    if(live === me){ var tb = box('第三者委員会（H&Nパトリオット）から起案者へ', me.third, 'ag-third'); if(rd) $('agLog').appendChild(tb); else head(tb); }
     O.status('');
-    if(O.talking() && global.TriVoice){ try{ await TriVoice.speak('まとめができました。第三者委員会の意見も届いています。画面をご覧ください。', SEC.nagisa.voice); }catch(_){} }
+    if(rd){ await voiceDone(rd, me); if(sv === rd) sv = null; }
   }
 
   /* ---- ② AIだけの会議 ---- */
@@ -337,5 +355,5 @@
     else await discuss(text, live.who);
     return true;
   }
-  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, version: '1.1' };
+  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, version: '1.2' };
 })(typeof window !== 'undefined' ? window : this);

@@ -6,7 +6,7 @@
 ④ AIだけの会議：最初の意見は互いに見ない→相手の意見を読んで書く→まとめ→第三者委員会→報告あり
 ⑤ 開いたときに「アゴラ会議の報告があります」と英語の声。読んだら出なくなる
 ⑥ 途中で閉じた会議は続きから進む（書き終わった意見は頼み直さない）。失敗したら前のAIを呼ばずに止めて知らせる
-⑦ マル秘の資料はアゴラへ渡らない
+⑦ マル秘の資料はアゴラへ渡らない（2026-12-21-04から：管理用の端末以外。管理用の端末は test_TriSight_v5_agora_vault.py）
 ⑧ 報告の受け渡し（2026-12-21-03）：受ける端末が別に決まっていれば、会議をした端末では出さずに渡す。受ける端末では、届いた報告を残してから受け取ったと答え、
    画面に出し、iPhoneへの知らせを1回頼む。中継が使えないときは会議をした端末で出す（①〜⑥は中継が使えない形）"""
 import sys, os, json, threading, http.server, socketserver, functools
@@ -79,7 +79,8 @@ async def test(p):
         r = await ev("TriAgora.all()[0]")
         assert r['who'] == ['azusa', 'tsukasa'] and [m['k'] for m in r['log'] if m['k'] != 'note'] == ['me', 'azusa', 'me', 'tsukasa'], '途中の参加か記録が違います：' + json.dumps(r, ensure_ascii=False)
         assert 'あずさの意見です' in (await ev("window.__b[window.__b.length-1].usr")), '先の発言が渡っていません'
-        assert not await ev("window.__tts.length"), '文字で話したのに声を頼んでいます'
+        # 2026-12-21-04：アゴラでは文字で話しても、答えた秘書の声で読み上げる（詳しくは test_TriSight_v5_agora_vault.py）
+        assert await ev("window.__tts.length"), 'アゴラで答えた秘書の声を頼んでいません'
         # ③
         await say('まとめて'); await pg.wait_for_timeout(500)
         r = await ev("TriAgora.all()[0]"); assert '割れた点' in r['sum'] and '第三者の印' in r['third'], 'まとめか第三者委員会がありません'
@@ -124,7 +125,7 @@ async def test(p):
         ops = await ev("window.__ops"); assert ops.count('ring') == 1 and ops.index('ack') < ops.index('ring'), '受け取りの順か、iPhoneへの知らせの回数が違います：' + str(ops)
         await pg.click('#agReport button:has-text("報告を読む")'); assert '第三者の印' in await pg.inner_text('#agLog')
         # ⑦
-        src = open(os.path.join(ROOT, 'TriSight_v5.html'), encoding='utf-8').read(); assert 'TL.parts(q, K.pick, { noSecret: true })' in src
+        src = open(os.path.join(ROOT, 'TriSight_v5.html'), encoding='utf-8').read(); assert 'TL.parts(q, K.pick, { noSecret: !trusted, vault: true })' in src   # 2026-12-21-04：管理用の端末以外はマル秘を渡さない
         got = await ev("""(function(){ return TriLearn.parts('x', function(q,c){ return c; }, { noSecret:true }).join(''); })()"""); assert '【マル秘の学習資料' not in got
         assert not s.errs, '画面で誤りが出ました：' + ' / '.join(s.errs[:3])
         print('アゴラ：声かけ・会議・まとめ・第三者委員会・AIだけの会議・報告・続きから・失敗 を確認')

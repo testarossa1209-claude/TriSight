@@ -610,7 +610,7 @@ function tsGoBack(){
 <!-- 2026-12-15-03（宏史さんの決定「いま見ているものが何版かは知らないとならない」）：版の行と「版の一覧」（ボタンは TriVersions.js が版の横に付ける）を、
      画面のいちばん下から、上の「この画面は本体（基本）です」の帯のすぐ下へ移した。入口の画面でもワークフローの画面でも同じ場所に見える。
      2026-10-27 に入れた「開いた時点で画面のいちばん下へ移す」処理は、置き場所が入口・ワークフローの区画の外になったので外した -->
-<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-21-03</span></div>
+<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-21-04</span></div>
 <div id="launcher">
   <div class="launcher-header">
     <img class="launcher-logo" src="TriSight_icon_512.png" alt="TriSight®"
@@ -2359,7 +2359,13 @@ function tsApplyParserOutput() {
        学習フォルダ（SSD）とトライゲイトの記録を、トライトークと同じ共通部品（TriLearn.js）で秘書に渡す。フォルダはトライトークの学習窓で選ぶ（同じ端末の札を使う）。
        前のモデルへ黙って切り替えず、新しいモデルが失敗したら止めて、文字と秘書の声で知らせる。
      ・2026-12-21-02（宏史さんの決定）：会議の場「アゴラ」を入れた。「アゴラに来て」と声をかけると、指定したAIが来る。中身は共通部品 TriAgora.js。
-     ・2026-12-21-03：アゴラの報告をラップトップへ渡し、開いたときにiPhoneへも知らせる（中継の task 'agora'）。 -->
+     ・2026-12-21-03：アゴラの報告をラップトップへ渡し、開いたときにiPhoneへも知らせる（中継の task 'agora'）。
+     ・2026-12-21-04（宏史さんの指示 12/21 17:51・17:53）：
+       ① 保管庫の紐付け：アゴラで秘書に学習フォルダ（SSD）の資料を渡す。管理用の端末（端末の登録の区分が「管理」で始まる＝トライサイトPC・トライサイトラップトップ）では、
+          マル秘の学習フォルダも制限なく渡す。それ以外の端末では、記録が端末に残るのでマル秘は渡さない（従来どおり）。区分は中継の task 'whoami' で確かめる（札とコードは返らない）。
+          読む許可が切れていれば、アゴラでの最初の操作で自動的に求め直す。紐付いていない・空のときは、アゴラの画面に出してその場で選べるようにし、秘書は何の資料が足りないかを具体的に言う。
+       ② アゴラのときは、パネルを画面のほぼ全体に広げ、文字で話す欄を4行以上（打つにつれて伸びる）にする。答えは頭が見える位置に出す（TriAgora.js 1.2）。
+       ③ アゴラでは、答えた秘書がその秘書の声で答えを読み上げる。続けて答えるときは順番に。まとめはまとめを書いた秘書の声。第三者委員会は文字だけ（TriAgora.js 1.2）。 -->
 <style>
   #tkOpen{position:fixed;left:20px;bottom:20px;z-index:99998;border:none;border-radius:999px;background:#0f1d3a;color:#f5f0e8;font:inherit;font-size:15px;font-weight:700;padding:12px 20px;box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer}
   #tkOpen:hover{background:#16213a}
@@ -2385,6 +2391,14 @@ function tsApplyParserOutput() {
   #tkSend{font:inherit;font-size:14px;padding:0 14px;height:44px;border:0;border-radius:8px;background:#0f1d3a;color:#fff;cursor:pointer}
   #tkTalk{font:inherit;font-size:14px;font-weight:700;padding:0 12px;height:44px;border:0;border-radius:8px;background:#c0392b;color:#fff;cursor:pointer;white-space:nowrap}
   #tkTalk.on{background:#e74c3c;animation:tvPulse 1s infinite}
+  /* 2026-12-21-04：アゴラのときは画面のほぼ全体を使い、文字で話す欄を4行以上にする */
+  #tkPanel.ag-on{left:2vw;bottom:12px;width:96vw;height:calc(100vh - 24px)}
+  #tkPanel.ag-on #tkText{height:auto;min-height:7.6em;max-height:40vh;overflow-y:auto;font-size:16px;line-height:1.6}
+  #tkPanel.ag-on #tkSend,#tkPanel.ag-on #tkTalk{height:52px}
+  #agVault{display:none;font-size:13px;color:#3d4660;background:#fff8e6;border-top:1px solid #e8dcb5;padding:6px 12px;line-height:1.7}
+  #tkPanel.ag-on #agVault{display:block}#tkPanel.ag-on #tkLearn{display:none !important}
+  #agVault.warn{color:#b42318}
+  #agVault button{font:inherit;font-size:12px;padding:2px 10px;margin:2px 6px 0 0;border:1px solid #c9a84c;border-radius:6px;background:#fff;color:#0f1d3a;cursor:pointer}
   @media print{#tkOpen,#tkPanel{display:none !important}}
 </style>
 <button id="tkOpen" type="button">💬 秘書と話す</button>
@@ -2399,6 +2413,7 @@ function tsApplyParserOutput() {
   </div>
   <div id="tkLog"><div class="tk-note">秘書を選んで、下の赤い「🎙 会話を始める」を押してください。話の頭に「なぎさ、」のように名前を言っても指名できます。</div></div>
   <div id="tkStatus"></div>
+  <div id="agVault" aria-live="polite"></div>
   <div id="tkLearn" style="display:none;font-size:12px;color:#5b6680;padding:2px 12px 4px"><span id="tkLearnText"></span> <button type="button" id="tkLearnReload" style="font:inherit;font-size:12px;padding:1px 8px;border:1px solid #c9a84c;border-radius:6px;background:#fff;cursor:pointer">学習フォルダを読み直す</button></div>
   <div class="tk-foot">
     <textarea id="tkText" placeholder="文字で話すときはここに入力"></textarea>
@@ -2438,8 +2453,47 @@ function tsApplyParserOutput() {
     var t = ['gen', 'sec'].filter(function(sl){ return TL && TL.chosen(sl) && lrn[sl]; }).map(function(sl){ return TL.NAME[sl] + '：' + lrn[sl]; }).join('／');
     $('tkLearnText').textContent = t; $('tkLearnText').style.color = (lrnWarn.gen || lrnWarn.sec) ? '#b42318' : '';
   }
+  /* 2026-12-21-04：アゴラの保管庫（学習フォルダ）。管理用の端末かどうか（区分が「管理」で始まる）を中継に一度だけ聞く */
+  var trusted = false, askedPerm = false;
+  (async function(){
+    try{
+      var c = localStorage.getItem('trisight_access_code') || ''; if(!c) return;
+      var r = await fetch('https://trisight-relay.vercel.app/api/gate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': c }, body: JSON.stringify({ task: 'whoami' }) });
+      var j = await r.json().catch(function(){ return {}; });
+      trusted = !!(j && j.dev && /^管理/.test(String(j.dev.kind || '')));
+    }catch(_){}
+    vaultShow();
+  })();
+  function vaultShow(){
+    var V = $('agVault'); if(!V) return; V.textContent = ''; V.className = '';
+    if(!TL){ V.textContent = '保管庫（学習フォルダ）はこの画面では使えません。'; return; }
+    var n = TL.count('gen') + (trusted ? TL.count('sec') : 0), any = TL.chosen('gen') || TL.chosen('sec');
+    var t = !any ? '保管庫（学習フォルダ）がまだ紐付いていません。秘書は資料に無いことを推測で答えず、何が足りないかを言います。'
+      : n ? '保管庫：' + ['gen', 'sec'].filter(function(sl){ return TL.chosen(sl) && (sl === 'gen' || trusted); }).map(function(sl){ return TL.NAME[sl] + ' ' + TL.count(sl) + '件'; }).join('／') + (trusted ? '' : (TL.chosen('sec') ? '（この端末ではマル秘は使いません）' : ''))
+      : '保管庫は紐付いていますが、いま読める資料がありません（SSD・許可・中身を確かめてください）。' + [lrn.gen, lrn.sec].filter(function(x){ return x; }).join('／');
+    V.appendChild(document.createTextNode(t + ' '));
+    if(!any || !n) V.className = 'warn';
+    if(!TL.chosen('gen')) V.appendChild(vbtn('一般の学習フォルダを選ぶ', function(){ return TL.pick('gen'); }));
+    if(trusted && !TL.chosen('sec')) V.appendChild(vbtn('マル秘の学習フォルダを選ぶ', function(){ return TL.pick('sec'); }));
+    if(any) V.appendChild(vbtn('読み直す', function(){ return TL.rescan(true); }));
+    var hint = ''; try{ hint = localStorage.getItem('trisight_agora_permhint') || ''; }catch(_){}
+    if(any && !hint && panel.classList.contains('ag-on')){
+      V.appendChild(el2('div', 'Chromeでフォルダを読む許可を聞かれたら「サイトにアクセスするたびに許可する」を選ぶと、次からは聞かれません。'));
+      try{ localStorage.setItem('trisight_agora_permhint', '1'); }catch(_){}
+    }
+  }
+  function el2(tag, t){ var d = document.createElement(tag); d.textContent = t; return d; }
+  function vbtn(t, fn){ var b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', async function(){ var m = await fn(); if(m) status(m); vaultShow(); }); return b; }
+  /* アゴラを開いているとき、許可が切れていれば、宏史さんの最初の操作で求め直す（ボタンを探させない） */
+  panel.addEventListener('pointerdown', function(){
+    if(!TL || askedPerm || !panel.classList.contains('ag-on')) return;
+    askedPerm = true;
+    TL.needAsk().then(function(need){ if(need) return TL.rescan(true); }).then(vaultShow, vaultShow);
+  }, true);
+  /* 文字で話す欄は、アゴラのときは打つにつれて伸ばす */
+  (function(){ var ta = $('tkText'); function grow(){ if(!panel.classList.contains('ag-on')){ ta.style.height = ''; return; } ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, Math.round(window.innerHeight * 0.4)) + 'px'; } ta.addEventListener('input', grow); new MutationObserver(function(){ grow(); vaultShow(); }).observe(panel, { attributes: true, attributeFilter: ['class'] }); })();
   if(TL){
-    TL.start({ onState: function(sl, t, warn){ lrn[sl] = t; lrnWarn[sl] = warn; lrnShow(); } });
+    TL.start({ onState: function(sl, t, warn){ lrn[sl] = t; lrnWarn[sl] = warn; lrnShow(); vaultShow(); } });
     $('tkLearnReload').addEventListener('click', function(){ TL.rescan(true); });
   }
   var vo = null;   /* 声にしている最中の流し（会話を終えるときに止める） */
@@ -2464,8 +2518,9 @@ function tsApplyParserOutput() {
       var r = await fetch('https://trisight-relay.vercel.app/api/gate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': c }, body: JSON.stringify({ task: 'agora', payload: p }) });
       var j = await r.json().catch(function(){ return {}; }); if(!r.ok || !j.ok) throw new Error(j.error || ('中継の応答 ' + r.status)); return j;
     },
-    /* 話した中身が端末の記録に残るため、マル秘の資料は渡さない */
-    knowledge: async function(q){ var K = window.TriTalkKnowledge, t = K ? await K.forQuery(q) : ''; var lp = (TL && K && K.pick) ? TL.parts(q, K.pick, { noSecret: true }) : []; return t + (lp.length ? '\n\n' + lp.join('\n\n') : ''); } });
+    /* 2026-12-21-04：管理用の端末（トライサイトPC・トライサイトラップトップ）ではマル秘も渡す。それ以外は、話した中身が端末の記録に残るため渡さない。
+       保管庫が紐付いていない・空のときは、何が足りないかを具体的に言う決まりを渡す */
+    knowledge: async function(q){ var K = window.TriTalkKnowledge, t = K ? await K.forQuery(q) : ''; var lp = (TL && K && K.pick) ? TL.parts(q, K.pick, { noSecret: !trusted, vault: true }) : []; return t + (lp.length ? '\n\n' + lp.join('\n\n') : ''); } });
   async function handle(text){
     if(AG){
       var took = await agRun(function(){ return AG.route(text, hist.filter(function(m){ return m.role === 'user'; }).map(function(m){ return m.content; })); });

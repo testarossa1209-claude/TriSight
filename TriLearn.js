@@ -11,6 +11,10 @@
        マル秘の区画に鍵がかかっている・SSDが挿さっていないときは、その資料を使わず、画面にその旨を出す。
    ・トライゲイトの記録：同じ端末のトライゲイトが残している控え（画面の一覧・制度の詳細・公募要領の読み取りの記憶）から、
        問いに関係する部分だけを秘書に渡す。控えを読むだけで、トライゲイトの中身は書き換えない。
+   ・2026-12-21 v1.2（アゴラの保管庫・宏史さんの指示）：
+       ① needAsk()：選んだフォルダのうち、読む許可が切れているものがあるか。アゴラでは、宏史さんの最初の操作のときに rescan(true) で許可を求め直す（ボタンを探させない）。
+       ② parts の opts.vault：保管庫（学習フォルダ）が紐付いていない・中身が空のとき、秘書に「何が足りないかを具体的に言う」決まりを渡す。
+       ③ count(slot)：読んでいる資料の件数（画面の表示用）。
    ============================================================ */
 (function(global){
   'use strict';
@@ -118,6 +122,11 @@
     }catch(e){ if(e && e.name === 'AbortError') return ''; return NAME[slot] + 'を選べませんでした：' + (e && e.message); }
   }
   function chosen(slot){ return !!H[slot]; }
+  function count(slot){ return OK[slot] ? Object.keys(DOCS[slot]).length : 0; }
+  async function needAsk(){
+    for(var i = 0; i < SLOTS.length; i++){ var h = H[SLOTS[i]]; if(!h) continue; try{ if(await h.queryPermission({ mode: 'read' }) !== 'granted') return true; }catch(_){} }
+    return false;
+  }
   function chunks(){
     var key = SLOTS.map(function(sl){ return OK[sl] ? Object.keys(DOCS[sl]).map(function(k){ return k + ':' + DOCS[sl][k].mod; }).join('|') : '-'; }).join('#');
     if(key === cache.key) return cache.chunks;
@@ -154,10 +163,15 @@
     if(fc.length) out.push('【学習フォルダの資料】宏史さんがSSDの学習フォルダに入れた資料から、問いに関係する部分の抜き出し。答えに使うときは、どの資料かを名前で示す。「マル秘」と付いた資料は、秘密を守る約束のある相手の資料なので、相手先の外へ出す文案などには写さない。\n' + fc.map(function(c){ return c.text; }).join('\n'));
     if(ns && H.sec) out.push('【マル秘の学習フォルダ】この場は話した中身が記録に残るため、マル秘の資料は使っていない。マル秘の資料にあるはずのことを聞かれたら、ここでは使えないと伝える。');
     else if(H.sec && !OK.sec) out.push('【マル秘の学習フォルダ】いまは鍵がかかっている等で開けないため、マル秘の資料は使っていない。マル秘の資料にあるはずのことを聞かれたら、資料が開けていないと伝える。');
+    /* v1.2：保管庫（学習フォルダ）が紐付いていない・空のとき。資料に無いことを、知らないままぼかして答えないため */
+    if(opts && opts.vault && !(count('gen') + (ns ? 0 : count('sec'))))
+      out.push('【保管庫（学習フォルダ）】' + (H.gen || H.sec ? '紐付いているが、いまは読める資料が無い（SSDが挿さっていない・許可が切れている・フォルダが空のどれか）。' : 'まだ紐付いていない。') + '起案者（宏史さん）本人のこと・会社のこと・取引先のことなど、資料が要る問いには推測で答えず、「保管庫に〇〇の資料が無い」と、何の資料が足りないかを具体的に言う。');
+    else if(opts && opts.vault && !fc.length)
+      out.push('【保管庫（学習フォルダ）】この問いに関係する資料は保管庫に見当たらなかった。資料が要る問いには推測で答えず、「保管庫に〇〇の資料が無い」と、何の資料が足りないかを具体的に言う。');
     var gc = pickFn(q, gateChunks(), 3500);
     if(gc.length) out.push('【トライゲイトの記録】この端末のトライゲイトが実際に掘り、読み取って控えた制度の記録から、問いに関係する部分の抜き出し。補助金・助成金の中身はまずこれを根拠に答え、記録に無いことは記録に無いと言う。\n' + gc.map(function(c){ return c.text; }).join('\n'));
     return out;
   }
 
-  global.TriLearn = { SLOTS: SLOTS, NAME: NAME, MAX_DOC: MAX_DOC, start: start, pick: pick, rescan: rescan, chosen: chosen, readFile: readFile, parts: parts, chunks: chunks, gateChunks: gateChunks, version: '1.1' };
+  global.TriLearn = { SLOTS: SLOTS, NAME: NAME, MAX_DOC: MAX_DOC, start: start, pick: pick, rescan: rescan, chosen: chosen, readFile: readFile, parts: parts, chunks: chunks, gateChunks: gateChunks, count: count, needAsk: needAsk, version: '1.2' };
 })(typeof window !== 'undefined' ? window : this);

@@ -35,6 +35,15 @@ def main():
     assert pick(None) == [], '変えたファイルが分からないのに試験を流しています'
     assert pick([]) == [], '変えたファイルが無いのに試験を流しています'
     assert pick(['TriTime.html', '.github/tests/test_TriTime_b.py']) == ['test_TriTime_b.py'], '足した・直した試験だけを流していません：%s' % pick(['TriTime.html', '.github/tests/test_TriTime_b.py'])
+    # 2026-12-22：印を続けて押しても、いまの本文で判定する（読めないときだけ起動時の写し）
+    os.environ['PR_NUMBER'] = '1'; os.environ['PR_BODY'] = 'ふるい'; keep = K.gh
+    K.gh = lambda m, p, d=None: {'body': 'いま'}
+    assert K.now_body() == 'いま', '起動したときの古い本文で判定しています'
+    K.gh = lambda m, p, d=None: None
+    assert K.now_body() == 'ふるい', '本文を読めないときに写しを使っていません'
+    K.gh = keep
+    y = open(os.path.join(HERE, '..', 'workflows', 'sekisho_kakunin.yml'), encoding='utf-8').read()
+    assert 'cancel-in-progress: true' in y and 'kakunin-${{ github.event.pull_request.number }}' in y, '古い確認の点検が止まる決まりがありません'
     print('OK')
     return 0
 

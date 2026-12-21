@@ -245,8 +245,14 @@ def judge_body(body, screens):
         ng.append('「画面の写し」に、動かして撮った写し（sekisho-shots の画像）がありません。画面を変えない申請なら「無し」とその理由を書いてください')
     return ng, waiting
 
+def now_body():
+    """いまの申請の本文。2026-12-22：起動したときの写し（PR_BODY）だと、印を続けて押したときに古い本文で判定してしまうため。読めなければ写しを使う"""
+    n = os.environ.get('PR_NUMBER')
+    p = gh('GET', '/pulls/%s' % n) if n else None
+    return (p.get('body') or '') if isinstance(p, dict) and 'body' in p else (os.environ.get('PR_BODY', '') or '')
+
 def approval():
-    body = os.environ.get('PR_BODY', '') or ''
+    body = now_body()
     actor = os.environ.get('ACTOR', '')
     owner = os.environ.get('OWNER', '')
     ng, waiting = judge_body(body, changed_screens())   # waiting＝確認待ち。止まったのではないので知らせない

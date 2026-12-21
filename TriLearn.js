@@ -25,6 +25,11 @@
        ③ 管理用でない端末（区分が「管理」で始まらない・登録の無い端末）では控えを一切残さず、残っていれば消す（従来どおり画面のメモリだけ）。
           中継に聞けなかったとき（通信の失敗など）は、控えを使わず、消しもしない（確かめられないまま消さないため）。
        ④ cached(slot)：控えで答えているときは控えの時刻（ミリ秒）、そうでなければ 0。chosen(slot) は控えで答えているときも真。
+   ・2026-12-22 v1.4（パスワードのメモが混ざったフォルダを選んだとき、秘書へ渡る資料に入ってしまうおそれがあったため）：
+       ① isMemo(名前)：パスワード・ID・APIキーのメモらしい名前のファイルと、そういう名前のフォルダの中身は、開かず読まない（名前だけで見分ける。中身は見ない）。
+          迷う名前は外す側に倒す。「継承記録」「継承資料」と付いた名前は必ず読む。
+       ② 控え（trilearn_vault）に前から入っていた分も、控えを使うときに外して書き直す。
+       ③ 外した件数を状態の文に出す（skipped(slot) でも取れる）。1つのフォルダから読む上限（300件）に、外したものは数えない。
    ============================================================ */
 (function(global){
   'use strict';
@@ -32,7 +37,25 @@
   var H = { gen: null, sec: null }, DOCS = { gen: {}, sec: {} }, OK = { gen: false, sec: false };
   var busy = false, cache = { key: '', chunks: [] }, onState = function(){}, started = false;
   var EXT = /\.(pdf|docx|txt|md|csv|json)$/i, MAX_FILES = 300, MAX_DOC = 200000;
-  var TRUST = null, trustP = null, CACHED = { gen: 0, sec: 0 }, GATE = 'https://trisight-relay.vercel.app/api/gate';
+  var TRUST = null, trustP = null, CACHED = { gen: 0, sec: 0 }, SKIP = { gen: 0, sec: 0 }, GATE = 'https://trisight-relay.vercel.app/api/gate';
+
+  /* ---- v1.4 パスワード・ID・APIキーのメモらしい名前か（フォルダ名・ファイル名の1つずつを見る） ---- */
+  var MEMO = [
+    /パスワード|パスコード|暗証|合言葉|合い言葉|認証コード|秘密鍵|シークレット|ログイン情報|アカウント情報|password|passwd|passcode|credential|secret/i,
+    /ID[\s・･.,_\-\/&と]*(PW|PD|PASS)/i,                      /* IDPW・ID・PW・ID PW */
+    /(^|[^A-Za-z])PW(?![A-Za-z])/i, /[a-z]PW(?![A-Za-z])/,     /* 〇〇 pw・〇〇のPW */
+    /api[\s_\-・]*(key|キー|鍵|new|old|新|旧)/i, /(^|[^A-Za-z])api[\s_\-()\d]*$/i,
+    /(アクセス|access)[\s_\-]*(キー|key|トークン|token)/i,
+    /(^|[^A-Z])ID(?=\s|[_\-()\d]*$)/, /(^|[^A-Za-z])id[\s_\-()\d]*$/i   /* 〇〇ID・〇〇ID 会社名（「〇〇IDの利用方法」は読む） */
+  ];
+  function isMemo(name){
+    var n = String(name || ''); try{ n = n.normalize('NFKC'); }catch(_){}
+    n = n.replace(EXT, '').trim();
+    if(/継承(記録|資料)/.test(n)) return false;
+    return MEMO.some(function(r){ return r.test(n); });
+  }
+  function memoPath(path){ return String(path).split('/').some(isMemo); }
+  function skipSay(slot){ return SKIP[slot] ? '。パスワードなどのメモらしいもの' + SKIP[slot] + '件は読んでいません' : ''; }
 
   /* ---- 資料の文字を読む（PDF・Word・テキスト）。読み取りの部品が無い画面では、使うときに読み込む ---- */
   var libP = {};
@@ -82,12 +105,16 @@
   async function fromCache(slot, why){
     if(TRUST !== true) return false;
     var c = await vget(slot);
-    if(!c || !c.docs || !Object.keys(c.docs).length) return false;
-    DOCS[slot] = c.docs; OK[slot] = true; CACHED[slot] = c.at || 1; cache.key = '';
-    say(slot, why + '前回' + when(c.at) + 'に読んだ控え（' + Object.keys(c.docs).length + '件）で答えています。', false);
+    if(!c || !c.docs) return false;
+    /* v1.4：前の版で控えに入ってしまったメモを、使う前に控えそのものから外す */
+    var drop = Object.keys(c.docs).filter(memoPath);
+    if(drop.length){ drop.forEach(function(k){ delete c.docs[k]; }); c.skip = (c.skip || 0) + drop.length; await vput(slot, c); }
+    if(!Object.keys(c.docs).length) return false;
+    DOCS[slot] = c.docs; OK[slot] = true; CACHED[slot] = c.at || 1; SKIP[slot] = c.skip || 0; cache.key = '';
+    say(slot, why + '前回' + when(c.at) + 'に読んだ控え（' + Object.keys(c.docs).length + '件）で答えています' + skipSay(slot) + '。', false);
     return true;
   }
-  async function keep(slot){ CACHED[slot] = 0; if(TRUST === true) await vput(slot, { at: Date.now(), docs: DOCS[slot] }); }
+  async function keep(slot){ CACHED[slot] = 0; if(TRUST === true) await vput(slot, { at: Date.now(), docs: DOCS[slot], skip: SKIP[slot] }); }
   /* 管理用の端末か。中継に一度だけ聞く。true／false、聞けなかったときは null */
   function checkTrust(){
     if(trustP) return trustP;
@@ -111,11 +138,13 @@
     return trustP;
   }
 
-  async function walk(dir, path, out){
+  /* memo：メモらしい名前のフォルダの中（数えるだけで読まない） */
+  async function walk(dir, path, out, memo){
     for await (var h of dir.values()){
       if(out.length >= MAX_FILES) return;
-      if(h.kind === 'directory') await walk(h, path + h.name + '/', out);
-      else if(EXT.test(h.name)) out.push({ path: path + h.name, h: h });
+      var m = memo || isMemo(h.name);
+      if(h.kind === 'directory') await walk(h, path + h.name + '/', out, m);
+      else if(EXT.test(h.name)){ if(m) out.skip = (out.skip || 0) + 1; else out.push({ path: path + h.name, h: h }); }
     }
   }
   async function scan(slot, ask){
@@ -125,7 +154,7 @@
     try{ p = await h.queryPermission({ mode: 'read' }); if(p !== 'granted' && ask) p = await h.requestPermission({ mode: 'read' }); }catch(_){}
     if(p !== 'granted'){ if(await fromCache(slot, '「' + h.name + '」を読む許可が切れています（「いま読み直す」で許可できます）。')) return; OK[slot] = false; DOCS[slot] = {}; say(slot, '「' + h.name + '」を読む許可がまだありません。「いま読み直す」を押して許可してください。', true); return; }
     var list = [];
-    try{ await walk(h, '', list); }
+    try{ await walk(h, '', list, isMemo(h.name)); }
     catch(e){
       if(await fromCache(slot, slot === 'sec' ? 'マル秘の区画が開けません（SSDがつながっていないか、鍵がかかっています）。' : 'SSDはつながっていません。')) return;
       OK[slot] = false; DOCS[slot] = {};
@@ -144,10 +173,10 @@
         if(tx.length >= 20){ now[key] = { name: key.replace(/\.[^.]+$/, ''), mod: f.lastModified, size: f.size, text: tx.slice(0, MAX_DOC) }; fresh++; } else bad++;
       }catch(_){ bad++; }
     }
-    DOCS[slot] = now; OK[slot] = true; cache.key = '';
+    DOCS[slot] = now; OK[slot] = true; SKIP[slot] = list.skip || 0; cache.key = '';
     await keep(slot);   /* v1.3：管理用の端末では控えも新しくする（SSDから消えた資料は控えからも消える） */
     var d = new Date();
-    say(slot, '「' + h.name + '」：' + Object.keys(now).length + '件の資料を読んでいます' + (fresh ? '（今回新しく読んだもの' + fresh + '件）' : '') + (bad ? '。文字を読み取れなかったもの' + bad + '件' : '') + '。最後に見た時刻 ' + d.getHours() + '時' + ('0' + d.getMinutes()).slice(-2) + '分', false);
+    say(slot, '「' + h.name + '」：' + Object.keys(now).length + '件の資料を読んでいます' + (fresh ? '（今回新しく読んだもの' + fresh + '件）' : '') + (bad ? '。文字を読み取れなかったもの' + bad + '件' : '') + skipSay(slot) + '。最後に見た時刻 ' + d.getHours() + '時' + ('0' + d.getMinutes()).slice(-2) + '分', false);
   }
   async function rescan(ask){
     if(busy) return; busy = true;
@@ -226,5 +255,5 @@
     return out;
   }
 
-  global.TriLearn = { SLOTS: SLOTS, NAME: NAME, MAX_DOC: MAX_DOC, start: start, pick: pick, rescan: rescan, chosen: chosen, readFile: readFile, parts: parts, chunks: chunks, gateChunks: gateChunks, count: count, needAsk: needAsk, checkTrust: checkTrust, cached: cached, trusted: function(){ return TRUST; }, version: '1.3' };
+  global.TriLearn = { SLOTS: SLOTS, NAME: NAME, MAX_DOC: MAX_DOC, start: start, pick: pick, rescan: rescan, chosen: chosen, readFile: readFile, parts: parts, chunks: chunks, gateChunks: gateChunks, count: count, needAsk: needAsk, checkTrust: checkTrust, cached: cached, isMemo: isMemo, skipped: function(slot){ return OK[slot] ? SKIP[slot] : 0; }, trusted: function(){ return TRUST; }, version: '1.4' };
 })(typeof window !== 'undefined' ? window : this);

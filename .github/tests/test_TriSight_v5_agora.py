@@ -125,7 +125,7 @@ async def test(p):
         ops = await ev("window.__ops"); assert ops.count('ring') == 1 and ops.index('ack') < ops.index('ring'), '受け取りの順か、iPhoneへの知らせの回数が違います：' + str(ops)
         await pg.click('#agReport button:has-text("報告を読む")'); assert '第三者の印' in await pg.inner_text('#agLog')
         # ⑦
-        src = open(os.path.join(ROOT, 'TriSight_v5.html'), encoding='utf-8').read(); assert 'TL.parts(q, K.pick, { noSecret: !trusted, vault: true })' in src   # 2026-12-21-04：管理用の端末以外はマル秘を渡さない
+        src = open(os.path.join(ROOT, 'TriSight_v5.html'), encoding='utf-8').read(); assert 'TL.parts(q, pk, { noSecret: !trusted, vault: true })' in src   # 2026-12-21-04：管理用の端末以外はマル秘を渡さない
         got = await ev("""(function(){ return TriLearn.parts('x', function(q,c){ return c; }, { noSecret:true }).join(''); })()"""); assert '【マル秘の学習資料' not in got
         assert not s.errs, '画面で誤りが出ました：' + ' / '.join(s.errs[:3])
         print('アゴラ：声かけ・会議・まとめ・第三者委員会・AIだけの会議・報告・続きから・失敗 を確認')

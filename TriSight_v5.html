@@ -610,7 +610,7 @@ function tsGoBack(){
 <!-- 2026-12-15-03（宏史さんの決定「いま見ているものが何版かは知らないとならない」）：版の行と「版の一覧」（ボタンは TriVersions.js が版の横に付ける）を、
      画面のいちばん下から、上の「この画面は本体（基本）です」の帯のすぐ下へ移した。入口の画面でもワークフローの画面でも同じ場所に見える。
      2026-10-27 に入れた「開いた時点で画面のいちばん下へ移す」処理は、置き場所が入口・ワークフローの区画の外になったので外した -->
-<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-21-05</span></div>
+<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-22-01</span></div>
 <div id="launcher">
   <div class="launcher-header">
     <img class="launcher-logo" src="TriSight_icon_512.png" alt="TriSight®"
@@ -2371,7 +2371,10 @@ function tsApplyParserOutput() {
        SSDがつながっていない・マル秘の区画が開けないときは、その控えで答える。保管庫の欄に「前回〇月〇日〇時に読んだ控え（〇件）で答えています」と出す。
        SSDがつながったら従来どおり見に行き、変わった資料だけ読み直して控えも新しくする。SSDから消えた資料は控えからも消す。
        それ以外の端末では控えを残さず、残っていれば消す。管理用の端末かの見分けは共通部品 TriLearn.js 1.3 の checkTrust（中継の task 'whoami'）に移した。
-       あわせて、アゴラに入って最初に保管庫の欄のボタンを押したとき、その一押しが効かないことがあったのを直した（許可を求め直さないときは欄を描き直さない）。 -->
+       あわせて、アゴラに入って最初に保管庫の欄のボタンを押したとき、その一押しが効かないことがあったのを直した（許可を求め直さないときは欄を描き直さない）。
+     ・2026-12-22-01（宏史さんの承認 12/22）：
+       ① パスワード・ID・APIキーのメモらしい名前のファイル・フォルダは、選んだ学習フォルダに入っていても読まない。控えに入っていた分も外す（TriLearn.js 1.4）。外した件数を保管庫の欄に出す。
+       ② アゴラで秘書に渡す資料を、会議の最初の問いだけでなく、問いのたびに選び直す（TriAgora.js 1.3）。いまの問いを主に、一つ前の問いと議題も混ぜる。 -->
 <style>
   #tkOpen{position:fixed;left:20px;bottom:20px;z-index:99998;border:none;border-radius:999px;background:#0f1d3a;color:#f5f0e8;font:inherit;font-size:15px;font-weight:700;padding:12px 20px;box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer}
   #tkOpen:hover{background:#16213a}
@@ -2469,7 +2472,7 @@ function tsApplyParserOutput() {
     if(!TL){ V.textContent = '保管庫（学習フォルダ）はこの画面では使えません。'; return; }
     var n = TL.count('gen') + (trusted ? TL.count('sec') : 0), any = TL.chosen('gen') || TL.chosen('sec');
     var t = !any ? '保管庫（学習フォルダ）がまだ紐付いていません。秘書は資料に無いことを推測で答えず、何が足りないかを言います。'
-      : n ? '保管庫：' + ['gen', 'sec'].filter(function(sl){ return TL.chosen(sl) && (sl === 'gen' || trusted); }).map(function(sl){ return TL.NAME[sl] + ' ' + TL.count(sl) + '件' + ((TL.cached && TL.cached(sl) && lrn[sl]) ? '（' + lrn[sl] + '）' : ''); }).join('／') + (trusted ? '' : (TL.chosen('sec') ? '（この端末ではマル秘は使いません）' : ''))
+      : n ? '保管庫：' + ['gen', 'sec'].filter(function(sl){ return TL.chosen(sl) && (sl === 'gen' || trusted); }).map(function(sl){ return TL.NAME[sl] + ' ' + TL.count(sl) + '件' + ((TL.cached && TL.cached(sl) && lrn[sl]) ? '（' + lrn[sl] + '）' : (TL.skipped && TL.skipped(sl)) ? '（パスワードなどのメモらしいもの' + TL.skipped(sl) + '件は読んでいません）' : ''); }).join('／') + (trusted ? '' : (TL.chosen('sec') ? '（この端末ではマル秘は使いません）' : ''))
       : '保管庫は紐付いていますが、いま読める資料がありません（SSD・許可・中身を確かめてください）。' + [lrn.gen, lrn.sec].filter(function(x){ return x; }).join('／');
     V.appendChild(document.createTextNode(t + ' '));
     if(!any || !n) V.className = 'warn';
@@ -2521,7 +2524,11 @@ function tsApplyParserOutput() {
     },
     /* 2026-12-21-04：管理用の端末（トライサイトPC・トライサイトラップトップ）ではマル秘も渡す。それ以外は、話した中身が端末の記録に残るため渡さない。
        保管庫が紐付いていない・空のときは、何が足りないかを具体的に言う決まりを渡す */
-    knowledge: async function(q){ var K = window.TriTalkKnowledge, t = K ? await K.forQuery(q) : ''; var lp = (TL && K && K.pick) ? TL.parts(q, K.pick, { noSecret: !trusted, vault: true }) : []; return t + (lp.length ? '\n\n' + lp.join('\n\n') : ''); } });
+    /* 2026-12-22-01：mix（一つ前の問い・議題）があれば、渡せる量の半分をいまの問いで選び、残りを mix で分けて選ぶ（同じ部分は二度入れない） */
+    knowledge: async function(q, mix){ var K = window.TriTalkKnowledge, t = K ? await K.forQuery([q].concat(mix || []).join('\n')) : '';
+      var pk = function(query, chunks, max){ if(!mix || !mix.length) return K.pick(query, chunks, max);
+        var out = K.pick(query, chunks, max / 2); mix.forEach(function(x){ out = out.concat(K.pick(x, chunks.filter(function(c){ return out.indexOf(c) < 0; }), max / 2 / mix.length)); }); return out; };
+      var lp = (TL && K && K.pick) ? TL.parts(q, pk, { noSecret: !trusted, vault: true }) : []; return t + (lp.length ? '\n\n' + lp.join('\n\n') : ''); } });
   async function handle(text){
     if(AG){
       var took = await agRun(function(){ return AG.route(text, hist.filter(function(m){ return m.role === 'user'; }).map(function(m){ return m.content; })); });

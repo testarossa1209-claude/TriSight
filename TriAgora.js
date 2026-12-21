@@ -22,6 +22,9 @@
      何人か続けて答えるときは、前の秘書が話し終わってから次の秘書が話す（声を重ねない）。止める・会話を終えると、その会議の続きの声も止まる。
      まとめ（総意・根拠・割れた点）は、まとめを書いた秘書の声で読む。第三者委員会の意見は声にしない（文字だけ）。AIだけの会議は裏で進むので声にしない。
      声にできなかったときは文字だけで返し、その旨を会議ごとに一度だけ出す。
+   ・2026-12-22 v1.3（会議の途中で話題を変えても、最初の問いで選んだ資料のままだったため）：
+     秘書に渡す資料を、会議の議題だけでなく、問いのたびに選び直す。いまの問いを主にして、一つ前の問いと議題も混ぜる（続きの問いで前の資料を失わないため）。
+     まとめ・AIだけの会議では、直近の発言を主にして議題を混ぜる。会議の記録に残す資料の名前は、会議を通して足していく。
    決めごと：
    ・記録はこの端末の localStorage（1会議1件＝'trisight_agora_r_' + id）。消す仕組みは持たない（いっぱいになったら会議を始めずに知らせる）。
    ・記録が端末に残るため、マル秘の学習フォルダの資料はアゴラでは使わない（渡す側の画面で外す）。
@@ -177,8 +180,13 @@
     return T.ask(k, [{ role: 'user', content: '【議題】' + r.topic + '\n\n【会議のまとめ】\n' + r.sum + '\n\n【話し合いの全文】\n' + transcript(r) }], { system: sys, extra: ex, noFallback: true, maxTokens: 2000 });
   }
   async function observe(r, ex){ return askT(r.obs, 'あなたは聞くだけの席（オブザーバー）です。話し合いには加わらず、見落としか偏りを1つだけ、2文以内で指摘してください。', '【議題】' + r.topic + '\n\n【話し合いの全文】\n' + transcript(r), ex); }
-  async function material(r){ var ex = ''; try{ ex = await O.knowledge(r.topic); }catch(_){}
-    var m = ex.match(/【(?:学習フォルダの資料「[^」]*」|トライゲイト[^】]*)】/g) || []; r.src = m.filter(function(x, i){ return m.indexOf(x) === i; }).slice(0, 30);
+  /* v1.3：資料は問いのたびに選び直す。q＝いまの問い（無ければ直近の発言）。一つ前の問いと議題を、混ぜる分として渡す */
+  function recent(r){ return r.log.filter(function(m){ return m.k !== 'note'; }).slice(-3).map(function(m){ return m.t; }).join('\n').slice(-900); }
+  async function material(r, q){
+    var ex = '', main = q || recent(r) || r.topic, mine = r.log.filter(function(m){ return m.k === 'me'; }).map(function(m){ return m.t; });
+    var mix = (q ? [mine[mine.length - 2]] : []).concat([r.topic]).filter(function(x, i, a){ return x && main.indexOf(x) < 0 && a.indexOf(x) === i; });
+    try{ ex = await O.knowledge(main, mix); }catch(_){}
+    var m = ex.match(/【(?:学習フォルダの資料「[^」]*」|トライゲイト[^】]*)】/g) || []; m = (r.src || []).concat(m); r.src = m.filter(function(x, i){ return m.indexOf(x) === i; }).slice(-60);
     return ex.indexOf('【トライサイトの基礎知識') >= 0 ? ex : ex + '\n'; }
 
   /* ---- ① 起案者も入る会議 ---- */
@@ -204,7 +212,7 @@
     if(live.sum || live.third){ live.log.push({ k: 'note', t: 'ここまでのまとめの後も、話が続きました。', at: Date.now() }); if(live.sum) live.past = (live.past || []).concat([{ sum: live.sum, third: live.third, at: Date.now() }]); live.sum = ''; live.third = ''; }
     live.log.push({ k: 'me', t: text, at: Date.now() }); save(live); put(bubble('me', text));
     muted = false;
-    var me = live, ex = await material(live), order = ORDER.filter(function(k){ return who.indexOf(k) >= 0; });
+    var me = live, ex = await material(live, text), order = ORDER.filter(function(k){ return who.indexOf(k) >= 0; });
     for(var i = 0; i < order.length; i++){
       if(live !== me) return;   /* 途中でアゴラを出た */
       var k = order[i], voice = canVoice(), bd = null; O.status(nm(k) + 'が考えています…');
@@ -264,8 +272,10 @@
       var res = await Promise.allSettled(r.who.filter(function(k){ return !has(k, 1); }).map(async function(k){ var t = await askT(k, '最初の意見を、ほかの人の意見を見る前に書いてください。400字以内。', top, ex); r.log.push({ k: k, r: 1, t: t, at: Date.now() }); save(r); }));
       var ng = res.filter(function(x){ return x.status === 'rejected'; })[0]; if(ng) throw ng.reason;
       for(var i = 0; i < r.who.length; i++){ var k = r.who[i]; if(has(k, 2)) continue;
+        ex = await material(r);
         var t = await askT(k, '全員の意見を読んだうえで、賛成する所・反対する所を相手の名前と理由を挙げて書き、自分の意見を直すならどう直すかを書いてください。400字以内。', top + '\n\n【ここまでの話し合い】\n' + transcript(r), ex); r.log.push({ k: k, r: 2, t: t, at: Date.now() }); save(r); }
       if(r.obs && !has(r.obs, 'obs')){ var o = await observe(r, ex); r.log.push({ k: r.obs, r: 'obs', t: o, at: Date.now() }); save(r); }
+      ex = await material(r);
       if(!r.sum){ r.sum = await makeSum(r, ex); save(r); }
       if(!r.third){ r.third = await makeThird(r, ex); }
       r.state = 'done'; r.end = Date.now(); save(r);
@@ -355,5 +365,5 @@
     else await discuss(text, live.who);
     return true;
   }
-  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, version: '1.2' };
+  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, version: '1.3' };
 })(typeof window !== 'undefined' ? window : this);

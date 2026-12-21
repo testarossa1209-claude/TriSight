@@ -11,6 +11,9 @@
    ・オブザーバーは聞くだけで、最後に見落とし・偏りを一言言う。
    ・AIだけの会議の報告は、画面を開いたとき（裏から戻ったとき・離席から戻って触ったときを含む）に出す。
      画面の知らせ「アゴラ会議の報告があります」と、英語の声 "Agora Meeting. Report Ready."。
+   ・2026-12-21 v1.1：報告はラップトップを開いたときだけ受ける。別の端末でした会議の報告も、中継（task 'agora'）を通してラップトップへ届く。
+     ラップトップが報告を出すとき、登録したiPhoneも英語で知らせる（iPhone側の登録は TriTimeVoice.html）。
+     中継を使えるのは宏史さんの登録端末だけ。ほかの利用者・中継につながらないときは、会議をした端末でそのまま報告する。
    決めごと：
    ・記録はこの端末の localStorage（1会議1件＝'trisight_agora_r_' + id）。消す仕組みは持たない（いっぱいになったら会議を始めずに知らせる）。
    ・記録が端末に残るため、マル秘の学習フォルダの資料はアゴラでは使わない（渡す側の画面で外す）。
@@ -116,6 +119,10 @@
   var ST = { run: '話し合いの途中', done: '報告あり', fail: '途中で止まりました', live: '起案者も入った会議' };
   function showList(){
     view('list'); var rs = all(); note(rs.length ? '新しい順です。押すと中身を全部読めます。' : 'まだ記録はありません。');
+    if(recv){
+      if(recv.me) note('報告は、この端末を開いたときに出ます。');
+      else { if(recv.name) note('報告は「' + recv.name + '」を開いたときに出ます。'); $('agLog').appendChild(btn('報告はこの端末で受ける', async function(){ try{ var j = await relay('recv'); recv = { me: true, name: j.name || '' }; pulledAt = 0; await pull(); showList(); O.status('これからは、この端末を開いたときに報告します。'); }catch(e){ O.status('決められませんでした：' + e.message); } })); }
+    }
     rs.forEach(function(r){ var b = el('button', 'ag-item', (r.seen ? '' : '● ') + (r.topic || '（議題なし）').slice(0, 60)); b.type = 'button';
       b.appendChild(el('small', '', when(r.at) + '／' + (r.mode === 'back' ? 'AIだけの会議' : '起案者も入る会議') + '／' + names(r.who) + '／' + (r.mode === 'back' ? ST[r.state] : r.sum ? 'まとめあり' : 'まとめなし')));
       b.addEventListener('click', function(){ showRec(r.id); }); $('agLog').appendChild(b); });
@@ -245,8 +252,25 @@
       if(!r.third){ r.third = await makeThird(r, ex); }
       r.state = 'done'; r.end = Date.now(); save(r);
     }catch(e){ r.state = 'fail'; r.err = String((e && e.message) || e) + '。前のAIへの自動の切り替えはしていません。'; r.end = Date.now(); try{ save(r); }catch(_){ O.status(r.err); } }
+    /* 報告を受ける端末（ラップトップ）が別に決まっていれば、そちらへ渡す。渡せなければ、この端末で報告する（報告を失わない） */
+    try{ var to = await relay('put', { rec: r }); if(to && to.to === 'other'){ r.sent = to.name || 'ラップトップ'; r.seen = true; save(r); O.status('アゴラの会議が終わりました。報告は「' + r.sent + '」を開いたときに出ます。'); return; } }catch(_){}
     /* いま画面を触っている最中なら知らせる。離れているときは、次に開いた・触ったときに知らせる */
     if(document.visibilityState === 'visible' && Date.now() - lastTouch < 60000) report(true);
+  }
+
+  /* ---- 中継を通した受け渡し ---- */
+  var recv = null, pulledAt = 0;   /* recv：中継の答え { me: この端末が受けるか, name: 受ける端末の名前 }。null＝使えない（ほかの利用者・つながらない） */
+  function relay(op, p){ var q = { op: op }; for(var k in (p || {})) q[k] = p[k]; return O.relay ? O.relay(q) : Promise.reject(new Error('中継なし')); }
+  async function pull(){
+    if(Date.now() - pulledAt < 30000) return; pulledAt = Date.now();
+    try{
+      for(var n = 0; n < 10; n++){
+        var j = await relay('list'); recv = { me: !!j.me, name: j.name || '' };
+        var got = (j.recs || []).filter(function(r){ return r && /^[a-z0-9_]{3,40}$/.test(r.id || '') && Array.isArray(r.log) && Array.isArray(r.who); }); if(!got.length) return;
+        got.forEach(function(r){ if(load(r.id)) return; r.src = r.src || []; r.seen = false; save(r); });   /* 端末に残してから、受け取ったと答える（途中で切れても失わない） */
+        await relay('ack', { ids: got.map(function(r){ return r.id; }) });
+      }
+    }catch(_){}
   }
 
   /* ---- 報告 ---- */
@@ -262,7 +286,7 @@
     d.appendChild(btn('報告を読む', function(){ O.open(); if(w.length === 1) showRec(w[0].id); else showList(); }));
     d.appendChild(btn('あとで', function(){ w.forEach(function(r){ later[r.id] = 1; }); d.remove(); }));
     document.body.appendChild(d);
-    if(w.some(function(r){ return !told[r.id]; })){ w.forEach(function(r){ told[r.id] = 1; }); english(); }
+    if(w.some(function(r){ return !told[r.id]; })){ w.forEach(function(r){ told[r.id] = 1; }); english(); if(recv && recv.me) relay('ring').catch(function(){}); }
   }
   function english(){
     if(!global.TriVoice || !TriVoice.speak || O.talking()) return;
@@ -271,7 +295,7 @@
     if(navigator.userActivation && !navigator.userActivation.hasBeenActive){ mute = say; return; }
     say().catch(function(){});
   }
-  function opened(){ later = {}; told = {}; report(true); }
+  async function opened(){ later = {}; told = {}; await pull(); if(document.visibilityState === 'visible') report(true); }
   function touch(){
     var away = Date.now() - lastTouch > 60000, first = lastTouch === 0; lastTouch = Date.now();
     if(mute && navigator.userActivation && navigator.userActivation.hasBeenActive){ var m = mute; mute = null; if(!O.talking()) m().catch(function(){}); }
@@ -313,5 +337,5 @@
     else await discuss(text, live.who);
     return true;
   }
-  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, version: '1.0' };
+  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, version: '1.1' };
 })(typeof window !== 'undefined' ? window : this);

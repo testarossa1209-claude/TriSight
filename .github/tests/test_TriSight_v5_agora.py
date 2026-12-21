@@ -6,7 +6,9 @@
 ④ AIだけの会議：最初の意見は互いに見ない→相手の意見を読んで書く→まとめ→第三者委員会→報告あり
 ⑤ 開いたときに「アゴラ会議の報告があります」と英語の声。読んだら出なくなる
 ⑥ 途中で閉じた会議は続きから進む（書き終わった意見は頼み直さない）。失敗したら前のAIを呼ばずに止めて知らせる
-⑦ マル秘の資料はアゴラへ渡らない"""
+⑦ マル秘の資料はアゴラへ渡らない
+⑧ 報告の受け渡し（2026-12-21-03）：受ける端末が別に決まっていれば、会議をした端末では出さずに渡す。受ける端末では、届いた報告を残してから受け取ったと答え、
+   画面に出し、iPhoneへの知らせを1回頼む。中継が使えないときは会議をした端末で出す（①〜⑥は中継が使えない形）"""
 import sys, os, json, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import Screen, run, ROOT, SHOTS
@@ -16,6 +18,14 @@ INIT = r"""
   var of = window.fetch; window.__b = []; window.__tts = []; window.__fail = false;
   window.fetch = function(u, o){
     var s = typeof u === 'string' ? u : ((u && u.url) || '');
+    if(s.indexOf('/api/gate') >= 0 && String((o && o.body) || '').indexOf('"task":"agora"') >= 0){
+      var q = JSON.parse(o.body).payload, m = localStorage.getItem('__relay') || ''; window.__ops = (window.__ops || []).concat([q.op]);
+      if(!m) return Promise.resolve(new Response('{"error":"x"}', { status: 403 }));
+      var a = { ok: true }; if(q.op === 'put'){ a.to = m === 'pc' ? 'other' : 'here'; a.name = 'ラップトップ'; localStorage.setItem('__box', JSON.stringify([q.rec])); }
+      if(q.op === 'list'){ a.me = m === 'lap'; a.name = 'ラップトップ'; a.recs = a.me ? JSON.parse(localStorage.getItem('__box') || '[]') : []; }
+      if(q.op === 'ack') localStorage.removeItem('__box'); if(q.op === 'recv') a.me = true;
+      return Promise.resolve(new Response(JSON.stringify(a), { status: 200 }));
+    }
     if(s.indexOf('/api/tts') >= 0) window.__tts.push(String((o && o.body) || ''));
     if(s.indexOf('/api/anthropic') >= 0 || s.indexOf('/api/openai') >= 0){
       var b = JSON.parse(o.body), isA = s.indexOf('anthropic') >= 0, sys = isA ? b.system : b.messages[0].content, usr = b.messages[b.messages.length - 1].content;
@@ -103,6 +113,16 @@ async def test(p):
         await say('研修の進め方を、アゴラで話し合っておいて'); await pg.wait_for_timeout(500)
         r = await ev("TriAgora.all()[0]"); assert r['state'] == 'fail' and '試験の失敗' in r['err'] and len(await ev("window.__b")) == 3, '失敗で止まっていません：' + json.dumps(r, ensure_ascii=False)
         assert '途中で止まりました' in await pg.inner_text('#agReport')
+        # ⑧
+        await ev("Object.keys(localStorage).forEach(function(k){ if(k.indexOf('trisight_agora_r_')===0) localStorage.removeItem(k); }); localStorage.setItem('__relay','pc')")
+        await opn(); await pg.click('#tkOpen'); await say('送迎の組み方を、アゴラで話し合っておいて'); await pg.wait_for_timeout(1500)
+        r = await ev("TriAgora.all()[0]"); assert r['state'] == 'done' and r['sent'] == 'ラップトップ' and not await pg.query_selector('#agReport'), '受ける端末が別なのに、この端末で報告しています'
+        await say('アゴラの記録を見せて'); assert '報告はこの端末で受ける' in await pg.inner_text('#agLog'); await shot('agora_list.png')
+        await ev("Object.keys(localStorage).forEach(function(k){ if(k.indexOf('trisight_agora_r_')===0) localStorage.removeItem(k); }); localStorage.setItem('__relay','lap')")
+        await opn(); await pg.wait_for_timeout(1800)
+        assert '送迎の組み方' in await pg.inner_text('#agReport'), 'ラップトップに報告が届いていません'
+        ops = await ev("window.__ops"); assert ops.count('ring') == 1 and ops.index('ack') < ops.index('ring'), '受け取りの順か、iPhoneへの知らせの回数が違います：' + str(ops)
+        await pg.click('#agReport button:has-text("報告を読む")'); assert '第三者の印' in await pg.inner_text('#agLog')
         # ⑦
         src = open(os.path.join(ROOT, 'TriSight_v5.html'), encoding='utf-8').read(); assert 'TL.parts(q, K.pick, { noSecret: true })' in src
         got = await ev("""(function(){ return TriLearn.parts('x', function(q,c){ return c; }, { noSecret:true }).join(''); })()"""); assert '【マル秘の学習資料' not in got

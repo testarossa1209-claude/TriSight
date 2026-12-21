@@ -610,7 +610,7 @@ function tsGoBack(){
 <!-- 2026-12-15-03（宏史さんの決定「いま見ているものが何版かは知らないとならない」）：版の行と「版の一覧」（ボタンは TriVersions.js が版の横に付ける）を、
      画面のいちばん下から、上の「この画面は本体（基本）です」の帯のすぐ下へ移した。入口の画面でもワークフローの画面でも同じ場所に見える。
      2026-10-27 に入れた「開いた時点で画面のいちばん下へ移す」処理は、置き場所が入口・ワークフローの区画の外になったので外した -->
-<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-21-02</span></div>
+<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-21-03</span></div>
 <div id="launcher">
   <div class="launcher-header">
     <img class="launcher-logo" src="TriSight_icon_512.png" alt="TriSight®"
@@ -2358,7 +2358,8 @@ function tsApplyParserOutput() {
        答えを書きながら受け取り、声の会話中は最初の一文ができた時点で話し始める。最初に「はい。」とだけ受け止める。声の答えは最初の一文で結論・全体2〜3文。
        学習フォルダ（SSD）とトライゲイトの記録を、トライトークと同じ共通部品（TriLearn.js）で秘書に渡す。フォルダはトライトークの学習窓で選ぶ（同じ端末の札を使う）。
        前のモデルへ黙って切り替えず、新しいモデルが失敗したら止めて、文字と秘書の声で知らせる。
-     ・2026-12-21-02（宏史さんの決定）：会議の場「アゴラ」を入れた。「アゴラに来て」と声をかけると、指定したAIが来る。中身は共通部品 TriAgora.js。 -->
+     ・2026-12-21-02（宏史さんの決定）：会議の場「アゴラ」を入れた。「アゴラに来て」と声をかけると、指定したAIが来る。中身は共通部品 TriAgora.js。
+     ・2026-12-21-03：アゴラの報告をラップトップへ渡し、開いたときにiPhoneへも知らせる（中継の task 'agora'）。 -->
 <style>
   #tkOpen{position:fixed;left:20px;bottom:20px;z-index:99998;border:none;border-radius:999px;background:#0f1d3a;color:#f5f0e8;font:inherit;font-size:15px;font-weight:700;padding:12px 20px;box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer}
   #tkOpen:hover{background:#16213a}
@@ -2457,6 +2458,12 @@ function tsApplyParserOutput() {
   if(AG) AG.mount({ panel: panel, log: log, title: $('tkTitle'), enterAt: $('tkTools'), status: status, open: openPanel,
     cur: function(){ return cur; }, talking: function(){ return talking; }, busy: function(){ return busy; },
     run: function(fn){ agRun(fn).then(function(){ next(); }); },
+    /* 報告の受け渡しとiPhoneへの知らせ。認証コードが無いときは聞かずにあきらめる（報告はこの端末で出る） */
+    relay: async function(p){
+      var c = ''; try{ c = localStorage.getItem('trisight_access_code') || ''; }catch(_){} if(!c) throw new Error('認証コードがありません');
+      var r = await fetch('https://trisight-relay.vercel.app/api/gate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': c }, body: JSON.stringify({ task: 'agora', payload: p }) });
+      var j = await r.json().catch(function(){ return {}; }); if(!r.ok || !j.ok) throw new Error(j.error || ('中継の応答 ' + r.status)); return j;
+    },
     /* 話した中身が端末の記録に残るため、マル秘の資料は渡さない */
     knowledge: async function(q){ var K = window.TriTalkKnowledge, t = K ? await K.forQuery(q) : ''; var lp = (TL && K && K.pick) ? TL.parts(q, K.pick, { noSecret: true }) : []; return t + (lp.length ? '\n\n' + lp.join('\n\n') : ''); } });
   async function handle(text){

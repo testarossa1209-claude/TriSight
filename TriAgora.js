@@ -210,7 +210,7 @@
         try{
           var p = { id: r.id, hash: await zHash(q), v: v }; if(phrase) p.phrase = phrase; phrase = '';
           var j = await relay('zeus_put', p); p.phrase = '';
-          var w = live && live.id === r.id ? live : load(r.id); w.zeus = { v: v, note: note, at: j.z.at }; w.zlog = (w.zlog || []).concat([w.zeus]).slice(-50); save(w);
+          var w = live && live.id === r.id ? live : load(r.id); w.zeus = { v: v, note: note, at: j.z.at }; w.zlog = (w.zlog || []).concat([w.zeus]).slice(-50); save(w); O.status('');
           draw();
         }catch(e){ draw('決められませんでした：' + e.message).then(function(){ var x = d.querySelector('.zNote'); if(x) x.value = note; }); }
       }

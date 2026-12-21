@@ -38,6 +38,10 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㉚ 2026-12-21-01（音声伴走の改修・宏史さんの決定）：
+            ・返答の遅さ：秘書の答えを書き終わるのを待たず、書いた所から受け取り、最初の一文ができた時点で声にし始める（TriSecretaries v1.6 askStream・中継の stream）。質問を受けた瞬間に「はい。」だけを先に声にする。声の会話の答えは最初の一文で結論、全体2〜3文
+            ・学習フォルダ（SSD）：学習窓に「一般の学習フォルダを選ぶ」「マル秘の学習フォルダを選ぶ」「いま読み直す」を足した。開いたときと5分ごとに読み、変わった資料だけ読み直す。中身は画面のメモリだけに置き、端末にもサーバーにも残さない。マル秘の区画が開けないときは使わず、その旨を出す
+            ・トライゲイトの記録：同じ端末のトライゲイトの控え（一覧・制度の詳細・公募要領の読み取りの記憶）から、問いに関係する部分を秘書に渡す
          ㉘ 2026-11-30-08（宏史さんの決定「省庁を指定して件数が少ないときは、ほかに取れる制度も見出しを分けて出す」）： ㉙ 2026-12-01-01（宏史さんの指摘「実際には6分位かかっている」）：発掘を頼んだときのあずさの案内から「2分半ほど」を外し、「規模により3分から6分ほどかかるが、ふだんは自動発掘のため待ち時間はない」に改めた（文の数と長さは元とほぼ同じにした。長くすると試験 test_TriTalk_autoopen の③が時間内に終わらなかったため）（トライゲイトの画面の案内も同じ回に改めた）
             ・トライゲイト 2026-11-30-05 以降が分けて返す件数を、「国交省発出の制度が○件、そのほかに取れる制度が○件見つかりました」と分けて読み上げる
             ・国交省発出のうち、今年度の受付を予算到達で終えた制度があれば、その件数も添える（画面の大きな文字も同じ）
@@ -346,7 +350,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-01-01</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-21-01</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -369,6 +373,15 @@ function tsGoBack(){
       <div><input type="text" id="gkTitle" placeholder="科目名（例：当社の就業規則の要点）"></div>
       <div style="margin-top:6px"><textarea id="gkPaste" placeholder="ここに文章を貼り付けて「貼り付けた文を覚える」を押します"></textarea></div>
       <div style="margin-top:6px"><button type="button" class="btn2" id="gkPasteAdd">貼り付けた文を覚える</button></div>
+    </div>
+    <h3>学習フォルダ（SSD）</h3>
+    <div class="box">
+      <div><button type="button" class="btn2" id="fdPick_gen">一般の学習フォルダを選ぶ</button></div>
+      <div class="muted" id="fdState_gen" style="margin-top:4px">まだ選んでいません。</div>
+      <div style="margin-top:8px"><button type="button" class="btn2" id="fdPick_sec">マル秘の学習フォルダを選ぶ</button></div>
+      <div class="muted" id="fdState_sec" style="margin-top:4px">まだ選んでいません。</div>
+      <div style="margin-top:8px"><button type="button" class="btn3" id="fdReload">いま読み直す</button></div>
+      <div class="muted" style="margin-top:6px">SSDの一般の区画の「AI秘書学習」と、マル秘の区画の「AI秘書学習_マル秘」を、このパソコンで最初に1回だけ選びます。開いたときと、開いている間は5分ごとに中を見に行き、新しく入れた資料・書き換えた資料だけを読み直します。読んだ中身はこの画面を開いている間だけ覚え、端末にも当社のサーバーにも残しません。秘書が答えるときは、問いに関係する部分だけがAIの会社へ送られます。個人情報は入れないでください。パソコンのChromeで使えます（iPhoneでは使えません）。</div>
     </div>
     <div id="gkMsg"></div>
     <div class="muted" style="margin-top:8px">資料はこの端末の中にだけ残ります（当社のサーバーには残りません）。秘書には、問いに関係する部分だけを選んで渡します。資料を増やすと、1回の返答で使うトークンも増えます。</div>
@@ -743,6 +756,102 @@ function tsGoBack(){
     on.forEach(function(d){ for(var i = 0; i < d.text.length; i += 600){ out.push({ src: d.name, title: d.name, text: '【学習資料「' + d.name + '」】' + d.text.slice(Math.max(0, i - 100), i + 600) }); } });
     docChunkCache = { key: key, chunks: out }; return out;
   }
+  /* ---- 2026-12-21（音声伴走の改修・宏史さんの決定）：学習フォルダ（SSD）----
+     ・SSDに一般の学習フォルダとマル秘の学習フォルダ（BitLockerで鍵のかかった区画）を置き、各PCで最初に1回だけ選ぶ。
+       選んだフォルダの「場所の札」だけをこの端末の IndexedDB に残す（中身は残さない）。ドライブ文字がPCごとに違っても困らない。
+     ・開いたときと、開いている間は5分ごとに中を見に行く。ファイルの更新日時と大きさが前と同じものは読み直さない（PCの中で読むだけなのでトークンは使わない）。
+     ・読んだ中身はこの画面のメモリにだけ置く。localStorage には入れない（マル秘の資料を、鍵の外の端末に残さないため）。
+     ・マル秘の区画に鍵がかかっている・SSDが挿さっていないときは、秘書はその資料を使わず、画面にその旨を出す。 */
+  var FD_SLOTS = ['gen', 'sec'], FD_NAME = { gen: '一般の学習フォルダ', sec: 'マル秘の学習フォルダ' };
+  var fdH = { gen: null, sec: null }, fdDocs = { gen: {}, sec: {} }, fdOk = { gen: false, sec: false }, fdBusy = false, fdChunkCache = { key: '', chunks: [] };
+  var FD_EXT = /\.(pdf|docx|txt|md|csv|json)$/i, FD_MAX_FILES = 300;
+  function fdDb(){ return new Promise(function(res, rej){ var r = indexedDB.open('tritalk_folders', 1); r.onupgradeneeded = function(){ r.result.createObjectStore('h'); }; r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error); }; }); }
+  async function fdGet(k){ try{ var db = await fdDb(); return await new Promise(function(res){ var q = db.transaction('h').objectStore('h').get(k); q.onsuccess = function(){ res(q.result || null); }; q.onerror = function(){ res(null); }; }); }catch(_){ return null; } }
+  async function fdPut(k, v){ try{ var db = await fdDb(); return await new Promise(function(res){ var t = db.transaction('h', 'readwrite'); t.objectStore('h').put(v, k); t.oncomplete = function(){ res(true); }; t.onerror = function(){ res(false); }; }); }catch(_){ return false; } }
+  function fdSay(slot, t, warn){ var el = $('fdState_' + slot); if(el){ el.textContent = t; el.className = warn ? 'warn' : 'muted'; } }
+  async function fdWalk(dir, path, out){
+    for await (var h of dir.values()){
+      if(out.length >= FD_MAX_FILES) return;
+      if(h.kind === 'directory') await fdWalk(h, path + h.name + '/', out);
+      else if(FD_EXT.test(h.name)) out.push({ path: path + h.name, h: h });
+    }
+  }
+  async function fdScan(slot, ask){
+    var h = fdH[slot];
+    if(!h){ fdOk[slot] = false; fdDocs[slot] = {}; return; }
+    var p = 'denied';
+    try{ p = await h.queryPermission({ mode: 'read' }); if(p !== 'granted' && ask) p = await h.requestPermission({ mode: 'read' }); }catch(_){}
+    if(p !== 'granted'){ fdOk[slot] = false; fdDocs[slot] = {}; fdSay(slot, '「' + h.name + '」を読む許可がまだありません。「いま読み直す」を押して許可してください。', true); return; }
+    var list = [];
+    try{ await fdWalk(h, '', list); }
+    catch(e){
+      fdOk[slot] = false; fdDocs[slot] = {};
+      fdSay(slot, slot === 'sec'
+        ? '「' + h.name + '」が開けません。SSDが挿さっていないか、マル秘の区画に鍵がかかっています。パスワードで区画を開いてから「いま読み直す」を押してください。それまで秘書はマル秘の資料を使いません。'
+        : '「' + h.name + '」が見つかりません。SSDが挿さっているか確かめてから「いま読み直す」を押してください。', true);
+      return;
+    }
+    var old = fdDocs[slot], now = {}, fresh = 0, bad = 0;
+    for(var i = 0; i < list.length; i++){
+      var f; try{ f = await list[i].h.getFile(); }catch(_){ bad++; continue; }
+      var key = list[i].path, o = old[key];
+      if(o && o.mod === f.lastModified && o.size === f.size){ now[key] = o; continue; }
+      try{
+        var r = await readFile(f), tx = String(r.text || '').replace(/\r/g, '').replace(/[ \t　]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+        if(tx.length >= 20){ now[key] = { name: key.replace(/\.[^.]+$/, ''), mod: f.lastModified, size: f.size, text: tx.slice(0, MAX_DOC) }; fresh++; } else bad++;
+      }catch(_){ bad++; }
+    }
+    fdDocs[slot] = now; fdOk[slot] = true; fdChunkCache.key = '';
+    var d = new Date();
+    fdSay(slot, '「' + h.name + '」：' + Object.keys(now).length + '件の資料を読んでいます' + (fresh ? '（今回新しく読んだもの' + fresh + '件）' : '') + (bad ? '。文字を読み取れなかったもの' + bad + '件' : '') + '。最後に見た時刻 ' + d.getHours() + '時' + ('0' + d.getMinutes()).slice(-2) + '分', false);
+  }
+  async function fdScanAll(ask){
+    if(fdBusy) return; fdBusy = true;
+    try{ for(var i = 0; i < FD_SLOTS.length; i++) await fdScan(FD_SLOTS[i], ask); } finally { fdBusy = false; }
+  }
+  async function fdPick(slot){
+    if(!window.showDirectoryPicker){ gkMsg('このブラウザではフォルダを選べません。パソコンのChromeで開いてください。', true); return; }
+    try{
+      var h = await window.showDirectoryPicker({ id: 'tritalk_' + slot, mode: 'read' });
+      fdH[slot] = h; await fdPut(slot, h);
+      fdSay(slot, '「' + h.name + '」を読んでいます…', false);
+      await fdScan(slot, true);
+    }catch(e){ if(e && e.name === 'AbortError') return; gkMsg(FD_NAME[slot] + 'を選べませんでした：' + (e && e.message), true); }
+  }
+  FD_SLOTS.forEach(function(slot){ $('fdPick_' + slot).addEventListener('click', function(){ fdPick(slot); }); });
+  $('fdReload').addEventListener('click', function(){ fdScanAll(true); });
+  (async function(){
+    if(!window.showDirectoryPicker){ FD_SLOTS.forEach(function(slot){ fdSay(slot, 'このブラウザではフォルダを選べません（パソコンのChromeで使えます）。', true); }); return; }
+    for(var i = 0; i < FD_SLOTS.length; i++){ var h = await fdGet(FD_SLOTS[i]); if(h) fdH[FD_SLOTS[i]] = h; }
+    await fdScanAll(false);
+    setInterval(function(){ fdScanAll(false); }, 5 * 60 * 1000);
+  })();
+  function fdChunks(){
+    var key = FD_SLOTS.map(function(sl){ return fdOk[sl] ? Object.keys(fdDocs[sl]).map(function(k){ return k + ':' + fdDocs[sl][k].mod; }).join('|') : '-'; }).join('#');
+    if(key === fdChunkCache.key) return fdChunkCache.chunks;
+    var out = [];
+    FD_SLOTS.forEach(function(sl){
+      if(!fdOk[sl]) return;
+      Object.keys(fdDocs[sl]).forEach(function(k){ var d = fdDocs[sl][k], tag = sl === 'sec' ? '【マル秘の学習資料「' : '【学習フォルダの資料「';
+        for(var i = 0; i < d.text.length; i += 600) out.push({ text: tag + d.name + '」】' + d.text.slice(Math.max(0, i - 100), i + 600) }); });
+    });
+    fdChunkCache = { key: key, chunks: out }; return out;
+  }
+  /* ---- 2026-12-21（音声伴走の改修・宏史さんの決定）：トライゲイトが貯めた記録を秘書の知識に繋ぐ ----
+     同じ端末のトライゲイトが残している控え（画面の一覧・制度の詳細・公募要領の読み取りの記憶）から、問いに関係する部分だけを渡す。
+     秘書は、当社が実際に調べた制度の中身で答える。控えを読むだけで、トライゲイトの中身は書き換えない。 */
+  function gkJson(k, d){ try{ var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; }catch(_){ return d; } }
+  function gkBrief(o, n){ var t = ''; try{ t = JSON.stringify(o, function(k, v){ return (k && k.charAt(0) === '_') ? undefined : v; }); }catch(_){ t = String(o); } return t.length > n ? t.slice(0, n) + '…' : t; }
+  function gateChunks(){
+    var out = [];
+    var sv = gkJson('trisight_dig_saved', null), rows = (sv && Array.isArray(sv.rows)) ? sv.rows : [];
+    rows.slice(0, 200).forEach(function(it){ if(it && (it.title || it.name)) out.push({ text: '【トライゲイトで掘った一覧の制度】' + gkBrief(it, 600) }); });
+    var wi = gkJson('trisight_dig_web_items', {}) || {};
+    Object.keys(wi).slice(0, 300).forEach(function(id){ out.push({ text: '【トライゲイトが控えた制度の詳細】' + gkBrief(wi[id], 700) }); });
+    var rm = gkJson('trisight_read_memo', {}) || {};
+    Object.keys(rm).forEach(function(k){ var t = String((rm[k] && rm[k].t) || ''); for(var i = 0; i < t.length && i < 6000; i += 600) out.push({ text: '【トライゲイトで読み取った公募要領】' + t.slice(i, i + 700) }); });
+    return out;
+  }
   /* 秘書へ渡す知識：基礎知識（毎回）＋問いに関係する利用解説書・学習資料の抜き出し（毎回は全部送らない） */
   async function knowledgeFor(q){
     if(!K) return '';
@@ -756,6 +865,12 @@ function tsGoBack(){
       parts.push('【学習資料】利用者がこの画面で読ませた資料。科目：' + on.map(function(d){ return '「' + d.name + '」'; }).join('、') + '。資料にあることは、どの科目かを名前で示して答える。資料に無いことは無いと言う。'
         + (dc.length ? '\n問いに関係する部分の抜き出し：\n' + dc.map(function(c){ return c.text; }).join('\n') : '\n（この問いに関係する部分は資料に見当たりませんでした）'));
     }
+    /* 2026-12-21：学習フォルダ（SSD）とトライゲイトの記録 */
+    var fc = K.pick(q, fdChunks(), 4000);
+    if(fc.length) parts.push('【学習フォルダの資料】宏史さんがSSDの学習フォルダに入れた資料から、問いに関係する部分の抜き出し。答えに使うときは、どの資料かを名前で示す。「マル秘」と付いた資料は、秘密を守る約束のある相手の資料なので、相手先の外へ出す文案などには写さない。\n' + fc.map(function(c){ return c.text; }).join('\n'));
+    if(fdH.sec && !fdOk.sec) parts.push('【マル秘の学習フォルダ】いまは鍵がかかっている等で開けないため、マル秘の資料は使っていない。マル秘の資料にあるはずのことを聞かれたら、資料が開けていないと伝える。');
+    var gc = K.pick(q, gateChunks(), 3500);
+    if(gc.length) parts.push('【トライゲイトの記録】この端末のトライゲイトが実際に掘り、読み取って控えた制度の記録から、問いに関係する部分の抜き出し。補助金・助成金の中身はまずこれを根拠に答え、記録に無いことは記録に無いと言う。\n' + gc.map(function(c){ return c.text; }).join('\n'));
     return parts.join('\n\n');
   }
 
@@ -779,9 +894,71 @@ function tsGoBack(){
     helpMode = false; lisGen++;
     pick('azusa'); digFlow('（野木さんの助け舟）自動発掘開始', AUTO_DIG_OPT);
   }
+  /* ---- 2026-12-21（音声伴走の改修・宏史さんの決定）----
+     ① 答えを書き終わるのを待たず、書いた所から受け取り、最初の一文ができた時点で声にし始める（TriSecretaries.askStream）。
+        AIは頭から順に一文ずつ書き、書いた文を後から書き換えないので、待ってから話しても途中から話しても中身は同じ。変わるのは話し始めるまでの時間だけ。
+     ② 質問を受けた瞬間に、受け止めの一言「はい。」だけを先に声にする（中身の答えは含まないので外れない）。
+        問いの中身を復唱する言い方（「〇〇の件ですね」）にはしない。2026-11-30の決まり「〜ということですね、の確認はしない」と相反するため。
+        一言の声は秘書ごとに一度だけ作って、この画面を開いている間は使い回す。「みんな」のときは最初の一人だけ言う。
+     ③ 声の会話の答えは、最初の一文で結論を言い、全体を2〜3文にする（最初の一文で外れていれば、その場で止めて言い直せる）。
+     英語で話しているとき・「ほかの秘書も意見を出す」の付け加え（言うことが無ければ黙る）は、これまでどおり書き終わってから話す。 */
+  var ACK_SAY = 'はい。', ackCache = {}, ackWanted = false;
+  var EXTRA_SHORT = '\n\n【声の会話の答え方】最初の一文で結論を言ってください。全体は2〜3文に収め、続きは相手に聞かれたら話してください。';
+  function speaker(k, withAck){
+    var g = newVoice(), v = SEC[k].voice, said = 0, first = true, chain = Promise.resolve(true);
+    var alive = !hushed && typeof TriVoice !== 'undefined' && !!TriVoice.synth;
+    audioFail = false; audioFailWhy = '';
+    function say(t){
+      t = forSpeech(t); if(!t || !alive) return;
+      var job = TriVoice.synth(t, v); job.catch(function(){});
+      chain = chain.then(async function(ok){
+        if(!ok || hushed || g !== playGen) return false;
+        var o; try{ o = await job; }catch(e){ audioFail = true; audioFailWhy = (e && e.message) || ''; return false; }
+        if(g !== playGen) return false;
+        await playBlob(o.blob, g); return !audioFail;
+      });
+    }
+    if(alive && withAck){
+      if(!ackCache[k]){ ackCache[k] = TriVoice.synth(ACK_SAY, v); ackCache[k].catch(function(){ ackCache[k] = null; }); }
+      var aj = ackCache[k];
+      chain = chain.then(async function(){ try{ var o = await aj; if(g === playGen && !hushed) await playBlob(o.blob, g); }catch(_){} audioFail = false; return true; });
+    }
+    return {
+      feed: function(full, done){
+        if(!alive || g !== playGen) return;
+        var rest = String(full).slice(said), cut = -1, m, re = /[。！？!?\n]/g;
+        while((m = re.exec(rest))){ cut = m.index + 1; if(first) break; }
+        if(done) cut = rest.length;
+        if(cut <= 0) return;
+        if(!first && !done && cut < 60) return;   /* 二文目からは、ある程度たまってから声を頼む（呼ぶ回数を増やしすぎない） */
+        say(rest.slice(0, cut)); said += cut; first = false;
+      },
+      end: function(){ return chain.then(function(ok){ return !!ok && !hushed && g === playGen && !audioFail; }); }
+    };
+  }
   async function one(k, extra, allowPass){
     $('sec_' + k).classList.add('talk'); status(SEC[k].name + 'が考えています…');
     var reply, sg = stopGen;
+    if(!allowPass && !isEn() && T.askStream){
+      var withAck = ackWanted; ackWanted = false;
+      var sp = speaker(k, withAck), bd = null;
+      try{
+        reply = await T.askStream(k, historyFor(k), { extra: extra + EXTRA_SHORT, fast: true }, function(t, done){
+          if(sg !== stopGen) return;
+          if(!bd){ bd = bubble(k, t); if(!hushed) status(SEC[k].name + 'が話しています…'); }
+          else if(bd.lastChild && bd.lastChild.nodeType === 3){ bd.lastChild.nodeValue = t; $('log').scrollTop = $('log').scrollHeight; }
+          sp.feed(t, done);
+        });
+      }catch(e){ $('sec_' + k).classList.remove('talk'); if(sg === stopGen) status(SEC[k].name + 'の返答を得られませんでした：' + e.message, true); return false; }
+      if(sg !== stopGen){ $('sec_' + k).classList.remove('talk'); return false; }
+      lastReply = reply; record(k, reply);
+      if(!bd) bubble(k, reply); else if(bd.lastChild && bd.lastChild.nodeType === 3) bd.lastChild.nodeValue = reply;
+      var spoke = false; try{ spoke = await sp.end(); }catch(_){}
+      if(!spoke && audioFail && !hushed) status('声にできませんでした（文字で返答しています）' + (audioFailWhy ? '：' + audioFailWhy : ''), true);
+      else if(!/ご注意/.test($('st').textContent)) status('');
+      $('sec_' + k).classList.remove('talk');
+      return true;
+    }
     try{ reply = await T.ask(k, historyFor(k), { extra: extra, fast: true }); }
     catch(e){ $('sec_' + k).classList.remove('talk'); if(sg === stopGen) status(SEC[k].name + 'の返答を得られませんでした：' + e.message, true); return false; }
     /* 2026-11-29（直し7）：応答ストップが押されていたら、作り終えた答えも出さない */
@@ -1096,7 +1273,7 @@ function tsGoBack(){
     }
     if(isEn() && looksJa(text)) return repeatFlow(text);
     if(!isEn() && DIG_ASK.test(text)){ if(!(tn && tn.who)) pick('azusa'); return digFlow(text); }
-    busy = true; hushed = false; $('send').disabled = true;
+    busy = true; hushed = false; $('send').disabled = true; ackWanted = true;   /* 2026-12-21：最初に答える秘書が「はい。」と受け止める */
     var hsg = stopGen;
     var mi = record('me', text), md = bubble('me', text);
     /* 2026-11-28（宏史さんの指示）：英語で話したときは、自分の英語の下に和訳と「通常はこのように言います」の指導を出す。秘書の答えと並行して作る */
@@ -1502,7 +1679,7 @@ function tsGoBack(){
   /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
   conv = store.convs[0] || newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-12-01-01' };
+  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-12-21-01' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

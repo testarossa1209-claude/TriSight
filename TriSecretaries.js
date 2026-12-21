@@ -13,6 +13,7 @@
      トライサイトの知識（TriTalkKnowledge.js の基礎知識＋利用解説書の抜き出し）は、ask の中で必ず添える。
      画面ごとに添える作りでは、本体の「秘書と話す」・同時通訳の板などで渡し忘れが3度起きたため。
      画面が既に添えているとき（「【トライサイトの基礎知識」を含むとき）は二重に添えない。部品が読み込まれていない画面では、ここで読み込む。
+   ・2026-12-21 v1.6（音声伴走の改修）：askStream を足した。答えを書き終わるのを待たずに、書いた所から受け取って声にし始めるため。
    ============================================================ */
 (function(global){
   'use strict';
@@ -155,5 +156,71 @@
     }
     throw lastErr;
   }
-  global.TriSecretaries = { SEC: SEC, ROLE_TEXT: ROLE_TEXT, sysPrompt: sysPrompt, takeName: takeName, LEAD: LEAD, ask: ask, ORDER: ['azusa','nagisa','tsukasa'], version: '1.5' };
+  /* 2026-12-21（音声伴走の改修・宏史さんの決定）：答えを書き終わるのを待たずに、書いた所から少しずつ受け取る口。
+     onText(いままでに届いた全文) を届くたびに呼び、最後に全文を返す。
+     中継が少しずつ返す形にまだなっていないとき（JSONで一度に返ってきたとき）は、全文を一度に onText へ渡す（従来と同じ動き）。
+     モデルの選び方・知識の添え方・認証は ask と同じ。 */
+  function sseLines(buf){ var out = [], i; while((i = buf.indexOf('\n')) >= 0){ out.push(buf.slice(0, i).replace(/\r$/, '')); buf = buf.slice(i + 1); } return { lines: out, rest: buf }; }
+  async function askStream(k, history, opts, onText){
+    var cfg = (global.TS_MODELS && global.TS_MODELS[k]) || MODELS[k];
+    var extra = await withKnowledge((opts && opts.extra) ? String(opts.extra) : '', history);
+    var system = today() + sysPrompt(k) + (extra ? '\n' + extra : '');
+    var msgs = history.slice(-20).map(function(m){ return { role: m.role, content: m.content }; });
+    var tries = [cfg.primary, cfg.fallback].filter(function(m, i, a){ return m && a.indexOf(m) === i; }), lastErr = null;
+    for(var i = 0; i < tries.length; i++){
+      var model = tries[i], r, url, body;
+      if(cfg.vendor === 'anthropic'){
+        url = RELAY + '/api/anthropic';
+        body = { model: model, max_tokens: 1200, system: system, messages: msgs, stream: true };
+      } else {
+        url = RELAY + '/api/openai';
+        body = { model: model, messages: [{ role:'system', content: system }].concat(msgs), stream: true };
+        if(/^gpt-4/.test(model)) body.max_tokens = 1200; else body.max_completion_tokens = 4000;
+        if(opts && opts.fast && !/^gpt-4/.test(model)){ body.reasoning_effort = 'none'; body.max_completion_tokens = 1200; }
+      }
+      r = await fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json', 'x-trisight-code': code() }, body: JSON.stringify(body) });
+      if(r.status === 400 && body.reasoning_effort){ delete body.reasoning_effort; body.max_completion_tokens = 4000;
+        r = await fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json', 'x-trisight-code': code() }, body: JSON.stringify(body) }); }
+      if(r.status === 401){ authFail(401); throw new Error('認証コードが合いません'); }
+      if(!r.ok){
+        var e = null; try{ e = await r.json(); }catch(_){}
+        lastErr = new Error(((e && e.error && (e.error.message || e.error)) || r.status) + '（' + model + '）');
+        continue;
+      }
+      var t = '', ct = String(r.headers.get('content-type') || '');
+      if(ct.indexOf('text/event-stream') < 0 || !r.body || !r.body.getReader){
+        /* 中継がまだ一度に返す形のとき */
+        var j = await r.json();
+        if(cfg.vendor === 'anthropic') t = (j.content || []).map(function(c){ return c && c.text || ''; }).join('');
+        else t = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+        t = String(t || '').trim();
+        if(t){ try{ onText && onText(t, true); }catch(_){} return t; }
+        lastErr = new Error('空の答えが返りました（' + model + '）'); continue;
+      }
+      var rd = r.body.getReader(), dec = new TextDecoder(), buf = '', streamErr = '';
+      while(true){
+        var ch = await rd.read(); if(ch.done) break;
+        var sp = sseLines(buf + dec.decode(ch.value, { stream: true })); buf = sp.rest;
+        for(var n = 0; n < sp.lines.length; n++){
+          var ln = sp.lines[n]; if(ln.indexOf('data:') !== 0) continue;
+          var dt = ln.slice(5).trim(); if(!dt || dt === '[DONE]') continue;
+          var ev = null; try{ ev = JSON.parse(dt); }catch(_){ continue; }
+          var add = '';
+          if(cfg.vendor === 'anthropic'){
+            if(ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') add = ev.delta.text || '';
+            if(ev.type === 'error') streamErr = (ev.error && ev.error.message) || 'エラー';
+          } else {
+            if(ev.error) streamErr = ev.error.message || 'エラー';
+            add = (ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content) || '';
+          }
+          if(add){ t += add; try{ onText && onText(t, false); }catch(_){} }
+        }
+      }
+      t = String(t || '').trim();
+      if(t){ try{ onText && onText(t, true); }catch(_){} return t; }
+      lastErr = new Error((streamErr || '空の答えが返りました') + '（' + model + '）');
+    }
+    throw lastErr;
+  }
+  global.TriSecretaries = { SEC: SEC, ROLE_TEXT: ROLE_TEXT, sysPrompt: sysPrompt, takeName: takeName, LEAD: LEAD, ask: ask, askStream: askStream, ORDER: ['azusa','nagisa','tsukasa'], version: '1.6' };
 })(typeof window !== 'undefined' ? window : this);

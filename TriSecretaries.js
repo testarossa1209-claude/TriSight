@@ -18,6 +18,8 @@
        streamVoice … 書きながら届く答えを、最初の一文ができた時点から順に声にする（最初に答える秘書の「はい。」の受け止めも言える）。
                     トライトークは画面の中に同じ働きを持つため、本体など画面に持たない所がこれを使う。
        failSay     … 新しいモデルの失敗で止めたとき、秘書が声でも知らせる文（2026-12-20 宏史さんの決定「失敗時は秘書が口頭でもアナウンス」）。
+     ・2026-12-21 v1.8（アゴラ）：ask・askStream の opts.system（声の会話の決まりの代わりに使う役目の文）・opts.maxTokens（文字で書く長めの答え）、
+       namesIn（文の中に出てくる秘書を全部拾う）を足した。渡さなければ動きは今までと同じ。
        ask・askStream の opts.noFallback … 前のモデルへ黙って切り替えず、失敗をそのまま返す（2026-12-20 本体の決まり）。
    ============================================================ */
 (function(global){
@@ -82,6 +84,12 @@
     }
     return { who: null, text: t };
   }
+  /* 文の中に出てくる秘書を、出てきた順に全部拾う（アゴラに何人か一度に呼ぶため。2026-12-21 v1.8） */
+  function namesIn(t){
+    t = String(t || ''); var out = [];
+    ['azusa', 'nagisa', 'tsukasa'].forEach(function(k){ var i = t.search(new RegExp(KANA[k] + '|' + ({ azusa: '梓', nagisa: '渚|凪沙', tsukasa: '束沙' })[k])); if(i >= 0) out.push([i, k]); });
+    return out.sort(function(a, b){ return a[0] - b[0]; }).map(function(x){ return x[1]; });
+  }
   function code(){
     if(typeof global.tsCode === 'function') return global.tsCode();
     var c = null; try{ c = localStorage.getItem('trisight_access_code'); }catch(e){}
@@ -127,14 +135,14 @@
   async function ask(k, history, opts){
     var cfg = (global.TS_MODELS && global.TS_MODELS[k]) || MODELS[k];
     var extra = await withKnowledge((opts && opts.extra) ? String(opts.extra) : '', history);   /* 3人とも、どの画面からでも知識を添える（2026-11-27） */
-    var system = today() + sysPrompt(k) + (extra ? '\n' + extra : '');
+    var system = today() + ((opts && opts.system) || sysPrompt(k)) + (extra ? '\n' + extra : '');
     var msgs = history.slice(-20).map(function(m){ return { role: m.role, content: m.content }; });
     var tries = ((opts && opts.noFallback) ? [cfg.primary] : [cfg.primary, cfg.fallback]).filter(function(m, i, a){ return m && a.indexOf(m) === i; }), lastErr = null;   /* 2026-12-21 v1.7：noFallback＝前のモデルへ黙って切り替えない（本体の決まり） */
     for(var i = 0; i < tries.length; i++){
       var model = tries[i], r, url, body;
       if(cfg.vendor === 'anthropic'){
         url = RELAY + '/api/anthropic';
-        body = { model: model, max_tokens: 1200, system: system, messages: msgs };
+        body = { model: model, max_tokens: (opts && opts.maxTokens) || 1200, system: system, messages: msgs };
       } else {
         url = RELAY + '/api/openai';
         body = { model: model, messages: [{ role:'system', content: system }].concat(msgs) };
@@ -169,14 +177,14 @@
   async function askStream(k, history, opts, onText){
     var cfg = (global.TS_MODELS && global.TS_MODELS[k]) || MODELS[k];
     var extra = await withKnowledge((opts && opts.extra) ? String(opts.extra) : '', history);
-    var system = today() + sysPrompt(k) + (extra ? '\n' + extra : '');
+    var system = today() + ((opts && opts.system) || sysPrompt(k)) + (extra ? '\n' + extra : '');
     var msgs = history.slice(-20).map(function(m){ return { role: m.role, content: m.content }; });
     var tries = ((opts && opts.noFallback) ? [cfg.primary] : [cfg.primary, cfg.fallback]).filter(function(m, i, a){ return m && a.indexOf(m) === i; }), lastErr = null;   /* 2026-12-21 v1.7：noFallback＝前のモデルへ黙って切り替えない（本体の決まり） */
     for(var i = 0; i < tries.length; i++){
       var model = tries[i], r, url, body;
       if(cfg.vendor === 'anthropic'){
         url = RELAY + '/api/anthropic';
-        body = { model: model, max_tokens: 1200, system: system, messages: msgs, stream: true };
+        body = { model: model, max_tokens: (opts && opts.maxTokens) || 1200, system: system, messages: msgs, stream: true };
       } else {
         url = RELAY + '/api/openai';
         body = { model: model, messages: [{ role:'system', content: system }].concat(msgs), stream: true };
@@ -279,5 +287,5 @@
   function failSay(k){
     return (SEC[k] ? SEC[k].name : '秘書') + 'です。新しいAIでの処理に失敗したため、前のAIには切り替えずに、ここで止めました。時間をおいて、もう一度お試しください。';
   }
-  global.TriSecretaries = { SEC: SEC, ROLE_TEXT: ROLE_TEXT, sysPrompt: sysPrompt, takeName: takeName, LEAD: LEAD, ask: ask, askStream: askStream, streamVoice: streamVoice, failSay: failSay, EXTRA_SHORT: EXTRA_SHORT, ACK_SAY: ACK_SAY, ORDER: ['azusa','nagisa','tsukasa'], version: '1.7' };
+  global.TriSecretaries = { SEC: SEC, ROLE_TEXT: ROLE_TEXT, sysPrompt: sysPrompt, takeName: takeName, namesIn: namesIn, LEAD: LEAD, ask: ask, askStream: askStream, streamVoice: streamVoice, failSay: failSay, EXTRA_SHORT: EXTRA_SHORT, ACK_SAY: ACK_SAY, ORDER: ['azusa','nagisa','tsukasa'], version: '1.8' };
 })(typeof window !== 'undefined' ? window : this);

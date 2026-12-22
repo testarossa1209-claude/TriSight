@@ -116,6 +116,12 @@ async def test(p):
         await ev("window.__dwait=900; window.__doff=-1"); await say('備品の置き場所を、アゴラで話し合っておいて'); await ev("window.__b=[]"); await say('今日の予定は')
         assert await ev("window.__b.length") and await pg.is_visible('#tkLog'), '話しかけても「秘書と話す」へ戻りません'
         await pg.wait_for_timeout(3000); assert (await ev(rec))['state'] == 'done', '裏の会議が止まりました'
+        # ⑦（2026-12-23-02）誰の言葉かが見出しで分かれる。前の形の会議の見出しは変えない
+        await ev("""(function(){ var r = TriAgora.all()[0]; r.id = 'shin_1'; r.at = Date.now() + 1000; r.topic = '新しい形の報告'; r.sum = '答え\\n枝を出す前に、続けるかを決める。\\n\\n最初の一歩\\n一件で試す。\\n\\n起案者への確認\\nありません\\n\\nパトリオットの指摘への答え\\n1 直しました。'; r.third = 'アゴラへの指摘\\n1 答えになっていません。'; localStorage.setItem('trisight_agora_r_shin_1', JSON.stringify(r)); })()""")
+        await say('アゴラの記録を見せて'); await pg.click('#agLog .ag-item:has-text("新しい形の報告")'); await pg.wait_for_timeout(300); t = await txt('#agLog')
+        assert 'アゴラの答え（AIを' in t and '会議の外からの単独の意見' in t and 'から起案者へ' not in t, '見出しが分かれていません：' + t
+        await shot('jiritsu_1.png'); await pg.click('#agBar button:has-text("報告と記録")'); await pg.click('#agLog .ag-item:has-text("備品の置き場所")'); await pg.wait_for_timeout(300)
+        t = await txt('#agLog'); assert 'から起案者へ' in t and 'アゴラの答え' not in t, '前の形の見出しが変わりました'
         assert not s.errs, '画面で誤りが出ました：' + ' / '.join(s.errs[:3])
         print('途中を見せる・止める・途中の関所で止まる・続けさせる を確認')
     finally:

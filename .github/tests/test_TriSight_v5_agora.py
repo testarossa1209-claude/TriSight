@@ -95,7 +95,7 @@ async def test(p):
         # ④
         await ev("window.__b=[]"); await say('夜勤の負担を減らす案を、アゴラで話し合っておいて'); await pg.wait_for_timeout(1500)
         r = await ev("TriAgora.all()[0]"); assert r['mode'] == 'back' and r['state'] == 'done' and r['sum'] and r['third'], 'AIだけの会議が終わっていません：' + json.dumps(r, ensure_ascii=False)
-        assert [(m['k'], m['r']) for m in r['log']][3:] == [('azusa', 2), ('nagisa', 2), ('tsukasa', 2)], '話し合いの順が違います'
+        assert [(m['k'], m['r']) for m in r['log'] if m['k'] != 'note'][3:] == [('azusa', 2), ('nagisa', 2), ('tsukasa', 2)], '話し合いの順が違います'
         b = await ev("window.__b"); assert len(b) == 8 and all('の意見です' not in x['usr'] for x in b[:3]) and 'つかさ（最初の意見）' in b[3]['usr'], '最初の意見が互いに見えているか、次に渡っていません'
         # ⑤ 触っていたのですぐ知らせる→読まずに開き直しても出る→読むと消える
         assert await pg.query_selector('#agReport'), '知らせが出ていません'
@@ -107,7 +107,7 @@ async def test(p):
         body = await pg.inner_text('#agLog'); assert all(x in body for x in ['総意', '第三者の印', 'なぎさの意見です']), '報告の中身がそろっていません'
         await shot('agora_record.png'); assert not await pg.query_selector('#agReport'); await opn(); await pg.wait_for_timeout(1500); assert not await pg.query_selector('#agReport'), '読んだのにまた出ています'
         # ⑥
-        await ev("""(function(){ var r=TriAgora.all()[0]; r.id='zz1'; r.at=Date.now(); r.state='run'; r.seen=false; r.sum=''; r.third=''; r.log=r.log.slice(0,4); localStorage.setItem('trisight_agora_r_zz1',JSON.stringify(r)); })()""")
+        await ev("""(function(){ var r=TriAgora.all()[0]; r.id='zz1'; r.at=Date.now(); r.state='run'; r.seen=false; r.sum=''; r.third=''; r.log=r.log.filter(function(m){return m.k!=='note'}).slice(0,4); localStorage.setItem('trisight_agora_r_zz1',JSON.stringify(r)); })()""")
         await opn(); await pg.wait_for_timeout(1500); r = await ev("TriAgora.load('zz1')")
         assert r['state'] == 'done' and len(r['log']) == 6 and await ev("window.__b.length") == 4, '続きから進んでいません'
         await ev("window.__fail=true; window.__b=[]"); await pg.evaluate("document.getElementById('tkPanel').classList.add('open')")

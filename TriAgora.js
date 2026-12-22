@@ -42,6 +42,8 @@
      ② 進んでいる会議を「会議を止める」で止められる。いま書いている1人が終わった所で止まり、続きから始められる。
      ③ AIだけの会議は、始めたらその場で途中を見せる。1つ済むごとに足していく（読んでいる所は動かさない）。
         報告の知らせが、広げた会議の画面の後ろに隠れていたので、前に出す。
+   ・2026-12-23 v1.7（宏史さんの指摘「アゴラ提案なのか、パトリオットの単独の提案なのか、よくわからん」）：
+     報告の見出しで「アゴラの答え」と「H&Nパトリオットの指摘（会議の外からの単独の意見）」を分ける。
    決めごと：
    ・記録はこの端末の localStorage（1会議1件＝'trisight_agora_r_' + id）。消す仕組みは持たない（いっぱいになったら会議を始めずに知らせる）。
    ・記録が端末に残るため、マル秘の学習フォルダの資料はアゴラでは使わない（渡す側の画面で外す）。
@@ -151,7 +153,7 @@
     try{ save(live); }catch(e){ O.status(e.message); } bar();
   }
   function view(v){ var L = $('agLog'); L.textContent = ''; if(v) L.setAttribute('data-view', v); else L.removeAttribute('data-view'); setOn(true); }
-  function showLive(){ view(''); live.log.forEach(function(m){ L1(m); }); if(live.dan) put(danBox(live.dan)); if(live.sum) put(sumBox(sumTitle(live), live.sum)); if(off(live)) put(goOnBtn(live)); if(live.third) put(box('第三者委員会（H&Nパトリオット）から起案者へ', live.third, 'ag-third')); zeus(live); bar(); }
+  function showLive(){ view(''); live.log.forEach(function(m){ L1(m); }); if(live.dan) put(danBox(live.dan)); if(live.sum) put(sumBox(sumTitle(live), live.sum)); if(off(live)) put(goOnBtn(live)); if(live.third) put(box(thirdTitle(live), live.third, 'ag-third')); zeus(live); bar(); }
   function L1(m){ if(m.k === 'dan') return note('ここで「昇華させる」を行いました。'); if(m.k === 'note') return note(m.t); if(m.r === 'obs') return put(box('オブザーバー ' + nm(m.k), m.t)); return put(bubble(m.k, m.t)); }
   var ST = { run: '話し合いの途中', done: '報告あり', fail: '途中で止まりました', stop: '起案者が止めました', off: '議題から外れたため止めました', live: '起案者も入った会議' };
   function showList(){
@@ -180,7 +182,7 @@
     if(r.mode !== 'back' && r.dan && !r.dan.fin) L.appendChild(btn('「昇華させる」の続きから進める', function(){ O.run(async function(){ var q = live && live.id === id ? live : load(id); try{ await danRun(q, function(x){ O.status(danSay(x)); }); O.status(''); }finally{ showRec(id); } }); }));
     if(r.sum) L.appendChild(sumBox(r.dan ? sumTitle(r) : 'まとめ（総意・根拠・割れた点）', r.sum));
     if(off(r)) L.appendChild(goOnBtn(r));
-    if(r.third) L.appendChild(box('第三者委員会（H&Nパトリオット）から起案者へ', r.third, 'ag-third'));
+    if(r.third) L.appendChild(box(thirdTitle(r), r.third, 'ag-third'));
     zeus(r); if(r.dan) L.appendChild(danBox(r.dan));
     if(r.src.length) L.appendChild(box('配った資料', r.src.join('\n')));
     L.appendChild(el('div', 'tk-note', '話し合いの全文'));
@@ -193,7 +195,9 @@
   var lastTop = 0;
   function viewing(id){ return $('agLog').getAttribute('data-view') === 'rec:' + id; }
   function off(r){ return !!(r.dan && r.dan.stop); }
-  function sumTitle(r){ return (off(r) ? '途中の関所で止めました' : 'まとめ') + times(r.dan); }
+  /* v1.7：誰の言葉かを見出しで分ける。指摘をアゴラへ戻して直した会議では、起案者への宿題ではないと分かるようにする */
+  function thirdTitle(r){ return r.dan && /\nパトリオットの指摘への答え/.test(r.sum) ? 'H&Nパトリオットの指摘（会議の外からの単独の意見。アゴラはこれに答えて、上の案を直しました）' : '第三者委員会（H&Nパトリオット）から起案者へ'; }
+  function sumTitle(r){ return (off(r) ? '途中の関所で止めました' : /^答え\n/.test(r.sum) ? 'アゴラの答え' : 'まとめ') + times(r.dan); }
   function again(id){ var q = load(id); q.state = 'run'; q.err = ''; q.seen = false; delete told[id]; save(q); run(id); O.status('続きから話し合っています。終わったら報告します。'); showRec(id); }
   /* 起案者が「外れていない」と見たとき。その会議では、以後この関所で止めない */
   function goOnBtn(r){
@@ -561,5 +565,5 @@
     else await discuss(text, live.who);
     return true;
   }
-  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, usable: usable, version: '1.6' };
+  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, usable: usable, version: '1.7' };
 })(typeof window !== 'undefined' ? window : this);

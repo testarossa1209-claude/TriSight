@@ -3,7 +3,7 @@
 ① 一人を指名して文字で送ると、その秘書の名前付きで返答が出る
 ② 「みんな、〜」で あずさ→なぎさ→つかさ の順に3人が答え、後の人には前の人の発言が［名前の発言］付きの user で渡る
 ③ 声で答えるを外すと、声の窓口（/api/tts）を呼ばない
-④ 会話がこの端末に残り、読み直しても続きが出る。新しい会話・過去の会話を開く
+④ 会話がこの端末に残り、読み直すと空から始まる（2026-12-23-01）。前の会話は「会話の記録」から開ける
 ⑤ 名前・「みんな」の後に助詞が続く文は切り取らない
 ⑦ ほかの秘書も意見を出す：指名した秘書のあとに残りが続き、「パス」の秘書は出さない
 ⑨ 基礎知識（トライロボの元データ）が渡り、会話は考える段階を飛ばす設定で呼ぶ
@@ -56,7 +56,7 @@ async def test(p):
         if await pg.query_selector('#ogGo'):
             await pg.click('#ogGo'); await pg.wait_for_timeout(2000)
         t = await pg.inner_text('#log')
-        assert '来年の目標を考えたい' in t, '読み直すと会話が消えています：' + t[:200] + ' / ' + str(await pg.evaluate("localStorage.getItem('tritalk_convs_v1')"))[:300]
+        assert '来年の目標を考えたい' not in t and '話したい秘書を上から選んで' in t and '来年の目標を考えたい' in await pg.evaluate("localStorage.getItem('tritalk_convs_v1')"), '読み直しで空から始まらないか、会話が消えています：' + t[:200] + ' / ' + str(await pg.evaluate("localStorage.getItem('tritalk_convs_v1')"))[:300]
         await pg.click('#newConv'); await pg.wait_for_timeout(300)
         assert '話したい秘書を上から選んで' in await pg.inner_text('#log'), '新しい会話になりません'
         await pg.click('.gkTab[data-k="log"]'); await pg.wait_for_timeout(400)

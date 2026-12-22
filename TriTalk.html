@@ -38,6 +38,10 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㉜ 2026-12-23-01（宏史さんの指示「開きなおしはすべてリセットして保存庫に入れ、いつでも好きな時に確認できるように」）：
+            ・開き直したら、必ず空の状態から始まる。前の会話は右の引き出し「会話の記録」に残り、押すと全文が出て続きも話せる
+            ・最大30件で古い会話から黙って消えていた決まりをやめた。端末の保存領域がいっぱいのときだけ、いちばん古い会話から消し、消したことを画面に出す
+            ・トライトークを2つ開いていても、互いの会話を消さない
          ㉛ 2026-12-21-02（本体の「秘書と話す」と共通にするため）：学習フォルダ（SSD）の読み方・トライゲイトの記録の渡し方・資料の文字の読み方を、共通部品 TriLearn.js へ移した。画面の見た目と動きは 2026-12-21-01 と同じ
          ㉚ 2026-12-21-01（音声伴走の改修・宏史さんの決定）：
             ・返答の遅さ：秘書の答えを書き終わるのを待たず、書いた所から受け取り、最初の一文ができた時点で声にし始める（TriSecretaries v1.6 askStream・中継の stream）。質問を受けた瞬間に「はい。」だけを先に声にする。声の会話の答えは最初の一文で結論、全体2〜3文
@@ -351,7 +355,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-21-02</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-23-01</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -413,7 +417,7 @@ function tsGoBack(){
   </div>
 </aside>
 <aside class="gkPanel" id="gk_log" aria-label="会話の記録">
-  <div class="gkHead"><h2>会話の記録<small>この端末に残っている会話です（新しい順・最大30件）。押すと、その会話を開いて続きを話せます。</small></h2><button type="button" class="gkClose" title="閉じる" aria-label="閉じる">×</button></div>
+  <div class="gkHead"><h2>会話の記録<small>これまでの会話の保存庫です（この端末の中だけ・新しい順）。画面を開き直すと、前の会話はここに入ります。押すと全文が出て、続きも話せます。</small></h2><button type="button" class="gkClose" title="閉じる" aria-label="閉じる">×</button></div>
   <div class="gkBody">
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn2" id="saveTxt">表示中の会話をTXTで書き出す</button><button type="button" class="btn2" id="printBtn">表示中の会話を印刷</button></div>
     <div id="logList" style="margin-top:12px"></div>
@@ -450,7 +454,7 @@ function tsGoBack(){
 (function(){
   'use strict';
   var T = window.TriSecretaries, SEC = T.SEC, ORDER = T.ORDER;
-  var KEY = 'tritalk_convs_v1', MAX_CONVS = 30;
+  var KEY = 'tritalk_convs_v1';
   var ALL = { name:'みんな', role:'三方向', tag:'一つの問いに、あずさ→なぎさ→つかさの順で答えます' };
   var cur = 'azusa', talking = false, busy = false, audio = null, hushed = false, stopGen = 0;
   var store = load(), conv = null;
@@ -468,18 +472,30 @@ function tsGoBack(){
 
   /* ---- 保存（この端末の localStorage だけ） ---- */
   function load(){ try{ var o = JSON.parse(localStorage.getItem(KEY) || 'null'); if(o && Array.isArray(o.convs)) return o; }catch(e){} return { convs: [] }; }
+  /* 2026-12-23-01：別の窓のトライトークで残した会話も合わせる（後から書いた方が、もう一方の会話を消さないように） */
+  function merge(){
+    var has = {}; store.convs.forEach(function(c){ has[c.id] = 1; });
+    load().convs.forEach(function(c){ if(c && c.items && !has[c.id]) store.convs.push(c); });
+    store.convs = store.convs.filter(function(c){ return c.items.length; }).sort(function(a, b){ return b.at - a.at; });
+  }
   function save(){
-    store.convs = store.convs.filter(function(c){ return c.items.length; }).slice(0, MAX_CONVS);
-    for(var n = 0; n < 5; n++){
-      try{ localStorage.setItem(KEY, JSON.stringify(store)); return; }
-      catch(e){ if(store.convs.length > 1) store.convs.pop(); else { status('この端末の保存領域がいっぱいで、会話を残せませんでした。TXTで書き出してください。', true); return; } }
+    merge(); var gone = 0;
+    while(true){
+      try{ localStorage.setItem(KEY, JSON.stringify(store)); break; }
+      catch(e){
+        /* いま話している会話は消さない。ほかのいちばん古い会話から外す */
+        var n = store.convs.length - 1; while(n >= 0 && store.convs[n] === conv) n--;
+        if(n < 0){ status('この端末の保存領域がいっぱいで、会話を残せませんでした。TXTで書き出してください。', true); return; }
+        store.convs.splice(n, 1); gone++;
+      }
     }
+    if(gone) status('この端末の保存領域がいっぱいになったため、いちばん古い会話を' + gone + '件消しました。', true);
   }
   function newConv(){ conv = { id: String(Date.now()), at: Date.now(), title: '', items: [] }; return conv; }
-  function stamp(t){ var d = new Date(t); return (d.getMonth()+1) + '/' + d.getDate() + ' ' + ('0'+d.getHours()).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2); }
+  function stamp(t){ var d = new Date(t); return (d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '/') + (d.getMonth()+1) + '/' + d.getDate() + ' ' + ('0'+d.getHours()).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2); }
   function fillPast(){ if(document.body.classList.contains('gk_logOpen')) renderLog(); }
   function renderLog(){
-    var box = $('logList'); if(!box) return;
+    var box = $('logList'); if(!box) return; merge();
     if(!store.convs.length){ box.innerHTML = '<div class="muted">まだ会話の記録はありません。</div>'; return; }
     box.innerHTML = '';
     store.convs.forEach(function(c){
@@ -1573,10 +1589,12 @@ function tsGoBack(){
   $('itTxt').addEventListener('keydown', function(e){ if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); var v = this.value.trim(); if(v && !busy){ this.value = ''; iJa(v); } } });
   if(interpOn) iRender();
 
-  /* ---- 始め：前回の会話の続きを開く（無ければ新しく） ---- */
-  conv = store.convs[0] || newConv();
+  /* ---- 始め：必ず空の状態から始める（前の会話は「会話の記録」に入っている・2026-12-23-01） ---- */
+  newConv();
   pick(cur); render(); fillPast();
-  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-12-21-02' };
+  /* ブラウザの「戻る」「進む」で前の画面がそのまま出てきたときも、空から始める */
+  window.addEventListener('pageshow', function(e){ if(e.persisted && !busy){ stop(); newConv(); render(); fillPast(); status(''); } });
+  window.TriTalk = { _handle: handle, _greetAge: function(){ greet.at = 0; }, _wakeTest: wakeTest, _wakeState: wakeState, _store: function(){ return store; }, _historyFor: historyFor, _iJa: function(t){ return iJa(t); }, _iScore: function(t){ return iScore(t); }, version: '2026-12-23-01' };
 })();
 </script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->

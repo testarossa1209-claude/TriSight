@@ -36,6 +36,12 @@
      この部品は、済んだ分の一覧を付けて中継に「次」を頼み、返ってきた札と文を記録して出すだけ。1回の頼みでAIは1回だけ動く。
      途中で切れたら、済んだ分の続きから進む。呼んだ回数と上限は中継の答えに従い、報告に書く。
      中継がこの口をまだ持っていないときは、前の進め方で話し合い、その旨を記録に残す（v1.4 までに始めた会議の続きも前の進め方で終える）。
+   ・2026-12-23 v1.6（宏史さんの指示「途中の関所は必要ですよ」）：
+     ① 話し合いが議題から外れたと中継が答えたら、そこで会議を止めて知らせる（止まった会議は「利用する」を選べない）。
+        起案者が外れていないと見たときは「外れていないので続けさせる」で続きから進む。
+     ② 進んでいる会議を「会議を止める」で止められる。いま書いている1人が終わった所で止まり、続きから始められる。
+     ③ AIだけの会議は、始めたらその場で途中を見せる。1つ済むごとに足していく（読んでいる所は動かさない）。
+        報告の知らせが、広げた会議の画面の後ろに隠れていたので、前に出す。
    決めごと：
    ・記録はこの端末の localStorage（1会議1件＝'trisight_agora_r_' + id）。消す仕組みは持たない（いっぱいになったら会議を始めずに知らせる）。
    ・記録が端末に残るため、マル秘の学習フォルダの資料はアゴラでは使わない（渡す側の画面で外す）。
@@ -45,7 +51,7 @@
 (function(global){
   'use strict';
   var T = global.TriSecretaries, SEC = T.SEC, ORDER = T.ORDER, PRE = 'trisight_agora_r_', MAXLOG = 14000;
-  var O = null, live = null, sv = null, waitTopic = false, seq = 0, running = {}, told = {}, obs = '';
+  var O = null, live = null, sv = null, waitTopic = false, seq = 0, running = {}, stopping = {}, told = {}, obs = '';
   var $ = function(id){ return document.getElementById(id); };
   function el(tag, cls, txt){ var d = document.createElement(tag); if(cls) d.className = cls; if(txt != null) d.textContent = txt; return d; }
   function btn(txt, fn){ var b = el('button', 'ag-btn', txt); b.type = 'button'; b.addEventListener('click', fn); return b; }
@@ -105,7 +111,7 @@
     + '.ag-box{background:#fff;border:1px solid #c9a84c;border-radius:10px;padding:10px 12px;margin:0 0 12px;white-space:pre-wrap;word-break:break-word}.ag-box>b{display:block;color:#8a6d1f;font-size:13px;margin-bottom:4px}.ag-dan{background:#f4f1e6;border:1px dashed #8a6d1f;border-radius:10px;padding:8px 12px;margin:0 0 12px}.ag-dan summary{cursor:pointer;color:#8a6d1f;font-size:14px}.ag-dan .ag-box{margin:10px 0 0}.ag-third{border:2px solid #993c1d}.ag-third>b{color:#993c1d}'
     + '.ag-zeus{background:#f4f6fb;border:2px solid #0f1d3a;border-radius:10px;padding:10px 12px;margin:0 0 12px}.ag-zeus>b{display:block;font-size:16px;color:#0f1d3a}.ag-zeus.ok{background:#eef8f0;border-color:#1a7f37}.ag-zeus.ok>b{color:#1a7f37}.ag-zeus.ng{border-color:#993c1d}.ag-zeus.ng>b{color:#993c1d}.ag-zeus small{display:block;font-size:13px;color:#5b6680;white-space:pre-wrap}.ag-zeus input{font:inherit;font-size:15px;width:100%;box-sizing:border-box;padding:7px 9px;margin:6px 0 2px;border:1px solid #afb8c1;border-radius:7px;background:#fff;color:#1f2328}.ag-zeus .zKey{-webkit-text-security:disc}.ag-zeus .ag-btn{font-size:15px;padding:7px 16px}.ag-zeus .warn{color:#b42318;font-size:14px}'
     + '.ag-item{display:block;width:100%;text-align:left;font:inherit;font-size:14px;background:#fff;color:#1f2328;border:1px solid #e1dccb;border-radius:9px;padding:8px 10px;margin:0 0 8px;cursor:pointer}.ag-item small{display:block;color:#5b6680;font-size:12px}'
-    + '#agReport{position:fixed;right:20px;top:20px;z-index:99997;width:min(380px,calc(100vw - 40px));box-sizing:border-box;background:#0f1d3a;color:#f5f0e8;border:2px solid #c9a84c;border-radius:12px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.45);font-family:"Zen Kaku Gothic New",sans-serif;font-size:14px;line-height:1.6}#agReport b{display:block;font-size:17px;color:#e0be6a}'
+    + '#agReport{position:fixed;right:20px;top:20px;z-index:100000;width:min(380px,calc(100vw - 40px));box-sizing:border-box;background:#0f1d3a;color:#f5f0e8;border:2px solid #c9a84c;border-radius:12px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.45);font-family:"Zen Kaku Gothic New",sans-serif;font-size:14px;line-height:1.6}#agReport b{display:block;font-size:17px;color:#e0be6a}'
     + '@media print{#agReport{display:none}}';
   function box(title, text, cls){ var d = el('div', 'ag-box ' + (cls || '')); d.appendChild(el('b', '', title)); d.appendChild(document.createTextNode(text)); return d; }
   function sumBox(title, text){ return box(title, text, 'ag-sum'); }
@@ -129,6 +135,10 @@
       B.appendChild(btn('昇華させる', function(){ O.run(function(){ return rise(); }); }));
       B.appendChild(btn('AIだけで話し合う', function(){ O.run(function(){ return startBack(live.who, live.log.length ? live.topic : '', true); }); }));
     }
+    var rn = Object.keys(running).filter(function(k){ return k.indexOf('dan_') === 0; }).map(function(k){ return k.slice(4); }), id = rn.filter(viewing)[0] || (live && rn.indexOf(live.id) >= 0 ? live.id : rn.length === 1 ? rn[0] : '');
+    if(rn.length){ var sb = btn(id && stopping[id] ? '止めています…' : '会議を止める', function(){
+      if(!id){ showList(); O.status('止めたい会議を開いてから、もう一度「会議を止める」を押してください。'); return; }
+      if(!running['dan_' + id]) return; stopping[id] = 1; bar(); O.status('いま書いている1人が終わったら止めます。'); }); sb.id = 'agStop'; sb.disabled = !!(id && stopping[id]); B.appendChild(sb); }
     B.appendChild(btn('報告と記録', showList));
     B.appendChild(btn(live && !$('agLog').getAttribute('data-view') ? 'アゴラを出る' : '戻る', function(){ if($('agLog').getAttribute('data-view') && live) showLive(); else close(); }));
   }
@@ -141,9 +151,9 @@
     try{ save(live); }catch(e){ O.status(e.message); } bar();
   }
   function view(v){ var L = $('agLog'); L.textContent = ''; if(v) L.setAttribute('data-view', v); else L.removeAttribute('data-view'); setOn(true); }
-  function showLive(){ view(''); live.log.forEach(function(m){ L1(m); }); if(live.dan) put(danBox(live.dan)); if(live.sum) put(sumBox('まとめ' + times(live.dan), live.sum)); if(live.third) put(box('第三者委員会（H&Nパトリオット）から起案者へ', live.third, 'ag-third')); zeus(live); bar(); }
+  function showLive(){ view(''); live.log.forEach(function(m){ L1(m); }); if(live.dan) put(danBox(live.dan)); if(live.sum) put(sumBox(sumTitle(live), live.sum)); if(off(live)) put(goOnBtn(live)); if(live.third) put(box('第三者委員会（H&Nパトリオット）から起案者へ', live.third, 'ag-third')); zeus(live); bar(); }
   function L1(m){ if(m.k === 'dan') return note('ここで「昇華させる」を行いました。'); if(m.k === 'note') return note(m.t); if(m.r === 'obs') return put(box('オブザーバー ' + nm(m.k), m.t)); return put(bubble(m.k, m.t)); }
-  var ST = { run: '話し合いの途中', done: '報告あり', fail: '途中で止まりました', live: '起案者も入った会議' };
+  var ST = { run: '話し合いの途中', done: '報告あり', fail: '途中で止まりました', stop: '起案者が止めました', off: '議題から外れたため止めました', live: '起案者も入った会議' };
   function showList(){
     view('list'); var rs = all(); note(rs.length ? '新しい順です。押すと中身を全部読めます。' : 'まだ記録はありません。');
     if(recv){
@@ -151,7 +161,7 @@
       else { if(recv.name) note('報告は「' + recv.name + '」を開いたときに出ます。'); $('agLog').appendChild(btn('報告はこの端末で受ける', async function(){ try{ var j = await relay('recv'); recv = { me: true, name: j.name || '' }; pulledAt = 0; await pull(); showList(); O.status('これからは、この端末を開いたときに報告します。'); }catch(e){ O.status('決められませんでした：' + e.message); } })); }
     }
     rs.forEach(function(r){ var b = el('button', 'ag-item', (r.seen ? '' : '● ') + (r.topic || '（議題なし）').slice(0, 60)); b.type = 'button';
-      b.appendChild(el('small', '', when(r.at) + '／' + (r.mode === 'back' ? 'AIだけの会議' : '起案者も入る会議') + '／' + names(r.who) + '／' + (r.mode === 'back' ? ST[r.state] : r.dan && !r.dan.fin ? '「昇華させる」の途中' : r.sum ? 'まとめあり' : 'まとめなし') + (r.sum && r.third && !zOff ? '／' + (r.zeus ? ZN[r.zeus.v] : '上申中') : '')));
+      b.appendChild(el('small', '', when(r.at) + '／' + (r.mode === 'back' ? 'AIだけの会議' : '起案者も入る会議') + '／' + names(r.who) + '／' + (r.mode === 'back' ? ST[r.state] : off(r) ? ST.off : r.dan && !r.dan.fin ? '「昇華させる」の途中' : r.sum ? 'まとめあり' : 'まとめなし') + (r.sum && r.third && !zOff ? '／' + (r.zeus ? ZN[r.zeus.v] : '上申中') : '')));
       b.addEventListener('click', function(){ showRec(r.id); }); $('agLog').appendChild(b); });
     $('agLog').scrollTop = 0; bar();
   }
@@ -159,10 +169,17 @@
     var r = load(id); if(!r) return; view('rec:' + id);
     var L = $('agLog');
     L.appendChild(box('議題', (r.topic || '（議題なし）') + '\n' + when(r.at) + '　席：' + names(r.who) + (r.obs ? '　オブザーバー：' + nm(r.obs) : '')));
-    if(r.state === 'fail'){ var f = box('途中で止まりました', r.err); f.appendChild(el('br')); f.appendChild(btn('続きから再開する', function(){ var q = load(id); q.state = 'run'; q.err = ''; q.seen = false; delete told[id]; save(q); run(id); O.status('続きから話し合っています。終わったら報告します。'); showRec(id); })); L.appendChild(f); }
-    if(r.state === 'run') L.appendChild(el('div', 'tk-note', 'まだ話し合っています。ここまでの中身です。'));
+    if(r.state === 'fail'){ var f = box('途中で止まりました', r.err); f.appendChild(el('br')); f.appendChild(btn('続きから再開する', function(){ again(id); })); L.appendChild(f); }
+    if(r.state === 'stop') L.appendChild(btn('続きから再開する', function(){ again(id); }));
+    /* 進んでいる最中：ここまでの話→いまどこか→済んだ中身。1つ済むごとに一番下へ足していく */
+    if(r.state === 'run'){
+      r.log.forEach(function(m){ L1(m); });
+      var w = el('div', 'tk-note', 'まだ話し合っています。1つ済むごとに、下に出ます。'); w.id = 'agNow'; L.appendChild(w); if(r.dan && r.dan.steps.length) L.appendChild(danBox(r.dan, true));
+      L.scrollTop = 0; lastTop = 0; bar(); report(); return;
+    }
     if(r.mode !== 'back' && r.dan && !r.dan.fin) L.appendChild(btn('「昇華させる」の続きから進める', function(){ O.run(async function(){ var q = live && live.id === id ? live : load(id); try{ await danRun(q, function(x){ O.status(danSay(x)); }); O.status(''); }finally{ showRec(id); } }); }));
-    if(r.sum) L.appendChild(sumBox(r.dan ? 'まとめ' + times(r.dan) : 'まとめ（総意・根拠・割れた点）', r.sum));
+    if(r.sum) L.appendChild(sumBox(r.dan ? sumTitle(r) : 'まとめ（総意・根拠・割れた点）', r.sum));
+    if(off(r)) L.appendChild(goOnBtn(r));
     if(r.third) L.appendChild(box('第三者委員会（H&Nパトリオット）から起案者へ', r.third, 'ag-third'));
     zeus(r); if(r.dan) L.appendChild(danBox(r.dan));
     if(r.src.length) L.appendChild(box('配った資料', r.src.join('\n')));
@@ -172,6 +189,36 @@
     if(r.state !== 'run' && !r.seen){ r.seen = true; save(r); }
     L.scrollTop = 0; bar(); report();
   }
+  /* ---- v1.6 途中の関所・止める・途中を見せる ---- */
+  var lastTop = 0;
+  function viewing(id){ return $('agLog').getAttribute('data-view') === 'rec:' + id; }
+  function off(r){ return !!(r.dan && r.dan.stop); }
+  function sumTitle(r){ return (off(r) ? '途中の関所で止めました' : 'まとめ') + times(r.dan); }
+  function again(id){ var q = load(id); q.state = 'run'; q.err = ''; q.seen = false; delete told[id]; save(q); run(id); O.status('続きから話し合っています。終わったら報告します。'); showRec(id); }
+  /* 起案者が「外れていない」と見たとき。その会議では、以後この関所で止めない */
+  function goOnBtn(r){
+    return btn('外れていないので続けさせる', function(){
+      var id = r.id, q = live && live.id === id ? live : load(id); if(O.busy() || !off(q)) return;
+      delete q.dan.stop; q.dan.pass = true; q.dan.fin = false; q.sum = ''; q.third = ''; q.log.push({ k: 'note', t: '起案者が「外れていない」と見て、続けさせました。', at: Date.now() }); save(q);
+      if(q.mode === 'back'){ again(id); return; }
+      if(live === q){ O.run(function(){ return rise(); }); return; }
+      O.run(async function(){ try{ await danRun(q, function(x){ O.status(danSay(x)); }); O.status(''); }finally{ showRec(id); } });
+    });
+  }
+  function now(r, t){ var n = $('agNow'); if(n && viewing(r.id)) n.textContent = t; }
+  function step(r, st){
+    if(!viewing(r.id) || !$('agNow')) return;
+    var L = $('agLog'), b = L.querySelector('.ag-dan'), same = Math.abs(L.scrollTop - lastTop) < 5, x;
+    if(!b){ b = danBox(r.dan, true); L.appendChild(b); x = b.lastChild; } else { x = stepBox(st); b.appendChild(x); b.firstChild.textContent = danHead(r.dan); }
+    /* 頭が見えていれば動かさない。見えないときも、自分で送って読んでいる最中なら動かさない */
+    var top = x.offsetTop; if(same && b.open && top > L.scrollTop + L.clientHeight - 60) L.scrollTop = Math.max(0, top - 10); if(same) lastTop = L.scrollTop;
+  }
+  function over(r){
+    var n = $('agNow'); if(!n || !viewing(r.id)) return; O.status('');
+    n.textContent = r.state === 'stop' ? '止めました。' : r.state === 'off' ? '議題から外れたため、途中の関所で止まりました。' : r.state === 'fail' ? '途中で止まりました。' : '話し合いが終わりました。';
+    n.appendChild(btn(r.state === 'stop' ? 'ここまでの記録を見る' : '報告を読む', function(){ showRec(r.id); }));
+  }
+
   /* ---- v1.4 ゼウスの判断 ---- */
   var ZN = { use: '利用する', reject: '却下', redo: '再考' }, zOff = false;   /* zOff：中継を使えない利用者（欄を出さない） */
   function dropZeus(){ Array.prototype.forEach.call($('agLog').querySelectorAll('.ag-zeus'), function(x){ x.remove(); }); }
@@ -231,7 +278,7 @@
       var n = make('back', r.who.length > 1 ? r.who : ORDER.slice(), r.topic + '　' + ask); n.obs = n.who.indexOf(r.obs) < 0 ? (r.obs || '') : ''; n.from = r.id;
       n.log = r.log.filter(function(m){ return m.k !== 'note' && m.k !== 'dan' && m.r !== 'obs'; }).map(function(m){ return { k: m.k, t: m.t, at: m.at }; })
         .concat([{ k: 'me', t: '（前の会議のまとめ）' + r.sum + '\n（第三者委員会の意見）' + r.third, at: Date.now() }]);
-      save(n); run(n.id); O.status(names(n.who) + 'が、再考を始めました。終わったら報告します。この画面は閉じずにおいてください。');
+      save(n); run(n.id); showRec(n.id); O.status(names(n.who) + 'が、再考を始めました。終わったら報告します。この画面は閉じずにおいてください。');
     });
   }
   /* 写す：決まっていないまとめを選んで写したら、頭に断りを付ける */
@@ -322,22 +369,25 @@
   /* ---- v1.5 「昇華させる」（中身は中継。ここは順に頼んで記録するだけ） ---- */
   function danSay(x){ return (x.k === 'third' ? '第三者委員会' : nm(x.k)) + '：' + x.n + '（' + x.at + '／' + x.of + '）'; }
   function times(d){ return d ? '（AIを呼んだ回数 ' + d.calls + '回・上限' + d.max + '回）' : ''; }
-  function danBox(d){
-    var b = el('details', 'ag-dan'); b.appendChild(el('summary', '', '途中の中身を見る（' + d.steps.length + '件）'));
-    d.steps.forEach(function(x){ b.appendChild(box(x.n + '　' + nm(x.k), x.t, x.k === 'third' ? 'ag-third' : '')); }); return b;
+  function danHead(d){ return '途中の中身を見る（' + d.steps.length + '件）'; }
+  function stepBox(x){ return box(x.n + '　' + nm(x.k), x.t, x.k === 'third' ? 'ag-third' : ''); }
+  function danBox(d, open){
+    var b = el('details', 'ag-dan'); b.open = !!open; b.appendChild(el('summary', '', danHead(d)));
+    d.steps.forEach(function(x){ b.appendChild(stepBox(x)); }); return b;
   }
   /* 会議 r の続きを最後まで進める。on(次の札) は始める前、got(済んだ1つ) は済むたびに呼ぶ。stop() が真なら、そこで止める（続きから進められる） */
   async function danRun(r, on, got, stop){
-    if(running['dan_' + r.id]) throw new Error('この会議は、もう進めている最中です'); running['dan_' + r.id] = 1;
+    if(running['dan_' + r.id]) throw new Error('この会議は、もう進めている最中です'); running['dan_' + r.id] = 1; delete stopping[r.id];
     try{
+      bar();
       var cfg = global.TS_MODELS || {}, m = {}; ORDER.forEach(function(k){ if(cfg[k]) m[k] = { vendor: cfg[k].vendor, model: cfg[k].primary }; });
       var before = r.log.filter(function(x){ return !x.r && x.k !== 'note'; }), base = { who: r.who, obs: r.obs, topic: r.topic, models: m, before: before.length ? transcript({ log: before }) : '' };
-      var send = function(p){ var q = {}; [base, p].forEach(function(o){ for(var k in o) q[k] = o[k]; }); q.done = ((r.dan && r.dan.steps) || []).map(function(x){ return { s: x.s, t: x.t }; }); return relay('dan', q); };
+      var send = function(p){ var q = {}; [base, p].forEach(function(o){ for(var k in o) q[k] = o[k]; }); if(r.dan && r.dan.pass) q.pass = true; q.done = ((r.dan && r.dan.steps) || []).map(function(x){ return { s: x.s, t: x.t }; }); return relay('dan', q); };
       var j; try{ j = await send({ peek: true }); if(!j.max){ var ne = new Error('中継の答えの形が違います'); ne.status = 400; throw ne; } }catch(e){ if(!r.dan && (e.status === 400 || e.status === 403)) e.old = true; throw e; }
       if(!r.dan){ r.dan = { steps: [], calls: 0, max: j.max, fin: false }; save(r); }
       var nx = j.next, again = false;
       while(nx){
-        if(stop && stop()) return false;
+        if(stopping[r.id] || (stop && stop())) return false;
         if(on) on(nx);
         var last = r.dan.steps[r.dan.steps.length - 1], ex = await material(r, last ? last.t.slice(0, 900) : '');
         r.dan.calls++; save(r);   /* 頼む前に数える（失敗した回も数に入れる） */
@@ -345,11 +395,11 @@
         again = !!j.again; nx = j.next; if(again) continue;
         var st = { s: j.step.s, k: j.step.k, n: j.step.n, t: j.step.t, at: Date.now() }; r.dan.steps.push(st);
         if(j.sum){ r.sum = j.sum; r.sumBy = j.by; r.dan.plan = j.plan; } if(j.third) r.third = j.third;
-        if(!nx){ r.dan.fin = true; r.log.push({ k: 'dan', t: r.dan.plan || '', at: Date.now() }); }
+        if(!nx){ r.dan.fin = true; if(j.stop){ r.dan.stop = j.stop; r.log.push({ k: 'note', t: '話が議題から外れたため、途中の関所で止まりました。', at: Date.now() }); } else r.log.push({ k: 'dan', t: r.dan.plan || '', at: Date.now() }); }
         save(r); if(got) got(st);
       }
       return true;
-    }finally{ delete running['dan_' + r.id]; }
+    }finally{ delete running['dan_' + r.id]; delete stopping[r.id]; bar(); }
   }
   async function rise(){
     if(!live || !live.log.some(function(m){ return m.k === 'me' || SEC[m.k]; })){ O.status('昇華させる話がまだありません。議題を話してから押してください。'); return; }
@@ -360,9 +410,9 @@
     var ok;
     try{ ok = await danRun(me, function(x){ if(live === me) O.status(danSay(x)); }, function(x){ if(vis() && x.k !== 'third') head(box(x.n + '　' + nm(x.k), x.t)); }, function(){ return live !== me; }); }
     catch(e){ if(e.old) throw new Error('「昇華させる」は、中継がまだ新しくないため使えません。「まとめる」はこれまでどおり使えます'); if(me.dan) e.message += '。もう一度「昇華させる」を押すと、済んだ所の続きから進みます'; throw e; }
-    if(!ok || !vis()){ if(live === me) O.status(''); return; }
+    if(!ok || !vis()){ if(live === me) O.status(ok ? '' : '止めました。もう一度「昇華させる」を押すと、続きから進みます。'); return; }
     showLive(); var bs = $('agLog').querySelectorAll('.ag-sum'), b = bs[bs.length - 1]; $('agLog').scrollTop = Math.max(0, b.offsetTop - 10); O.status('');
-    if(canVoice() && me.dan.plan){ var rd = T.streamVoice(me.sumBy || 'azusa', {}); sv = rd; rd.feed(me.dan.plan, true); await voiceDone(rd, me); if(sv === rd) sv = null; }
+    if(canVoice() && me.dan.plan && !off(me)){ var rd = T.streamVoice(me.sumBy || 'azusa', {}); sv = rd; rd.feed(me.dan.plan, true); await voiceDone(rd, me); if(sv === rd) sv = null; }
   }
   async function summarize(){
     if(!live || !live.log.some(function(m){ return SEC[m.k]; })){ O.status('まとめる話し合いがまだありません。'); return; }
@@ -387,7 +437,8 @@
     var r = make('back', who, topic); if(live && live.obs && who.indexOf(live.obs) < 0) r.obs = live.obs;
     if(carry && live) r.log = live.log.filter(function(m){ return m.k !== 'note'; });
     save(r); run(r.id);
-    var t = names(who) + 'が、裏で話し合いを始めました。'; if(live) note(t);
+    /* v1.6：会議中の話が無ければ、その場で途中を見せる。話の途中なら、画面は替えずに入口だけ出す */
+    var t = names(who) + 'が話し合いを始めました。'; if(live && live.log.some(function(m){ return m.k !== 'note'; })) note(t).appendChild(btn('途中を見る', function(){ showRec(r.id); })); else showRec(r.id);
     O.status(t + '終わったら報告します。この画面は閉じずにおいてください。');
     if(O.talking() && global.TriVoice){ try{ await TriVoice.speak('わかりました。話し合って、あとで報告します。', SEC[who[0]].voice); }catch(_){} }
   }
@@ -401,11 +452,12 @@
     var r = load(id); if(!r || r.state !== 'run') return;
     try{
       if(r.dan || !r.log.some(function(m){ return m.r === 1; })){
-        try{ await danRun(r); r.state = 'done'; r.end = Date.now(); save(r); }
+        try{ var ok = await danRun(r, function(x){ now(r, 'いま：' + danSay(x)); }, function(st){ step(r, st); }); r.state = !ok ? 'stop' : off(r) ? 'off' : 'done'; r.end = Date.now(); if(!ok){ r.seen = true; r.log.push({ k: 'note', t: '起案者が会議を止めました。', at: r.end }); } save(r); }
         catch(e){ if(!e.old) throw e; r.log.push({ k: 'note', t: '中継の新しい進め方を使えなかったため、前の進め方で話し合いました。', at: Date.now() }); save(r); }
       }
-      if(r.state !== 'done') await workOld(r);
+      if(r.state === 'run') await workOld(r);
     }catch(e){ r.state = 'fail'; r.err = String((e && e.message) || e) + '。前のAIへの自動の切り替えはしていません。'; r.end = Date.now(); try{ save(r); }catch(_){ O.status(r.err); } }
+    over(r); if(r.state === 'stop'){ O.status('会議を止めました。「報告と記録」から、続きから再開できます。'); return; }
     /* 報告を受ける端末（ラップトップ）が別に決まっていれば、そちらへ渡す。渡せなければ、この端末で報告する（報告を失わない） */
     try{ var to = await relay('put', { rec: r }); if(to && to.to === 'other'){ r.sent = to.name || 'ラップトップ'; r.seen = true; save(r); O.status('アゴラの会議が終わりました。報告は「' + r.sent + '」を開いたときに出ます。'); return; } }catch(_){}
     /* いま画面を触っている最中なら知らせる。離れているときは、次に開いた・触ったときに知らせる */
@@ -446,14 +498,14 @@
 
   /* ---- 報告 ---- */
   var lastTouch = 0, later = {}, mute = null;
-  function waiting(){ return all().filter(function(r){ return r.mode === 'back' && !r.seen && (r.state === 'done' || r.state === 'fail'); }); }
+  function waiting(){ return all().filter(function(r){ return r.mode === 'back' && !r.seen && (r.state === 'done' || r.state === 'fail' || r.state === 'off'); }); }
   function report(open){
     var old = $('agReport'), w = waiting(); if(old) old.remove();
     if(document.documentElement.className.indexOf('openLocked') >= 0) return;   /* 認証コードを入れる前は出さない */
     if(!open && !old) return;
     w = w.filter(function(r){ return !later[r.id]; }); if(!w.length) return;
     var d = el('div'); d.id = 'agReport'; d.setAttribute('role', 'status');
-    d.appendChild(el('b', '', 'アゴラ会議の報告があります')); w.slice(0, 5).forEach(function(r){ d.appendChild(el('div', '', '・' + r.topic.slice(0, 40) + (r.state === 'fail' ? '（途中で止まりました）' : ''))); }); if(w.length > 5) d.appendChild(el('div', '', 'ほか' + (w.length - 5) + '件'));
+    d.appendChild(el('b', '', 'アゴラ会議の報告があります')); w.slice(0, 5).forEach(function(r){ d.appendChild(el('div', '', '・' + r.topic.slice(0, 40) + (r.state === 'fail' ? '（途中で止まりました）' : r.state === 'off' ? '（議題から外れたため止めました）' : ''))); }); if(w.length > 5) d.appendChild(el('div', '', 'ほか' + (w.length - 5) + '件'));
     d.appendChild(btn('報告を読む', function(){ O.open(); if(w.length === 1) showRec(w[0].id); else showList(); }));
     d.appendChild(btn('あとで', function(){ w.forEach(function(r){ later[r.id] = 1; }); d.remove(); }));
     document.body.appendChild(d);
@@ -502,12 +554,12 @@
       }
       return true;
     }
-    if(!live) return false;
+    if(!live){ if($('agLog').getAttribute('data-view')) close(); return false; }   /* 途中や記録を見ているだけのときに話しかけたら、「秘書と話す」へ戻って答える（会議は裏で続く） */
     /* 頭で名前を呼んだら、その人だけが答える（席にいなければ加わる）。呼ばなければ席の全員が順に答える */
     var tn = T.takeName(text);
     if(tn.who){ if(live.who.indexOf(tn.who) < 0) await join([tn.who], ''); if(tn.text) await discuss(text, [tn.who]); }
     else await discuss(text, live.who);
     return true;
   }
-  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, usable: usable, version: '1.5' };
+  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, usable: usable, version: '1.6' };
 })(typeof window !== 'undefined' ? window : this);

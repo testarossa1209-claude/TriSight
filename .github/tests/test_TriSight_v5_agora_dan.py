@@ -104,7 +104,7 @@ async def test(p):
         r = await ev("TriAgora.all()[0]"); assert r['state'] == 'fail' and '試験の失敗' in r['err'] and len(r['dan']['steps']) == 1, 'AIだけの会議が失敗で止まっていません'
         await ev("(function(){var r=TriAgora.all()[0]; r.state='run'; localStorage.setItem('trisight_agora_r_'+r.id, JSON.stringify(r))})()"); await opn(); await pg.wait_for_timeout(1200)
         r = await ev("TriAgora.all()[0]"); assert r['state'] == 'done' and len(r['dan']['steps']) == 4 and r['sum'] and r['third'], '閉じた会議が続きから進んでいません：' + json.dumps(r, ensure_ascii=False)
-        await pg.click('#tkOpen'); await pg.click('#agReport button:has-text("報告を読む")'); await pg.wait_for_timeout(400)
+        await pg.wait_for_timeout(200); await pg.click('#agLeft'); await pg.click('#agDraw .ag-item >> nth=0'); await pg.wait_for_timeout(400)
         t = await pg.inner_text('#agLog'); assert 'AIを呼んだ回数' in t and '上限9回' in t and '上申中' in t, '報告に回数か判断の欄がありません：' + t
         await pg.click('#agLog details.ag-dan summary'); assert '中身0' in await pg.inner_text('#agLog'); await shot('dan_3.png'); await pg.click('#agBar button:has-text("戻る")')
         # ⑥

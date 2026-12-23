@@ -839,7 +839,7 @@ function tsGoBack(){
   <div class="wf-footer">© 2026 合同会社トライサイト　TriSight® is a registered trademark.</div>
 </div>
 <!-- 2026-10-27：版の表示は実行前の画面でも見えるよう、開いた時点で画面本体（body）のいちばん下へ移す（宏史さんの指摘「一番下にスクロールしても版は表示されていません」。結果の区画の中に閉じていない区画があり、置き場所だけでは外に出せないため） -->
-<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-21-01</span>（AI連携オプション）</div>
+<div class="verline" style="text-align:center;padding:6px 0 22px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-24-01</span>（AI連携オプション）</div>
 <script>document.addEventListener('DOMContentLoaded',function(){var v=document.getElementById('verLabel');if(v&&v.parentElement)document.body.appendChild(v.parentElement);});</script>
 
 <script>
@@ -899,12 +899,13 @@ function tsAuthFail(status){
 /* ===== 使うAIの表（2026-09-26）=====
    定期更新はここだけを書き換える。primary＝標準で使うモデル、fallback＝前のモデル（記録として残す）。
    2026-12-20-01（宏史さんの指示）：primaryが失敗しても前のモデルへ黙って切り替えない（回によって答えるモデルが変わると精度がそろわない）。止めて利用者に知らせる。
+   2026-12-24-01：gpt-4o は 2027-01-14 に提供終了（OpenAI公式）。前のモデルの欄から外した（標準のOpenAIは gpt-6-sol だけ）。
    確認日：各社の公式のモデル一覧で名前を確かめた日。当社で動作を確かめてから切り替える（自動で最新版を追いかけない）。 */
 const TS_MODELS = {
   checked: '2026-09-26',
-  azusa:   { vendor: 'openai',    primary: 'gpt-6-sol',       fallback: 'gpt-4o' },
+  azusa:   { vendor: 'openai',    primary: 'gpt-6-sol',       fallback: 'gpt-6-sol' },
   nagisa:  { vendor: 'anthropic', primary: 'claude-sonnet-5', fallback: 'claude-sonnet-4-6' },
-  tsukasa: { vendor: 'openai',    primary: 'gpt-6-sol',       fallback: 'gpt-4o' }
+  tsukasa: { vendor: 'openai',    primary: 'gpt-6-sol',       fallback: 'gpt-6-sol' }
 };
 const TS_ROLE_LABEL = { azusa: '理論', nagisa: '検証', tsukasa: '評価' };
 window.TS_AI_USED = window.TS_AI_USED || {};

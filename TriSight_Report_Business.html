@@ -656,7 +656,7 @@ function tsGoBack(){
     <div class="panel-section">
       <h2>3. 実行方式</h2>
       <p style="font-size: 11px; color: var(--gold-light); line-height: 1.6;">
-        つかさ（OpenAI gpt-4o）<br>
+        つかさ（OpenAI gpt-6-sol）<br>
         TriSightリレー経由で実行<br>
         APIキーの入力は不要です
       </p>
@@ -718,7 +718,7 @@ function tsGoBack(){
         <tr><td>報告書種別</td><td id="infoType">提案書</td></tr>
         <tr id="infoPeriodRow"><td>対象期間</td><td id="infoPeriod"></td></tr>
         <tr><td>分析手法</td><td>TriSight® 三身一体型AIワークフロー（あずさ・なぎさ・つかさ）</td></tr>
-        <tr><td>結論抽出AI</td><td>つかさ（評価AI / OpenAI gpt-4o）</td></tr>
+        <tr><td>結論抽出AI</td><td>つかさ（評価AI / OpenAI gpt-6-sol）</td></tr>
         <tr><td>発行元</td><td contenteditable="true">合同会社トライサイト 代表社員 野木君江</td></tr>
         <tr><td>担当コンサルタント</td><td contenteditable="true">野木宏史（合同会社トライサイト 主任コンサルタント）</td></tr>
       </tbody></table>
@@ -860,7 +860,7 @@ function tsGoBack(){
 
 <!-- ─────── エクスポートバー ─────── -->
 <div class="export-bar">
-  <span style="font-size:11px;opacity:.75;margin-right:8px">版 <span id="verLabel">2026-12-15-01</span></span>
+  <span style="font-size:11px;opacity:.75;margin-right:8px">版 <span id="verLabel">2026-12-24-01</span></span>
   <button class="btn btn-primary" onclick="saveToMaster()">📁 正本フォルダへ保存</button>
   <button class="btn btn-secondary" onclick="printReport()">🖨 印刷 / PDF保存</button>
   <button class="btn btn-secondary" onclick="downloadHTML()">💾 HTML保存</button>
@@ -1020,7 +1020,7 @@ async function generateReport(){
     return;
   }
 
-  showStatus('⏳ つかさ（gpt-4o）がリレー経由で結論を抽出中... しばらくお待ちください');
+  showStatus('⏳ つかさ（gpt-6-sol）がリレー経由で結論を抽出中... しばらくお待ちください');
 
   const systemPrompt = `あなたはTriSight®経営判断支援システムにおける評価AI「つかさ」です。
 入力されたTriSight®三身一体型AIワークフロー（あずさ＝構想、なぎさ＝検証、つかさ＝評価）の出力TXTを読み解き、
@@ -1051,13 +1051,12 @@ ${JSON.stringify(tsType().fields, null, 2)}
         'x-trisight-code': tsCode()
       },
       body: JSON.stringify({
-        model: 'gpt-4o',
+        model: 'gpt-6-sol',  /* 2026-12-24-01：gpt-4o は 2027-01-14 に提供終了。新しいモデルは max_completion_tokens で呼び、温度は指定しない */
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt }
         ],
-        temperature: 0.4,
-        max_tokens: 4000,
+        max_completion_tokens: 16000,
         response_format: { type: 'json_object' }
       })
     });

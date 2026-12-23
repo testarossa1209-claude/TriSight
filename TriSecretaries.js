@@ -7,7 +7,8 @@
        あずさ＝いまの状況から、これからの姿を自由な発想で描く
        なぎさ＝考えていることを現実の手順に落とし込み、再現性を確かめる
        つかさ＝施策や理屈が現実に通用するかを、忖度せずに評価する
-   ・声：あずさ＝Google Sulafat／なぎさ＝Google Achernar（Gemini 3.1 Flash TTS。公開の場では Vertex AI 経由）／つかさ＝OpenAI Marin
+   ・声：あずさ＝Google Sulafat／なぎさ＝Google Achernar（Gemini 3.1 Flash TTS。公開の場では Vertex AI 経由）／つかさ＝Google Kore（2026-12-24 に OpenAI Marin から変更。
+     元の gpt-4o-mini-tts が 2027-01-06 に提供終了となるため・宏史さんの決定）
    ・返答のAI：画面に TS_MODELS（本体の「使うAIの表」）があればそれに従い、無ければ下の標準を使う。
    ・2026-11-27（宏史さんの指摘「あずさだけではなく、なぎさでもつかさでも情報は渡しておいてもらわないとだめ」）：
      トライサイトの知識（TriTalkKnowledge.js の基礎知識＋利用解説書の抜き出し）は、ask の中で必ず添える。
@@ -26,9 +27,9 @@
   'use strict';
   var RELAY = 'https://trisight-relay.vercel.app';
   var MODELS = {
-    azusa:   { vendor: 'openai',    primary: 'gpt-6-sol',       fallback: 'gpt-4o' },
+    azusa:   { vendor: 'openai',    primary: 'gpt-6-sol',       fallback: 'gpt-6-sol' },
     nagisa:  { vendor: 'anthropic', primary: 'claude-sonnet-5', fallback: 'claude-sonnet-4-6' },
-    tsukasa: { vendor: 'openai',    primary: 'gpt-6-sol',       fallback: 'gpt-4o' }
+    tsukasa: { vendor: 'openai',    primary: 'gpt-6-sol',       fallback: 'gpt-6-sol' }
   };
   var SEC = {
     azusa:   { name:'あずさ', role:'構想', tag:'自由な発想で、これからの姿を描く',
@@ -36,7 +37,7 @@
     nagisa:  { name:'なぎさ', role:'検証', tag:'現実の手順に落とし込み、再現性を確かめる',
                voice:{ vendor:'google', voice:'Achernar', model:'gemini-3.1-flash-tts-preview', instructions:'温かく、迎え入れるような口調で、落ち着いて丁寧に話す。' } },
     tsukasa: { name:'つかさ', role:'評価', tag:'忖度せず、現実に照らして評価する',
-               voice:{ vendor:'openai', voice:'marin',    model:'gpt-4o-mini-tts',      instructions:'結論からはっきり言い切る、落ち着いた口調で話す。' } }
+               voice:{ vendor:'google', voice:'Kore',     model:'gemini-3.8-flash-tts', instructions:'結論からはっきり言い切る、落ち着いた口調で話す。' } }
   };
   var ROLE_TEXT = {
     azusa:   '担当は「構想」。いまの状況から、これからの姿を一緒に描く。思いつきの段階の話も否定せず、枠にとらわれない自由な発想で案を広げる。実行の細部や評価は、なぎさ・つかさに任せてよい。',

@@ -29,9 +29,10 @@
     relay:       'https://trisight-relay.vercel.app',
     sttPath:     '/api/transcribe',
     aiPath:      '/api/anthropic',
-    sttModel:    'whisper-1',
+    sttModel:    'gpt-transcribe',   // 2026-12-24：whisper-1 は 2027-02-26 に提供終了（OpenAI公式）のため後継へ
     aiModel:     'claude-sonnet-4-6',
     language:    'ja',
+    sttPrompt:   '',   // 2026-12-24：この欄が無く、画面が渡した語のヒントが merge で捨てられて届いていなかった
     filledClass: 'ai-filled',
     maxTokens:   2000
   };
@@ -184,15 +185,17 @@
     });
   }
 
-  /* ---- 文字起こし（Whisper・全モード共通） ------------------------------ */
+  /* ---- 文字起こし（全モード共通） ------------------------------ */
   function transcribe(blob, mime, owner){
     var c = owner.conf, say = owner.status || function(){};
     var ext = mime.indexOf('mp4') >= 0 ? 'mp4' : (mime.indexOf('webm') >= 0 ? 'webm' : 'm4a');
     var fd = new FormData();
     fd.append('file', blob, 'audio.' + ext);
     fd.append('model', c.sttModel);
-    fd.append('language', c.language);
-    fd.append('response_format', 'json');
+    /* 2026-12-24：後継の gpt-transcribe は言語を languages[] で受け取る（language と両方は送れない）。答えは指定しなくても JSON の text で返る。
+       出所：OpenAI「File transcription」 https://developers.openai.com/api/docs/guides/speech-to-text */
+    if(/^whisper/.test(c.sttModel)){ fd.append('language', c.language); fd.append('response_format', 'json'); }
+    else fd.append('languages[]', c.language);
     /* 2026-11-29：聞き取りに使う語のヒント（画面側が sttPrompt で渡す）。「神奈川」が「花川」、「助成金」が「女性菌」と
        文字にされた（宏史さんのラップトップ）ため、よく使う固有の語を先に知らせる */
     if(c.sttPrompt) fd.append('prompt', String(c.sttPrompt).slice(0, 400));
@@ -854,7 +857,7 @@
     speak:     speak,       // ⑥ 声の会話：返答を声で読み上げる（リレーの /api/tts）
     synth:     synth,       // ⑥ 声を作るだけ（保存用）。{ blob, route } を返す（2026-11-26）
     stopSpeak: stopSpeak,
-    version:   '2.9'
+    version:   '2.10'
   };
 
 })(window);

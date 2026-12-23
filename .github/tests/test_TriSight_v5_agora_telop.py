@@ -31,7 +31,7 @@ async def test(p):
         await ev("window.__skip += 120000; document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(500)
         await ev("window.__skip += 120000"); await pg.mouse.move(300, 300); await pg.mouse.move(320, 320); await pg.wait_for_timeout(500)
     try:
-        await opn(); await put(['a1', 'a2', 'a3']); await opn()
+        await opn(); await put(['repa1', 'repa2', 'repa3']); await opn()
         assert await telop.count() == 1, '報告の知らせが出ていません'
         await shot('telop_1.png')
         await pg.click('#agReport button:has-text("報告を読む")'); await pg.wait_for_timeout(300)
@@ -43,11 +43,11 @@ async def test(p):
         await back(); assert await telop.count() == 0, '②戻ったら、また出ました'
         await opn(); await back(); assert await telop.count() == 0, '②開き直したら、また出ました'
         assert await ev("TriAgora.all().filter(function(r){return !r.seen;}).length") == 2, '②読んでいない報告の「●」が消えています'
-        await put(['b1']); await back()
-        assert await telop.count() == 1 and '議題b1' in await telop.inner_text() and '議題a' not in await telop.inner_text(), '④新しい報告だけが出ていません'
+        await put(['repb1']); await back()
+        assert await telop.count() == 1 and '議題repb1' in await telop.inner_text() and '議題repa' not in await telop.inner_text(), '④新しい報告だけが出ていません'
         await pg.click('#agReport button:has-text("あとで")'); await back(); await opn()
         assert await telop.count() == 0, '③「あとで」のあと、また出ました'
-        await put(['c1']); await opn(); await pg.mouse.click(5, 5); await pg.wait_for_timeout(500)
+        await put(['repc1']); await opn(); await pg.mouse.click(5, 5); await pg.wait_for_timeout(500)
         ring = lambda: ev("(window.__ops||[]).filter(function(x){return x==='ring';}).length")
         assert await telop.count() == 1 and await ring() == 1, '⑤最初の知らせ'
         await back(); assert await telop.count() == 1 and await ring() == 1, '⑤戻るたびにiPhoneを鳴らしています'

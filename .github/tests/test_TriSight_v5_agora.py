@@ -99,10 +99,11 @@ async def test(p):
         b = await ev("window.__b"); assert len(b) == 8 and all('の意見です' not in x['usr'] for x in b[:3]) and 'つかさ（最初の意見）' in b[3]['usr'], '最初の意見が互いに見えているか、次に渡っていません'
         # ⑤ 触っていたのですぐ知らせる→読まずに開き直しても出る→読むと消える
         assert await pg.query_selector('#agReport'), '知らせが出ていません'
+        t0 = await ev("window.__tts")   # 2026-12-24：声は1つの報告につき1回だけ（終わった時に言ったら、開き直しても言わない）
         await opn(); await pg.wait_for_timeout(1500)
         assert 'アゴラ会議の報告があります' in await pg.inner_text('#agReport'), '開いたときに知らせが出ていません'
         await pg.mouse.click(600, 5); await pg.wait_for_timeout(600)
-        assert sum('Agora Meeting. Report Ready.' in x for x in await ev("window.__tts")) == 1, '英語の声が1回ではありません：' + str(await ev("window.__tts"))
+        assert sum('Agora Meeting. Report Ready.' in x for x in t0 + await ev("window.__tts")) == 1, '英語の声が1回ではありません：' + str(await ev("window.__tts"))
         await shot('agora_report.png'); await pg.click('#agReport button:has-text("報告を読む")'); await pg.wait_for_timeout(300)
         body = await pg.inner_text('#agLog'); assert all(x in body for x in ['総意', '第三者の印', 'なぎさの意見です']), '報告の中身がそろっていません'
         await shot('agora_record.png'); assert not await pg.query_selector('#agReport'); await opn(); await pg.wait_for_timeout(1500); assert not await pg.query_selector('#agReport'), '読んだのにまた出ています'

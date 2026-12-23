@@ -51,7 +51,7 @@
    ・前のモデルへ黙って切り替えない（失敗したら止めて、報告で知らせる）。
    ・2026-12-24 v1.7.1（宏史さんの指摘「報告が何度もテロップで出る」「報告を読むを押しても消えない。邪魔で読めない」）：
      報告の知らせ（テロップ）は、「報告を読む」「あとで」のどちらを押してもすぐ消し、その報告では二度と出さない（記録の hush）。
-     読んでいない報告は「報告と記録」の一覧に「●」で残る。英語の声とiPhoneの知らせは、1つの報告につき1回だけ（記録の rang）。
+     読んでいない報告は「報告と記録」の一覧に「●」で残る。英語の声とiPhoneの知らせは、1つの報告につき1回だけ（記録の said・rang）。
    ============================================================ */
 (function(global){
   'use strict';
@@ -201,7 +201,7 @@
   /* v1.7：誰の言葉かを見出しで分ける。指摘をアゴラへ戻して直した会議では、起案者への宿題ではないと分かるようにする */
   function thirdTitle(r){ return r.dan && /\nパトリオットの指摘への答え/.test(r.sum) ? 'H&Nパトリオットの指摘（会議の外からの単独の意見。アゴラはこれに答えて、上の案を直しました）' : '第三者委員会（H&Nパトリオット）から起案者へ'; }
   function sumTitle(r){ return (off(r) ? '途中の関所で止めました' : /^答え\n/.test(r.sum) ? 'アゴラの答え' : 'まとめ') + times(r.dan); }
-  function again(id){ var q = load(id); q.state = 'run'; q.err = ''; q.seen = false; q.hush = false; q.rang = false; save(q); run(id); O.status('続きから話し合っています。終わったら報告します。'); showRec(id); }
+  function again(id){ var q = load(id); q.state = 'run'; q.err = ''; q.seen = false; q.hush = false; q.rang = false; q.said = false; save(q); run(id); O.status('続きから話し合っています。終わったら報告します。'); showRec(id); }
   /* 起案者が「外れていない」と見たとき。その会議では、以後この関所で止めない */
   function goOnBtn(r){
     return btn('外れていないので続けさせる', function(){
@@ -497,7 +497,7 @@
       for(var n = 0; n < 10; n++){
         var j = await relay('list'); recv = { me: !!j.me, name: j.name || '' };
         var got = (j.recs || []).filter(function(r){ return r && /^[a-z0-9_]{3,40}$/.test(r.id || '') && Array.isArray(r.log) && Array.isArray(r.who); }); if(!got.length) return;
-        got.forEach(function(r){ if(load(r.id)) return; r.src = r.src || []; r.seen = false; r.hush = false; r.rang = false; save(r); });   /* 端末に残してから、受け取ったと答える（途中で切れても失わない） */
+        got.forEach(function(r){ if(load(r.id)) return; r.src = r.src || []; r.seen = false; r.hush = false; r.rang = false; r.said = false; save(r); });   /* 端末に残してから、受け取ったと答える（途中で切れても失わない） */
         await relay('ack', { ids: got.map(function(r){ return r.id; }) });
       }
     }catch(_){}
@@ -505,7 +505,7 @@
 
   /* ---- 報告 ---- */
   var lastTouch = 0, mute = null;
-  /* 記録に印を付ける（hush＝知らせはもう出さない、rang＝声とiPhoneの知らせは済んだ） */
+  /* 記録に印を付ける（hush＝知らせはもう出さない、said＝英語の声は済んだ、rang＝iPhoneの知らせは済んだ） */
   function mark(rs, k){ rs.forEach(function(x){ var r = load(x.id); if(!r || r[k]) return; r[k] = true; try{ save(r); }catch(_){} }); }
   function waiting(){ return all().filter(function(r){ return r.mode === 'back' && !r.seen && (r.state === 'done' || r.state === 'fail' || r.state === 'off'); }); }
   function report(open){
@@ -518,11 +518,12 @@
     d.appendChild(btn('報告を読む', function(){ mark(w, 'hush'); d.remove(); O.open(); if(w.length === 1) showRec(w[0].id); else showList(); }));
     d.appendChild(btn('あとで', function(){ mark(w, 'hush'); d.remove(); }));
     document.body.appendChild(d);
-    if(w.some(function(r){ return !r.rang; })){ mark(w, 'rang'); english(); if(recv && recv.me) relay('ring').catch(function(){}); }
+    if(w.some(function(r){ return !r.said; })) english(w);   /* 声が実際に出たときに said を付ける（音を止められていて言えなかった分は、次に言う） */
+    if(recv && recv.me && w.some(function(r){ return !r.rang; })){ mark(w, 'rang'); relay('ring').catch(function(){}); }
   }
-  function english(){
+  function english(w){
     if(!global.TriVoice || !TriVoice.speak || O.talking()) return;
-    var v = SEC.azusa.voice, say = function(){ return Promise.resolve(TriVoice.speak('Agora Meeting. Report Ready.', { vendor: v.vendor, voice: v.voice, model: v.model, instructions: 'Speak in English, slowly and clearly, with a short pause between the two sentences.' })); };
+    var v = SEC.azusa.voice, say = function(){ mark(w, 'said'); return Promise.resolve(TriVoice.speak('Agora Meeting. Report Ready.', { vendor: v.vendor, voice: v.voice, model: v.model, instructions: 'Speak in English, slowly and clearly, with a short pause between the two sentences.' })); };
     /* 開いた直後は、画面を一度触るまでブラウザが音を止めることがある。そのときは最初に触ったところで言う */
     if(navigator.userActivation && !navigator.userActivation.hasBeenActive){ mute = say; return; }
     say().catch(function(){});

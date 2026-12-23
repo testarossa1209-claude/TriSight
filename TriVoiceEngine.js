@@ -32,7 +32,6 @@
     sttModel:    'gpt-transcribe',   // 2026-12-24：whisper-1 は 2027-02-26 に提供終了（OpenAI公式）のため後継へ
     aiModel:     'claude-sonnet-4-6',
     language:    'ja',
-    sttPrompt:   '',   // 2026-12-24：この欄が無く、画面が渡した語のヒントが merge で捨てられて届いていなかった
     filledClass: 'ai-filled',
     maxTokens:   2000
   };

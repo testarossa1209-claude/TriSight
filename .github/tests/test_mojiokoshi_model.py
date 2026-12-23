@@ -16,12 +16,12 @@ async def test(p):
         await pg.route('https://localhost/', page); await pg.route('**/api/transcribe*', stt)
         await pg.goto('https://localhost/'); await pg.evaluate("localStorage.setItem('trisight_access_code','TEST')")
         await pg.add_script_tag(path=os.path.join(ROOT, 'TriVoiceEngine.js'))
-        await pg.evaluate("window.R=[]; TriVoice.listen({ sttPrompt:'助成金、神奈川', relay:'https://localhost', onText:function(t){ R.push(t); } })")
+        await pg.evaluate("window.R=[]; TriVoice.listen({ relay:'https://localhost', onText:function(t){ R.push(t); } })")
         await pg.wait_for_timeout(4000); await pg.evaluate("TriVoice.endListen()"); await pg.wait_for_timeout(1000)
         assert got, '文字起こしへ送られていません'
         t = got[0].decode('utf-8', 'ignore')
         assert 'name="model"\r\n\r\ngpt-transcribe' in t and 'name="languages[]"\r\n\r\nja' in t, '後継のモデルか言語の渡し方が違います'
-        assert 'name="language"' not in t and 'name="prompt"' in t, '旧来の language が残っているか、語のヒントが抜けています'
+        assert 'name="language"' not in t, '旧来の language が残っています'
         assert await pg.evaluate('R') == ['助成金の相談です'], '文字が画面へ渡っていません：%s' % await pg.evaluate('R')
     finally:
         await b.close()

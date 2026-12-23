@@ -610,7 +610,7 @@ function tsGoBack(){
 <!-- 2026-12-15-03（宏史さんの決定「いま見ているものが何版かは知らないとならない」）：版の行と「版の一覧」（ボタンは TriVersions.js が版の横に付ける）を、
      画面のいちばん下から、上の「この画面は本体（基本）です」の帯のすぐ下へ移した。入口の画面でもワークフローの画面でも同じ場所に見える。
      2026-10-27 に入れた「開いた時点で画面のいちばん下へ移す」処理は、置き場所が入口・ワークフローの区画の外になったので外した -->
-<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-23-02</span></div>
+<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-24-01</span></div>
 <div id="launcher">
   <div class="launcher-header">
     <img class="launcher-logo" src="TriSight_icon_512.png" alt="TriSight®"
@@ -903,12 +903,13 @@ function tsAuthFail(status){
 /* ===== 使うAIの表（2026-09-26）=====
    定期更新はここだけを書き換える。primary＝標準で使うモデル、fallback＝前のモデル（記録として残す）。
    2026-12-20-01（宏史さんの指示）：primaryが失敗しても前のモデルへ黙って切り替えない（回によって答えるモデルが変わると精度がそろわない）。止めて利用者に知らせる。
+   2026-12-24-01：gpt-4o は 2027-01-14 に提供終了（OpenAI公式）。前のモデルの欄から外した（標準のOpenAIは gpt-6-sol だけ）。
    確認日：各社の公式のモデル一覧で名前を確かめた日。当社で動作を確かめてから切り替える（自動で最新版を追いかけない）。 */
 const TS_MODELS = {
   checked: '2026-09-26',
-  azusa:   { vendor: 'openai',    primary: 'gpt-6-sol',       fallback: 'gpt-4o' },
+  azusa:   { vendor: 'openai',    primary: 'gpt-6-sol',       fallback: 'gpt-6-sol' },
   nagisa:  { vendor: 'anthropic', primary: 'claude-sonnet-5', fallback: 'claude-sonnet-4-6' },
-  tsukasa: { vendor: 'openai',    primary: 'gpt-6-sol',       fallback: 'gpt-4o' }
+  tsukasa: { vendor: 'openai',    primary: 'gpt-6-sol',       fallback: 'gpt-6-sol' }
 };
 const TS_ROLE_LABEL = { azusa: '理論', nagisa: '検証', tsukasa: '評価' };
 window.TS_AI_USED = window.TS_AI_USED || {};
@@ -2352,7 +2353,7 @@ function tsApplyParserOutput() {
      ・🎙「会話を始める」を1回押すと聞き取りが始まり、話の区切りで自動で送る（送る前の確認はしない）。
      ・指名した秘書が文字と声で返答し、返答が終わると自動でまた聞き取りに戻る。もう一度押すと会話を終える。
      ・秘書の指名は、上のボタン（あずさ／なぎさ／つかさ）でも、話の頭に名前を言っても（例「なぎさ、〜」）できる。
-     ・声：あずさ＝Google Sulafat／なぎさ＝Google Achernar（Gemini 3.1 Flash TTS・Vertex AI経由）／つかさ＝OpenAI Marin。
+     ・声：あずさ＝Google Sulafat／なぎさ＝Google Achernar（Gemini 3.1 Flash TTS・Vertex AI経由）／つかさ＝Google Kore（2026-12-24 に OpenAI Marin から変更）。
        声はリレーの /api/tts で作る。窓口が無い・つながらないときは文字だけで返答する。
      ・2026-12-21-01（音声伴走の改修・宏史さんの決定）：トライトークと同じ音声伴走にした。
        答えを書きながら受け取り、声の会話中は最初の一文ができた時点で話し始める。最初に「はい。」とだけ受け止める。声の答えは最初の一文で結論・全体2〜3文。

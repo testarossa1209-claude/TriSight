@@ -610,7 +610,7 @@ function tsGoBack(){
 <!-- 2026-12-15-03（宏史さんの決定「いま見ているものが何版かは知らないとならない」）：版の行と「版の一覧」（ボタンは TriVersions.js が版の横に付ける）を、
      画面のいちばん下から、上の「この画面は本体（基本）です」の帯のすぐ下へ移した。入口の画面でもワークフローの画面でも同じ場所に見える。
      2026-10-27 に入れた「開いた時点で画面のいちばん下へ移す」処理は、置き場所が入口・ワークフローの区画の外になったので外した -->
-<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-24-07</span></div>
+<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-25-02</span></div>
 <div id="launcher">
   <div class="launcher-header">
     <img class="launcher-logo" src="TriSight_icon_512.png" alt="TriSight®"
@@ -2395,7 +2395,9 @@ function tsApplyParserOutput() {
        ① 話し合いが議題から外れたら、途中で議題へ戻す。戻らなければ会議を止めて知らせる。見分ける中身は中継にある。
        ② 進んでいる会議を止めるボタン「会議を止める」。続きから再開できる。
        ③ AIだけの会議の途中のやり取りを、1つ済むごとに画面へ出す。
-     ・2026-12-23-02（宏史さんの指摘 12/23）：アゴラの報告で、アゴラの答えと、パトリオットの単独の指摘を見出しで分ける（TriAgora.js 1.7）。 -->
+     ・2026-12-25-01（宏史さんの決定 12/25）：トライトークの「アゴラに掛ける」から来たとき、3人の席でアゴラに入り、議題の下書きを欄に入れる（会議は「送る」まで始めない）。
+     ・2026-12-23-02（宏史さんの指摘 12/23）：アゴラの報告で、アゴラの答えと、パトリオットの単独の指摘を見出しで分ける（TriAgora.js 1.7）。
+     ・2026-12-25-02（宏史さんの指示 12/23）：アゴラに使う人の席と「新しい議題」を足し、空の会議の案内を出す（TriAgora.js 1.10）。席を外して送るとAIだけの会議になる。 -->
 <style>
   #tkOpen{position:fixed;left:20px;bottom:20px;z-index:99998;border:none;border-radius:999px;background:#0f1d3a;color:#f5f0e8;font:inherit;font-size:15px;font-weight:700;padding:12px 20px;box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer}
   #tkOpen:hover{background:#16213a}
@@ -2632,6 +2634,20 @@ function tsApplyParserOutput() {
   $('tkSend').addEventListener('click', sendTyped);
   $('tkText').addEventListener('keydown', function(e){ if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendTyped(); } });
   pick(cur);
+  /* 2026-12-25（宏史さんの決定）：トライトークの「アゴラに掛ける」から来たとき。3人の席を用意してアゴラに入り、渡された議題を下の欄に入れる。
+     会議は始めない（起案者が確かめて「送る」を押したら始まる。押し間違いで費用がかからないように）。受け取った中身は、その場で端末から消す */
+  if(AG && location.hash === '#agora'){
+    var bridge = null;
+    try{ bridge = JSON.parse(localStorage.getItem('tritalk_to_agora') || 'null'); localStorage.removeItem('tritalk_to_agora'); history.replaceState(null, '', location.pathname + location.search); }catch(_){}
+    var bt = (bridge && Date.now() - bridge.at < 600000) ? String(bridge.text || '') : '';
+    var bw = setInterval(async function(){
+      if(document.documentElement.className.indexOf('openLocked') >= 0 || busy) return;   /* 認証コードの入口が出ている間は待つ */
+      clearInterval(bw); openPanel();
+      await agRun(function(){ return AG.route('あずさ、なぎさ、つかさ、アゴラに来て', []); });
+      var tx = $('tkText'); tx.value = bt; tx.dispatchEvent(new Event('input', { bubbles: true })); tx.focus();
+      status(bt ? '議題の下書きが下の欄に入っています。直してから「送る」を押すと3人が答え、上の「まとめる」を押すと総意が出ます。' : 'アゴラです。議題を下の欄に書いて「送る」を押してください。');
+    }, 200);
+  }
 })();
 </script>
 <!-- ===== ③ 秘書と話す ここまで ===== -->

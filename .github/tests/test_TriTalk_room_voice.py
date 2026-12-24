@@ -143,9 +143,11 @@ async def test(p):
         n0 = len(stt)
         await pg.click('#talk'); await pg.wait_for_timeout(9000)
         await s.shot('body', 'TriTalk_irai_shuryo.png')
-        assert len(stt) == n0, '「✅ 依頼終了」を押す前に、黙ったところで区切って送っています'
+        # 2026-12-25：黙った所で先に文字にし始める（早くするため）が、押すまでは秘書にも発掘にも渡さない。先に頼むのは3回まで
+        assert '依頼終了' in await pg.inner_text('#talk') and not await dig_got() and '補助金を探して' not in await pg.inner_text('#log'), '「✅ 依頼終了」を押す前に、黙ったところで区切って渡しています'
+        assert len(stt) - n0 <= 3, '先に文字にするのを頼みすぎています：%d回' % (len(stt) - n0)
         await pg.click('#talk'); await pg.wait_for_timeout(3000)
-        assert len(stt) == n0 + 1, '「✅ 依頼終了」を押しても送りません'
+        assert len(stt) > n0, '「✅ 依頼終了」を押しても送りません'
         g = await dig_got()
         assert g and g['pref'] == '東京都' and g['src'] == 'mlit', '依頼終了で送った頼みで、東京都・国交省の発掘が始まりません：' + str(g)
         await stop()

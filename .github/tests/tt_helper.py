@@ -3,17 +3,30 @@
 画面を試し用のブラウザで開く。認証コードの入口は、中継への問い合わせを試験の側で「認証済み」と答えて通す
 （製品の画面は一切変えない）。画面の中で起きた誤り（pageerror）は errs に集める。
 写し（screenshot）は SHOTS（環境変数）があればそこへ保存する。"""
-import json, os, asyncio
+import json, os, asyncio, threading, functools, http.server
 from playwright.async_api import async_playwright
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SHOTS = os.environ.get('SHOTS', '')
 IPAD = 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
 
+_SRV = None
+def base():
+    """画面を本番と同じく http で開くための、試験の間だけの配り手。
+    2026-12-25：ファイルを直接開く（file://）と、読み込み直したときにブラウザの記憶が全部消えることがある（測ったところ、直接は18回中10回、http は18回中0回）。
+    これが、試験が時々「ボタンが出ない」で落ちていた原因だった"""
+    global _SRV
+    if _SRV is None:
+        class H(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, *a): pass
+        _SRV = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=ROOT)); _SRV.daemon_threads = True
+        threading.Thread(target=_SRV.serve_forever, daemon=True).start()
+    return 'http://127.0.0.1:%d/' % _SRV.server_address[1]
+
 class Screen:
     async def open(self, p, name, ua=None, w=1100, h=900):
         self.b = await p.chromium.launch(channel='chrome', args=['--no-sandbox'])
-        ctx = await self.b.new_context(viewport={'width': w, 'height': h}, **({'user_agent': ua} if ua else {}))
+        ctx = await self.b.new_context(service_workers='block', viewport={'width': w, 'height': h}, **({'user_agent': ua} if ua else {}))
         self.pg = pg = await ctx.new_page()
         self.errs = []; pg.on('pageerror', lambda e: self.errs.append(str(e)))
         self.dialogs = []
@@ -25,10 +38,21 @@ class Screen:
                                 body=json.dumps({'portal': True, 'ok': True, 'items': [], 'records': []}))
         await pg.route('**/api/gate', gate)
         await pg.add_init_script("localStorage.setItem('trisight_access_code','TEST');window.prompt=()=>'TEST';")
-        await pg.goto('file://' + os.path.join(ROOT, name)); await pg.wait_for_timeout(800)
-        if await pg.query_selector('#ogGo'):
-            await pg.click('#ogGo'); await pg.wait_for_timeout(2500)
+        await pg.goto(base() + name); await pg.wait_for_timeout(800)
+        await self.unlock()
         return pg
+    async def unlock(self):
+        """認証コードの入口を通す。2026-12-25：機械が混むと入口が出るのが遅れ、押し忘れたまま先へ進んで「ボタンが見えない」で落ちていた。
+        入口で閉じている間は出るまで待ち、押した後は開くまで待つ"""
+        pg = self.pg; LOCK = "document.documentElement.className.indexOf('openLocked') >= 0"
+        if await pg.evaluate(LOCK):
+            try: await pg.wait_for_selector('#ogGo', timeout=20000)
+            except Exception: pass
+        if await pg.query_selector('#ogGo'):
+            await pg.click('#ogGo')
+            try: await pg.wait_for_function("!(" + LOCK + ")", timeout=20000)
+            except Exception: pass
+            await pg.wait_for_timeout(2500)
     async def shot(self, sel, fname):
         if not SHOTS: return
         os.makedirs(SHOTS, exist_ok=True)

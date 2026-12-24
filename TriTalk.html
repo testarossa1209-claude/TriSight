@@ -355,7 +355,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-23-01</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-25-01</span></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -792,8 +792,8 @@ function tsGoBack(){
   /* 2026-11-30（宏史さんの決定「野木に助け舟＝自動発掘開始」）：声の質問を一回で拾えなかったら、聞き返さずに野木さんへ助けを求める。
      助けを求めた後に聞こえた声は、聞き取れても聞き取れなくても、合言葉と同じ自動発掘を始める */
   var helpMode = false;
-  var HELP_SAY = 'すみません、うまく聞き取れませんでした。野木さん、お願いします。';
-  var NOGI_HELP = /野木さん[、,，\s　]*お願いします/;
+  var HELP_SAY = 'すみません、うまく聞き取れませんでした。宏史さん、お願いします。';   /* 2026-12-25（宏史さんの指示）：呼び方は「野木さん」ではなく「宏史さん」 */
+  var NOGI_HELP = /(?:宏史|ひろし|野木)さん[、,，\s　]*お願いします/;
   var EXTRA_VOICE = '\n\n【声で受けた質問です】聞き返し（「何とおっしゃいましたか」「もう一度お願いします」）や、「〜とおっしゃったのですね」「〜ということですね」の確認はしないでください。声を文字にしたときの崩れで意味が取れないときだけ、ほかのことは言わずに「' + HELP_SAY + '」とだけ答えてください。';
   async function askHelp(){
     busy = true; hushed = false; $('send').disabled = true; pick('azusa');
@@ -805,7 +805,7 @@ function tsGoBack(){
   }
   function helpGo(){
     helpMode = false; lisGen++;
-    pick('azusa'); digFlow('（野木さんの助け舟）自動発掘開始', AUTO_DIG_OPT);
+    pick('azusa'); digFlow('（宏史さんの助け舟）自動発掘開始', AUTO_DIG_OPT);
   }
   /* ---- 2026-12-21（音声伴走の改修・宏史さんの決定）----
      ① 答えを書き終わるのを待たず、書いた所から受け取り、最初の一文ができた時点で声にし始める（TriSecretaries.askStream）。
@@ -1231,7 +1231,7 @@ function tsGoBack(){
       manualUi('✅ 依頼終了'); manualLis = true;
       TriVoice.listen({ room: { maxMs: 120000 }, language: 'ja', endSilenceMs: 600000, noSpeechMs: 60000, sttPrompt: STT_PROMPT,
         status: function(t){ if(t && g === lisGen) status(t); },
-        listeningMessage: (helpMode ? '野木さんのお声を待っています' : (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています') + '。黙っても区切りません。話し終えたら「✅ 依頼終了」を押してください。',
+        listeningMessage: (helpMode ? '宏史さんのお声を待っています' : (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています') + '。黙っても区切りません。話し終えたら「✅ 依頼終了」を押してください。',
         onText: function(t){ if(g !== lisGen || !talking) return; lisGen++; manualLis = false; manualArm = false; manualUi('■ 会話を終える'); if(helpMode) return helpGo(); handle(t, true); },
         onEnd: function(why){ if(g !== lisGen) return; manualLis = false; manualUi('■ 会話を終える');
           /* 野木への助け舟（2026-11-30の決定）はボタンの聞き取りでも同じ：聞き取れなかったら野木さんへ、その後の声で自動発掘 */
@@ -1246,7 +1246,7 @@ function tsGoBack(){
       return;
     }
     TriVoice.listen({ room: true, language: isEn() ? 'en' : 'ja', endSilenceMs: 1600,   /* 2026-11-30：会議室向けの聞き取り（-07で1.0秒→1.6秒：息継ぎで頼みが割れないように） */ sttPrompt: isEn() ? '' : STT_PROMPT, status: function(t){ if(t && g === lisGen) status(t); },
-      listeningMessage: helpMode ? '野木さんのお声を待っています。話すと自動発掘を始めます。' : (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています' + (isEn() ? '（English）' : '') + '。話し終えると自動で送ります。',
+      listeningMessage: helpMode ? '宏史さんのお声を待っています。話すと自動発掘を始めます。' : (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています' + (isEn() ? '（English）' : '') + '。話し終えると自動で送ります。',
       onText: function(t){ if(g !== lisGen || !talking) return; lisGen++; if(helpMode) return helpGo(); handle(t, true); },   /* 古い聞き取り・止めた後の文字は捨てる */
       onEnd: function(why){ if(g !== lisGen) return;
         /* 2026-11-30：野木さんへ助け舟を出した後は、聞き取れなくても（雑音・崩れた文でも）声がしたら自動発掘を始める */

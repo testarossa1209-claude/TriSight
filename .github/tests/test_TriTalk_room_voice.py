@@ -5,7 +5,7 @@
 ② 他の方の声・空調が続く部屋でも、本人が話し終えれば数秒で送る（最長まで待たない）
 ③ 咳・物音など短い音（0.3秒未満）だけの録音は、文字起こしに送らない
 ④ 同じ言い回しのくり返し（雑音の文字化け）は、秘書へ送らない
-⑤ 野木への助け舟（宏史さんの決定）：声はあったのに聞き取れなかったら、聞き返さずに「野木さん、お願いします」と言い、
+⑤ 野木への助け舟（宏史さんの決定）：声はあったのに聞き取れなかったら、聞き返さずに「宏史さん、お願いします」と言い、
    その後に聞こえた声は聞き取れなくても、東京都・国交省・タクシーの自動発掘（11/30に神奈川から変更）を始める
 ⑥ 声の質問には「聞き返し・確認をしない」決まりが秘書へ渡り、秘書が助け舟を出したら、次に聞こえた声で自動発掘を始める
 ⑦ 文字起こしが失敗したら、理由を画面に残し、ボタンが「話しかける」に戻る（黙って止まらない）
@@ -85,7 +85,7 @@ async def test(p):
         await pg.wait_for_timeout(1500)
         assert ai, '文字にした質問が秘書へ渡っていません'
         assert '試験の答えです' in await pg.inner_text('#log'), '秘書の答えが画面に出ません'
-        assert '【声で受けた質問です】' in bodies[-1] and '野木さん、お願いします' in bodies[-1], '声の質問に「聞き返さない・助け舟」の決まりが渡っていません'
+        assert '【声で受けた質問です】' in bodies[-1] and '宏史さん、お願いします' in bodies[-1], '声の質問に「聞き返さない・助け舟」の決まりが渡っていません'
         await stop()
 
         # ② 空調・他の方の声（0.03〜0.08で揺れる）が続く中で、本人が1.5秒話す → 数秒で送る
@@ -102,12 +102,12 @@ async def test(p):
 
         async def dig_got():
             return json.loads(await pg.evaluate("localStorage.getItem('__dig_got')") or 'null')
-        # ④⑤ くり返しの文字化け → 秘書へ送らず、あずさが野木さんへ助け舟 → 次の声（これも崩れた文）で自動発掘
+        # ④⑤ くり返しの文字化け → 秘書へ送らず、あずさが宏史さんへ助け舟 → 次の声（これも崩れた文）で自動発掘
         await pg.evaluate("localStorage.removeItem('__dig_got')")
         STT_TEXT[0] = 'あのあのあのあのあの'; a0 = len(ai)
         await talk('function(t){ return (t > 800 && t < 2300) ? 0.2 : 0.005; }', 9000)
         assert len(ai) == a0, 'くり返しの文字化けを秘書へ送っています'
-        assert '野木さん、お願いします' in await pg.inner_text('#log'), '聞き取れなかったのに、野木さんへ助け舟を出していません'
+        assert '宏史さん、お願いします' in await pg.inner_text('#log'), '聞き取れなかったのに、宏史さんへ助け舟を出していません'
         assert '何とおっしゃいましたか' not in await pg.inner_text('#log'), '聞き返しています'
         # 助け舟のあとは聞き取りが続いている（ボタンは「✅ 依頼終了」）。話して「✅ 依頼終了」を押す
         for _ in range(20):
@@ -118,9 +118,9 @@ async def test(p):
         assert g and g['pref'] == '東京都' and g['src'] == 'mlit', '助け舟のあとの声で、東京都・国交省の自動発掘が始まりません：' + str(g)
         await pg.click('#stopAll'); await pg.wait_for_timeout(500)
 
-        # ⑥ 秘書が「野木さん、お願いします」と答えた → 次に聞こえた声（普通の文）で自動発掘
+        # ⑥ 秘書が「宏史さん、お願いします」と答えた → 次に聞こえた声（普通の文）で自動発掘
         await pg.evaluate("localStorage.removeItem('__dig_got')")
-        STT_TEXT[0] = '野生の帆立が花を咲かせる'; REPLY[0] = 'すみません、うまく聞き取れませんでした。野木さん、お願いします。'
+        STT_TEXT[0] = '野生の帆立が花を咲かせる'; REPLY[0] = 'すみません、うまく聞き取れませんでした。宏史さん、お願いします。'
         await talk('function(t){ return (t > 800 && t < 2300) ? 0.2 : 0.005; }', 6000)
         # 秘書が助け舟を出したら聞き取りは止まる（ボタン方式）。もう一度「話しかける」→話す→「依頼終了」で自動発掘
         await talk('function(t){ return (t > 800 && t < 2300) ? 0.2 : 0.005; }', 5000)
@@ -156,5 +156,22 @@ async def test(p):
     finally:
         await s.close()
 
+async def yobikata(p):
+    """2026-12-25（宏史さんの指示）：「野木さん」ではなく「宏史さん」と呼ぶ。声では「ひろし」と読む"""
+    from tt_helper import Screen
+    s = Screen(); pg = await s.open(p, 'TriTalk.html'); sent = []
+    async def tts(route): sent.append(json.loads(route.request.post_data)); await route.fulfill(status=500, content_type='application/json', body='{"error":"試験"}')
+    await pg.route('**/api/tts*', tts)
+    try:
+        for k in ('azusa', 'nagisa', 'tsukasa'):
+            assert '「宏史さん」と呼ぶ。「野木さん」とは呼ばない' in await pg.evaluate("k => TriSecretaries.sysPrompt(k)", k), '呼び方の決まりが秘書に渡りません'
+        await pg.evaluate("TriVoice.synth('宏史さん、お願いします。', TriSecretaries.SEC.azusa.voice).catch(function(){})"); await pg.wait_for_timeout(300)
+        assert sent and sent[-1]['text'] == 'ひろしさん、お願いします。', '声の読みが違います：%s' % sent
+    finally:
+        await s.close()
+
+async def zenbu(p):
+    await test(p); await yobikata(p)
+
 if __name__ == '__main__':
-    sys.exit(run(test))
+    sys.exit(run(zenbu))

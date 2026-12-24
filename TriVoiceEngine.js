@@ -1,7 +1,7 @@
 /*! ===========================================================================
  *  TriVoiceEngine.js  —  TriSight® 横串・共通音声エンジン（正）  v2.6（2026-11-30：会議室向けの聞き取り room／2026-11-26：声の保存用 synth／声の会話 listen・speak／2026-11-15：録音の取り消し・元に戻す・今入れた分を取り消す／2026-10-28：欄ごとの「話して入力」fieldMics／2026-10-15：小さいマイク small）
  *  ---------------------------------------------------------------------------
- *  役割：録音 → リレー → 文字起こし(Whisper) → ［任意］AI構造化(Claude) → 落とし込み
+ *  役割：録音 → リレー → 文字起こし(OpenAI) → ［任意］AI構造化(Claude) → 落とし込み
  *  構成：iPad Safari でも確実に動く MediaRecorder 方式。
  *        ブラウザの音声認識(Web Speech API)は使わない。
  *
@@ -29,7 +29,7 @@
     relay:       'https://trisight-relay.vercel.app',
     sttPath:     '/api/transcribe',
     aiPath:      '/api/anthropic',
-    sttModel:    'whisper-1',
+    sttModel:    'gpt-transcribe',   /* 2026-12-25：前の whisper-1 は 2027-02-26 に提供終了（OpenAI公式）。後継へ替えた */
     aiModel:     'claude-sonnet-4-6',
     language:    'ja',
     filledClass: 'ai-filled',
@@ -184,14 +184,14 @@
     });
   }
 
-  /* ---- 文字起こし（Whisper・全モード共通） ------------------------------ */
+  /* ---- 文字起こし（OpenAI gpt-transcribe・全モード共通） ------------------------------ */
   function transcribe(blob, mime, owner){
     var c = owner.conf, say = owner.status || function(){};
     var ext = mime.indexOf('mp4') >= 0 ? 'mp4' : (mime.indexOf('webm') >= 0 ? 'webm' : 'm4a');
     var fd = new FormData();
     fd.append('file', blob, 'audio.' + ext);
     fd.append('model', c.sttModel);
-    fd.append('language', c.language);
+    fd.append('languages[]', c.language);   /* 2026-12-25：新しいモデルは、言語をこの欄の名前で受け取る */
     fd.append('response_format', 'json');
     /* 2026-11-29：聞き取りに使う語のヒント（画面側が sttPrompt で渡す）。「神奈川」が「花川」、「助成金」が「女性菌」と
        文字にされた（宏史さんのラップトップ）ため、よく使う固有の語を先に知らせる */
@@ -819,7 +819,7 @@
     return fetch(c.relay + (opts.ttsPath || '/api/tts'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-trisight-code': tsCode() },
-      body: JSON.stringify({ text: String(text || '').slice(0, 3800), vendor: v.vendor, voice: v.voice, model: v.model || '', instructions: v.instructions || '', language: 'ja-JP' })
+      body: JSON.stringify({ text: String(text || '').replace(/宏史/g, 'ひろし').slice(0, 3800), vendor: v.vendor, voice: v.voice, model: v.model || '', instructions: v.instructions || '', language: 'ja-JP' })
     }).then(function(r){
       if(tsAuthFail(r.status)) throw new Error('認証コードが合いません');
       if(r.status === 404) throw new Error('声の窓口（リレーの /api/tts）がまだ用意されていません');

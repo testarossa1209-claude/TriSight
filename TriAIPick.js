@@ -31,7 +31,7 @@
     { id: 'openai-top', vendor: 'openai',    maker: 'OpenAI', grade: '最上位', primary: 'gpt-6-astra',            fallback: 'gpt-6-sol' },
     { id: 'claude-std', vendor: 'anthropic', maker: 'Claude', grade: '標準',   primary: 'claude-sonnet-5',        fallback: 'claude-sonnet-4-6' },
     { id: 'claude-top', vendor: 'anthropic', maker: 'Claude', grade: '最上位', primary: 'claude-fable-5-1',       fallback: 'claude-opus-5-5' },
-    { id: 'gemini-std', vendor: 'google',    maker: 'Gemini', grade: '標準',   primary: 'gemini-3.5-flash',       fallback: 'gemini-3.1-flash-lite' },
+    { id: 'gemini-std', vendor: 'google',    maker: 'Gemini', grade: '標準',   primary: 'gemini-3.5-flash',       fallback: 'gemini-3.5-flash-lite' },
     { id: 'gemini-top', vendor: 'google',    maker: 'Gemini', grade: '最上位', primary: 'gemini-3.1-pro-preview', fallback: 'gemini-3.5-flash' }
   ];
   var STD = { azusa: 'openai-std', nagisa: 'claude-std', tsukasa: 'openai-std' };

@@ -4,11 +4,12 @@
 ② 3人の声はどれも gpt-4o-mini-tts を使わず、つかさは Google の Kore で声の窓口（/api/tts）へ頼む
 ③ ビジネス報告書は gpt-6-sol を max_completion_tokens で呼ぶ（旧モデルの max_tokens・temperature は送らない）。答えが章に入る
 ④ トライルールの OpenAI は gpt-6-sol を呼ぶ
+⑥ 音声入力（全画面共通の部品）は gpt-transcribe を、言語の欄 languages[] で頼む（2026-12-25）
 ⑤ 声の聞き比べで、つかさの候補3つがそれぞれの声の名前で頼まれる"""
 import sys, os, json, re, glob
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import Screen, run, ROOT, SHOTS
-OLD = re.compile(r"""(?:model|primary|fallback|sttModel|aiModel)["']?\s*[:=]\s*["'](gpt-4o[\w.-]*|gpt-4\.1[\w.-]*|tts-1[\w-]*)["']""")
+OLD = re.compile(r"""(?:model|primary|fallback|sttModel|aiModel)["']?\s*[:=]\s*["'](gpt-4o[\w.-]*|gpt-4\.1[\w.-]*|tts-1[\w-]*|whisper-1|gpt-4o[\w.-]*|gemini-3\.1-flash-lite|claude-sonnet-4-5[\w-]*)["']""")
 
 async def test(p):
     # ①
@@ -52,5 +53,25 @@ async def test(p):
     finally:
         await s.close()
 
+async def stt(p):
+    """⑥ 偽のマイクで録音し、中継へ送る中身を見る"""
+    s = Screen(); pg = await s.open(p, 'TriTime.html')
+    try:
+        await pg.evaluate("""() => { window.SENT = null; window.GOT = '';
+          navigator.mediaDevices.getUserMedia = async () => { const a = new AudioContext(), o = a.createOscillator(), d = a.createMediaStreamDestination(); o.connect(d); o.start(); return d.stream; };
+          const f = window.fetch; window.fetch = (u, o) => { if(String(u).indexOf('/api/transcribe') < 0) return f(u, o); window.SENT = Array.from(o.body.entries()).map(e => [e[0], typeof e[1] === 'string' ? e[1] : 'file']); return Promise.resolve(new Response(JSON.stringify({ text:'試験の言葉です', languages:['ja'] }), { status:200 })); };
+          const b = document.createElement('button'), t = document.createElement('p'); b.id = 'zzb'; t.id = 'zzt'; document.body.append(b, t);
+          TriVoice.init({ micButton:b, status:t, onText:x => { window.GOT = x; } }); }""")
+        await pg.evaluate("document.getElementById('zzb').click()"); await pg.wait_for_timeout(2500)
+        await pg.evaluate("document.getElementById('zzb').click()"); await pg.wait_for_function("window.GOT", timeout=15000)
+        d = dict(await pg.evaluate("window.SENT"))
+        assert d.get('model') == 'gpt-transcribe' and d.get('languages[]') == 'ja' and 'language' not in d and d.get('file') == 'file', '音声入力の頼み方が違います：%s' % d
+        assert await pg.evaluate("window.GOT") == '試験の言葉です', '文字が画面に届きません'
+    finally:
+        await s.close()
+
+async def zenbu(p):
+    await test(p); await stt(p)
+
 if __name__ == '__main__':
-    sys.exit(run(test))
+    sys.exit(run(zenbu))

@@ -54,6 +54,10 @@
      読んでいない報告と、読んだが「利用する・却下する・再考させる」を決めていない報告（判断待ち）を並べる。時間のあるときに自分で開く。
      引き出しの外では、「秘書と話す」のすぐ上に小さな札「アゴラ　未読○・判断待ち○」だけを出す。押すと引き出しが開く。無ければ何も出ない。
      英語の声とiPhoneの知らせは、1つの報告につき1回だけ（記録の said・rang）。
+   ・2026-12-24 v1.9（宏史さんの決定「アゴラは、施策立案のために使う情報を練り上げる場。使うかどうかはトライサイトが決め、最後に起案者へ再提案する」）：
+     ① 「起案の材料にする」を足した。話した中身を、本体の「ベース資料」へ入れる（渡し方は組み込む画面の O.material）。まとめが無い、気軽な話の途中でも押せる。
+     ② 「上申・ゼウスの判断（利用する・却下する・再考させる）」の欄は出さない（zOff＝true）。決めるのは本体と起案者の役目のため。前に付けた判断の記録と中継の仕組みは消していない。
+   ・2026-12-24 v1.8.2：同じ議題で何度も会議をしたときは、引き出しと札には一番新しい1件だけを出す。
    ============================================================ */
 (function(global){
   'use strict';
@@ -139,6 +143,7 @@
         b.addEventListener('click', function(){ seat(k); }); s.appendChild(b);
       });
       B.appendChild(s);
+      if(O.material) B.appendChild(matBtn(live));
       B.appendChild(btn('まとめる', function(){ O.run(function(){ return summarize(); }); }));
       B.appendChild(btn('昇華させる', function(){ O.run(function(){ return rise(); }); }));
       B.appendChild(btn('AIだけで話し合う', function(){ O.run(function(){ return startBack(live.who, live.log.length ? live.topic : '', true); }); }));
@@ -195,7 +200,7 @@
     L.appendChild(el('div', 'tk-note', '話し合いの全文'));
     r.log.forEach(function(m){ L1(m); });
     (r.past || []).forEach(function(p, i){ L.appendChild(box((i + 1) + '回目のまとめ（この後も話が続きました）' + (p.zeus ? '　ゼウスの判断：' + ZN[p.zeus.v] + (p.zeus.note ? '（' + p.zeus.note + '）' : '') : ''), p.sum || '（まとめの前に止まっています）')); if(p.third) L.appendChild(box((i + 1) + '回目の第三者委員会の意見', p.third, 'ag-third')); if(p.dan) L.appendChild(danBox(p.dan)); });
-    if(r.state !== 'run' && !r.seen){ r.seen = true; save(r); }
+    if(r.state !== 'run'){ if(!r.seen){ r.seen = true; save(r); } seenOld(r); }
     L.scrollTop = 0; bar(); report();
   }
   /* ---- v1.6 途中の関所・止める・途中を見せる ---- */
@@ -231,7 +236,7 @@
   }
 
   /* ---- v1.4 ゼウスの判断 ---- */
-  var ZN = { use: '利用する', reject: '却下', redo: '再考' }, zOff = false;   /* zOff：中継を使えない利用者（欄を出さない） */
+  var ZN = { use: '利用する', reject: '却下', redo: '再考' }, zOff = true;   /* zOff：ゼウスの判断の欄を出さない（2026-12-24 v1.9 から常に出さない。前は、中継を使えない利用者だけ） */
   function dropZeus(){ Array.prototype.forEach.call($('agLog').querySelectorAll('.ag-zeus'), function(x){ x.remove(); }); }
   async function zHash(r){ var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(r.id + '\n' + (r.past || []).length + '\n' + r.sum + '\n' + r.third)); return Array.prototype.map.call(new Uint8Array(b), function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); }
   /* 使う側の関所：いまのまとめについて「利用する」と決まっているときだけ ok。中継に確かめられないときは通さない */
@@ -240,7 +245,27 @@
     try{ var j = await relay('zeus_get', { id: r.id, hash: await zHash(r) }); return { ok: j.usable === true, z: j.z || null, why: j.usable === true ? '' : '起案者（ゼウス）が「利用する」と決めていません' }; }
     catch(e){ return { ok: false, off: e.status === 403, why: '起案者（ゼウス）の判断を中継で確かめられませんでした：' + e.message }; }
   }
+  /* 起案の材料にする（v1.9）。渡すのは、まとめがあればまとめと第三者の指摘、無ければ話の中身。AIの意見は事実ではないと頭に断る */
+  function matText(r){
+    var t = '【アゴラで話したこと（参考情報）】\n会議の印：' + r.id + '\n議題：' + (r.topic || '（議題なし）') + '\n話した日：' + when(r.at) + '　居た人：' + (r.mode === 'back' ? '' : '起案者・') + names(r.who)
+      + '\n※AIとの話し合いの中身です。当事者から聞き取った事実ではありません。事実として使う前に、確かめてください。\n\n';
+    var me = r.log.filter(function(m){ return m.k === 'me'; }).map(function(m){ return '・' + m.t; }).join('\n');
+    if(r.sum){ if(me) t += '〔起案者が話したこと〕\n' + me + '\n\n'; t += '〔AIのまとめ〕\n' + r.sum + (r.third ? '\n\n〔会議の外からの指摘〕\n' + r.third : ''); }
+    else t += '〔話の中身〕\n' + transcript(r);
+    return t.slice(0, 12000) + '\n【アゴラで話したこと ここまで】';
+  }
+  function toMat(r){
+    var q = live && live.id === r.id ? live : load(r.id) || r; if(!O.material) return;
+    if(!q.log.some(function(m){ return SEC[m.k]; })){ O.status('材料にする話がまだありません。'); return; }
+    O.material(q.id, matText(q)); q.used = Date.now(); save(q);
+  }
+  function matBtn(r){ return btn('起案の材料にする', function(){ toMat(r); }); }
+  function matBox(r){
+    if(!r.sum || off(r) || !O.material) return;
+    var d = el('div', 'ag-box ag-mat'); d.appendChild(el('b', '', '起案の材料にする')); d.appendChild(el('div', '', (r.used ? when(r.used) + ' に材料にしました。もう一度押すと、今の中身に入れ替わります。' : '押すと、この中身が本体の「ベース資料」に入ります。使うかどうかは、本体の3人が判断します。'))); d.appendChild(matBtn(r)); $('agLog').appendChild(d);
+  }
   function zeus(r){
+    matBox(r);
     if(!r.sum || !r.third || zOff) return;
     var L = $('agLog'), d = el('div', 'ag-zeus'); L.appendChild(d);
     var sums = L.querySelectorAll('.ag-sum'), mark = sums[sums.length - 1], shown = r.sum + '\n' + r.third;
@@ -515,7 +540,21 @@
   /* やり残しの札：読んでいない報告と、読んだが「利用する・却下する・再考させる」を決めていない報告の数。どちらも無ければ出さない */
   var leftT = 0;
   function left(){ if(!O || leftT) return; leftT = setTimeout(function(){ leftT = 0; try{ drawLeft(); }catch(_){} }, 50); }
-  function todo(){ return { n: waiting(), z: zOff ? [] : all().filter(function(r){ return r.mode === 'back' && r.state === 'done' && r.seen && !r.sent && r.sum && r.third && !r.zeus; }) }; }
+  /* 同じ議題で何度も会議をしたときは、一番新しい報告だけを出す（宏史さんの指摘 2026-12-24「3つは同じ議題。一つでいい」）。
+     終わった会議があればその中の一番新しいもの、無ければ止まったものの一番新しいもの。古い回は「報告と記録」に残る */
+  function tkey(r){ return String(r.topic || '').normalize('NFKC').replace(/[\s、。，．,.!！?？「」『』・]/g, '') || r.id; }
+  function ended(){ return all().filter(function(r){ return r.mode === 'back' && !r.sent && (r.state === 'done' || r.state === 'fail' || r.state === 'off'); }); }
+  function todo(){
+    var g = {}, out = { n: [], z: [], more: {} };
+    ended().forEach(function(r){ var k = tkey(r); (g[k] = g[k] || []).push(r); });   /* all() は新しい順 */
+    Object.keys(g).forEach(function(k){
+      var r = g[k].filter(function(x){ return x.state === 'done'; })[0] || g[k][0]; out.more[r.id] = g[k].length - 1;
+      if(!r.seen) out.n.push(r); else if(!zOff && r.state === 'done' && r.sum && r.third && !r.zeus) out.z.push(r);
+    });
+    return out;
+  }
+  /* 新しい回を読んだら、同じ議題の古い回の「●」も外す（中身は消さない） */
+  function seenOld(r){ if(r.mode !== 'back') return; var k = tkey(r); ended().forEach(function(x){ if(x.id !== r.id && !x.seen && x.at <= r.at && tkey(x) === k){ x.seen = true; try{ save(x); }catch(_){} } }); }
   function todoText(){ var t = todo(), c = t.n.length + t.z.length; return '確認する議題' + (c ? '（' + c + '）' : ''); }
   function drawLeft(){
     var t = todo(), n = t.n.length, z = t.z.length, b = $('agLeft'), k = $('agTodo'); if(k) k.textContent = todoText();
@@ -532,7 +571,7 @@
     if(!t.n.length && !t.z.length) d.appendChild(el('p', '', '確認するものはありません。'));
     [[t.n, '未読', ''], [t.z, '判断待ち', ' z']].forEach(function(g){ g[0].forEach(function(r){
       var b = el('button', 'ag-item'); b.type = 'button'; b.appendChild(el('span', 'ag-tag' + g[2], g[1])); b.appendChild(document.createTextNode((r.topic || '（議題なし）').slice(0, 60)));
-      b.appendChild(el('small', '', when(r.at) + (r.state === 'done' ? '' : '／' + ST[r.state]))); b.addEventListener('click', function(){ drawer(false); showRec(r.id); }); d.appendChild(b); }); });
+      b.appendChild(el('small', '', when(r.at) + (r.state === 'done' ? '' : '／' + ST[r.state]) + (t.more[r.id] ? '／同じ議題の前の' + t.more[r.id] + '回は「報告と記録」にあります' : ''))); b.addEventListener('click', function(){ drawer(false); showRec(r.id); }); d.appendChild(b); }); });
   }
   function report(open){
     left(); if(!open || document.documentElement.className.indexOf('openLocked') >= 0) return;   /* 認証コードを入れる前は知らせない */
@@ -570,7 +609,7 @@
     var c = parse(text, !!live);
     if(waitTopic && !(c && (c.act === 'close' || c.act === 'records'))){ await startBack(waitTopic, text); return true; }
     if(c){
-      if(c.act === 'records'){ O.open(); var w = waiting(); if(w.length === 1) showRec(w[0].id); else showList(); }
+      if(c.act === 'records'){ O.open(); var w = todo().n; if(w.length === 1) showRec(w[0].id); else showList(); }
       else if(c.act === 'close') close();
       else if(c.act === 'sum') await summarize();
       else if(c.act === 'obs'){ var k = c.who[0]; if(live.who.indexOf(k) >= 0 && live.who.length < 2) O.status('席には1人以上のAIが要ります。'); else { live.who = live.who.filter(function(x){ return x !== k; }); live.obs = k; save(live); bar(); O.status(nm(k) + 'は聞くだけの席に着きました。'); } }
@@ -590,5 +629,5 @@
     else await discuss(text, live.who);
     return true;
   }
-  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, usable: usable, version: '1.8.1' };
+  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, usable: usable, version: '1.9' };
 })(typeof window !== 'undefined' ? window : this);

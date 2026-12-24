@@ -497,7 +497,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-16-05</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-24-01</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -4435,6 +4435,8 @@ function zOpen(ph, name, saved){
     if(chk) return decStr(key, chk).then(function(t){ if(t !== 'TriTime-OWN-OK') throw 0; }).catch(function(){ if(saved) zForget(); throw new Error(saved ? '覚えていたゼウスキーが合わなくなりました。ゼウスキーを入れ直してください。' : 'ゼウスキーが違います。'); });
     return encStr(key, 'TriTime-OWN-OK').then(function(c){ push.push({ col:'mgmt', id:'_ochk', data:{ id:'_ochk', chk:c, upd:Date.now() } }); });
   }).then(function(){
+    return zFinish(items, key).then(function(n){ if(n) return zPullMgmt().then(function(it2){ items = it2; }); });   /* 2026-12-24：鍵の掛け直しが途中で切れていたら、続きを済ませてから開く */
+  }).then(function(){
     return zDevList(items, key);
   }).then(function(list){
     devs = list; var me = zMyId(), mine = devs.filter(function(d){ return d.id === me; })[0];
@@ -4457,6 +4459,140 @@ function zOpen(ph, name, saved){
     var mine = items.filter(function(x){ return isOwnId(x.id); });
     return loadMKey().then(function(mk){ return openItems(mine, null, mk); }).then(function(got){ if(got.length) mergeIncoming(got); });
   }).then(function(){ zBeat(); try{ localStorage.setItem(DEPT_KEY, 'office'); }catch(e){} refreshAll(); var nb = document.querySelector('#tabs [data-tab="nogi"]'); if(nb) nb.click(); syncNow(); });
+}
+/* ---- ゼウスキーを確かめる・変える（2026-12-24・宏史さんの承認）----
+   それまでは、言葉が正しいかを確かめる欄も、変える欄も無かった。
+   ・確かめる：打った言葉から鍵を作り、中継の確かめ用（_ochk）に照らすだけ。違っていても、端末が覚えた鍵は消さない。打った言葉は残さない。
+   ・変える：野木画面が開いていれば（＝正しい鍵を端末が持っていれば）、前の言葉が分からなくても変えられる。
+     代表だけの資料（own:）は、外側（enc）と、評価などの中の箱（box）の二重に鍵がかかっているので、両方を掛け直す。
+   ・順番：①すべてを今の鍵で開けるか確かめる（1件でも開けなければ何も書かずに止める）②新しい確かめ用を先に送る。そこに、前の鍵を新しい鍵で封じて添える（prev）
+     ③資料を送る。②と③の途中で切れても、新しいゼウスキーで開けば prev から前の鍵を取り出して続きを済ませる（zFinish）。 */
+var Z_CHUNK = 250000;
+function zImport(rk){ return crypto.subtle.importKey('raw', rk, 'AES-GCM', false, ['encrypt','decrypt']); }
+/* 新しい鍵で開ければ同じ物、だめなら前の鍵（いくつでも）で開く。old＝前の鍵で開いた */
+function zTry(keys, t){
+  var i = 0;
+  return (function next(){
+    if(i >= keys.length) return Promise.reject(new Error('開けません'));
+    var n = i++; return decStr(keys[n], t).then(function(x){ return { t:x, old:n > 0 }; }, next);
+  })();
+}
+/* own: の資料を key へ掛け直した物を作る（送らない）。keys[0]＝新しい鍵、後ろ＝前の鍵 */
+function zReseal(items, keys){
+  var out = [], bad = 0;
+  return Promise.all(items.filter(function(x){ return isOwnId(x.id) && x.data && x.data.enc; }).map(function(it){
+    return zTry(keys, it.data.enc).then(function(r){
+      var d = JSON.parse(r.t);
+      return (d.box ? zTry(keys, d.box).then(function(b){ if(!b.old) return false; return encStr(keys[0], b.t).then(function(c){ d.box = c; return true; }); }) : Promise.resolve(false)).then(function(bx){
+        if(!r.old && !bx) return;
+        return encStr(keys[0], JSON.stringify(d)).then(function(c){ out.push({ s:{ col:'mgmt', id:String(it.id), data:Object.assign({}, it.data, { enc:c }) }, o:{ col:'mgmt', id:String(it.id), data:d } }); });
+      });
+    }).catch(function(){ bad++; });
+  })).then(function(){
+    out.sort(function(a, b){ return (b.s.id === 'own:zdev') - (a.s.id === 'own:zdev'); });   /* 端末の登録を先頭で送る */
+    return { list:out, bad:bad };
+  });
+}
+function zSend(list){
+  var chain = Promise.resolve(), cur = [], size = 0, chunks = [];
+  list.forEach(function(x){ var n = JSON.stringify(x).length; if(cur.length && (size + n > Z_CHUNK || cur.length >= 100)){ chunks.push(cur); cur = []; size = 0; } cur.push(x); size += n; });
+  if(cur.length) chunks.push(cur);
+  chunks.forEach(function(c){ chain = chain.then(function(){ return zPush(c); }); });
+  return chain;
+}
+function zPrevKeys(chkItem, key){
+  var p = chkItem && chkItem.data && chkItem.data.prev;
+  if(!p) return Promise.resolve([]);
+  return decStr(key, p).then(function(t){ var a = JSON.parse(t); return Array.isArray(a) ? a : []; }, function(){ return []; });
+}
+/* 前の鍵のまま残っている資料を、今の鍵へ掛け直す。掛け直した件数を返す */
+function zFinish(items, key){
+  return zPrevKeys(zPick(items, '_ochk'), key).then(function(prev){
+    if(!prev.length) return 0;
+    return Promise.all(prev.map(function(b){ return zImport(unb64(b)); })).then(function(olds){ return zReseal(items, [key].concat(olds)); })
+      .then(function(r){ return zSend(r.list.map(function(x){ return x.s; })).then(function(){ return r.list.length; }); });
+  });
+}
+function zOpensChk(ph, items){
+  var ck = zPick(items, '_ochk'), chk = ck && ck.data && ck.data.chk;
+  if(!chk) return Promise.reject(new Error('ゼウスキーの確かめ用の記録が見つかりません。なぎさに知らせてください。'));
+  return deriveRaw(ph, 'TriTime-owner-v1').then(zImport).then(function(k){ return decStr(k, chk); }).then(function(t){ return t === 'TriTime-OWN-OK'; }, function(){ return false; });
+}
+/* 手元の未送信を先に送り切り、掛け直しの間は共有を止める */
+function zQuiet(){
+  var t0 = Date.now();
+  function idle(){ if(!syncing) return Promise.resolve(); if(Date.now() - t0 > 60000) return Promise.reject(new Error('記録の共有が終わらないため、変えていません。少し待ってからもう一度押してください。')); return new Promise(function(r){ setTimeout(r, 200); }).then(idle); }
+  return idle().then(syncNow).then(idle).then(function(){
+    var s = lj(SYNC_KEY, {}), d = (s.dirty && s.dirty.mgmt) || {};
+    if(s.err || Object.keys(d).some(function(id){ return isOwnId(id); })) throw new Error('まだ送れていない記録があるため、変えていません。通信の状態を確かめてから、もう一度押してください。');
+    syncing = true;
+  });
+}
+function zChange(ph){
+  var rk, key, oldRaw = oGet(), items, sent = false, quiet = false, done;
+  return deriveRaw(ph, 'TriTime-owner-v1').then(function(r){ rk = r; return zImport(r); }).then(function(k){ key = k; return zQuiet(); }).then(function(){
+    quiet = true; return loadOKey();
+  }).then(function(ok){
+    if(!ok || !oldRaw) throw new Error('野木画面が閉じています。開き直してから、もう一度押してください。');
+    return zPullMgmt().then(function(it){
+      items = it;
+      if(zLockHeldByOther(items)) throw new Error('別の端末で野木画面が開いているため、変えていません。そちらを閉じてから、もう一度押してください。');
+      var ck = zPick(items, '_ochk');
+      if(!ck || !ck.data || !ck.data.chk) throw new Error('ゼウスキーの確かめ用の記録が見つからないため、変えていません。なぎさに知らせてください。');
+      return decStr(ok, ck.data.chk).then(function(t){ if(t !== 'TriTime-OWN-OK') throw 0; }).catch(function(){ throw new Error('この端末が持っている鍵が、いまのゼウスキーと合わないため、変えていません。'); })
+        .then(function(){ return zPrevKeys(ck, ok); }).then(function(prev){
+          return Promise.all(prev.map(function(b){ return zImport(unb64(b)); })).then(function(olds){ return zReseal(items, [key, ok].concat(olds)); }).then(function(r){
+            if(r.bad) throw new Error('いまの鍵で開けない記録が ' + r.bad + ' 件あるため、変えていません。記録はそのままです。なぎさに知らせてください。');
+            done = r.list;
+            return Promise.all([encStr(key, 'TriTime-OWN-OK'), encStr(key, JSON.stringify([oldRaw].concat(prev).slice(0, 5)))]);
+          });
+        }).then(function(c){
+          var it = { col:'mgmt', id:'_ochk', data:{ id:'_ochk', chk:c[0], prev:c[1], upd:Math.max(srvNow(), (Number(ck.data.upd) || 0) + 1) } };
+          sent = true;
+          return zPush([it]).then(zPullMgmt).then(function(now){
+            var n = zPick(now, '_ochk'); if(!n || !n.data || n.data.chk !== c[0]){ sent = false; throw new Error('中継が新しい鍵を受け取らなかったため、変えていません。もう一度押してください。'); }
+          });
+        });
+    });
+  }).then(function(){
+    /* ここから先は新しい鍵が正。この端末に覚えさせてから資料を送る */
+    ownKey = key;
+    try{ sessionStorage.setItem(OKEY, b64(rk)); localStorage.setItem(ZSAVE, b64(rk)); }catch(e){}
+    mergeIncoming(done.map(function(x){ return x.o; }));
+    return zSend(done.map(function(x){ return x.s; })).then(function(){ return zPullMgmt(); }).then(function(now){ return zReseal(now, [key]); }).then(function(r){
+      if(r.bad) throw new Error('残り ' + r.bad + ' 件');
+      return done.length;
+    }).catch(function(e){ throw new Error('ゼウスキーは新しい言葉に変わりましたが、記録の掛け直しが途中で止まりました（' + ((e && e.message) || '') + '）。記録は消えていません。「野木画面を閉じる」を押し、もう一度「野木画面」を押すと、続きを済ませます。'); });
+  }).then(function(n){ if(quiet) syncing = false; return n; }, function(e){
+    if(quiet) syncing = false;
+    if(sent && ownKey !== key) throw new Error('送っている途中で通信が切れたため、変わったかどうかが分かりません。新しい言葉を控えたまま、下の「確かめる」で新しい言葉を試してください。');
+    throw e;
+  });
+}
+function zKeyCard(host){
+  if($('cardZeusKey')) return;   /* 入れている途中の文字が消えないよう、描き直しでは作り直さない */
+  var c = document.createElement('div'); c.className = 'card'; c.id = 'cardZeusKey';
+  var f = function(id, l){ return '<label for="' + id + '" style="display:block;font-size:14px;margin:8px 0 2px">' + l + '</label><input id="' + id + '" type="password" autocomplete="new-password" style="display:block;width:100%;max-width:420px;box-sizing:border-box;font-size:15px;padding:9px 10px;border:1px solid #afb8c1;border-radius:8px;margin:0 0 8px">'; };
+  c.innerHTML = '<h2>ゼウスキーを確かめる・変える</h2><p class="lead">このカードは野木画面を開いているときだけ出ます。打った言葉そのものは、この端末にも中継にも残しません。</p>' +
+    '<h3 style="margin:10px 0 4px;font-size:15px">確かめる</h3>' + f('zk_try', '確かめたい言葉') + '<div class="btns"><button type="button" class="btn" id="zk_check">確かめる</button></div><p id="zk_cmsg" role="status"></p>' +
+    '<h3 style="margin:16px 0 4px;font-size:15px">変える</h3><p class="muted">前の言葉が分からなくても変えられます。変えると、もう1台の端末では、次に野木画面を開くときに新しい言葉を一度だけ入れます。</p>' +
+    f('zk_new', '新しいゼウスキー（8文字以上）') + f('zk_new2', '新しいゼウスキー（もう一度）') + '<div class="btns"><button type="button" class="btn sub" id="zk_change">新しい言葉に変える</button></div><p id="zk_msg" role="status"></p>';
+  host.insertBefore(c, $('cardZeusDev').nextSibling);
+  var say = function(id, t, ok){ var m = $(id); if(m){ m.style.color = ok ? '#1a7f37' : ok === false ? '#b42318' : '#5b6680'; m.textContent = t; } };
+  $('zk_check').onclick = function(){
+    var b = this, v = $('zk_try').value; if(!v){ say('zk_cmsg', '確かめたい言葉を入れてください。', false); return; }
+    b.disabled = true; say('zk_cmsg', '確かめています…');
+    zPullMgmt().then(function(items){ return zOpensChk(v, items); }).then(function(ok){ if($('zk_try')) $('zk_try').value = ''; say('zk_cmsg', ok ? '合っています。これが今のゼウスキーです。' : '違います。今のゼウスキーではありません（この端末が覚えている鍵は、そのまま残っています）。', ok); }, function(e){ say('zk_cmsg', (e && e.message) || '確かめられませんでした。', false); }).then(function(){ b.disabled = false; });
+  };
+  $('zk_change').onclick = function(){
+    var b = this, v = $('zk_new').value;
+    if(v.normalize('NFKC').length < 8){ say('zk_msg', '新しいゼウスキーは8文字以上にしてください。', false); return; }
+    if(v !== $('zk_new2').value){ say('zk_msg', '2つの欄の言葉が違います。同じ言葉を入れてください。', false); return; }
+    if(!confirm('ゼウスキーを新しい言葉に変えます。前の言葉では開けなくなります。新しい言葉は控えてありますか？')) return;
+    b.disabled = true; say('zk_msg', '記録の鍵を掛け直しています。終わるまで、この画面を閉じないでください…'); ttWaitOn('鍵を掛け直しています');
+    zChange(v).then(function(n){ ['zk_new', 'zk_new2'].forEach(function(i){ if($(i)) $(i).value = ''; }); refreshAll(); say('zk_msg', '新しいゼウスキーに変えました（掛け直した記録 ' + n + ' 件。すべて開けることを確かめました）。', true); }, function(e){ say('zk_msg', (e && e.message) || '変えられませんでした。', false); })
+      .then(function(){ ttWaitOff(); b.disabled = false; });
+  };
 }
 /* 開いている間の使用中の印の付け直し（1分ごと） */
 function zBeat(){
@@ -4491,7 +4627,7 @@ function zRender(){
   var on = hasOwnKey() && hasMgrKey();
   zEntry(on);
   var bar = $('zeusBar');
-  if(!on){ if(bar) bar.remove(); var c0 = $('cardZeusDev'); if(c0) c0.remove(); ngTab(false); return; }
+  if(!on){ if(bar) bar.remove(); var c0 = $('cardZeusDev'); if(c0) c0.remove(); var c1 = $('cardZeusKey'); if(c1) c1.remove(); ngTab(false); return; }
   if(!bar){
     bar = document.createElement('div'); bar.id = 'zeusBar';
     bar.setAttribute('style', 'position:sticky;top:0;z-index:9000;background:#0f1d3a;color:#fff;padding:8px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px');
@@ -4503,6 +4639,7 @@ function zRender(){
   var host = $('tab-setup'); if(!host) return;
   var card = $('cardZeusDev');
   if(!card){ card = document.createElement('div'); card.className = 'card'; card.id = 'cardZeusDev'; host.insertBefore(card, host.firstChild); }
+  zKeyCard(host);
   card.innerHTML = '<h2>野木画面を開ける端末</h2><p class="lead">このカードは野木画面を開いているときだけ出ます。登録できるのは2台までです。</p><div id="zdList" class="muted">読み込んでいます…</div><p class="muted" id="zdMsg"></p>';
   loadOKey().then(function(key){ if(!key) return []; return zPullMgmt().then(function(items){ return zDevList(items, key); }); }).then(function(devs){
     var me = zMyId(), el = $('zdList'); if(!el) return;

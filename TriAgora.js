@@ -54,6 +54,7 @@
      読んでいない報告と、読んだが「利用する・却下する・再考させる」を決めていない報告（判断待ち）を並べる。時間のあるときに自分で開く。
      引き出しの外では、「秘書と話す」のすぐ上に小さな札「アゴラ　未読○・判断待ち○」だけを出す。押すと引き出しが開く。無ければ何も出ない。
      英語の声とiPhoneの知らせは、1つの報告につき1回だけ（記録の said・rang）。
+   ・2026-12-24 v1.9.1：書き出しが同じ長い議題もまとめる。引き出しに「全部、読んだことにする」を足した。
    ・2026-12-24 v1.9（宏史さんの決定「アゴラは、施策立案のために使う情報を練り上げる場。使うかどうかはトライサイトが決め、最後に起案者へ再提案する」）：
      ① 「起案の材料にする」を足した。話した中身を、本体の「ベース資料」へ入れる（渡し方は組み込む画面の O.material）。まとめが無い、気軽な話の途中でも押せる。
      ② 「上申・ゼウスの判断（利用する・却下する・再考させる）」の欄は出さない（zOff＝true）。決めるのは本体と起案者の役目のため。前に付けた判断の記録と中継の仕組みは消していない。
@@ -541,20 +542,33 @@
   var leftT = 0;
   function left(){ if(!O || leftT) return; leftT = setTimeout(function(){ leftT = 0; try{ drawLeft(); }catch(_){} }, 50); }
   /* 同じ議題で何度も会議をしたときは、一番新しい報告だけを出す（宏史さんの指摘 2026-12-24「3つは同じ議題。一つでいい」）。
-     終わった会議があればその中の一番新しいもの、無ければ止まったものの一番新しいもの。古い回は「報告と記録」に残る */
-  function tkey(r){ return String(r.topic || '').normalize('NFKC').replace(/[\s、。，．,.!！?？「」『』・]/g, '') || r.id; }
+     終わった会議があればその中の一番新しいもの、無ければ止まったものの一番新しいもの。古い回は「報告と記録」に残る。
+     v1.9.1（宏史さんの写し 2026-12-24：長い議題で、書き出しは同じで後ろだけ違うものが3回と2回、別々に並んでいた）：次のどれかなら同じとみなす。
+       ①文が同じ（「アゴラで話し合って」などの頼む言葉は除く） ②書き出しの30字が同じ
+       似ているだけでは、まとめない（「A社の件」と「B社の件」のような別の議題を隠さないため）
+     */
+  function tkey(r){
+    var t = String(r.topic || '').normalize('NFKC').replace(/[^0-9A-Za-z\u3040-\u30ff\u3400-\u9fff]/g, '');
+    return t.replace(/(について|に関して|を)?(アゴラで|AIだけで|みんなで|3人で)*(話し合|協議|検討|議論|相談)[\u3040-\u30ff]*(おいて|ください|ほしい|欲しい|して|って)?$/, '') || t || r.id;
+  }
+  function same(a, b){ return a === b || (a.length >= 30 && b.length >= 30 && a.slice(0, 30) === b.slice(0, 30)); }
   function ended(){ return all().filter(function(r){ return r.mode === 'back' && !r.sent && (r.state === 'done' || r.state === 'fail' || r.state === 'off'); }); }
+  /* 新しい順に見て、組の一番新しい回と同じ議題なら、その組に入れる */
+  function groups(){
+    var gs = []; ended().forEach(function(r){ var k = tkey(r), g = gs.filter(function(x){ return same(x.k, k); })[0]; if(g) g.rs.push(r); else gs.push({ k: k, rs: [r] }); });
+    gs.forEach(function(g){ g.top = g.rs.filter(function(x){ return x.state === 'done'; })[0] || g.rs[0]; }); return gs;
+  }
   function todo(){
-    var g = {}, out = { n: [], z: [], more: {} };
-    ended().forEach(function(r){ var k = tkey(r); (g[k] = g[k] || []).push(r); });   /* all() は新しい順 */
-    Object.keys(g).forEach(function(k){
-      var r = g[k].filter(function(x){ return x.state === 'done'; })[0] || g[k][0]; out.more[r.id] = g[k].length - 1;
+    var out = { n: [], z: [], more: {} };
+    groups().forEach(function(g){
+      var r = g.top; out.more[r.id] = g.rs.filter(function(x){ return x !== r; });
       if(!r.seen) out.n.push(r); else if(!zOff && r.state === 'done' && r.sum && r.third && !r.zeus) out.z.push(r);
     });
     return out;
   }
-  /* 新しい回を読んだら、同じ議題の古い回の「●」も外す（中身は消さない） */
-  function seenOld(r){ if(r.mode !== 'back') return; var k = tkey(r); ended().forEach(function(x){ if(x.id !== r.id && !x.seen && x.at <= r.at && tkey(x) === k){ x.seen = true; try{ save(x); }catch(_){} } }); }
+  function seen1(x){ if(x.seen) return; x.seen = true; try{ save(x); }catch(_){} }
+  /* その組の一番新しい回を読んだら、同じ議題のほかの回の「●」も外す（中身は消さない） */
+  function seenOld(r){ if(r.mode !== 'back') return; groups().forEach(function(g){ if(g.top.id === r.id) g.rs.forEach(function(x){ if(x.id !== r.id) seen1(x); }); }); }
   function todoText(){ var t = todo(), c = t.n.length + t.z.length; return '確認する議題' + (c ? '（' + c + '）' : ''); }
   function drawLeft(){
     var t = todo(), n = t.n.length, z = t.z.length, b = $('agLeft'), k = $('agTodo'); if(k) k.textContent = todoText();
@@ -568,10 +582,11 @@
     var d = $('agDraw'); if(!d){ if(!on) return; d = el('div'); d.id = 'agDraw'; O.panel.appendChild(d); }
     d.classList.toggle('open', !!on); if(!on) return;
     var t = todo(); d.textContent = ''; d.appendChild(el('h4', '', '確認する議題')); d.appendChild(btn('引き出しを閉じる', function(){ drawer(false); }));
+    if(t.n.length > 1) d.appendChild(btn('全部、読んだことにする', function(){ if(!confirm('未読の' + t.n.length + '件を、読んだことにします。中身は「報告と記録」に残ります。よろしいですか？')) return; ended().forEach(seen1); drawer(true); left(); if($('agLog').getAttribute('data-view') === 'list') showList(); }));
     if(!t.n.length && !t.z.length) d.appendChild(el('p', '', '確認するものはありません。'));
     [[t.n, '未読', ''], [t.z, '判断待ち', ' z']].forEach(function(g){ g[0].forEach(function(r){
       var b = el('button', 'ag-item'); b.type = 'button'; b.appendChild(el('span', 'ag-tag' + g[2], g[1])); b.appendChild(document.createTextNode((r.topic || '（議題なし）').slice(0, 60)));
-      b.appendChild(el('small', '', when(r.at) + (r.state === 'done' ? '' : '／' + ST[r.state]) + (t.more[r.id] ? '／同じ議題の前の' + t.more[r.id] + '回は「報告と記録」にあります' : ''))); b.addEventListener('click', function(){ drawer(false); showRec(r.id); }); d.appendChild(b); }); });
+      b.appendChild(el('small', '', when(r.at) + (r.state === 'done' ? '' : '／' + ST[r.state]) + (function(m){ return m.length ? '／同じ議題のほかの' + m.length + '回は「報告と記録」にあります' : ''; })(t.more[r.id] || []))); b.addEventListener('click', function(){ drawer(false); showRec(r.id); }); d.appendChild(b); }); });
   }
   function report(open){
     left(); if(!open || document.documentElement.className.indexOf('openLocked') >= 0) return;   /* 認証コードを入れる前は知らせない */
@@ -629,5 +644,5 @@
     else await discuss(text, live.who);
     return true;
   }
-  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, usable: usable, version: '1.9' };
+  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, usable: usable, version: '1.9.1' };
 })(typeof window !== 'undefined' ? window : this);

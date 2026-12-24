@@ -65,7 +65,9 @@ async def test(p):
     assert v.startswith('議題：') and '来年の人材確保の進め方を考えて' in v and 'なぎさ：試験の答えです。' in v, '議題の下書きが違います：' + v
     assert '人材' not in url0 + q.url and '%E4%BA%BA' not in url0 + q.url and '#agora' not in q.url, '住所に中身が出ています：' + url0
     assert await q.evaluate("localStorage.getItem('tritalk_to_agora')") is None, '受け取った中身が端末に残っています'
-    assert await q.evaluate("document.querySelectorAll('#agBar .ag-seat.on').length") == 3, '3人が席に着いていません'
+    # 2026-12-25-02：使う人の席（#agMe）が並んだので、秘書の席だけを数える。使う人も席に着いている（送ると一緒に話す会議になる）
+    assert await q.evaluate("document.querySelectorAll('#agBar .ag-seat.on:not(#agMe)').length") == 3, '3人が席に着いていません'
+    assert await q.evaluate("document.getElementById('agMe').classList.contains('on')"), '使う人が席に着いていません'
     await q.wait_for_timeout(1500); assert len(s.ai) == n, '送っていないのに会議が始まりました'
     if SHOTS: await q.screenshot(path=os.path.join(SHOTS, 'agora_kakeru_2.png'))
     await q.click('#tkSend')

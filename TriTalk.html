@@ -38,6 +38,10 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㉞ 2026-12-25-03（宏史さんの決定）：
+            ・4つ目の札「みんな」を、ボタン「アゴラに掛ける」に替えた。押すと、直近の問いと秘書の答えを議題の下書きにして、本体のアゴラを開く。会議は、アゴラで「送る」を押すまで始まらない
+            ・「アゴラに掛けて」と声・文字で言っても同じ。声の「みんな、〜」は、これまでどおり3人が順に答える
+            ・「ほかの秘書も意見を出す」を「残りの2人も意見を出す」に改めた（別の会社のAIのことと読めたため。働きは同じ）
          ㉝ 2026-12-25-02（宏史さん「前から比べると遅い」）：
             ・声の会話で、黙って0.6秒たった所から先に文字にし始める。続けて話したら先の分は捨て、最後に全部を文字にする（区切りの1.6秒・「✅ 依頼終了」の決まりは変えていない）
             ・「はい。」の声・知識・中継の立ち上がりを、聞き取りを始めた時点で用意しておく
@@ -165,6 +169,9 @@
   .sec .tg{font-size:12px;color:var(--soft);margin-top:3px;line-height:1.5}
   .sec.on{border:2px solid var(--gold);padding:7px 11px;background:#fffbef;box-shadow:0 0 0 3px rgba(201,168,76,.25)}
   .sec.talk{animation:glow 1s infinite}
+  /* 2026-12-25：選ぶ札ではなく、押すと動くボタン */
+  .sec.act{background:var(--navy);border-color:var(--gold)}.sec.act .nm{color:#fff}.sec.act .tg{color:#e6dfca}
+  .secs.no-agora{grid-template-columns:repeat(3,1fr)}
   @keyframes glow{50%{box-shadow:0 0 0 7px rgba(201,168,76,.18)}}
   .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 22px 8px;font-size:13px}
   .tools button,.tools select{font:inherit;font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid #afb8c1;background:#fff;color:#1f2328;cursor:pointer}
@@ -343,7 +350,7 @@ function tsGoBack(){
   <!-- 2026-11-28（宏史さんの指示）：英語で会話する切り替え。英語のときは秘書が英語の声で答え、和訳を画面にだけ出す -->
   <span class="langSw" id="langSw" style="display:none" title="秘書と話す言葉を切り替えます。Englishのときは、秘書の英語の下に和訳を小さく出します（和訳は声にしません）"><button type="button" data-l="ja" class="on">日本語</button><button type="button" data-l="en">English</button></span>
   <label id="wakeLbl" title="入れておくと、「トライトーク、起動」と話しかけるだけで、「🎙 話しかける」を押したのと同じように聞き取りを始めます。待っている間の聞き取りには、Chromeの聞き取りの仕組みを使います（音声はGoogleで文字にされます）" style="margin-left:auto;display:none"><input type="checkbox" id="wakeOn">「トライトーク、起動」で聞き取りを始める</label>
-  <label title="指名した秘書が答えたあと、残りの2人もあなたに向けて、それぞれ別の提案を出します（付け加えることが無い秘書は飛ばします）"><input type="checkbox" id="chimeOn">ほかの秘書も意見を出す</label>
+  <label title="指名した秘書が答えたあと、残りの2人もあなたに向けて、それぞれ別の提案を出します（付け加えることが無い秘書は飛ばします）"><input type="checkbox" id="chimeOn">残りの2人も意見を出す</label>
   <!-- 2026-11-28（宏史さんの決定）：同時通訳はどの端末でも、このチェック欄で出し入れする（最初は外しておく） -->
   <label title="入れると、右のつまみの列のいちばん下に「同時通訳」が出ます。入れたかどうかはこの端末のブラウザが覚えます" style="margin-left:10px"><input type="checkbox" id="itUse">同時通訳を使う</label>
 </div>
@@ -359,7 +366,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-25-02</span></span><span id="spd" style="flex-basis:100%;text-align:right" title="当社の管理用の端末にだけ出ます。この端末の中で測っているだけで、記録には残しません"></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-25-03</span></span><span id="spd" style="flex-basis:100%;text-align:right" title="当社の管理用の端末にだけ出ます。この端末の中で測っているだけで、記録には残しません"></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -459,7 +466,8 @@ function tsGoBack(){
   'use strict';
   var T = window.TriSecretaries, SEC = T.SEC, ORDER = T.ORDER;
   var KEY = 'tritalk_convs_v1';
-  var ALL = { name:'みんな', role:'三方向', tag:'一つの問いに、あずさ→なぎさ→つかさの順で答えます' };
+  /* 2026-12-25（宏史さんの決定）：アゴラ（本体の会議の場）を使えるのは、本体が契約に入っている利用者だけ。入口（表札）などで確かめた印を見る */
+  function agoraOk(){ try{ return localStorage.getItem('trisight_open_trisight') === '1'; }catch(e){ return false; } }
   var cur = 'azusa', talking = false, busy = false, audio = null, hushed = false, stopGen = 0;
   var store = load(), conv = null;
   var $ = function(id){ return document.getElementById(id); };
@@ -519,7 +527,7 @@ function tsGoBack(){
   /* ---- 表示 ---- */
   function status(t, warn){ $('st').textContent = t || ''; $('st').className = (warn || /失敗|できません|未対応|合いません|まだ用意|いっぱい/.test(t || '')) ? 'warn' : ''; }
   function label(w){ return SEC[w].name + '（' + SEC[w].role + '）'; }
-  function hint(){ $('log').innerHTML = '<div class="hint">話したい秘書を上から選んで、赤い「🎙 話しかける」を押して話し、話し終えたら同じ場所の「✅ 依頼終了」を押してください（黙っても途中で区切りません）。<br>話の頭で名前を呼んでも選べます（例「つかさ、〜」「ねえ、なぎさ、〜」「みんな、〜」）。文字で送ることもできます。<br>ほかの秘書の意見もほしいときは、上の「ほかの秘書も意見を出す」にチェックを入れてください。指名した秘書が答えたあと、残りの秘書もあなたへ別の提案を出します。<br>一つの見方に偏らず、三つの方向から考える。答えを決めるのは人間です。</div>'; }
+  function hint(){ $('log').innerHTML = '<div class="hint">話したい秘書を上から選んで、赤い「🎙 話しかける」を押して話し、話し終えたら同じ場所の「✅ 依頼終了」を押してください（黙っても途中で区切りません）。<br>話の頭で名前を呼んでも選べます（例「つかさ、〜」「ねえ、なぎさ、〜」「みんな、〜」）。文字で送ることもできます。<br>3人それぞれの意見がほしいときは、上の「残りの2人も意見を出す」にチェックを入れてください。指名した秘書が答えたあと、残りの2人もあなたへ別の提案を出します。' + (agoraOk() ? '<br>3人で話し合って一つにまとめた答え（総意）がほしいときは、「アゴラに掛ける」を押してください。' : '') + '<br>一つの見方に偏らず、三つの方向から考える。答えを決めるのは人間です。</div>'; }
   function bubble(w, text, ja, model){
     var h = document.querySelector('#log .hint'); if(h) h.remove();
     var d = document.createElement('div'); d.className = 'msg ' + (w === 'me' ? 'me' : 'ai');
@@ -604,14 +612,36 @@ function tsGoBack(){
     var o = pj(r); return Array.isArray(o.ja) ? o.ja.map(function(x){ return String(x || '').trim(); }) : [];
   }
   function render(){ $('log').innerHTML = ''; if(!conv.items.length) return hint(); conv.items.forEach(function(it){ bubble(it.w, it.t, it.w === 'me' ? it.coach : it.ja, it.model); }); }
-  ORDER.concat(['all']).forEach(function(k){
-    var s = k === 'all' ? ALL : SEC[k];
+  ORDER.forEach(function(k){
+    var s = SEC[k];
     var b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.id = 'sec_' + k;
     b.innerHTML = '<span class="nm">' + s.name + '</span><span class="rl">' + s.role + '</span><div class="tg">' + s.tag + '</div>';
     b.addEventListener('click', function(){ pick(k); });
     $('secs').appendChild(b);
   });
-  function pick(k){ cur = k; ORDER.concat(['all']).forEach(function(x){ $('sec_' + x).classList.toggle('on', x === k); }); }
+  /* 声で「みんな、〜」と呼んだとき（all）は、3人とも選ばれた形にする */
+  function pick(k){ cur = k; ORDER.forEach(function(x){ $('sec_' + x).classList.toggle('on', k === 'all' || x === k); }); }
+  if(agoraOk()){
+    var ab = document.createElement('button'); ab.type = 'button'; ab.className = 'sec act'; ab.id = 'agoraGo';
+    ab.title = 'いまの問いと答えを議題の下書きにして、アゴラを別の画面で開きます。会議は、アゴラで「送る」を押すまで始まりません';
+    ab.innerHTML = '<span class="nm">アゴラに掛ける</span><div class="tg">3人で話し合い、総意・根拠・割れた点へ</div>';
+    ab.addEventListener('click', toAgora); $('secs').appendChild(ab);
+  } else $('secs').classList.add('no-agora');
+  /* 直近の問いと、それへの秘書の答え。頭の「議題：」は、名前で始まる問いを一人への指名と取り違えないためでもある */
+  function agoraDraft(){
+    var it = conv.items, i = it.length - 1; while(i >= 0 && it[i].w !== 'me') i--;
+    if(i < 0) return '';
+    var ans = it.slice(i + 1).filter(function(x){ return SEC[x.w]; }).map(function(x){ return SEC[x.w].name + '：' + String(x.t || '').slice(0, 1200); });
+    return '議題：' + String(it[i].t || '').slice(0, 1500) + (ans.length ? '\n\n【トライトークで先に出た答え（参考）】\n' + ans.join('\n') : '');
+  }
+  /* 中身は端末の中で渡し、住所（URL）には載せない。受け取った本体が消す */
+  function toAgora(){
+    try{ localStorage.setItem('tritalk_to_agora', JSON.stringify({ at: Date.now(), text: agoraDraft() })); }
+    catch(e){ status('アゴラへ渡せませんでした（この端末の保存場所がいっぱいです）。', true); return; }
+    var w = null; try{ w = window.open('TriSight_v5.html#agora', '_blank'); }catch(e){}
+    if(w) status('アゴラを別の画面で開きました。議題の下書きを確かめて「送る」を押すと3人が答え、「まとめる」を押すと総意が出ます。');
+    else status('ブラウザが新しい画面を止めました。上の「アゴラに掛ける」を押してください。', true);
+  }
 
   /* ---- 秘書へ渡す履歴：自分の話は assistant、他の秘書の話は［名前の発言］付きで user として渡す ---- */
   function historyFor(k){
@@ -1174,6 +1204,8 @@ function tsGoBack(){
     $('digPane').classList.remove('on'); $('digFrame').src = 'about:blank';
     if(digWait){ var w = digWait; digWait = null; w.done({ ok: false, kw: '', why: '発掘の画面を閉じました' }); }
   });
+  /* 2026-12-25：「アゴラに掛けて」だけのとき。ほかの用件が続く文（「アゴラに掛けたらどうなる？」など）は、ふつうの問いとして答える */
+  var AGORA_ASK = /^[^。！？!?]{0,12}(?:アゴラ|あごら)(?:に|へ)?(?:掛け|かけ|架け|賭け|書け)て(?:ください|下さい|くれ|ほしい|欲しい|もらえますか|よ|ね)?[。、！!\s　]*$/;
   /* 「みんな、〜」で3人に聞く。後ろに助詞が続くとき（「みんなに聞きたい」）は指名だけして文は残す。「皆様」等は呼びかけにしない */
   var ALL_CALL = /^(?:みんな|皆さん|みなさん|全員)(?:さん)?(?![様])[、,，。\s　]*/, ALL_PART = /^(?:みんな|皆さん|みなさん|全員)(?=[にはがのもをとへやっ])/;
   /* 2026-11-30（宏史さんの指摘「『どうぞお話しください』が2回出て聞き取れない」）：
@@ -1196,6 +1228,7 @@ function tsGoBack(){
     if(fromVoice && isGreetEcho(raw)) return next();
     if(!isEn()) raw = fixHear(raw);
     if(AUTO_DIG.test(raw)){ pick('azusa'); return digFlow(raw, AUTO_DIG_OPT); }
+    if(!isEn() && AGORA_ASK.test(raw) && !DIG_ASK.test(raw) && agoraOk()){ if(talking) stop(); $('txt').value = ''; toAgora(); return; }
     var ld = raw.match(T.LEAD), body = ld ? raw.slice(ld[0].length) : raw;
     var m = body.match(ALL_CALL), text = raw, tn = null;
     if(m){ pick('all'); text = ALL_PART.test(body) ? body : body.slice(m[0].length).trim(); }

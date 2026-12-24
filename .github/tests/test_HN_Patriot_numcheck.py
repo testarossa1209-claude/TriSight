@@ -6,9 +6,9 @@
 ・判定規則（版R1）の表はそのまま出る
 ・2026-12-14-01：保管庫は会社 → 部署など → 出所に分けて出し、指摘はその会社の欄の中に出る（数値解析ロボと同じ表示・ボタンは無し）
 ・画面の中で誤りが出ない"""
-import os, sys
+import os, sys, json
 sys.path.insert(0, os.path.dirname(__file__))
-from tt_helper import Screen, run
+from tt_helper import Screen, run, ROOT
 NAME = 'HN_Patriot.html'
 
 async def test(p):
@@ -32,7 +32,7 @@ async def test(p):
         assert 'H' in await pg.inner_text('#ruleTbl') or await pg.inner_text('#ruleTbl'), '判定規則の表が出ません'
         assert await pg.locator('#numTbl .nh-co').count() == 1 and await pg.locator('#numTbl .nh-sc').all_inner_texts() == ['会社全体', '試験部'], '会社・部署の分け方で出ません'
         assert await pg.locator('#numTbl button').count() == 0, 'パトリオットの表に操作のボタンが出ています'
-        assert '2026-12-14-01' in await pg.inner_text('footer'), '版が出ません'
+        assert json.load(open(os.path.join(ROOT, 'version.json'), encoding='utf-8'))['patriot'] in await pg.inner_text('footer'), '版が出ません'   # 2026-12-25：版の番号を書き込んでいたため、版が上がるたびに落ちていた
         await s.shot('#numSec', 'patriot_numcheck_bunrui.png')
         assert not s.errs, '画面の中で誤りが出ました：%s' % s.errs
     finally:

@@ -23,7 +23,7 @@
   var ROLES = ['azusa', 'nagisa', 'tsukasa'];
   var SIGN = { azusa: '理論AI', nagisa: '検証AI', tsukasa: '評価AI' };
   var CHOICES = [
-    { id: 'openai-std', vendor: 'openai',    maker: 'OpenAI', grade: '標準',   primary: 'gpt-6-sol',              fallback: 'gpt-4o' },
+    { id: 'openai-std', vendor: 'openai',    maker: 'OpenAI', grade: '標準',   primary: 'gpt-6-sol',              fallback: 'gpt-6-sol' },
     { id: 'openai-top', vendor: 'openai',    maker: 'OpenAI', grade: '最上位', primary: 'gpt-6-astra',            fallback: 'gpt-6-sol' },
     { id: 'claude-std', vendor: 'anthropic', maker: 'Claude', grade: '標準',   primary: 'claude-sonnet-5',        fallback: 'claude-sonnet-4-6' },
     { id: 'claude-top', vendor: 'anthropic', maker: 'Claude', grade: '最上位', primary: 'claude-fable-5-1',       fallback: 'claude-opus-5-5' },

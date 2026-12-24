@@ -3,7 +3,7 @@
 ① 「昇華させる」：いまどこかを画面に出し、済むたびに中身を出す。終わると、まとめ・第三者委員会・ゼウスの判断が出る。途中の中身は折りたたみで残る
 ② 1回の頼みに1つずつ。済んだ分の一覧・資料・会議のここまでを付ける。数えた回数と上限が報告に出る
 ③ 途中で失敗したら止めて知らせ、もう一度押すと済んだ所の続きから進む。前のAIは呼ばない
-④ 話を続けると前のまとめ（途中の中身ごと）は「前のまとめ」に残り、判断は上申中に戻る。秘書には案が渡り、第三者の意見は渡らない
+④ 話を続けると前のまとめ（途中の中身ごと）は「前のまとめ」に残り、v1.9 から判断の欄は無い。秘書には案が渡り、第三者の意見は渡らない
 ⑤ AIだけの会議も同じ進め方で進み、閉じても続きから進む
 ⑥ 中継が新しくないとき：「昇華させる」は使えない旨を出す。AIだけの会議は前の進め方で終わり、その旨が記録に残る
 ⑦ 前の形の記録が開ける。画面で誤りが出ない"""
@@ -89,7 +89,7 @@ async def test(p):
         await ev("window.__dfail=-1; window.__dan=[]"); await pg.click('#agBar button:has-text("昇華させる")'); await pg.wait_for_timeout(1000)
         q = [x for x in await ev("window.__dan") if not x.get('peek')]; assert [len(x['done']) for x in q] == [2, 3], '続きから進んでいません'
         assert '来期の人材確保' in q[0]['before'] and q[0]['ex'] and q[0]['done'][0] == {'s': 's0', 't': '中身0'}, '渡している中身が違います'
-        t = await pg.inner_text('#agLog'); assert all(x in t for x in ['新しい案。', '第三者の印', '上申中（まだ使えません）', '途中の中身を見る（4件）']), '終わった画面がそろっていません：' + t
+        t = await pg.inner_text('#agLog'); assert all(x in t for x in ['新しい案。', '第三者の印', '起案の材料にする', '途中の中身を見る（4件）']), '終わった画面がそろっていません：' + t
         await pg.wait_for_timeout(400); await shot('dan_2.png')
         r = await ev("TriAgora.all()[0]"); assert r['dan']['fin'] and r['dan']['calls'] == 6 and r['third'], '記録が違います'
         # ④
@@ -104,8 +104,8 @@ async def test(p):
         r = await ev("TriAgora.all()[0]"); assert r['state'] == 'fail' and '試験の失敗' in r['err'] and len(r['dan']['steps']) == 1, 'AIだけの会議が失敗で止まっていません'
         await ev("(function(){var r=TriAgora.all()[0]; r.state='run'; localStorage.setItem('trisight_agora_r_'+r.id, JSON.stringify(r))})()"); await opn(); await pg.wait_for_timeout(1200)
         r = await ev("TriAgora.all()[0]"); assert r['state'] == 'done' and len(r['dan']['steps']) == 4 and r['sum'] and r['third'], '閉じた会議が続きから進んでいません：' + json.dumps(r, ensure_ascii=False)
-        await pg.click('#tkOpen'); await pg.click('#agReport button:has-text("報告を読む")'); await pg.wait_for_timeout(400)
-        t = await pg.inner_text('#agLog'); assert 'AIを呼んだ回数' in t and '上限9回' in t and '上申中' in t, '報告に回数か判断の欄がありません：' + t
+        await pg.wait_for_timeout(200); await pg.click('#agLeft'); await pg.click('#agDraw .ag-item >> nth=0'); await pg.wait_for_timeout(400)
+        t = await pg.inner_text('#agLog'); assert 'AIを呼んだ回数' in t and '上限9回' in t and '起案の材料にする' in t, '報告に回数か材料の欄がありません：' + t
         await pg.click('#agLog details.ag-dan summary'); assert '中身0' in await pg.inner_text('#agLog'); await shot('dan_3.png'); await pg.click('#agBar button:has-text("戻る")')
         # ⑥
         await ev("localStorage.setItem('__relay','old')"); await opn(); await pg.click('#tkOpen'); await say('つかさ、アゴラで話そ'); await say('研修の進め方')

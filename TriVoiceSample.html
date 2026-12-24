@@ -64,12 +64,14 @@ function tsGoBack(){
   <div class="lh"><img src="TriSight_icon_512.png" alt="TriSight®"><h1>説明動画の声 聞き比べ（台本第5版・23場面／2026-11-30 番外編・場面9-6を差し替え）<small>合同会社トライサイト</small></h1></div>
   <div class="note">「💾 全場面の声を保存」は、Googleの声が公開用の窓口（Vertex AI）で作れたときだけ保存します。評価用の経路で作られた場合は途中で止まります。<br>
   各場面の「💾 この場面を保存」は、その場面の声を1本のファイル（場面名.wav）にして保存します（2026-11-27）。<br>
-  声の割り振り（2026-11-26決定）：説明は全場面<b>あずさ</b>（Google Sulafat）。場面9-3の<b>なぎさ</b>（Google Achernar）と場面9-4の<b>つかさ</b>（OpenAI Marin）の自己紹介だけ本人の声。</div>
+  声の割り振り（2026-11-26決定）：説明は全場面<b>あずさ</b>（Google Sulafat）。場面9-3の<b>なぎさ</b>（Google Achernar）と場面9-4の<b>つかさ</b>（Google Kore・2026-12-24変更）の自己紹介だけ本人の声。</div>
 
   <div class="note" style="background:#eef5ff;border-color:#9cc0e8">「💾 全場面の声を保存」は、動画に使う声のファイルを作ります。なぎさ・あずさ（Google）の声は、Vertex AI の窓口で作れたときだけ保存します（規約上、公開用に使えるのはその声だけのため）。保存したZIPは「全タク役員会資料作成」の会話に添付し、添付後はダウンロードフォルダから消してください。</div>
   <div class="cmp"><b>3人の声を同じ文で比べる</b>
     <p class="read" id="cmpText">全国ハイヤー・タクシー連合会の役員の皆さま、本日はお時間をいただき、ありがとうございます。合同会社トライサイトです。</p>
     <div class="btns"><button data-cmp="azusa">あずさで聞く</button><button data-cmp="nagisa">なぎさで聞く</button><button data-cmp="tsukasa">つかさで聞く</button></div>
+    <p style="margin:12px 0 4px"><b>つかさの新しい声の候補</b>（2026-12-24。いまの仮の割り当ては「きっぱり」）</p>
+    <div class="btns"><button data-cmp="tsukasa" data-voice="Kore">候補1 きっぱり（Kore）</button><button data-cmp="tsukasa" data-voice="Gacrux">候補2 大人びた（Gacrux）</button><button data-cmp="tsukasa" data-voice="Erinome">候補3 澄んだ（Erinome）</button></div>
   </div>
 
   <div class="bar"><button class="main" id="all">▶ 通しで全部聞く（割り振りの声）</button><button class="stop" id="stop">■ 止める</button><button id="save">💾 全場面の声を保存（1つのZIP）</button><span id="st"></span></div>
@@ -83,7 +85,7 @@ function tsGoBack(){
   var VOICE = {
     azusa:   { name:'あずさ', v:{ vendor:'google', voice:'Sulafat',  model:'gemini-3.1-flash-tts-preview', instructions:'柔らかく明るい口調で、親しみを込めて、はっきりと読み上げてください。' } },
     nagisa:  { name:'なぎさ', v:{ vendor:'google', voice:'Achernar', model:'gemini-3.1-flash-tts-preview', instructions:'温かく、迎え入れるような口調で、落ち着いて丁寧に読み上げてください。' } },
-    tsukasa: { name:'つかさ', v:{ vendor:'openai', voice:'marin',    model:'gpt-4o-mini-tts',            instructions:'落ち着いた口調で、結論をはっきり言い切るように、丁寧な日本語で読み上げる。' } }
+    tsukasa: { name:'つかさ', v:{ vendor:'google', voice:'Kore',     model:'gemini-3.8-flash-tts', instructions:'落ち着いた口調で、結論をはっきり言い切るように、丁寧な日本語で読み上げる。' } }
   };
   var st = document.getElementById('st'), run = 0;
   function say(t, warn){ st.textContent = t || ''; st.className = warn ? 'warn' : ''; }
@@ -97,12 +99,12 @@ function tsGoBack(){
   /* 声にするときの文（say）があればそれを読む。画面と字幕の表記は read（2026-11-29：「あずさ」を「あさ」と読まない対策＝名前の後に間を入れる） */
   function sayOf(it){ return (it && it.say) || it.read; }
   function vOf(it, who){ var v = Object.assign({}, VOICE[who].v); if(it && it.ins && who === it.who) v.instructions = it.ins; return v; }
-  async function play(text, who, my, it){
+  async function play(text, who, my, it, voice){
     var cs = chunks(text);
     for(var i = 0; i < cs.length; i++){
       if(my !== run) return false;
       say(VOICE[who].name + 'の声を作っています…（' + (i + 1) + '／' + cs.length + '）');
-      try{ await TriVoice.speak(cs[i], vOf(it, who)); }
+      try{ var v = vOf(it, who); if(voice) v.voice = voice; await TriVoice.speak(cs[i], v); }
       catch(e){ say('声にできませんでした：' + e.message, true); run++; return false; }
     }
     return my === run;
@@ -172,7 +174,7 @@ function tsGoBack(){
   Array.prototype.forEach.call(document.querySelectorAll('[data-cmp]'), function(btn){
     btn.addEventListener('click', async function(){
       var my = ++run; try{ TriVoice.stopSpeak(); }catch(_){} mark(-1);
-      if(await play(document.getElementById('cmpText').textContent, btn.getAttribute('data-cmp'), my)) say('読み終えました。');
+      if(await play(document.getElementById('cmpText').textContent, btn.getAttribute('data-cmp'), my, null, btn.getAttribute('data-voice'))) say('読み終えました。');
     });
   });
   document.getElementById('all').addEventListener('click', async function(){

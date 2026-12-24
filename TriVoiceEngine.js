@@ -1,5 +1,5 @@
 /*! ===========================================================================
- *  TriVoiceEngine.js  —  TriSight® 横串・共通音声エンジン（正）  v2.6（2026-11-30：会議室向けの聞き取り room／2026-11-26：声の保存用 synth／声の会話 listen・speak／2026-11-15：録音の取り消し・元に戻す・今入れた分を取り消す／2026-10-28：欄ごとの「話して入力」fieldMics／2026-10-15：小さいマイク small）
+ *  TriVoiceEngine.js  —  TriSight® 横串・共通音声エンジン（正）  v2.10（2026-12-25：会話で先に文字にし始める early／2026-11-30：会議室向けの聞き取り room／2026-11-26：声の保存用 synth／声の会話 listen・speak／2026-11-15：録音の取り消し・元に戻す・今入れた分を取り消す／2026-10-28：欄ごとの「話して入力」fieldMics／2026-10-15：小さいマイク small）
  *  ---------------------------------------------------------------------------
  *  役割：録音 → リレー → 文字起こし(OpenAI) → ［任意］AI構造化(Claude) → 落とし込み
  *  構成：iPad Safari でも確実に動く MediaRecorder 方式。
@@ -185,8 +185,7 @@
   }
 
   /* ---- 文字起こし（OpenAI gpt-transcribe・全モード共通） ------------------------------ */
-  function transcribe(blob, mime, owner){
-    var c = owner.conf, say = owner.status || function(){};
+  function sttSend(blob, mime, c, signal){
     var ext = mime.indexOf('mp4') >= 0 ? 'mp4' : (mime.indexOf('webm') >= 0 ? 'webm' : 'm4a');
     var fd = new FormData();
     fd.append('file', blob, 'audio.' + ext);
@@ -196,9 +195,15 @@
     /* 2026-11-29：聞き取りに使う語のヒント（画面側が sttPrompt で渡す）。「神奈川」が「花川」、「助成金」が「女性菌」と
        文字にされた（宏史さんのラップトップ）ため、よく使う固有の語を先に知らせる */
     if(c.sttPrompt) fd.append('prompt', String(c.sttPrompt).slice(0, 400));
+    return fetch(c.relay + c.sttPath, { method:'POST', headers:{ 'x-trisight-code': tsCode() }, body:fd, signal: signal })
+      .then(function(resp){ return resp.json().then(function(d){ return { ok:resp.ok, status:resp.status, d:d }; }); });
+  }
+  /* ready：先に頼んでおいた文字起こし（listen の early・2026-12-25）。使えない答えだったときは、全部の録音を同じモデルで頼む */
+  function transcribe(blob, mime, owner, ready){
+    var c = owner.conf, say = owner.status || function(){};
     say('送信中… 文字起こしを待っています。');
-    fetch(c.relay + c.sttPath, { method:'POST', headers:{ 'x-trisight-code': tsCode() }, body:fd })
-      .then(function(resp){ return resp.json().then(function(d){ return { ok:resp.ok, status:resp.status, d:d }; }); })
+    var full = function(){ return sttSend(blob, mime, c); };
+    (ready ? ready.then(function(r){ return (r && r.ok && !r.d.error && String(r.d.text || '').trim()) ? r : full(); }, full) : full())
       .then(function(r){
         if(tsAuthFail(r.status)){ say('認証コード不一致。再読み込みして入力し直してください。'); if(owner.onFail) owner.onFail('error'); return; }
         if(!r.ok || r.d.error){ say('文字起こし失敗：' + (r.d.error || ('HTTP ' + r.status))); if(owner.onFail) owner.onFail('error'); return; }
@@ -688,6 +693,8 @@
     stopListen(true);
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true } }).then(function(stream){
       var mime = pickMime(), mr;
+      /* 2026-12-25：先に文字にし始める（early）ときは、途中まででも開ける webm で録る（Chromeは mp4 でも録れるようになり、そのままでは mp4 が選ばれる） */
+      try{ if(opts.early && MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mime = 'audio/webm;codecs=opus'; }catch(e){}
       try{ mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
       catch(e){ say('録音を開始できません：' + e.message); stream.getTracks().forEach(function(t){ t.stop(); }); if(opts.onEnd) opts.onEnd('error'); return; }
       var AC = global.AudioContext || global.webkitAudioContext, ctx = new AC();
@@ -696,6 +703,20 @@
       var buf = new Float32Array(an.fftSize), chunks = [];
       var L = { mr: mr, stream: stream, ctx: ctx, raf: 0, discard: false, srMode: false, srec: null, srHeard: false, srFinal: false, srLast: 0 };
       lis = L;
+      /* 2026-12-25（宏史さん「前から比べると遅い」）：opts.early のとき、黙って0.6秒たった所で、そこまでの声を先に文字にし始める。
+         区切りの長さ（endSilenceMs）は変えない。続けて話したら、先の分は捨てて、これまでどおり最後に全部を文字にする（話は途中で切れない）。
+         先に頼むのは1回の聞き取りで3回まで・録音1分まで（呼びすぎを防ぐ）。webm で録れるブラウザだけ（途中までの録音をそのまま開けるため） */
+      var EARLY_MS = 600, pre = null, preN = 0, preLoud = 0, tVoice = Date.now();
+      function preDrop(){ if(pre){ var p = pre; pre = null; try{ p.ac.abort(); }catch(e){} } preLoud = 0; }
+      function preStart(){
+        if(!opts.early || pre || preN >= 3 || Date.now() - t0 > 60000 || !/webm/.test(mr.mimeType || mime || '') || mr.state !== 'recording') return;
+       preN++; var p = pre = { ac: new AbortController(), job: null, wait: true };
+        try{ mr.requestData(); }catch(e){ pre = null; }
+      }
+      function preSend(){   /* 途中までの録音が手元に届いた所で送る */
+       if(!pre || !pre.wait) return; pre.wait = false;
+        pre.job = sttSend(new Blob(chunks, { type: mr.mimeType || mime }), mr.mimeType || mime, c, pre.ac.signal); pre.job.catch(function(){});
+      }
       /* 2026-11-30（宏史さんの指摘「動画から自動で開いたトライトークに話しかけても動かない。F5で開き直すと動く」）：
          Chromeは、画面で一度もクリック・キー操作がない間、音の解析（AudioContext）を止めたままにする。
          動画の再生用ページから自動で切り替わった直後はこの状態で、声の大きさが0のまま＝話していないと判断されて終わっていた。
@@ -711,7 +732,7 @@
         r.onresult = function(ev){
           for(var i = ev.resultIndex; i < ev.results.length; i++){
             var t = String((ev.results[i][0] || {}).transcript || '').trim();
-            if(t){ L.srHeard = true; L.srLast = Date.now(); }
+            if(t){ L.srHeard = true; L.srLast = Date.now(); tVoice = L.srLast; preDrop(); }
             if(ev.results[i].isFinal && t) L.srFinal = true;
           }
         };
@@ -742,6 +763,7 @@
           /* 2026-11-30（宏史さんの指摘「『東京の国交省発出の補助金を探して』が『発出』で区切れる」）：
              Chromeの聞き取りは短い息継ぎでも一文を確定させるため、最初の確定で止めると頼みが途中で切れていた。
              確定のあとも、新しい言葉が 1.8秒（endSilenceMs がそれより長ければその長さ）来ないことを確かめてから区切る */
+          if(L.srFinal && now - L.srLast > EARLY_MS) preStart();
           if(L.srFinal && now - L.srLast > Math.max(endMs, 1800)){ stopListen(false); return; }
           if(!spoke && el > waitMs){ stopListen(true); if(opts.onEnd) opts.onEnd('nospeech'); return; }
           if(el > maxMs){ stopListen(false); return; }
@@ -774,6 +796,11 @@
               if(spoke){ peak = Math.max(peak * 0.995, v); }
               quietSince = 0;
             } else { loudSince = 0; if(!quietSince) quietSince = now; }
+            if(opts.early && spoke){
+              /* 捨てるかどうかは、区切りの線（qThr）より低い線で見る。小さな声の続きも聞き逃さない */
+              if(v > thr){ tVoice = now; preLoud += dt; if(preLoud > 60) preDrop(); }
+              else { if(!pre) preLoud = 0; if(now - tVoice > EARLY_MS && loudMs >= (room.minSpeechMs || 300)) preStart(); }
+            }
           }
         }
         else if(el < 500){ floor += v; nFloor++; thr = Math.max(0.015, (floor / nFloor) * 2.5); }   // 最初の0.5秒で周りの音の大きさを測る
@@ -785,10 +812,11 @@
         if(el > maxMs){ stopListen(false); return; }
         L.raf = requestAnimationFrame(tick);
       }
-      mr.ondataavailable = function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+      mr.ondataavailable = function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); if(mr.state !== 'inactive') preSend(); };
       mr.onstop = function(){
-        if(L.discard){ return; }
-        if(room && loudMs < (room.minSpeechMs || 300)){ say(''); if(opts.onEnd) opts.onEnd('noise'); return; }   // ③ 声が短すぎる録音は送らない
+        if(L.discard){ preDrop(); return; }
+        var ready = pre && pre.job ? pre.job : null, tStop = Date.now();
+        if(room && loudMs < (room.minSpeechMs || 300)){ preDrop(); say(''); if(opts.onEnd) opts.onEnd('noise'); return; }   // ③ 声が短すぎる録音は送らない
         var usedMime = mr.mimeType || mime || 'audio/mp4';
         var blob = new Blob(chunks, { type: usedMime });
         transcribe(blob, usedMime, { conf: c, status: say,
@@ -798,8 +826,8 @@
           /* 2026-11-30（room のみ）：声はあったのに意味のある文にならなかったときは 'unheard'（聞き取れなかった）として知らせる。
              咳などの短い音は 'noise' のまま（画面はそのまま聞き取りを続ける） */
           if(isNoiseText(txt) || isPromptEcho(txt, c.sttPrompt) || (room && isRepeatText(txt))){ say(''); if(opts.onEnd) opts.onEnd(room ? 'unheard' : 'noise'); return; }
-          if(opts.onText) opts.onText(txt);
-        }});
+          if(opts.onText) opts.onText(txt, { wait: tStop - tVoice, stt: Date.now() - tStop, early: !!ready });   /* 2つ目＝かかった時間（ミリ秒） */
+        }}, ready);
       };
       mr.start();
       say(opts.listeningMessage || 'どうぞ、お話しください。話し終えると自動で送ります。');
@@ -854,7 +882,7 @@
     speak:     speak,       // ⑥ 声の会話：返答を声で読み上げる（リレーの /api/tts）
     synth:     synth,       // ⑥ 声を作るだけ（保存用）。{ blob, route } を返す（2026-11-26）
     stopSpeak: stopSpeak,
-    version:   '2.9'
+    version:   '2.10'
   };
 
 })(window);

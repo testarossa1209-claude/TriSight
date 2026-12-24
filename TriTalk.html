@@ -38,6 +38,10 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㉝ 2026-12-25-02（宏史さん「前から比べると遅い」）：
+            ・声の会話で、黙って0.6秒たった所から先に文字にし始める。続けて話したら先の分は捨て、最後に全部を文字にする（区切りの1.6秒・「✅ 依頼終了」の決まりは変えていない）
+            ・「はい。」の声・知識・中継の立ち上がりを、聞き取りを始めた時点で用意しておく
+            ・管理用の端末にだけ、返事の速さ（待ち・文字・答え・声の時間）を版の行の下に出す
          ㉜ 2026-12-23-01（宏史さんの指示「開きなおしはすべてリセットして保存庫に入れ、いつでも好きな時に確認できるように」）：
             ・開き直したら、必ず空の状態から始まる。前の会話は右の引き出し「会話の記録」に残り、押すと全文が出て続きも話せる
             ・最大30件で古い会話から黙って消えていた決まりをやめた。端末の保存領域がいっぱいのときだけ、いちばん古い会話から消し、消したことを画面に出す
@@ -355,7 +359,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-25-01</span></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-25-02</span></span><span id="spd" style="flex-basis:100%;text-align:right" title="当社の管理用の端末にだけ出ます。この端末の中で測っているだけで、記録には残しません"></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -446,7 +450,7 @@ function tsGoBack(){
 
 <script src="pdf.min.js" defer></script>
 <script src="mammoth.browser.min.js" defer></script>
-<script src="TriVoiceEngine.js?v=2.9"></script>
+<script src="TriVoiceEngine.js?v=2.10"></script>
 <script src="TriSecretaries.js"></script>
 <script src="TriLearn.js"></script>
 <script src="TriTalkKnowledge.js"></script>
@@ -645,11 +649,24 @@ function tsGoBack(){
   }
   /* 新しい声を始める：前の声の続きは鳴らさない（番号が変わるので、前の読み上げは次の文へ進まずに終わる） */
   function newVoice(){ playGen++; cutAudio(); return playGen; }
+  /* 2026-12-25（宏史さん「前から比べると遅い」）：話し終わりから声が出るまでを段階ごとに測り、管理用の端末にだけ、版の行の下に小さく出す。
+     この画面の中で測るだけで、保存も送信もしない（会話の中身は扱わない） */
+  var spd = null, spdNext = '';
+  function spdStart(i){ spd = i ? { wait: i.wait, stt: i.stt, t: Date.now() } : null; }
+  function spdMark(k){
+    if(!spd || !k || spd[k]) return; spd[k] = Date.now() - spd.t;
+    if(k !== 'voice') return;
+    var s = spd, sec = function(ms){ return (Math.max(0, ms) / 1000).toFixed(1) + '秒'; }; spd = null;
+    var tx = '返事の速さ　待ち ' + sec(s.wait) + '／文字にする ' + sec(s.stt) + (s.ack ? '／「はい。」 ' + sec(s.ack) : '') + '／答えの一文目 ' + sec(s.text) + '／声 ' + sec(s.voice - s.text) + '／合計 ' + sec(s.wait + s.stt + s.voice);
+    if(window.TriLearn && TriLearn.checkTrust) TriLearn.checkTrust().then(function(t){ if(t === true) $('spd').textContent = tx; }, function(){});
+  }
   function playBlob(b, g){
+    var mk = spdNext; spdNext = '';
     return new Promise(function(res){
       if(hushed || (g !== undefined && g !== playGen)) return res();
       cutAudio();   /* 2026-11-28：前の声が残っていたら止めてから鳴らす（二つの声を重ねない） */
       var url = URL.createObjectURL(b), me = new Audio(url); audio = me; me._done = res; $('hush').classList.add('show');
+      me.onplaying = function(){ spdMark(mk); };
       me.onended = function(){ URL.revokeObjectURL(url); if(audio === me){ audio = null; $('hush').classList.remove('show'); } res(); };
       /* 2026-11-30：再生できなかったとき（ブラウザに止められた・音が壊れている）は、黙って終わらず印を残す */
       me.onerror = function(){ audioFail = true; URL.revokeObjectURL(url); if(audio === me){ audio = null; $('hush').classList.remove('show'); } res(); };
@@ -817,24 +834,38 @@ function tsGoBack(){
      英語で話しているとき・「ほかの秘書も意見を出す」の付け加え（言うことが無ければ黙る）は、これまでどおり書き終わってから話す。 */
   var ACK_SAY = 'はい。', ackCache = {}, ackWanted = false;
   var EXTRA_SHORT = '\n\n【声の会話の答え方】最初の一文で結論を言ってください。全体は2〜3文に収め、続きは相手に聞かれたら話してください。';
+  function ackMake(k){
+    if(!ackCache[k]){ ackCache[k] = TriVoice.synth(ACK_SAY, SEC[k].voice); ackCache[k].catch(function(){ ackCache[k] = null; }); }
+    return ackCache[k];
+  }
+  /* 2026-12-25：聞き取りを始めた時点で、次に要る物を先に用意しておく（「はい。」の声・トライサイトの知識・中継の立ち上がり）。
+     「はい。」は前から秘書ごとに一度だけ作っていた物で、作る回数は増えない。中継へは中身の無い問い合わせだけで、AIは呼ばない */
+  var warmAt = 0;
+  function warmUp(){
+    if(isEn() || typeof TriVoice === 'undefined' || !TriVoice.synth) return;
+    try{ if(!hushed) ackMake(cur === 'all' ? ORDER[0] : cur); }catch(_){}
+    try{ if(K && K.load) Promise.resolve(K.load()).catch(function(){}); }catch(_){}
+    if(Date.now() - warmAt < 240000) return; warmAt = Date.now();
+    ['openai', 'anthropic'].forEach(function(a){ fetch('https://trisight-relay.vercel.app/api/' + a, { method: 'OPTIONS', cache: 'no-store' }).catch(function(){}); });
+  }
   function speaker(k, withAck){
     var g = newVoice(), v = SEC[k].voice, said = 0, first = true, chain = Promise.resolve(true);
     var alive = !hushed && typeof TriVoice !== 'undefined' && !!TriVoice.synth;
     audioFail = false; audioFailWhy = '';
     function say(t){
       t = forSpeech(t); if(!t || !alive) return;
+      spdMark('text');
       var job = TriVoice.synth(t, v); job.catch(function(){});
       chain = chain.then(async function(ok){
         if(!ok || hushed || g !== playGen) return false;
         var o; try{ o = await job; }catch(e){ audioFail = true; audioFailWhy = (e && e.message) || ''; return false; }
         if(g !== playGen) return false;
-        await playBlob(o.blob, g); return !audioFail;
+        spdNext = 'voice'; await playBlob(o.blob, g); return !audioFail;
       });
     }
     if(alive && withAck){
-      if(!ackCache[k]){ ackCache[k] = TriVoice.synth(ACK_SAY, v); ackCache[k].catch(function(){ ackCache[k] = null; }); }
-      var aj = ackCache[k];
-      chain = chain.then(async function(){ try{ var o = await aj; if(g === playGen && !hushed) await playBlob(o.blob, g); }catch(_){} audioFail = false; return true; });
+      var aj = ackMake(k);
+      chain = chain.then(async function(){ try{ var o = await aj; if(g === playGen && !hushed){ spdNext = 'ack'; await playBlob(o.blob, g); } }catch(_){} audioFail = false; return true; });
     }
     return {
       feed: function(full, done){
@@ -1227,12 +1258,13 @@ function tsGoBack(){
     if(!talking || busy) return;
     if(manual && !manualArm) return manualIdle();
     var g = ++lisGen;
+    warmUp();
     if(manual){
       manualUi('✅ 依頼終了'); manualLis = true;
-      TriVoice.listen({ room: { maxMs: 120000 }, language: 'ja', endSilenceMs: 600000, noSpeechMs: 60000, sttPrompt: STT_PROMPT,
+      TriVoice.listen({ room: { maxMs: 120000 }, early: true, language: 'ja', endSilenceMs: 600000, noSpeechMs: 60000, sttPrompt: STT_PROMPT,
         status: function(t){ if(t && g === lisGen) status(t); },
         listeningMessage: (helpMode ? '宏史さんのお声を待っています' : (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています') + '。黙っても区切りません。話し終えたら「✅ 依頼終了」を押してください。',
-        onText: function(t){ if(g !== lisGen || !talking) return; lisGen++; manualLis = false; manualArm = false; manualUi('■ 会話を終える'); if(helpMode) return helpGo(); handle(t, true); },
+        onText: function(t, tm){ if(g !== lisGen || !talking) return; spdStart(tm); lisGen++; manualLis = false; manualArm = false; manualUi('■ 会話を終える'); if(helpMode) return helpGo(); handle(t, true); },
         onEnd: function(why){ if(g !== lisGen) return; manualLis = false; manualUi('■ 会話を終える');
           /* 野木への助け舟（2026-11-30の決定）はボタンの聞き取りでも同じ：聞き取れなかったら野木さんへ、その後の声で自動発掘 */
           if(helpMode && talking && (why === 'noise' || why === 'unheard')){ lisGen++; manualArm = false; manualUi('■ 会話を終える'); return helpGo(); }
@@ -1245,9 +1277,9 @@ function tsGoBack(){
           var m = $('st').textContent; stop(); if((why === 'error' || why === 'unsupported') && m) status(m + '　もう一度「🎙 話しかける」を押してください。', true); } });
       return;
     }
-    TriVoice.listen({ room: true, language: isEn() ? 'en' : 'ja', endSilenceMs: 1600,   /* 2026-11-30：会議室向けの聞き取り（-07で1.0秒→1.6秒：息継ぎで頼みが割れないように） */ sttPrompt: isEn() ? '' : STT_PROMPT, status: function(t){ if(t && g === lisGen) status(t); },
+    TriVoice.listen({ room: true, early: true, language: isEn() ? 'en' : 'ja', endSilenceMs: 1600,   /* 2026-11-30：会議室向けの聞き取り（-07で1.0秒→1.6秒：息継ぎで頼みが割れないように） */ sttPrompt: isEn() ? '' : STT_PROMPT, status: function(t){ if(t && g === lisGen) status(t); },
       listeningMessage: helpMode ? '宏史さんのお声を待っています。話すと自動発掘を始めます。' : (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています' + (isEn() ? '（English）' : '') + '。話し終えると自動で送ります。',
-      onText: function(t){ if(g !== lisGen || !talking) return; lisGen++; if(helpMode) return helpGo(); handle(t, true); },   /* 古い聞き取り・止めた後の文字は捨てる */
+      onText: function(t, tm){ if(g !== lisGen || !talking) return; spdStart(tm); lisGen++; if(helpMode) return helpGo(); handle(t, true); },   /* 古い聞き取り・止めた後の文字は捨てる */
       onEnd: function(why){ if(g !== lisGen) return;
         /* 2026-11-30：野木さんへ助け舟を出した後は、聞き取れなくても（雑音・崩れた文でも）声がしたら自動発掘を始める */
         if(helpMode && (why === 'noise' || why === 'unheard')){ lisGen++; return helpGo(); }

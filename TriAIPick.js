@@ -12,6 +12,10 @@
    ・プロのコードでは表紙をプロの形にする（2026-10-01 確定）：表題の横に「Pro」、
      開始ボタンの下に「プロ：契約時組合せに戻す（オプション付きのみ）・自動発掘・トライゲイト」。組み合わせは当社のリレー（api/gemini の plan）が認証コードごとに答える。
      契約の組み合わせが登録されていないプロのコードは、通常の構成を各社の最上位モデルにしたもの（2026-09-26の決定）。
+   ・2026-12-24（宏史さんの決定）：販売は標準（基本構成）を基準にする。もっと高度な組み合わせは、お客様から依頼をもらって当社で設定する。
+     ①3人のカードの下に「AIの組み合わせの変更を依頼する」を出す（依頼だけでは変わらない）。
+     ②選択窓は当社の管理PCだけ。お客様には付けない（中継の plan が、管理PCにだけ win を返す）。
+     ③組み合わせの登録が無いプロのコードは、最上位ではなく標準で動かす。
    ・組み合わせは、本体の「使うAIの表」（TS_MODELS）へそのまま入れる。呼び出しは、その会社の口へ自動で振り分ける。
    ・本体（TriSight_v5.html）とAI連携オプション（TriSight_v5_auto.html）の両方が、このファイルを読み込む。
    ・選択肢の名前は、各社の公式のモデル一覧で確かめたもの（確認日 CHECKED）。定期更新はここだけを書き換える。
@@ -31,7 +35,6 @@
     { id: 'gemini-top', vendor: 'google',    maker: 'Gemini', grade: '最上位', primary: 'gemini-3.1-pro-preview', fallback: 'gemini-3.5-flash' }
   ];
   var STD = { azusa: 'openai-std', nagisa: 'claude-std', tsukasa: 'openai-std' };
-  var PRO_DEFAULT = { azusa: 'openai-top', nagisa: 'claude-top', tsukasa: 'openai-top' };
   var isPro = false, contracted = null, optWin = false;
   function ownKey(){ return 'trisight_pro_picks:' + code(); }
   function valid(p){ return p && ROLES.every(function(r){ return !!byId(p[r]); }); }
@@ -52,7 +55,7 @@
     TS_MODELS.checked = CHECKED;
     try{ if(typeof tsModelLine === 'function') tsModelLine(); }catch(_){}
   }
-  function current(){ if(!isPro) return STD; var base = contracted || PRO_DEFAULT; return optWin ? (loadOwn() || base) : base; }
+  function current(){ if(!isPro) return STD; var base = contracted || STD; return optWin ? (loadOwn() || base) : base; }
 
   /* ---- 画面：看板と選択窓 ---- */
   function injectStyle(){
@@ -73,6 +76,11 @@
       + '.ts-flowbox .flow-diagram{background:none;border:0;padding:0;margin:0;gap:4px;flex-wrap:nowrap;overflow-x:auto}'
       + '.ts-flowbox .flow-node{background:#1a1a36;border:1.5px solid var(--gold,#c9a84c);color:var(--gold-light,#e0be6a);padding:7px 9px;font-size:0.78rem;flex:none}'
       + '.ts-flowbox .flow-arrow{color:var(--gold,#c9a84c);font-size:1.05rem;padding:0 1px;flex:none}'
+      + '#tsAskPicks{text-align:center;margin:14px 0 26px}#tsAskPicks button{font:inherit;font-size:0.85rem;padding:8px 20px;border-radius:999px;border:1px solid var(--gold,#c9a84c);background:transparent;color:var(--gold-light,#e0be6a);cursor:pointer}'
+      + '#tsAskBox{position:fixed;inset:0;z-index:100001;background:rgba(5,8,20,.7);display:flex;align-items:center;justify-content:center;padding:14px}#tsAskBox form{background:#fff;color:#1f2328;border-radius:14px;width:min(560px,100%);max-height:92vh;overflow:auto;padding:20px 22px;font-family:\'Zen Kaku Gothic New\',sans-serif;font-size:15px;line-height:1.7;box-sizing:border-box}'
+      + '#tsAskBox h3{margin:0 0 8px;font-size:19px;color:#0f1d3a}#tsAskBox p{margin:0 0 10px}#tsAskBox fieldset{border:1px solid #d9dce4;border-radius:8px;margin:0 0 10px;padding:8px 12px}#tsAskBox fieldset label{display:block}#tsAskBox .f{display:block;margin:0 0 10px;font-weight:700}'
+      + '#tsAskBox .f input,#tsAskBox textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-weight:400;padding:8px 10px;border:1px solid #afb8c1;border-radius:8px;background:#fff;color:#1f2328;margin-top:3px;min-height:0}#tsAskBox .n{font-size:13.5px;background:#fff8e1;border-radius:8px;padding:8px 12px}#tsAskBox .m{min-height:1.6em;color:#b42318}'
+      + '#tsAskBox .r{display:flex;justify-content:flex-end;gap:10px}#tsAskBox .r button{font:inherit;padding:8px 20px;border-radius:999px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;cursor:pointer}#tsAskBox .r .x{background:#fff;color:#0f1d3a}#tsAskBox button:disabled{opacity:.5}@media print{#tsAskPicks,#tsAskBox{display:none}}'
       + '.ts-pro-links a{cursor:pointer}';
     document.head.appendChild(s);
   }
@@ -107,13 +115,50 @@
       box.innerHTML = ''; box.appendChild(tag);
       if(r === 'nagisa'){
         var note = document.createElement('div'); note.className = 'ai-pick-note';
-        note.textContent = isPro ? 'ご契約で決めたAIの組み合わせです（変更はトライサイトへご相談ください）'
-                                 : '標準版の構成です（AIの組み合わせを契約で決められるのは、トライサイト プロバージョンです）';
+        note.textContent = isPro ? 'ご契約で決めたAIの組み合わせです'
+                                 : '標準の構成です';
         box.appendChild(note);
       }
     });
+    renderAsk();
     renderFlow();
     renderProCover();
+  }
+
+  /* ---- AIの組み合わせの変更を依頼する（2026-12-24）。管理PC（選択窓のある端末）には出さない ---- */
+  function renderAsk(){
+    var tri = document.querySelector('#launcher .trinity'), b = document.getElementById('tsAskPicks'); if(!tri) return;
+    if(optWin || !code()){ if(b) b.remove(); return; }
+    if(b) return;
+    b = document.createElement('div'); b.id = 'tsAskPicks'; b.innerHTML = '<button type="button">AIの組み合わせの変更を依頼する</button>';
+    tri.parentNode.insertBefore(b, tri.nextSibling); b.firstChild.addEventListener('click', openAsk);
+  }
+  function openAsk(){
+    if(document.getElementById('tsAskBox')) return;
+    var w = document.createElement('div'); w.id = 'tsAskBox'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', 'AIの組み合わせの変更を依頼する');
+    var p = current(); function nm(r){ var c = byId(p[r]) || byId(STD[r]); return SIGN[r] + '：' + c.maker + '（' + c.grade + '）'; }
+    w.innerHTML = '<form><h3>AIの組み合わせの変更を依頼する</h3>'
+      + '<p>今の組み合わせ<br><b>' + ROLES.map(nm).join('　') + '</b></p>'
+      + '<fieldset><legend>ご希望</legend><label><input type="radio" name="w" value="high" checked> もっと高度な検討をさせたい</label><label><input type="radio" name="w" value="std"> 標準に戻したい</label><label><input type="radio" name="w" value="ask"> どれがよいか相談したい</label></fieldset>'
+      + '<label class="f">どんなことに使いたいですか（任意）<textarea name="why" rows="3" maxlength="500" placeholder="例：複数の部署にまたがる改善計画を、深く検討したい"></textarea></label>'
+      + '<label class="f">お名前<input name="name" maxlength="40" autocomplete="name"></label><label class="f">ご連絡先（電話またはメール）<input name="contact" maxlength="80"></label>'
+      + '<p class="n">高度なAIは1回あたりの利用料が高く、トークンパックが早く減ります。金額と組み合わせは、当社からご連絡してご案内します。<b>この依頼だけでは、組み合わせも料金も変わりません。</b></p>'
+      + '<div class="m" role="status"></div><div class="r"><button type="button" class="x">やめる</button><button type="submit">依頼を送る</button></div></form>';
+    document.body.appendChild(w); var f = w.querySelector('form'), m = w.querySelector('.m'), last = document.activeElement;
+    function shut(){ w.remove(); try{ last.focus(); }catch(_){} }
+    w.querySelector('.x').addEventListener('click', shut); w.addEventListener('keydown', function(e){ if(e.key === 'Escape') shut(); });
+    f.addEventListener('submit', async function(e){
+      e.preventDefault(); var g = function(n){ return f.elements[n].value.trim(); };
+      if(!g('name') || !g('contact')){ m.textContent = 'お名前とご連絡先を入れてください。'; return; }
+      var s = f.querySelector('[type=submit]'); s.disabled = true; m.textContent = '送っています…';
+      try{
+        var r = await fetch(RELAY + 'gemini', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-trisight-code': code() }, body: JSON.stringify({ op: 'requestPicks', want: f.elements.w.value, why: g('why'), name: g('name'), contact: g('contact') }) });
+        var j = await r.json().catch(function(){ return null; });
+        if(!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('受け付けられませんでした（' + r.status + '）'));
+        f.innerHTML = '<h3>依頼を受け付けました</h3><p>当社からご連絡します。それまでは、今の組み合わせのままお使いいただけます。</p><div class="r"><button type="button">閉じる</button></div>'; var c = f.querySelector('button'); c.addEventListener('click', shut); c.focus();
+      }catch(err){ s.disabled = false; m.textContent = '送れませんでした：' + err.message; }
+    });
+    f.elements.name.focus();
   }
 
   /* ---- プロの表紙（2026-10-01 確定）：プロのコードのときだけ ---- */
@@ -221,6 +266,6 @@
     optWin = !!(isPro && contracted && plan.picks.win === true);
     apply(current()); render();
   }
-  window.tsAiPick = { choices: CHOICES, std: STD, proDefault: PRO_DEFAULT, checked: CHECKED, isPro: function(){ return isPro; } };
+  window.tsAiPick = { choices: CHOICES, std: STD, checked: CHECKED, isPro: function(){ return isPro; } };
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

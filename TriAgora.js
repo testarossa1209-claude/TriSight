@@ -54,6 +54,9 @@
      読んでいない報告と、読んだが「利用する・却下する・再考させる」を決めていない報告（判断待ち）を並べる。時間のあるときに自分で開く。
      引き出しの外では、「秘書と話す」のすぐ上に小さな札「アゴラ　未読○・判断待ち○」だけを出す。押すと引き出しが開く。無ければ何も出ない。
      英語の声とiPhoneの知らせは、1つの報告につき1回だけ（記録の said・rang）。
+   ・2026-12-24 v1.9（宏史さんの決定「アゴラは、施策立案のために使う情報を練り上げる場。使うかどうかはトライサイトが決め、最後に起案者へ再提案する」）：
+     ① 「起案の材料にする」を足した。話した中身を、本体の「ベース資料」へ入れる（渡し方は組み込む画面の O.material）。まとめが無い、気軽な話の途中でも押せる。
+     ② 「上申・ゼウスの判断（利用する・却下する・再考させる）」の欄は出さない（zOff＝true）。決めるのは本体と起案者の役目のため。前に付けた判断の記録と中継の仕組みは消していない。
    ・2026-12-24 v1.8.2：同じ議題で何度も会議をしたときは、引き出しと札には一番新しい1件だけを出す。
    ============================================================ */
 (function(global){
@@ -140,6 +143,7 @@
         b.addEventListener('click', function(){ seat(k); }); s.appendChild(b);
       });
       B.appendChild(s);
+      if(O.material) B.appendChild(matBtn(live));
       B.appendChild(btn('まとめる', function(){ O.run(function(){ return summarize(); }); }));
       B.appendChild(btn('昇華させる', function(){ O.run(function(){ return rise(); }); }));
       B.appendChild(btn('AIだけで話し合う', function(){ O.run(function(){ return startBack(live.who, live.log.length ? live.topic : '', true); }); }));
@@ -232,7 +236,7 @@
   }
 
   /* ---- v1.4 ゼウスの判断 ---- */
-  var ZN = { use: '利用する', reject: '却下', redo: '再考' }, zOff = false;   /* zOff：中継を使えない利用者（欄を出さない） */
+  var ZN = { use: '利用する', reject: '却下', redo: '再考' }, zOff = true;   /* zOff：ゼウスの判断の欄を出さない（2026-12-24 v1.9 から常に出さない。前は、中継を使えない利用者だけ） */
   function dropZeus(){ Array.prototype.forEach.call($('agLog').querySelectorAll('.ag-zeus'), function(x){ x.remove(); }); }
   async function zHash(r){ var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(r.id + '\n' + (r.past || []).length + '\n' + r.sum + '\n' + r.third)); return Array.prototype.map.call(new Uint8Array(b), function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); }
   /* 使う側の関所：いまのまとめについて「利用する」と決まっているときだけ ok。中継に確かめられないときは通さない */
@@ -241,7 +245,27 @@
     try{ var j = await relay('zeus_get', { id: r.id, hash: await zHash(r) }); return { ok: j.usable === true, z: j.z || null, why: j.usable === true ? '' : '起案者（ゼウス）が「利用する」と決めていません' }; }
     catch(e){ return { ok: false, off: e.status === 403, why: '起案者（ゼウス）の判断を中継で確かめられませんでした：' + e.message }; }
   }
+  /* 起案の材料にする（v1.9）。渡すのは、まとめがあればまとめと第三者の指摘、無ければ話の中身。AIの意見は事実ではないと頭に断る */
+  function matText(r){
+    var t = '【アゴラで話したこと（参考情報）】\n会議の印：' + r.id + '\n議題：' + (r.topic || '（議題なし）') + '\n話した日：' + when(r.at) + '　居た人：' + (r.mode === 'back' ? '' : '起案者・') + names(r.who)
+      + '\n※AIとの話し合いの中身です。当事者から聞き取った事実ではありません。事実として使う前に、確かめてください。\n\n';
+    var me = r.log.filter(function(m){ return m.k === 'me'; }).map(function(m){ return '・' + m.t; }).join('\n');
+    if(r.sum){ if(me) t += '〔起案者が話したこと〕\n' + me + '\n\n'; t += '〔AIのまとめ〕\n' + r.sum + (r.third ? '\n\n〔会議の外からの指摘〕\n' + r.third : ''); }
+    else t += '〔話の中身〕\n' + transcript(r);
+    return t.slice(0, 12000) + '\n【アゴラで話したこと ここまで】';
+  }
+  function toMat(r){
+    var q = live && live.id === r.id ? live : load(r.id) || r; if(!O.material) return;
+    if(!q.log.some(function(m){ return SEC[m.k]; })){ O.status('材料にする話がまだありません。'); return; }
+    O.material(q.id, matText(q)); q.used = Date.now(); save(q);
+  }
+  function matBtn(r){ return btn('起案の材料にする', function(){ toMat(r); }); }
+  function matBox(r){
+    if(!r.sum || off(r) || !O.material) return;
+    var d = el('div', 'ag-box ag-mat'); d.appendChild(el('b', '', '起案の材料にする')); d.appendChild(el('div', '', (r.used ? when(r.used) + ' に材料にしました。もう一度押すと、今の中身に入れ替わります。' : '押すと、この中身が本体の「ベース資料」に入ります。使うかどうかは、本体の3人が判断します。'))); d.appendChild(matBtn(r)); $('agLog').appendChild(d);
+  }
   function zeus(r){
+    matBox(r);
     if(!r.sum || !r.third || zOff) return;
     var L = $('agLog'), d = el('div', 'ag-zeus'); L.appendChild(d);
     var sums = L.querySelectorAll('.ag-sum'), mark = sums[sums.length - 1], shown = r.sum + '\n' + r.third;
@@ -605,5 +629,5 @@
     else await discuss(text, live.who);
     return true;
   }
-  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, usable: usable, version: '1.8.2' };
+  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, usable: usable, version: '1.9' };
 })(typeof window !== 'undefined' ? window : this);

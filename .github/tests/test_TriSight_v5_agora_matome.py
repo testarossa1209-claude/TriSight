@@ -2,7 +2,7 @@
 """トライサイト本体 2026-12-24-03（TriAgora.js 1.8.2）の試験：同じ議題は引き出しに1件だけ
 （宏史さんの指摘 2026-12-24「未読の3つは同じ議題。無駄でしょ。一つでいいよ」）
 ① 同じ議題の報告が3件＋別の議題1件 → 札は「未読2」、引き出しは2件。出るのは一番新しい回
-② 新しい回を読むと古い回の「●」も外れる。記録は3件とも残り、中身も読める　③ 判断待ちも1件に数える
+② 新しい回を読むと古い回の「●」も外れる。記録は3件とも残り、中身も読める　③ 読んだ議題は数から外れる
 ④ 一番新しい回が途中で止まっていて、前に終わった回があれば、終わった方を出す"""
 import sys, os, json, threading, http.server, socketserver, functools
 sys.path.insert(0, os.path.dirname(__file__))
@@ -31,7 +31,7 @@ async def test(p):
         if SHOTS: os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'matome_1.png'))
         await pg.click('#agDraw .ag-item >> nth=0'); await pg.wait_for_timeout(300); assert '中身new3' in await pg.inner_text('#agLog'), '①一番新しい回が出ていません'
         assert await ev("['old1','old2','new3','oth4'].map(function(i){return TriAgora.load(i).seen;})") == [True, True, True, False], '②「●」'
-        assert await pg.inner_text('#agLeft', timeout=2000) == 'アゴラ　未読1・判断待ち1', '③' + await pg.inner_text('#agLeft')
+        assert await pg.inner_text('#agLeft', timeout=2000) == 'アゴラ　未読1', '③' + await pg.inner_text('#agLeft')
         await pg.click('#agBar button:has-text("報告と記録")'); assert await pg.locator('#agLog .ag-item').count() == 4, '②記録が減っています'
         await put([rec('done1', 1000, '送迎の組み方'), rec('fail2', 2000, '送迎の組み方', 'fail')])
         await pg.click('#agLeft'); assert await pg.locator('#agDraw .ag-item').count() == 1; await pg.click('#agDraw .ag-item >> nth=0'); await pg.wait_for_timeout(300)

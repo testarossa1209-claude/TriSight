@@ -610,7 +610,7 @@ function tsGoBack(){
 <!-- 2026-12-15-03（宏史さんの決定「いま見ているものが何版かは知らないとならない」）：版の行と「版の一覧」（ボタンは TriVersions.js が版の横に付ける）を、
      画面のいちばん下から、上の「この画面は本体（基本）です」の帯のすぐ下へ移した。入口の画面でもワークフローの画面でも同じ場所に見える。
      2026-10-27 に入れた「開いた時点で画面のいちばん下へ移す」処理は、置き場所が入口・ワークフローの区画の外になったので外した -->
-<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-24-03</span></div>
+<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-24-04</span></div>
 <div id="launcher">
   <div class="launcher-header">
     <img class="launcher-logo" src="TriSight_icon_512.png" alt="TriSight®"
@@ -1883,6 +1883,17 @@ function nagisaPromptFor(mode, hasKb){
     + '（倫理的・法的・社会的な懸念点を抽出。なければ「懸念点なし」と記載）';
 }
 
+/* ===== アゴラで話したことの扱い（2026-12-24-04・宏史さんの決定）=====
+   「その結果を情報として利用するかどうかはトライサイトが決める。最終的に起案者へ再提案（AIの総意）として出す」。
+   ベース資料に【アゴラで話したこと（参考情報）】が入っている起案のときだけ、3人と関所の指示に足す。入っていなければ、今までと1字も変わらない。 */
+const AGORA_MARK = '【アゴラで話したこと（参考情報）】';
+const AGORA_COMMON = '\n\n【アゴラで話したことの扱い】ベース資料の' + AGORA_MARK + 'から【アゴラで話したこと ここまで】までは、起案の前にAIと話した中身である。〔起案者が話したこと〕は起案者の言葉として扱ってよいが、AIの意見・まとめは、当事者から聞き取った事実でも、起案者の決定でもない。事実の根拠として数えないこと。';
+const AGORA_ADD = {
+  G: AGORA_COMMON + '「事実を得ている」かどうかの判定に、AIの意見・まとめを使わないこと。出力の形は変えないこと。',
+  A: AGORA_COMMON + '\n次の見出しを、出力の最後に加えること。\n■ アゴラの情報の扱い\n（話した中身を要点に分け、「使った」「確かめてから使う」「使わない」のどれかと、その理由を1行ずつ書く。起案の目的と出口に役立つものだけを使い、合わせるために目的を曲げない）',
+  N: AGORA_COMMON + '\n次の見出しを、出力の最後に加えること。\n■ アゴラの情報の点検\n（あずさの「使った」「使わない」の分け方が妥当か、AIの意見を事実のように使っていないか、捨てた中に拾うべきものが無いかを書く）',
+  T: AGORA_COMMON + '\n次の見出しを、出力の最後に加えること。\n■ 起案者への再提案（AIの総意）\n（あずさ・なぎさの出力と自分の評価を突き合わせ、起案者へ出し直す提案を書く。次の4つをこの順に書くこと。①3人の見方が一致した提案 ②意見が割れた点と、それぞれの理由（一致したように丸めない。無ければ「無し」） ③アゴラで話したことのうち、提案に生きたものと、使わなかったものとその理由 ④起案者が決めること・先に確かめること。決めるのは起案者であり、決まったことのように書かない）'
+};
 const TSUKASA_PROMPT = 'あなたはTriSight®のつかさです。起案者の入力（目的・立ち位置・起案内容・ベース資料）と、関所の判定と、なぎさの出力を受け取り、以下の3つを評価してください。\n\n'
  + '■ 出口との照合\n'
  + '（なぎさの出力が、関所で確認した出口（置けていない場合は起案者の目的）と、関所で決めた提案の段階に照らしてどこまで応えているかを、観測した事実として示す。次の5点を必ず見ること。①起案者の立ち位置（関所の確認結果）を正しく踏まえているか ②出口から逆算して組み立てられているか ③当事者に固有の内容か、どの会社・業界にも当てはまる一般論か ④入力に根拠の無い前提に立っていないか ⑤業界マップのルールに照らして評価できているか（業界マップが未整備ならその旨）。ずれがあれば、その方向と大きさを書く。良い・悪いの断定はしない）\n\n'
@@ -1991,12 +2002,13 @@ async function run() {
     const gateInput = kb ? (fullInput + '\n\n' + ctxText) : fullInput;
 
     setStage('G', 'running', '立ち位置と出口を確認中...');
-    let gateRaw = await callClaude(GATE_PROMPT, gateInput, aKey, 0);
+    const ag = String(reference || '').indexOf(AGORA_MARK) >= 0 ? AGORA_ADD : { G: '', A: '', N: '', T: '' };
+    let gateRaw = await callClaude(GATE_PROMPT + ag.G, gateInput, aKey, 0);
     let gate = gateParse(gateRaw, gateInput);
     if (!gate) {
       /* 2026-12-07-01：読み取れなかったときは、形式だけを念押ししてもう一度だけ問い合わせる */
       setStage('G', 'running', '確認結果が読み取れなかったため、もう一度確認中...');
-      gateRaw = await callClaude(GATE_PROMPT + '\n\n【再確認】前回の答えは形式が崩れていて読み取れなかった。説明文・コードブロック記号を付けず、指定のJSONの1つだけを返すこと。値の中に半角の二重引用符を使わないこと。', gateInput, aKey, 0);
+      gateRaw = await callClaude(GATE_PROMPT + ag.G + '\n\n【再確認】前回の答えは形式が崩れていて読み取れなかった。説明文・コードブロック記号を付けず、指定のJSONの1つだけを返すこと。値の中に半角の二重引用符を使わないこと。', gateInput, aKey, 0);
       gate = gateParse(gateRaw, gateInput);
     }
 
@@ -2038,7 +2050,7 @@ async function run() {
 
     const origin = gateInput + '\n\n【関所の判定】\n' + gateOut + (rev ? '\n\n' + revOriginText(rev) : '');
     const azusaBase = { dig: AZUSA_DIG_PROMPT, teikei: AZUSA_TEIKEI_PROMPT, normal: AZUSA_NORMAL_PROMPT, hearing: AZUSA_HEARING_PROMPT }[mode];
-    const azusaSys = (rev ? AZUSA_REVISE_PROMPT : azusaBase) + (kb ? ('\n\n' + kbConditions(kb, prof)) : '');
+    const azusaSys = (rev ? AZUSA_REVISE_PROMPT : azusaBase) + (kb ? ('\n\n' + kbConditions(kb, prof)) : '') + ag.A;
 
     /* 2026-09-18：段と段の間は人の手だけが通る。
        あずさの出力を次のAIへ渡す経路をコードに持たず、人が「渡す」を押した事実と採否を記録する
@@ -2092,7 +2104,7 @@ async function run() {
     setStage('A', 'done', '完了・なぎさへ渡しました（' + h1.time + '）');
 
     setStage('N', 'running', '検証中...');
-    nagisa = await callClaude(nagisaPromptFor(mode, !!kb) + (rev ? NAGISA_REVISE_ADD : ''), origin + '\n\n【あずさの出力】\n' + azusa, aKey);
+    nagisa = await callClaude(nagisaPromptFor(mode, !!kb) + (rev ? NAGISA_REVISE_ADD : '') + ag.N, origin + '\n\n【あずさの出力】\n' + azusa, aKey);
     showOutput('N', nagisa);
     setStage('N', 'done', '完了。読んで、つかさへ渡すか差し戻すかを決めてください');
 
@@ -2112,7 +2124,7 @@ async function run() {
     setStage('N', 'done', '完了・つかさへ渡しました（' + h2.time + '）');
 
     setStage('T', 'running', '評価中...');
-    tukasa = await callTsukasa(TSUKASA_PROMPT + (rev ? TSUKASA_REVISE_ADD : ''), origin + '\n\n【あずさの出力】\n' + azusa + '\n\n【なぎさの出力】\n' + nagisa);
+    tukasa = await callTsukasa(TSUKASA_PROMPT + (rev ? TSUKASA_REVISE_ADD : '') + ag.T, origin + '\n\n【あずさの出力】\n' + azusa + '\n\n【なぎさの出力】\n' + nagisa);
     showOutput('T', tukasa);
     setStage('T', 'done', '完了。最終の採否を決めてください');
 
@@ -2524,6 +2536,16 @@ function tsApplyParserOutput() {
   function openPanel(){ panel.classList.add('open'); $('tkOpen').style.display = 'none'; }
   if(AG) AG.mount({ panel: panel, log: log, title: $('tkTitle'), enterAt: $('tkTools'), status: status, open: openPanel,
     cur: function(){ return cur; }, talking: function(){ return talking; }, busy: function(){ return busy; },
+    /* 2026-12-24-04（宏史さんの決定）：アゴラで話した中身を、起案の材料として「ベース資料」に入れる。同じ会議をもう一度入れたら入れ替える（二重に入れない） */
+    material: function(id, text){
+      var t = document.getElementById('referenceInput'), all = t.value, h = '【アゴラで話したこと（参考情報）】\n会議の印：' + id + '\n', e = '【アゴラで話したこと ここまで】', i = all.indexOf(h), j = i < 0 ? -1 : all.indexOf(e, i);
+      t.value = (j >= 0 ? all.slice(0, i) + text + all.slice(j + e.length) : (all.trim() ? all.replace(/\s+$/, '') + '\n\n' : '') + text);
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+      if(!document.getElementById('referenceSection').classList.contains('visible')) toggleReference();
+      if(document.getElementById('workflow').style.display !== 'flex') startWorkflow();
+      $('tkClose').click(); document.getElementById('referenceSection').scrollIntoView({ block: 'center' });
+      alert('アゴラで話した中身を「ベース資料」に入れました。\n要らない所は消し、足りない所は書き足せます。目的・立ち位置・起案内容を入れて「ワークフロー実行」を押してください。');
+    },
     run: function(fn){ agRun(fn).then(function(){ next(); }); },
     /* 報告の受け渡しとiPhoneへの知らせ。認証コードが無いときは聞かずにあきらめる（報告はこの端末で出る） */
     relay: async function(p){

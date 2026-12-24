@@ -2,7 +2,7 @@
 """トライサイト本体 2026-12-24-02（TriAgora.js 1.8.1）の試験：アゴラの引き出し「確認する議題」
 （宏史さんの指摘 2026-12-24「報告が何度もテロップで出る」「でかすぎて作業画面にかぶる」「確認するべき議題一覧の引き出しを付けて」）
 ① 読んでいない報告が3件あっても、大きな知らせは出ない。小さな札「アゴラ　未読3」だけが「秘書と話す」の上に出て、ほかのボタンに重ならない
-② 札を押すと引き出しが開いて3件並ぶ。1件押すと引き出しが閉じて中身が読め、その分は「判断待ち」に移る
+② 札を押すと引き出しが開いて3件並ぶ。1件押すと引き出しが閉じて中身が読め、その分は数から外れる（v1.9 から判断待ちは無い）
 ③ 開き直しても残りは引き出しに残る。アゴラの上の段「確認する議題（○）」からも開け、閉じられる
 ④ 新しい報告が届くと数が増える　⑤ iPhoneの知らせは1つの報告につき1回だけ　⑥ やり残しが無くなれば札は消え、引き出しは「確認するものはありません」"""
 import sys, os, json, threading, http.server, socketserver, functools
@@ -40,11 +40,11 @@ async def test(p):
         assert await pg.locator('#agDraw .ag-item').count() == 3, '②引き出しに3件並んでいません'
         await shot('hikidashi_2.png'); await pg.click('#agDraw .ag-item >> nth=0'); await pg.wait_for_timeout(300)
         assert not await pg.is_visible('#agDraw') and '進める。' in await pg.inner_text('#agLog'), '②報告が読めません'
-        assert await pg.inner_text('#agTodo') == '確認する議題（3）' and await chip() == 'アゴラ　未読2・判断待ち1', '②数が違います：' + await chip()
-        await back(); await opn(); assert await chip() == 'アゴラ　未読2・判断待ち1', '③開き直したら消えました'
+        assert await pg.inner_text('#agTodo') == '確認する議題（2）' and await chip() == 'アゴラ　未読2', '②数が違います：' + await chip()
+        await back(); await opn(); assert await chip() == 'アゴラ　未読2', '③開き直したら消えました'
         await pg.click('#agLeft')
         await pg.click('#agDraw button:has-text("引き出しを閉じる")'); assert not await pg.is_visible('#agDraw')
-        await pg.click('#agTodo'); assert '判断待ち' in await pg.inner_text('#agDraw'), '③上の段から開けません'; await pg.click('#agDraw button:has-text("引き出しを閉じる")'); await pg.click('#tkClose')
+        await pg.click('#agTodo'); assert '未読' in await pg.inner_text('#agDraw'), '③上の段から開けません'; await pg.click('#agDraw button:has-text("引き出しを閉じる")'); await pg.click('#tkClose')
         await put(['repb1']); await back(); assert '未読3' in await chip(), '④増えていません：' + await chip()
         await put(['repc1']); await opn(); ring = lambda: ev("(window.__ops||[]).filter(function(x){return x==='ring';}).length")
         assert await ring() == 1, '⑤新しい報告で1回鳴っていません'

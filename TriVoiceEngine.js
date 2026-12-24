@@ -819,7 +819,7 @@
     return fetch(c.relay + (opts.ttsPath || '/api/tts'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-trisight-code': tsCode() },
-      body: JSON.stringify({ text: String(text || '').slice(0, 3800), vendor: v.vendor, voice: v.voice, model: v.model || '', instructions: v.instructions || '', language: 'ja-JP' })
+      body: JSON.stringify({ text: String(text || '').replace(/宏史/g, 'ひろし').slice(0, 3800), vendor: v.vendor, voice: v.voice, model: v.model || '', instructions: v.instructions || '', language: 'ja-JP' })
     }).then(function(r){
       if(tsAuthFail(r.status)) throw new Error('認証コードが合いません');
       if(r.status === 404) throw new Error('声の窓口（リレーの /api/tts）がまだ用意されていません');

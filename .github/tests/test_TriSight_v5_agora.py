@@ -98,14 +98,15 @@ async def test(p):
         assert [(m['k'], m['r']) for m in r['log'] if m['k'] != 'note'][3:] == [('azusa', 2), ('nagisa', 2), ('tsukasa', 2)], '話し合いの順が違います'
         b = await ev("window.__b"); assert len(b) == 8 and all('の意見です' not in x['usr'] for x in b[:3]) and 'つかさ（最初の意見）' in b[3]['usr'], '最初の意見が互いに見えているか、次に渡っていません'
         # ⑤ 触っていたのですぐ知らせる→読まずに開き直しても出る→読むと消える
-        assert await pg.query_selector('#agReport'), '知らせが出ていません'
+        assert '未読1' in await pg.inner_text('#agLeft'), '札が出ていません'
+        t0 = await ev("window.__tts")   # 2026-12-24：声は1つの報告につき1回だけ（終わった時に言ったら、開き直しても言わない）
         await opn(); await pg.wait_for_timeout(1500)
-        assert 'アゴラ会議の報告があります' in await pg.inner_text('#agReport'), '開いたときに知らせが出ていません'
+        assert '未読1' in await pg.inner_text('#agLeft'), '開いたときに札が出ていません'
         await pg.mouse.click(600, 5); await pg.wait_for_timeout(600)
-        assert sum('Agora Meeting. Report Ready.' in x for x in await ev("window.__tts")) == 1, '英語の声が1回ではありません：' + str(await ev("window.__tts"))
-        await shot('agora_report.png'); await pg.click('#agReport button:has-text("報告を読む")'); await pg.wait_for_timeout(300)
+        assert sum('Agora Meeting. Report Ready.' in x for x in t0 + await ev("window.__tts")) == 1, '英語の声が1回ではありません：' + str(await ev("window.__tts"))
+        await shot('agora_report.png'); await pg.click('#agLeft'); await pg.click('#agDraw .ag-item >> nth=0'); await pg.wait_for_timeout(300)
         body = await pg.inner_text('#agLog'); assert all(x in body for x in ['総意', '第三者の印', 'なぎさの意見です']), '報告の中身がそろっていません'
-        await shot('agora_record.png'); assert not await pg.query_selector('#agReport'); await opn(); await pg.wait_for_timeout(1500); assert not await pg.query_selector('#agReport'), '読んだのにまた出ています'
+        await shot('agora_record.png'); await opn(); await pg.wait_for_timeout(1500); assert '未読' not in (await pg.inner_text('#agLeft') if await pg.query_selector('#agLeft') else ''), '読んだのにまた出ています'
         # ⑥
         await ev("""(function(){ var r=TriAgora.all()[0]; r.id='zz1'; r.at=Date.now(); r.state='run'; r.seen=false; r.sum=''; r.third=''; r.log=r.log.filter(function(m){return m.k!=='note'}).slice(0,4); localStorage.setItem('trisight_agora_r_zz1',JSON.stringify(r)); })()""")
         await opn(); await pg.wait_for_timeout(1500); r = await ev("TriAgora.load('zz1')")
@@ -113,17 +114,17 @@ async def test(p):
         await ev("window.__fail=true; window.__b=[]"); await pg.evaluate("document.getElementById('tkPanel').classList.add('open')")
         await say('研修の進め方を、アゴラで話し合っておいて'); await pg.wait_for_timeout(500)
         r = await ev("TriAgora.all()[0]"); assert r['state'] == 'fail' and '試験の失敗' in r['err'] and len(await ev("window.__b")) == 3, '失敗で止まっていません：' + json.dumps(r, ensure_ascii=False)
-        assert '途中で止まりました' in await pg.inner_text('#agReport')
+        await pg.click('#agTodo'); assert '途中で止まりました' in await pg.inner_text('#agDraw')
         # ⑧
         await ev("Object.keys(localStorage).forEach(function(k){ if(k.indexOf('trisight_agora_r_')===0) localStorage.removeItem(k); }); localStorage.setItem('__relay','pc')")
         await opn(); await pg.click('#tkOpen'); await say('送迎の組み方を、アゴラで話し合っておいて'); await pg.wait_for_timeout(1500)
-        r = await ev("TriAgora.all()[0]"); assert r['state'] == 'done' and r['sent'] == 'ラップトップ' and not await pg.query_selector('#agReport'), '受ける端末が別なのに、この端末で報告しています'
+        r = await ev("TriAgora.all()[0]"); assert r['state'] == 'done' and r['sent'] == 'ラップトップ' and not await pg.query_selector('#agLeft'), '受ける端末が別なのに、この端末で報告しています'
         await say('アゴラの記録を見せて'); assert '報告はこの端末で受ける' in await pg.inner_text('#agLog'); await shot('agora_list.png')
         await ev("Object.keys(localStorage).forEach(function(k){ if(k.indexOf('trisight_agora_r_')===0) localStorage.removeItem(k); }); localStorage.setItem('__relay','lap')")
         await opn(); await pg.wait_for_timeout(1800)
-        assert '送迎の組み方' in await pg.inner_text('#agReport'), 'ラップトップに報告が届いていません'
+        assert await pg.query_selector('#agLeft'), 'ラップトップに報告が届いていません'; await pg.click('#agLeft'); assert '送迎の組み方' in await pg.inner_text('#agDraw'), 'ラップトップに報告が届いていません'
         ops = await ev("window.__ops"); assert ops.count('ring') == 1 and ops.index('ack') < ops.index('ring'), '受け取りの順か、iPhoneへの知らせの回数が違います：' + str(ops)
-        await pg.click('#agReport button:has-text("報告を読む")'); assert '第三者の印' in await pg.inner_text('#agLog')
+        await pg.click('#agDraw .ag-item >> nth=0'); assert '第三者の印' in await pg.inner_text('#agLog')
         # ⑦
         src = open(os.path.join(ROOT, 'TriSight_v5.html'), encoding='utf-8').read(); assert 'TL.parts(q, pk, { noSecret: !trusted, vault: true })' in src   # 2026-12-21-04：管理用の端末以外はマル秘を渡さない
         got = await ev("""(function(){ return TriLearn.parts('x', function(q,c){ return c; }, { noSecret:true }).join(''); })()"""); assert '【マル秘の学習資料' not in got

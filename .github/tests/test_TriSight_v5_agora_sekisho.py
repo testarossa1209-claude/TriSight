@@ -83,28 +83,28 @@ async def test(p):
         await pg.wait_for_timeout(900); t = await txt('#agLog'); assert '中身0' in t and '中身1' not in t and '（1件）' in t, '1つ目が足されていません：' + t
         await pg.wait_for_timeout(950); await shot('sekisho_1.png'); assert '中身1' in await txt('#agLog')
         await pg.wait_for_timeout(2300); t = await txt('#agLog'); assert '話し合いが終わりました' in t and '中身3' in t and await pg.locator('#agStop').count() == 0, '終わりが出ていません：' + t
-        assert await pg.locator('#agReport').count() == 1, '報告の知らせが出ていません'
+        await pg.wait_for_timeout(200); assert await pg.locator('#agLeft').count() == 1, '報告の札が出ていません'
         await pg.click('#agNow button'); await pg.wait_for_timeout(300); assert '新しい案。' in await txt('#agLog') and '上申中' in await txt('#agLog')
         # ②
         await pg.click('#agBar button:has-text("戻る")'); await ev("window.__long=1"); await say('送迎の組み方を、アゴラで話し合っておいて'); await pg.wait_for_timeout(1900)
         await ev(L + ".scrollTop = 30"); await pg.wait_for_timeout(1100); assert await ev(L + ".scrollTop") == 30, '読んでいる所が動きました'
         await pg.wait_for_timeout(1500); await ev("window.__long=0"); assert (await ev(rec))['state'] == 'done'
-        await ev("(function(){var b=document.querySelector('#agReport button:last-child'); if(b) b.click()})()"); await pg.click('#agBar button:has-text("戻る")')
+        await pg.click('#agBar button:has-text("戻る")')
         # ③
         await say('研修の進め方を、アゴラで話し合っておいて'); await pg.click('#agStop'); assert '止めています' in await txt('#agStop')
         await pg.wait_for_timeout(1300); r = await ev(rec); assert r['state'] == 'stop' and len(r['dan']['steps']) <= 2 and r['seen'], '止まっていません：' + json.dumps(r, ensure_ascii=False)
-        n = len(r['dan']['steps']); await pg.wait_for_timeout(1200); assert len((await ev(rec))['dan']['steps']) == n and '止めました' in await txt('#agLog') and await pg.locator('#agReport').count() == 0
+        n = len(r['dan']['steps']); await pg.wait_for_timeout(1200); assert len((await ev(rec))['dan']['steps']) == n and '止めました' in await txt('#agLog') and '未読1' in await pg.inner_text('#agLeft'), '止めた会議が未読に数えられています（未読は②の1件だけのはず）'
         await ev("window.__dwait=60; window.__dan=[]"); await pg.click('#agNow button'); await shot('sekisho_2.png'); await pg.click('#agLog button:has-text("続きから再開する")'); await pg.wait_for_timeout(1000)
         r = await ev(rec); assert r['state'] == 'done' and len((await ev("window.__dan"))[0]['done']) == n and r['third'], '続きから進んでいません'
-        await ev("(function(){var b=document.querySelector('#agReport button:last-child'); if(b) b.click()})()"); await pg.click('#agBar button:has-text("戻る")')
+        await pg.click('#agBar button:has-text("戻る")')
         # ④
         await ev("window.__doff=1; window.__dwait=400"); await say('会議の進め方を、アゴラで話し合っておいて'); await pg.click('#agBar button:has-text("報告と記録")'); await pg.wait_for_timeout(900)
-        r = await ev(rec); assert r['state'] == 'off' and r['dan']['stop'] == 'off' and not r['third'] and '議題から外れたため止めました' in await txt('#agReport'), '外れて止まっていません：' + json.dumps(r, ensure_ascii=False)
-        await pg.click('#agReport button:has-text("報告を読む")'); await pg.wait_for_timeout(300); t = await txt('#agLog'); assert '途中の関所で止めました' in t and '上申中' not in t and await pg.locator('.ag-zeus').count() == 0, t
+        await pg.wait_for_timeout(200); await pg.click('#agTodo'); r = await ev(rec); assert r['state'] == 'off' and r['dan']['stop'] == 'off' and not r['third'] and '議題から外れたため止めました' in await txt('#agDraw'), '外れて止まっていません：' + json.dumps(r, ensure_ascii=False)
+        await pg.click('#agDraw .ag-item >> nth=0'); await pg.wait_for_timeout(300); t = await txt('#agLog'); assert '途中の関所で止めました' in t and '上申中' not in t and await pg.locator('.ag-zeus').count() == 0, t
         assert not (await ev("TriAgora.usable(" + rec + ".id)"))['ok']; await shot('sekisho_3.png')
         await ev("window.__dan=[]; window.__dwait=60"); await pg.click('#agLog button:has-text("続けさせる")'); await pg.wait_for_timeout(800)
         r = await ev(rec); q = await ev("window.__dan"); assert r['state'] == 'done' and all(x.get('pass') for x in q) and len(q[0]['done']) == 2 and '新しい案' in r['sum'] and '試験' not in r['err'] and 'stop' not in r['dan'], '続けさせられません：' + json.dumps(r, ensure_ascii=False)
-        await ev("(function(){var b=document.querySelector('#agReport button:last-child'); if(b) b.click()})()"); await pg.click('#agBar button:has-text("戻る")')
+        await pg.click('#agBar button:has-text("戻る")')
         # ⑤
         await say('なぎさ、アゴラで話そ'); await say('来期の人材確保をどうするか'); await ev("window.__dwait=500; window.__doff=-1"); await pg.click('#agBar button:has-text("昇華させる")'); await pg.wait_for_timeout(300)
         await pg.click('#agStop'); await pg.wait_for_timeout(1300); assert '止めました' in await txt('#tkStatus') and await pg.locator('#agStop').count() == 0, await txt('#tkStatus')

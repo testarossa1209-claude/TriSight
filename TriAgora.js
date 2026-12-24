@@ -49,11 +49,16 @@
    ・記録が端末に残るため、マル秘の学習フォルダの資料はアゴラでは使わない（渡す側の画面で外す）。
    ・AIだけの会議は、この画面を開いている間に進む。途中で閉じたら、次に開いたときに続きから進める。
    ・前のモデルへ黙って切り替えない（失敗したら止めて、報告で知らせる）。
+   ・2026-12-24 v1.8.1（宏史さんの指摘「報告が何度もテロップで出る」「でかすぎて作業画面にかぶる」「アゴラを開いたときに、確認するべき議題一覧の引き出しを付けて」）：
+     画面に出していた大きな知らせ（テロップ）をやめた。代わりに、アゴラの上の段に引き出し「確認する議題」を付け、
+     読んでいない報告と、読んだが「利用する・却下する・再考させる」を決めていない報告（判断待ち）を並べる。時間のあるときに自分で開く。
+     引き出しの外では、「秘書と話す」のすぐ上に小さな札「アゴラ　未読○・判断待ち○」だけを出す。押すと引き出しが開く。無ければ何も出ない。
+     英語の声とiPhoneの知らせは、1つの報告につき1回だけ（記録の said・rang）。
    ============================================================ */
 (function(global){
   'use strict';
   var T = global.TriSecretaries, SEC = T.SEC, ORDER = T.ORDER, PRE = 'trisight_agora_r_', MAXLOG = 14000;
-  var O = null, live = null, sv = null, waitTopic = false, seq = 0, running = {}, stopping = {}, told = {}, obs = '';
+  var O = null, live = null, sv = null, waitTopic = false, seq = 0, running = {}, stopping = {}, obs = '';
   var $ = function(id){ return document.getElementById(id); };
   function el(tag, cls, txt){ var d = document.createElement(tag); if(cls) d.className = cls; if(txt != null) d.textContent = txt; return d; }
   function btn(txt, fn){ var b = el('button', 'ag-btn', txt); b.type = 'button'; b.addEventListener('click', fn); return b; }
@@ -63,7 +68,7 @@
 
   /* ---- 記録 ---- */
   function save(r){
-    try{ localStorage.setItem(PRE + r.id, JSON.stringify(r)); }
+    try{ localStorage.setItem(PRE + r.id, JSON.stringify(r)); left(); }
     catch(e){ throw new Error('記録を残せませんでした（この端末の保存場所がいっぱいです）。記録に残らない会議はしない決まりなので、止めました'); }
   }
   function load(id){ try{ return JSON.parse(localStorage.getItem(PRE + id)); }catch(_){ return null; } }
@@ -113,8 +118,9 @@
     + '.ag-box{background:#fff;border:1px solid #c9a84c;border-radius:10px;padding:10px 12px;margin:0 0 12px;white-space:pre-wrap;word-break:break-word}.ag-box>b{display:block;color:#8a6d1f;font-size:13px;margin-bottom:4px}.ag-dan{background:#f4f1e6;border:1px dashed #8a6d1f;border-radius:10px;padding:8px 12px;margin:0 0 12px}.ag-dan summary{cursor:pointer;color:#8a6d1f;font-size:14px}.ag-dan .ag-box{margin:10px 0 0}.ag-third{border:2px solid #993c1d}.ag-third>b{color:#993c1d}'
     + '.ag-zeus{background:#f4f6fb;border:2px solid #0f1d3a;border-radius:10px;padding:10px 12px;margin:0 0 12px}.ag-zeus>b{display:block;font-size:16px;color:#0f1d3a}.ag-zeus.ok{background:#eef8f0;border-color:#1a7f37}.ag-zeus.ok>b{color:#1a7f37}.ag-zeus.ng{border-color:#993c1d}.ag-zeus.ng>b{color:#993c1d}.ag-zeus small{display:block;font-size:13px;color:#5b6680;white-space:pre-wrap}.ag-zeus input{font:inherit;font-size:15px;width:100%;box-sizing:border-box;padding:7px 9px;margin:6px 0 2px;border:1px solid #afb8c1;border-radius:7px;background:#fff;color:#1f2328}.ag-zeus .zKey{-webkit-text-security:disc}.ag-zeus .ag-btn{font-size:15px;padding:7px 16px}.ag-zeus .warn{color:#b42318;font-size:14px}'
     + '.ag-item{display:block;width:100%;text-align:left;font:inherit;font-size:14px;background:#fff;color:#1f2328;border:1px solid #e1dccb;border-radius:9px;padding:8px 10px;margin:0 0 8px;cursor:pointer}.ag-item small{display:block;color:#5b6680;font-size:12px}'
-    + '#agReport{position:fixed;right:20px;top:20px;z-index:100000;width:min(380px,calc(100vw - 40px));box-sizing:border-box;background:#0f1d3a;color:#f5f0e8;border:2px solid #c9a84c;border-radius:12px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.45);font-family:"Zen Kaku Gothic New",sans-serif;font-size:14px;line-height:1.6}#agReport b{display:block;font-size:17px;color:#e0be6a}'
-    + '@media print{#agReport{display:none}}';
+    + '#agDraw{display:none;position:absolute;right:0;top:0;bottom:0;z-index:5;width:min(400px,92%);box-sizing:border-box;overflow-y:auto;background:#fff;color:#1f2328;border-left:2px solid #c9a84c;box-shadow:-12px 0 30px rgba(0,0,0,.25);padding:14px 16px;font-size:14px;line-height:1.6}#agDraw.open{display:block}#agDraw h4{margin:0 0 8px;font-size:16px;color:#0f1d3a}#agDraw .ag-tag{display:inline-block;border-radius:999px;padding:0 9px;margin-right:6px;font-size:12px;font-weight:700;background:#0f1d3a;color:#fff}#agDraw .ag-tag.z{background:#fff;color:#8a5a00;border:1px solid #c9a84c}'
+    + '#agLeft{position:fixed;left:20px;bottom:74px;z-index:99997;border:1px solid #c9a84c;border-radius:999px;background:#fff;color:#0f1d3a;font:inherit;font-size:13px;font-weight:700;padding:5px 14px;cursor:pointer}'
+    + '@media print{#agDraw,#agLeft{display:none}}';
   function box(title, text, cls){ var d = el('div', 'ag-box ' + (cls || '')); d.appendChild(el('b', '', title)); d.appendChild(document.createTextNode(text)); return d; }
   function sumBox(title, text){ return box(title, text, 'ag-sum'); }
   function put(node){ var L = $('agLog'); L.appendChild(node); L.scrollTop = L.scrollHeight; return node; }
@@ -141,6 +147,7 @@
     if(rn.length){ var sb = btn(id && stopping[id] ? '止めています…' : '会議を止める', function(){
       if(!id){ showList(); O.status('止めたい会議を開いてから、もう一度「会議を止める」を押してください。'); return; }
       if(!running['dan_' + id]) return; stopping[id] = 1; bar(); O.status('いま書いている1人が終わったら止めます。'); }); sb.id = 'agStop'; sb.disabled = !!(id && stopping[id]); B.appendChild(sb); }
+    var td = btn('', function(){ var d = $('agDraw'); drawer(!(d && d.classList.contains('open'))); }); td.id = 'agTodo'; td.textContent = todoText(); B.appendChild(td);
     B.appendChild(btn('報告と記録', showList));
     B.appendChild(btn(live && !$('agLog').getAttribute('data-view') ? 'アゴラを出る' : '戻る', function(){ if($('agLog').getAttribute('data-view') && live) showLive(); else close(); }));
   }
@@ -198,7 +205,7 @@
   /* v1.7：誰の言葉かを見出しで分ける。指摘をアゴラへ戻して直した会議では、起案者への宿題ではないと分かるようにする */
   function thirdTitle(r){ return r.dan && /\nパトリオットの指摘への答え/.test(r.sum) ? 'H&Nパトリオットの指摘（会議の外からの単独の意見。アゴラはこれに答えて、上の案を直しました）' : '第三者委員会（H&Nパトリオット）から起案者へ'; }
   function sumTitle(r){ return (off(r) ? '途中の関所で止めました' : /^答え\n/.test(r.sum) ? 'アゴラの答え' : 'まとめ') + times(r.dan); }
-  function again(id){ var q = load(id); q.state = 'run'; q.err = ''; q.seen = false; delete told[id]; save(q); run(id); O.status('続きから話し合っています。終わったら報告します。'); showRec(id); }
+  function again(id){ var q = load(id); q.state = 'run'; q.err = ''; q.seen = false; q.rang = false; q.said = false; save(q); run(id); O.status('続きから話し合っています。終わったら報告します。'); showRec(id); }
   /* 起案者が「外れていない」と見たとき。その会議では、以後この関所で止めない */
   function goOnBtn(r){
     return btn('外れていないので続けさせる', function(){
@@ -494,39 +501,57 @@
       for(var n = 0; n < 10; n++){
         var j = await relay('list'); recv = { me: !!j.me, name: j.name || '' };
         var got = (j.recs || []).filter(function(r){ return r && /^[a-z0-9_]{3,40}$/.test(r.id || '') && Array.isArray(r.log) && Array.isArray(r.who); }); if(!got.length) return;
-        got.forEach(function(r){ if(load(r.id)) return; r.src = r.src || []; r.seen = false; save(r); });   /* 端末に残してから、受け取ったと答える（途中で切れても失わない） */
+        got.forEach(function(r){ if(load(r.id)) return; r.src = r.src || []; r.seen = false; r.rang = false; r.said = false; save(r); });   /* 端末に残してから、受け取ったと答える（途中で切れても失わない） */
         await relay('ack', { ids: got.map(function(r){ return r.id; }) });
       }
     }catch(_){}
   }
 
   /* ---- 報告 ---- */
-  var lastTouch = 0, later = {}, mute = null;
+  var lastTouch = 0, mute = null;
+  /* 記録に印を付ける（said＝英語の声は済んだ、rang＝iPhoneの知らせは済んだ） */
+  function mark(rs, k){ rs.forEach(function(x){ var r = load(x.id); if(!r || r[k]) return; r[k] = true; try{ save(r); }catch(_){} }); }
   function waiting(){ return all().filter(function(r){ return r.mode === 'back' && !r.seen && (r.state === 'done' || r.state === 'fail' || r.state === 'off'); }); }
-  function report(open){
-    var old = $('agReport'), w = waiting(); if(old) old.remove();
-    if(document.documentElement.className.indexOf('openLocked') >= 0) return;   /* 認証コードを入れる前は出さない */
-    if(!open && !old) return;
-    w = w.filter(function(r){ return !later[r.id]; }); if(!w.length) return;
-    var d = el('div'); d.id = 'agReport'; d.setAttribute('role', 'status');
-    d.appendChild(el('b', '', 'アゴラ会議の報告があります')); w.slice(0, 5).forEach(function(r){ d.appendChild(el('div', '', '・' + r.topic.slice(0, 40) + (r.state === 'fail' ? '（途中で止まりました）' : r.state === 'off' ? '（議題から外れたため止めました）' : ''))); }); if(w.length > 5) d.appendChild(el('div', '', 'ほか' + (w.length - 5) + '件'));
-    d.appendChild(btn('報告を読む', function(){ O.open(); if(w.length === 1) showRec(w[0].id); else showList(); }));
-    d.appendChild(btn('あとで', function(){ w.forEach(function(r){ later[r.id] = 1; }); d.remove(); }));
-    document.body.appendChild(d);
-    if(w.some(function(r){ return !told[r.id]; })){ w.forEach(function(r){ told[r.id] = 1; }); english(); if(recv && recv.me) relay('ring').catch(function(){}); }
+  /* やり残しの札：読んでいない報告と、読んだが「利用する・却下する・再考させる」を決めていない報告の数。どちらも無ければ出さない */
+  var leftT = 0;
+  function left(){ if(!O || leftT) return; leftT = setTimeout(function(){ leftT = 0; try{ drawLeft(); }catch(_){} }, 50); }
+  function todo(){ return { n: waiting(), z: zOff ? [] : all().filter(function(r){ return r.mode === 'back' && r.state === 'done' && r.seen && !r.sent && r.sum && r.third && !r.zeus; }) }; }
+  function todoText(){ var t = todo(), c = t.n.length + t.z.length; return '確認する議題' + (c ? '（' + c + '）' : ''); }
+  function drawLeft(){
+    var t = todo(), n = t.n.length, z = t.z.length, b = $('agLeft'), k = $('agTodo'); if(k) k.textContent = todoText();
+    if($('agDraw') && $('agDraw').classList.contains('open')) drawer(true);
+    if(!n && !z){ if(b) b.remove(); return; }
+    if(!b){ b = btn('', function(){ O.open(); if(!O.panel.classList.contains('ag-on')) showList(); drawer(true); }); b.id = 'agLeft'; b.title = '押すと「確認する議題」の引き出しが開きます'; document.body.appendChild(b); }
+    b.textContent = 'アゴラ　' + [n ? '未読' + n : '', z ? '判断待ち' + z : ''].filter(Boolean).join('・');
   }
-  function english(){
+  /* 引き出し「確認する議題」 */
+  function drawer(on){
+    var d = $('agDraw'); if(!d){ if(!on) return; d = el('div'); d.id = 'agDraw'; O.panel.appendChild(d); }
+    d.classList.toggle('open', !!on); if(!on) return;
+    var t = todo(); d.textContent = ''; d.appendChild(el('h4', '', '確認する議題')); d.appendChild(btn('引き出しを閉じる', function(){ drawer(false); }));
+    if(!t.n.length && !t.z.length) d.appendChild(el('p', '', '確認するものはありません。'));
+    [[t.n, '未読', ''], [t.z, '判断待ち', ' z']].forEach(function(g){ g[0].forEach(function(r){
+      var b = el('button', 'ag-item'); b.type = 'button'; b.appendChild(el('span', 'ag-tag' + g[2], g[1])); b.appendChild(document.createTextNode((r.topic || '（議題なし）').slice(0, 60)));
+      b.appendChild(el('small', '', when(r.at) + (r.state === 'done' ? '' : '／' + ST[r.state]))); b.addEventListener('click', function(){ drawer(false); showRec(r.id); }); d.appendChild(b); }); });
+  }
+  function report(open){
+    left(); if(!open || document.documentElement.className.indexOf('openLocked') >= 0) return;   /* 認証コードを入れる前は知らせない */
+    var w = waiting(); if(!w.length) return;
+    if(w.some(function(r){ return !r.said; })) english(w);   /* 声が実際に出たときに said を付ける（音を止められていて言えなかった分は、次に言う） */
+    if(recv && recv.me && w.some(function(r){ return !r.rang; })){ mark(w, 'rang'); relay('ring').catch(function(){}); }
+  }
+  function english(w){
     if(!global.TriVoice || !TriVoice.speak || O.talking()) return;
-    var v = SEC.azusa.voice, say = function(){ return Promise.resolve(TriVoice.speak('Agora Meeting. Report Ready.', { vendor: v.vendor, voice: v.voice, model: v.model, instructions: 'Speak in English, slowly and clearly, with a short pause between the two sentences.' })); };
+    var v = SEC.azusa.voice, say = function(){ mark(w, 'said'); return Promise.resolve(TriVoice.speak('Agora Meeting. Report Ready.', { vendor: v.vendor, voice: v.voice, model: v.model, instructions: 'Speak in English, slowly and clearly, with a short pause between the two sentences.' })); };
     /* 開いた直後は、画面を一度触るまでブラウザが音を止めることがある。そのときは最初に触ったところで言う */
     if(navigator.userActivation && !navigator.userActivation.hasBeenActive){ mute = say; return; }
     say().catch(function(){});
   }
-  async function opened(){ later = {}; told = {}; await pull(); if(document.visibilityState === 'visible') report(true); }
+  async function opened(){ await pull(); if(document.visibilityState === 'visible') report(true); }
   function touch(){
     var away = Date.now() - lastTouch > 60000, first = lastTouch === 0; lastTouch = Date.now();
     if(mute && navigator.userActivation && navigator.userActivation.hasBeenActive){ var m = mute; mute = null; if(!O.talking()) m().catch(function(){}); }
-    if(away && !first && !$('agReport')) opened();
+    if(away && !first) opened();
   }
 
   /* ---- 画面からの口 ---- */
@@ -565,5 +590,5 @@
     else await discuss(text, live.who);
     return true;
   }
-  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, usable: usable, version: '1.7' };
+  global.TriAgora = { mount: mount, route: route, parse: parse, active: function(){ return !!live; }, hush: hush, all: all, load: load, usable: usable, version: '1.8.1' };
 })(typeof window !== 'undefined' ? window : this);

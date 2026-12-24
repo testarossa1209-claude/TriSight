@@ -108,6 +108,17 @@ function tsGoBack(){
     <div class="msg" id="mdMsg"></div>
     <div id="mdList"><p class="muted">管理用コードを入れて「登録の一覧を読み込む」を押すと出ます。</p></div>
   </section>
+
+  <!-- 2026-12-24（宏史さんの指摘「後ろに組み合わせ一覧表が必要じゃないですか」）：お客様と決めるときに見る表。中身は下の CHOICES から作る（名前を2か所に書かない） -->
+  <section id="kumiSec">
+    <h2>組み合わせ一覧表（ご契約のときに見る表）</h2>
+    <p>検証AIは、理論AI・評価AIと別の会社にするのがトライサイトの考え方です。同じ会社が続くと、同じ癖が点検を素通りしやすくなります。</p>
+    <div id="kumiList"></div>
+    <p class="muted">「上の欄に入れる」を押すと、「組み合わせを登録する」の3つの欄に入ります。登録はされません。ここに無い組み合わせも、上の欄で自由に選べます。</p>
+    <h2 style="margin-top:18px">選べるAI</h2>
+    <div id="aiList"></div>
+    <p class="muted">Gemini を使うには、Google のAPIキーを中継（Vercel）に入れる必要があります。最上位のモデルは、標準より利用料が高くなるのが普通です。金額は変わるため、ここには載せていません。ご契約の前に各社の料金表で確かめてください。</p>
+  </section>
 </div>
 <script>
 (function(){
@@ -222,6 +233,29 @@ function tsGoBack(){
     if(!x || !x.picks) return;
     ROLES.forEach(function(r){ $('p_' + r).value = x.picks[r]; }); $('p_win').checked = !!x.picks.win; hint();
   });
+  /* ---- 組み合わせ一覧表（2026-12-24） ---- */
+  var KUMI = [
+    ['標準（基本構成）', ['openai-std', 'claude-std', 'openai-std'], '標準版はこの形で固定'],
+    ['標準・3社', ['openai-std', 'claude-std', 'gemini-std'], '3人とも別の会社。評価の目が一番重なりにくい'],
+    ['標準・評価だけ最上位', ['openai-std', 'claude-std', 'openai-top'], '費用を抑えながら、最後の評価に力を入れる'],
+    ['最上位・2社', ['openai-top', 'claude-top', 'openai-top'], '難しい案件向け。2社で組む'],
+    ['最上位・3社', ['openai-top', 'claude-top', 'gemini-top'], '難しい案件向け。3人とも別の会社']
+  ];
+  var CO = { openai: 'OpenAI', anthropic: 'Claude', google: 'Gemini' };
+  function kasanari(p){
+    var v = p.map(vendorOf);
+    if(v[1] === v[0] || v[1] === v[2]) return '検証AIが' + (v[1] === v[0] ? '理論' : '') + (v[1] === v[0] && v[1] === v[2] ? '・' : '') + (v[1] === v[2] ? '評価' : '') + 'と同じ会社';
+    return v[0] === v[2] ? '理論と評価が同じ会社（' + CO[v[0]] + '）' : '重なり無し';
+  }
+  $('kumiList').innerHTML = '<div style="overflow-x:auto"><table><thead><tr><th>組み合わせ</th><th>理論AI（あずさ）</th><th>検証AI（なぎさ）</th><th>評価AI（つかさ）</th><th>会社の重なり</th><th>向いている使い方</th><th></th></tr></thead><tbody>'
+    + KUMI.map(function(k, i){ return '<tr><td><b>' + esc(k[0]) + '</b></td>' + k[1].map(function(id){ return '<td>' + esc(nameOf(id)) + '</td>'; }).join('') + '<td>' + esc(kasanari(k[1])) + '</td><td>' + esc(k[2]) + '</td><td><button data-kumi="' + i + '">上の欄に入れる</button></td></tr>'; }).join('') + '</tbody></table></div>';
+  $('kumiList').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-kumi]'); if(!b) return; var k = KUMI[+b.getAttribute('data-kumi')];
+    ROLES.forEach(function(r, i){ $('p_' + r).value = k[1][i]; }); hint(); say($('saveMsg'), '「' + k[0] + '」を欄に入れました。まだ登録していません。', '');
+    $('p_azusa').scrollIntoView({ block: 'center' });
+  });
+  $('aiList').innerHTML = '<div style="overflow-x:auto"><table><thead><tr><th>会社</th><th>段</th><th>モデルの名前</th></tr></thead><tbody>'
+    + CHOICES.map(function(c){ var m = c[1].match(/^(.+?)（(.+?)）(.+)$/) || ['', c[1], '', '']; return '<tr><td>' + esc(m[1]) + '</td><td>' + esc(m[2]) + '</td><td>' + esc(m[3]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   hint();
 })();
 </script>

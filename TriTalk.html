@@ -38,6 +38,8 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㉟ 2026-12-25-04（宏史さん「3回話しかけて3回とも文字起こし失敗」）：先に文字にし始める仕組み（early）を切り、録り方を 2026-12-25-01 までの形（mp4 が使えるなら mp4）に戻した。
+              early は録音を webm で録る。新しい文字起こしのモデルは webm（codecs=opus の付いたもの）を断ることがある、とOpenAIの掲示板にある
          ㉞ 2026-12-25-03（宏史さんの決定）：
             ・4つ目の札「みんな」を、ボタン「アゴラに掛ける」に替えた。押すと、直近の問いと秘書の答えを議題の下書きにして、本体のアゴラを開く。会議は、アゴラで「送る」を押すまで始まらない
             ・「アゴラに掛けて」と声・文字で言っても同じ。声の「みんな、〜」は、これまでどおり3人が順に答える
@@ -366,7 +368,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-25-03</span></span><span id="spd" style="flex-basis:100%;text-align:right" title="当社の管理用の端末にだけ出ます。この端末の中で測っているだけで、記録には残しません"></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-25-04</span></span><span id="spd" style="flex-basis:100%;text-align:right" title="当社の管理用の端末にだけ出ます。この端末の中で測っているだけで、記録には残しません"></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -1294,7 +1296,7 @@ function tsGoBack(){
     warmUp();
     if(manual){
       manualUi('✅ 依頼終了'); manualLis = true;
-      TriVoice.listen({ room: { maxMs: 120000 }, early: true, language: 'ja', endSilenceMs: 600000, noSpeechMs: 60000, sttPrompt: STT_PROMPT,
+      TriVoice.listen({ room: { maxMs: 120000 }, early: false, language: 'ja', endSilenceMs: 600000, noSpeechMs: 60000, sttPrompt: STT_PROMPT,
         status: function(t){ if(t && g === lisGen) status(t); },
         listeningMessage: (helpMode ? '宏史さんのお声を待っています' : (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています') + '。黙っても区切りません。話し終えたら「✅ 依頼終了」を押してください。',
         onText: function(t, tm){ if(g !== lisGen || !talking) return; spdStart(tm); lisGen++; manualLis = false; manualArm = false; manualUi('■ 会話を終える'); if(helpMode) return helpGo(); handle(t, true); },
@@ -1310,7 +1312,7 @@ function tsGoBack(){
           var m = $('st').textContent; stop(); if((why === 'error' || why === 'unsupported') && m) status(m + '　もう一度「🎙 話しかける」を押してください。', true); } });
       return;
     }
-    TriVoice.listen({ room: true, early: true, language: isEn() ? 'en' : 'ja', endSilenceMs: 1600,   /* 2026-11-30：会議室向けの聞き取り（-07で1.0秒→1.6秒：息継ぎで頼みが割れないように） */ sttPrompt: isEn() ? '' : STT_PROMPT, status: function(t){ if(t && g === lisGen) status(t); },
+    TriVoice.listen({ room: true, early: false, language: isEn() ? 'en' : 'ja', endSilenceMs: 1600,   /* 2026-11-30：会議室向けの聞き取り（-07で1.0秒→1.6秒：息継ぎで頼みが割れないように） */ sttPrompt: isEn() ? '' : STT_PROMPT, status: function(t){ if(t && g === lisGen) status(t); },
       listeningMessage: helpMode ? '宏史さんのお声を待っています。話すと自動発掘を始めます。' : (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています' + (isEn() ? '（English）' : '') + '。話し終えると自動で送ります。',
       onText: function(t, tm){ if(g !== lisGen || !talking) return; spdStart(tm); lisGen++; if(helpMode) return helpGo(); handle(t, true); },   /* 古い聞き取り・止めた後の文字は捨てる */
       onEnd: function(why){ if(g !== lisGen) return;

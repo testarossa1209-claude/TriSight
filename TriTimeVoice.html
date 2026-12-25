@@ -38,6 +38,8 @@
        時刻を言わなければ終日。終わりの日が読めない・始まりの日より前なら保存しない（今の作りと同じく、推測で日を作らない）。
      2026-12-16-03（宏史さんの指示 12:58）：聞き取りの区切りを2.5秒に延ばし、文字にするAIへ日付・時刻・予定の手がかりを渡す。
      2026-12-21-01（宏史さんの決定）：アゴラの報告の知らせを、このiPhoneで受け取る登録のボタンを足した（ホーム画面のアイコンから開いたときだけ出る。登録が済むと消える）。
+     2026-12-25-01（宏史さんの承認 12:20）：文字でも入れられる欄を足した（声を出せない場所と、なぎさが頼まれた予定を入れるとき用）。
+       分け方・保存先・取り消し・使える端末の決まりは声と同じ。欄を押すと聞き取りを止め、文字で入れたときは声で読み返さず画面の文だけを出す。
      ============================================================ -->
 <style>
   *{box-sizing:border-box}
@@ -58,6 +60,10 @@
   .row{display:flex;gap:10px;padding:6px 14px 10px;flex-wrap:wrap}
   .btn{font-family:inherit;font-size:16px;font-weight:700;padding:12px 18px;border:0;border-radius:14px;cursor:pointer;touch-action:manipulation}
   #vc_undo{background:#fff;color:#10243b}
+  #vc_form{display:flex;gap:8px;padding:6px 14px 4px;margin:0}
+  #vc_text{flex:1 1 auto;min-width:0;font-family:inherit;font-size:16px;padding:12px;border:0;border-radius:14px;background:#fff;color:#10243b;-webkit-user-select:text;user-select:text}
+  #vc_send{flex:0 0 auto;background:#ffd27a;color:#10243b}
+  #vc_send:disabled{opacity:.6}
   #vc_gate,#vc_block{position:fixed;inset:0;background:#10243b;display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
   .box{background:#fff;color:#10243b;border-radius:16px;padding:22px 20px;max-width:400px;width:100%;line-height:1.7}
   .box input{width:100%;font-size:16px;padding:11px 12px;border:1px solid #afb8c1;border-radius:10px;-webkit-user-select:text;user-select:text}
@@ -77,8 +83,9 @@ if(!(history.length>1&&r===location.origin)||rp===location.pathname){var b=docum
 <header><img src="TriTime_icon_192.png" alt="">トライタイム　声で予定を入れる</header>
 <button type="button" id="vc_big"><span id="vc_bigT">押して話す</span><small id="vc_bigS">「明日10時、〇〇さんと打ち合わせ」のように話してください</small><span class="lv"><i id="vc_lv"></i></span></button>
 <div id="vc_out"><div id="vc_say" aria-live="polite"></div><div id="vc_heard"></div></div>
+<form id="vc_form" autocomplete="off"><input id="vc_text" type="text" maxlength="200" enterkeyhint="send" aria-label="文字で予定を入れる" placeholder="文字でも：12月28日 9時 会議"><button type="submit" class="btn" id="vc_send">入れる</button></form>
 <div class="row"><button type="button" class="btn" id="vc_undo" style="display:none">取り消し（直前の1件を消す）</button><button type="button" class="btn" id="vc_agora" style="display:none;background:#fff;color:#10243b">アゴラの知らせをこのiPhoneで受け取る</button></div>
-<div class="verline">版 <span id="verLabel">2026-12-21-01</span></div>
+<div class="verline">版 <span id="verLabel">2026-12-25-01</span></div>
 
 <div id="vc_gate"><div class="box">
   <div style="font-weight:800;font-size:18px;margin-bottom:6px">声で予定を入れる</div>
@@ -98,6 +105,8 @@ if(!(history.length>1&&r===location.origin)||rp===location.pathname){var b=docum
 var RELAY = 'https://trisight-relay.vercel.app', GATE = RELAY + '/api/gate';
 var LAST = 'tritime_vc_last', CK = 'trisight_open_tritime_code';
 var ERR_DT = '日時が聞き取れませんでした。もう一度お話しください';
+var ERR_DT_T = '日時が読み取れませんでした。日付と時刻を入れて、もう一度「入れる」を押してください';
+var TYPED = false;   /* 2026-12-25-01：文字で入れている間は、声で読み返さない */
 var $ = function(id){ return document.getElementById(id); };
 function lsGet(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }
 function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
@@ -190,6 +199,7 @@ function unlockAudio(){
 }
 function say(text){
   $('vc_say').textContent = text;
+  if(TYPED) return Promise.resolve();
   var v = (window.TriSecretaries && TriSecretaries.SEC && TriSecretaries.SEC.azusa && TriSecretaries.SEC.azusa.voice) || { vendor:'google', voice:'Sulafat' };
   if(!window.TriVoice || !TriVoice.synth) return Promise.resolve();
   return TriVoice.synth(text, v).then(function(o){
@@ -206,7 +216,7 @@ function big(state, sub){
   var b = $('vc_big'); b.className = state === 'listen' ? 'on' : state === 'busy' ? 'busy' : '';
   $('vc_bigT').textContent = state === 'listen' ? '聞いています…' : state === 'busy' ? '入れています…' : '押して話す';
   $('vc_bigS').textContent = sub || (state === 'listen' ? '話し終えると自動で入れます' : '「明日10時、〇〇さんと打ち合わせ」のように話してください');
-  b.disabled = state === 'busy';
+  b.disabled = state === 'busy'; $('vc_send').disabled = state === 'busy';
 }
 function lastGet(){ try{ return JSON.parse(lsGet(LAST) || 'null'); }catch(e){ return null; } }
 function showUndo(){ $('vc_undo').style.display = lastGet() ? '' : 'none'; }
@@ -219,18 +229,18 @@ function undo(){
   }, function(e){ return say('取り消せませんでした。' + e.message); }).then(function(){ busy = false; big(''); });
 }
 function handle(text){
-  $('vc_heard').textContent = text ? '聞き取った言葉：' + text : '';
+  $('vc_heard').textContent = text ? (TYPED ? '入れた言葉：' : '聞き取った言葉：') + text : '';
   if(isUndo(text)) return undo();
   busy = true; big('busy');
   return askAI(text).then(function(ans){
     var it = parseAnswer(ans);
-    if(!it) return say(ERR_DT);
+    if(!it) return say(TYPED ? ERR_DT_T : ERR_DT);
     it.id = newId();
     return cal('add', { item:it }).then(function(j){
-      lsSet(LAST, JSON.stringify({ id:it.id, ja:it.ja })); showUndo();
+      lsSet(LAST, JSON.stringify({ id:it.id, ja:it.ja })); showUndo(); if(TYPED) $('vc_text').value = '';
       return say(readback(it) + '。' + weekLine(j.week));
     }, function(e){ return say('入れられませんでした。' + e.message); });
-  }, function(){ return say('中継につながりませんでした。少しおいて、もう一度お話しください'); })
+  }, function(){ return say('中継につながりませんでした。少しおいて、もう一度' + (TYPED ? '「入れる」を押してください' : 'お話しください')); })
   .then(function(){ busy = false; big(''); });
 }
 /* 2026-12-16-03（宏史さんの指示 12:58「日付、時刻、予定は一番重要な情報」）：言い直しを減らす。
@@ -239,6 +249,7 @@ function handle(text){
 var VC_STT_PROMPT = '予定の登録です。日付と時刻と予定を話します。例：12月18日 午後3時、ノアで会議。明日10時半、今井タクシーと打ち合わせ。来週火曜 午前9時、市役所。1月5日から7日まで出張。';
 function start(byTap){
   if(busy) return;
+  if(!byTap && (document.activeElement === $('vc_text') || $('vc_text').value)) return;   /* 文字を入れている途中で、聞き取りを始めない */
   if(byTap) unlockAudio();
   if(!window.TriVoice || !TriVoice.listen){ big('', 'この端末は聞き取りに対応していません'); return; }
   big('listen');
@@ -248,6 +259,16 @@ function start(byTap){
 }
 $('vc_big').addEventListener('click', function(){ if($('vc_big').className === 'on'){ if(TriVoice.endListen) TriVoice.endListen(); return; } start(true); });
 $('vc_undo').addEventListener('click', function(){ unlockAudio(); if(!busy) undo(); });
+
+/* 2026-12-25-01：文字で入れる。欄を押したら聞き取りを止める。読めなかったときは、欄の文字を残して直せるようにする */
+$('vc_text').addEventListener('focus', function(){ if(window.TriVoice && TriVoice.stopListen) TriVoice.stopListen(); $('vc_lv').style.width = '0'; if(!busy) big(''); });
+$('vc_form').addEventListener('submit', function(e){
+  e.preventDefault(); var t = $('vc_text').value.trim(); if(!t || busy) return;
+  if(window.TriVoice && TriVoice.stopListen) TriVoice.stopListen();
+  if(isUndo(t)) $('vc_text').value = '';
+  TYPED = true; var done = function(){ TYPED = false; };
+  handle(t).then(done, done);
+});
 
 /* ---- 開くときの確かめ：認証コード → 宏史さんの登録端末か ---- */
 function blocked(msg){ $('vc_block').style.display = 'flex'; $('vc_blockMsg').textContent = msg; }

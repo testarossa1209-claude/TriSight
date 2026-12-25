@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """トライトークの返事の速さ（2026-12-25・宏史さん「前から比べると遅い」）の試験。偽の中継に決まった遅れ（文字1.5秒・答え0.8秒・声0.6秒）を付けて測る
+・2026-12-25-04：本番の画面では、先に文字にし始める仕組みを切ってある（録音は webm でなく、これまでの形で1回だけ送る）。下の試験は、仕組みを入れた場合の動きを見る
 ・話し終わりから答えの声が出るまでが、先に文字にし始める仕組みを切ったときより短い（話の区切りで送る道／「✅ 依頼終了」で送る道）
 ・「はい。」の声は聞き取りの間に出来ていて、最初の返事から使われる
 ・いったん黙ってから続きを話したら、先に文字にした分は使わず、全部を文字にした物を渡す（話が途中で切れない）
@@ -21,13 +22,15 @@ async def go(p, fast, manual, lvl, end, press=0, texts=None, kind='管理', fail
     pg = await s.open(p, 'TriTalk.html', w=1300)
     async def page(route):
         h = open(os.path.join(ROOT, 'TriTalk.html'), encoding='utf-8').read()
-        if not fast:
-            assert h.count('early: true') == 2 and h.count('    warmUp();\n') == 1; h = h.replace('early: true', 'early: false').replace('    warmUp();\n', '')
+        assert h.count('early: false') == 2 and h.count('    warmUp();\n') == 1
+        if fast == 'honban': pass
+        elif fast: h = h.replace('early: false', 'early: true')
+        else: h = h.replace('    warmUp();\n', '')
         if not manual:
             assert h.count('manual = !isEn();') == 1; h = h.replace('manual = !isEn();', 'manual = false;')
         await route.fulfill(status=200, content_type='text/html; charset=utf-8', body=h)
     async def tr(route):
-        n = len(stt); stt.append(len(route.request.post_data_buffer or b'')); await asyncio.sleep(D_STT)
+        n = len(stt); raw = route.request.post_data_buffer or b''; stt.append(len(raw)); MIME.append(raw[:600]); await asyncio.sleep(D_STT)
         try:
             if fail_first and n == 0: await route.fulfill(status=500, content_type='application/json', body='{"error":"x"}')
             else: await route.fulfill(status=200, content_type='application/json', body=json.dumps({'text': texts[min(n, len(texts) - 1)]}))
@@ -55,9 +58,12 @@ async def go(p, fast, manual, lvl, end, press=0, texts=None, kind='管理', fail
     finally:
         await s.close()
 
+MIME = []
 ONE = 'function(t){ return (t > 800 && t < 2300) ? 0.2 : 0.005; }'
 
 async def test(p):
+    r = await go(p, 'honban', True, ONE, 2300, 3800)   # 本番の画面のまま
+    assert r['stt'] == 1 and b'audio/webm' not in MIME[-1] and b'audio/mp4' in MIME[-1], '本番の画面の録り方が、これまでの形ではありません：%s' % MIME[-1][:300]
     for nm, man, press, least in (('話の区切りで送る', False, 0, 700), ('「依頼終了」で送る（話し終わりの1.5秒後に押す）', True, 3800, 600)):
         a = await go(p, False, man, ONE, 2300, press); b = await go(p, True, man, ONE, 2300, press, shot='' if man else 'TriTalk_hayasa.png')
         print('%s：答えの声まで 前 %.1f秒 → 後 %.1f秒／「はい。」まで 前 %.1f秒 → 後 %.1f秒　文字にする頼み %d回→%d回　%s' % (nm, a['voice'] / 1000, b['voice'] / 1000, a['hai'] / 1000, b['hai'] / 1000, a['stt'], b['stt'], b['spd']))

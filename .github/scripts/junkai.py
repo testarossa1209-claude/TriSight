@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """夜の巡回（2026-12-25・宏史さんの指示「定期巡廻を自動で回すシステムをのせたい」の一つ目＝不具合の巡回）
-毎晩、次の4つを見回る。見つけて知らせるだけで、何も直さない。
+毎晩、次の5つを見回る。見つけて知らせるだけで、何も直さない。
   1 動かす試験を全部流す（申請のときは、足した・直した試験しか流さないため）。落ちたものは2回までやり直し、3回とも落ちたものだけ知らせる
   2 全部の画面を開き、画面の中で誤りが出ないか
   3 版の食い違い・文法の誤り（関所の点検と同じもの）と、公開されている画面が最新の中身と同じか
   4 中継の口が答えるか（中身の無い問い合わせ。認証コードは使わず、AIも呼ばないので費用はかからない）
+  5 侵入の試し（junkai_shinnyu.py・2026-12-27）。中継をこちらから攻め、通る所が無いか。中身は公開せず、件数だけを知らせる
 知らせは「夜の巡回」の題の Issue に書く（宏史さんのメールに届く）。異常が無い夜は何も送らず、前の知らせが残っていれば「直りました」と書いて閉じる。
 この場所は公開なので、会社名・個人情報・認証コードは書かない（試験は架空の名前だけを使う）。"""
 import os, sys, glob, json, time, hashlib, asyncio, datetime, urllib.request
@@ -12,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 os.chdir(ROOT); sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(ROOT, '.github', 'tests'))
 import sekisho_check as S
+from junkai_shinnyu import shinnyu
 
 SITE = 'https://testarossa1209-claude.github.io/TriSight/'
 RELAY = 'https://trisight-relay.vercel.app/api/'
@@ -122,7 +124,7 @@ def report(parts, note):
 def main():
     if already(): print('今夜の巡回はもう済んでいます'); return 0
     nt, t, wob = tests(); ns, sc = screens()
-    parts = [('動かす試験（全%d本）' % nt, t), ('画面を開く（全%d枚）' % ns, sc), ('版・文法', S.machine_ng()), ('公開の画面', live()), ('中継', relay())]
+    parts = [('動かす試験（全%d本）' % nt, t), ('画面を開く（全%d枚）' % ns, sc), ('版・文法', S.machine_ng()), ('公開の画面', live()), ('中継', relay()), ('侵入の試し', shinnyu())]
     for name, x in parts: print('■%s：%s' % (name, '異常なし' if not x else '%d件' % len(x))); [print('  ・' + m) for m in x]
     note = ('やり直したら通った試験：' + '、'.join(wob)) if wob else ''
     if note: print(note)

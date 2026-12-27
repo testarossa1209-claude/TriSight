@@ -8,8 +8,10 @@
 #  ・10/24〜25、発掘が「完了」にならないまま毎時やり直され、止まらなかった（10/25に宏史さんの了承で停止）。
 #    → 動かした日は、終わり方にかかわらず「今日は試した」の印（キャッシュ）を残し、同じ日には二度動かさない。
 #  ・11/12から中継は未登録の端末を止める。仮想ブラウザは毎回新しい端末になるため、
-#    認証コードから作った決まった札（端末の印）を使う。札はトライデバイスの画面で一度だけ登録する。
+#    中継に自動発掘と分かる札（端末の印）を付ける（やり方は2026-12-27に改めた。下記）。
 #  ・どこで止まったかが分かるよう、画面の帯の文言が変わるたびに記録へ出す。
+# 2026-12-27 直し：札は動くたびに使い捨てで作り、GitHubが署名した身分証（OIDC）を添えて中継に届け、通行証をもらう。
+#    鍵の設定や端末の登録は要らない。中継側の改修を先に入れてから、こちらを入れること。
 name: TriGate auto dig
 on:
   schedule:
@@ -18,6 +20,9 @@ on:
 concurrency:
   group: trigate-night
   cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write   # 中継に見せる身分証をもらうため
 jobs:
   night:
     runs-on: ubuntu-latest
@@ -46,15 +51,27 @@ jobs:
           const CODE = process.env.TRIGATE_CODE || '';
           const log = (m) => console.log(new Date().toISOString().slice(0, 19) + ' ' + m);
           const out = (v) => fs.appendFileSync(process.env.GITHUB_OUTPUT, 'go=' + v + '\n');
-          const DEV = (() => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; const h = require('crypto').createHash('sha256').update('trigate-night-device:' + CODE).digest(); let t = ''; for (let i = 0; i < 24; i++) t += a[h[i] % a.length]; return t; })();
+          const DEV = (() => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; return Array.from(require('crypto').randomBytes(24), (b) => a[b % a.length]).join(''); })();
+          // 中継から通行証をもらう。身分証は GitHub がこの手順書きにだけ渡すもので、記録（ログ）には出さない
+          const pass = async () => {
+            const q = await fetch(process.env.ACTIONS_ID_TOKEN_REQUEST_URL + '&audience=trisight-relay-night', { headers: { Authorization: 'Bearer ' + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
+            if (!q.ok) { log('id token refused ' + q.status); return false; }
+            const token = (await q.json()).value;
+            const r = await fetch('https://trisight-relay.vercel.app/api/gate', { method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-trisight-code': CODE, 'x-trisight-device': DEV },
+              body: JSON.stringify({ task: 'night_pass', payload: { token } }) });
+            if (!r.ok) { const e = await r.json().catch(() => ({})); log('pass refused ' + r.status + ' ' + String(e.error || '').slice(0, 120)); return false; }
+            return true;
+          };
           (async () => {
             if (!CODE) { log('secret TRIGATE_NIGHT_CODE is missing'); out('no'); process.exit(1); }
             let d = {};
             try {
+              if (!(await pass())) { out('no'); process.exit(1); }
               const r = await fetch('https://trisight-relay.vercel.app/api/box', { method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-trisight-code': CODE, 'x-trisight-device': DEV },
                 body: JSON.stringify({ op: 'get' }) });
-              if (!r.ok) { log('box refused ' + r.status + (r.status === 403 ? '（自動発掘の札が未登録の見込み。トライデバイスの画面で「見かけた未登録の端末」の Linux・Chrome を登録してください）' : '')); out('no'); process.exit(1); }
+              if (!r.ok) { log('box refused ' + r.status); out('no'); process.exit(1); }
               const j = await r.json(); d = (j && j.data) || {};
             } catch (e) { log('box unreachable'); out('no'); process.exit(1); }
             if (!d.trisight_dig_company || !d.trisight_dig_company_name) { log('no company registered'); out('no'); return; }
@@ -96,10 +113,22 @@ jobs:
           import { chromium } from 'playwright';
           const CODE = process.env.TRIGATE_CODE || '';
           const log = (m) => console.log(new Date().toISOString().slice(0, 19) + ' ' + m);
-          import { createHash } from 'crypto';
-          const DEV = (() => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; const h = createHash('sha256').update('trigate-night-device:' + CODE).digest(); let t = ''; for (let i = 0; i < 24; i++) t += a[h[i] % a.length]; return t; })();
+          import { randomBytes } from 'crypto';
+          const DEV = (() => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; return Array.from(randomBytes(24), (b) => a[b % a.length]).join(''); })();
+          // 中継から通行証をもらう。身分証は GitHub がこの手順書きにだけ渡すもので、記録（ログ）には出さない
+          const pass = async () => {
+            const q = await fetch(process.env.ACTIONS_ID_TOKEN_REQUEST_URL + '&audience=trisight-relay-night', { headers: { Authorization: 'Bearer ' + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
+            if (!q.ok) { log('id token refused ' + q.status); return false; }
+            const token = (await q.json()).value;
+            const r = await fetch('https://trisight-relay.vercel.app/api/gate', { method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-trisight-code': CODE, 'x-trisight-device': DEV },
+              body: JSON.stringify({ task: 'night_pass', payload: { token } }) });
+            if (!r.ok) { const e = await r.json().catch(() => ({})); log('pass refused ' + r.status + ' ' + String(e.error || '').slice(0, 120)); return false; }
+            return true;
+          };
           let comp = '', name = '';
           try {
+            if (!(await pass())) process.exit(1);
             const r = await fetch('https://trisight-relay.vercel.app/api/box', { method: 'POST',
               headers: { 'Content-Type': 'application/json', 'x-trisight-code': CODE, 'x-trisight-device': DEV },
               body: JSON.stringify({ op: 'get' }) });

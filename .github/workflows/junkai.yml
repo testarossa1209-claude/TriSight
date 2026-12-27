@@ -15,6 +15,7 @@ permissions:
   contents: read
   actions: read
   issues: write
+  id-token: write   # 侵入の試し（2026-12-27）で、中継に見せる身分証をもらうため
 jobs:
   junkai:
     runs-on: ubuntu-latest
@@ -31,4 +32,5 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           TZ: Asia/Tokyo
+          TRIGATE_CODE: ${{ secrets.TRIGATE_NIGHT_CODE }}   # 侵入の試しの「認証コードが漏れた想定」に使う
         run: python3 .github/scripts/junkai.py

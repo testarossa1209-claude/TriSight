@@ -38,6 +38,8 @@
             ・「リピーティング」＝あずさの英語を声でまねると、あずさが点数と直す点を画面に出す（聞き取った文字を元に採点する。発音の細かな音までは測れない）
             ・通訳のやり取りは、この端末の中にだけ残す（最新50件）
          ⑩ 2026-11-27-03（宏史さんの指摘「ラップトップでは同時通訳の引き出しが隠れて見えない」）：右の引き出しのつまみを画面の縦の真ん中に置き、背の低い画面でも全部入るようにした
+         ㊱ 2026-12-28-01（宏史さんの決定「レコーディングのみで後で確認」・1月の会議で使う）：「⏺ 録音だけ」。録音中は秘書が答えない。
+              声はこの端末の中に残し、右の「会話の記録」で、聞く・文字にする・秘書に相談する・書き出す・消す（中身は TriTalkRec.js）
          ㉟ 2026-12-25-04（宏史さん「3回話しかけて3回とも文字起こし失敗」）：先に文字にし始める仕組み（early）を切り、録り方を 2026-12-25-01 までの形（mp4 が使えるなら mp4）に戻した。
               early は録音を webm で録る。新しい文字起こしのモデルは webm（codecs=opus の付いたもの）を断ることがある、とOpenAIの掲示板にある
          ㉞ 2026-12-25-03（宏史さんの決定）：
@@ -209,6 +211,22 @@
   #hush.show{display:inline-block}
   #talk{background:#c0392b;color:#fff;font-size:16px;padding:0 22px}
   #stopAll{background:#16213a;color:#fff;font-size:16px;padding:0 18px;border:2px solid #f5b800}
+  #recGo{background:#fff;color:#c0392b;border:2px solid #c0392b;font-size:16px}
+  #recGo.on{background:#c0392b;color:#fff}
+  .bottom .btn:disabled{opacity:.45;cursor:default}
+  #recBar{display:none;align-items:center;gap:12px;flex-wrap:wrap;margin:0 22px 4px;padding:6px 12px;border-radius:8px;border:2px solid #c0392b;background:#fff;color:#1f2328;font-size:14px}
+  #recBar.on{display:flex}
+  #recBar b{color:#c0392b;white-space:nowrap}
+  #recBar.ng{background:#c0392b;color:#fff;font-weight:700}#recBar.ng b{color:#fff}
+  #recBar .lv{width:120px;height:8px;border-radius:4px;background:#e1dccb;overflow:hidden}
+  #recBar .lv i{display:block;height:100%;width:0;background:#2e7d32}
+  .recItem{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px;background:#fff}
+  .recItem small{display:block;color:var(--soft);font-size:12px}
+  .recBtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+  .recBtns select{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid #afb8c1}
+  .recBtns button:disabled{opacity:.5;cursor:default}
+  .recItem details{margin-top:8px}.recItem summary{cursor:pointer;color:var(--navy);font-weight:700}
+  .recTx{white-space:pre-wrap;line-height:1.75;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0;max-height:320px;overflow-y:auto}
   #talk.on{background:#e74c3c;animation:glow 1s infinite}
   .foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11px;color:#8a93a6;padding:2px 22px 10px}
   .pr-head,.pr-foot{display:none}
@@ -278,12 +296,16 @@
     .sec .tg{display:none}
     .lh h1 small{display:block;margin-left:0}
     .msg{max-width:92%}
-    #talk{padding:0 12px}
+    /* 2026-12-28：ボタンが増えて画面の外へはみ出すため、狭い画面では入力欄を上の段、ボタンを下の段に分ける */
+    .bottom{flex-wrap:wrap}
+    #txt{flex:1 1 calc(100% - 90px);min-width:0}
+    .bottom .btn{padding:0 10px;font-size:14px}
+    #talk,#recGo,#stopAll{flex:1 1 auto}
   }
   @media print{
     @page{size:A4;margin:24mm 16mm 18mm}
     html,body{height:auto;display:block;background:#fff}
-    #tsBackBar,.lh,.rule,.secs,.tools,#st,.bottom,.foot,.hint{display:none !important}
+    #recBar,#tsBackBar,.lh,.rule,.secs,.tools,#st,.bottom,.foot,.hint{display:none !important}
     #log{overflow:visible;border:0;padding:0;font-size:11pt;line-height:1.7}
     .msg{max-width:none;border-radius:0;padding:4px 0 6px;margin:0 0 6px;break-inside:avoid;background:none !important;color:#000 !important;border:0;border-bottom:1px solid #ddd}
     .me::before{content:"あなた";display:block;font-size:9pt;color:#555;font-weight:700}
@@ -360,15 +382,17 @@ function tsGoBack(){
 <div id="log"></div>
 <div id="st"></div>
 <div id="digPane"><div id="digPaneHead"><span id="digPaneTitle">トライゲイトで発掘しています</span><button type="button" id="digRead">🔊 結果を読み上げる</button><button type="button" id="digPaneClose">閉じる</button></div><div id="digBig" aria-live="polite"></div><iframe id="digFrame" title="トライゲイト"></iframe></div>
+<div id="recBar" role="status"><b>● 録音中 <span id="recTime">0:00</span></b><span class="lv" title="声の大きさ"><i id="recLv"></i></span><span id="recMsg"></span></div>
 <div class="caution">ご注意：声の会話は、文字で打つより多くのトークン（AIの利用料）を使います。質問は短めにお願いします。</div>
 <div class="bottom">
   <textarea id="txt" placeholder="文字で話すときはここに入力（Enterで送る・Shift＋Enterで改行）"></textarea>
   <button class="btn" id="send" type="button">送る</button>
   <button class="btn" id="hush" type="button">■ 読み上げを止める</button>
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
+  <button class="btn" id="recGo" type="button" title="秘書は答えず、声だけを録ります。録ったものは右の「会話の記録」で後から確かめられます">⏺ 録音だけ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-25-04</span></span><span id="spd" style="flex-basis:100%;text-align:right" title="当社の管理用の端末にだけ出ます。この端末の中で測っているだけで、記録には残しません"></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-28-01</span></span><span id="spd" style="flex-basis:100%;text-align:right" title="当社の管理用の端末にだけ出ます。この端末の中で測っているだけで、記録には残しません"></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -432,6 +456,10 @@ function tsGoBack(){
 <aside class="gkPanel" id="gk_log" aria-label="会話の記録">
   <div class="gkHead"><h2>会話の記録<small>これまでの会話の保存庫です（この端末の中だけ・新しい順）。画面を開き直すと、前の会話はここに入ります。押すと全文が出て、続きも話せます。</small></h2><button type="button" class="gkClose" title="閉じる" aria-label="閉じる">×</button></div>
   <div class="gkBody">
+    <h3 style="margin-top:0">録音</h3>
+    <div id="recList"></div>
+    <div class="muted">録音はこの端末の中にだけ残ります。「文字にする」「秘書に相談する」を押したときだけ、声や文字がAIの会社へ送られます。会議を録るときは、始める前に参加する方へ伝えてください。</div>
+    <h3>会話</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn2" id="saveTxt">表示中の会話をTXTで書き出す</button><button type="button" class="btn2" id="printBtn">表示中の会話を印刷</button></div>
     <div id="logList" style="margin-top:12px"></div>
   </div>
@@ -459,7 +487,8 @@ function tsGoBack(){
 
 <script src="pdf.min.js" defer></script>
 <script src="mammoth.browser.min.js" defer></script>
-<script src="TriVoiceEngine.js?v=2.10"></script>
+<script src="TriVoiceEngine.js?v=2.11"></script>
+<script src="TriTalkRec.js?v=1.0"></script>
 <script src="TriSecretaries.js"></script>
 <script src="TriLearn.js"></script>
 <script src="TriTalkKnowledge.js"></script>
@@ -484,6 +513,8 @@ function tsGoBack(){
   function isEn(){ return intlOn && lang === 'en'; }
   var EN_NAME = { azusa:'Azusa', nagisa:'Nagisa', tsukasa:'Tsukasa' };
 
+  var R = window.TriTalkRec || null;
+  function recOn(){ return !!(R && R.on()); }
   /* ---- 保存（この端末の localStorage だけ） ---- */
   function load(){ try{ var o = JSON.parse(localStorage.getItem(KEY) || 'null'); if(o && Array.isArray(o.convs)) return o; }catch(e){} return { convs: [] }; }
   /* 2026-12-23-01：別の窓のトライトークで残した会話も合わせる（後から書いた方が、もう一方の会話を消さないように） */
@@ -781,7 +812,7 @@ function tsGoBack(){
   function gkOpen(k){
     GK.forEach(function(x){ document.body.classList.remove('gk_' + x + 'Open'); });
     document.body.classList.toggle('gkOpen', !!k);
-    if(k){ document.body.classList.add('gk_' + k + 'Open'); if(k === 'log') renderLog(); }
+    if(k){ document.body.classList.add('gk_' + k + 'Open'); if(k === 'log'){ renderLog(); if(R) R.render(); } }
   }
   [].forEach.call(document.querySelectorAll('.gkTab'), function(b){ b.addEventListener('click', function(){ gkOpen(b.getAttribute('data-k')); }); });
   [].forEach.call(document.querySelectorAll('.gkClose'), function(b){ b.addEventListener('click', function(){ gkOpen(null); }); });
@@ -1197,7 +1228,7 @@ function tsGoBack(){
   window.addEventListener('keydown', function(e){
     if(!(e.ctrlKey && e.shiftKey && !e.altKey && (e.key === 'G' || e.key === 'g' || e.code === 'KeyG'))) return;
     e.preventDefault(); e.stopPropagation();
-    if(e.repeat || busy) return;
+    if(e.repeat || busy || recOn()) return;
     if(talking){ lisGen++; try{ TriVoice.stopListen(); }catch(_){} }
     pick('azusa'); digFlow('（キーボードから）自動発掘開始', AUTO_DIG_OPT);
   }, true);
@@ -1225,7 +1256,7 @@ function tsGoBack(){
   }
   async function handle(raw, fromVoice){
     /* 2026-11-28：答えている途中に届いた文字は受けない（一つの問いに返答が二重に走らないように） */
-    if(busy) return;
+    if(busy || recOn()) return;
     raw = String(raw || '').trim(); if(!raw) return next();
     if(fromVoice && isGreetEcho(raw)) return next();
     if(!isEn()) raw = fixHear(raw);
@@ -1260,6 +1291,7 @@ function tsGoBack(){
     var kn = ''; try{ kn = await knowledgeFor(text); }catch(e){ kn = ''; }
     if(kn) kn = '\n\n' + kn;
     kn = digFacts() + kn;
+    if(conv.rec && R) kn += await R.facts(conv.rec);   /* 2026-12-28：録音についての相談では、録音の文字を秘書に渡す */
     if(fromVoice && !isEn()) kn += EXTRA_VOICE;   /* 2026-11-30：声の質問は聞き返さない。崩れていたら野木さんへ助け舟 */
     lastReply = '';
     if(hsg !== stopGen) return;
@@ -1324,6 +1356,7 @@ function tsGoBack(){
         var m = $('st').textContent; stop(); if((why === 'error' || why === 'unsupported') && m) status(m + '　もう一度「🎙 話しかける」を押してください。', true); } });
   }
   function start(){
+    if(recOn()) return;
     if(typeof TriVoice === 'undefined' || !TriVoice.listen){ status('音声エンジンが読み込めません（文字で入力してください）。', true); return; }
     talking = true; $('talk').classList.add('on'); $('talk').textContent = '■ 会話を終える';
     manual = !isEn(); manualArm = manual; next();
@@ -1348,7 +1381,7 @@ function tsGoBack(){
      会話中・答えている間・発掘中は待たない（マイクを二重に使わない）。入れたかどうかはその端末が覚える（最初は入っている） */
   var WAKE = /(トライ|とらい|ドライ|トラ)\s*(トーク|とーく|ト－ク|トク|トーグ|とおく)[、。,.\s　]*(起動|きどう|機動|軌道|起道|キドウ)|try\s*talk/i;
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition, wakeRec = null, wakeRun = false, wakeDead = false;
-  function wakeWanted(){ return !!SR && !wakeDead && $('wakeOn').checked && !talking && !busy && !isEn() && document.visibilityState === 'visible'; }
+  function wakeWanted(){ return !!SR && !wakeDead && $('wakeOn').checked && !talking && !busy && !recOn() && !isEn() && document.visibilityState === 'visible'; }
   var wakeBuf = { txt: '', at: 0, timer: 0 };
   /* 2026-11-30-08：聞き取りを止めたとき（発掘を始めた・会話を始めた等）は、つなぎ合わせていた頼みを捨てる。
      残しておくと、発掘が終わったあとで同じ頼みがもう一度動き、同じ発掘が二重に走っていた */
@@ -1409,7 +1442,7 @@ function tsGoBack(){
     $('wakeLbl').style.display = '';
     try{ $('wakeOn').checked = localStorage.getItem('tritalk_wake') !== '0'; }catch(_){ $('wakeOn').checked = true; }
     $('wakeOn').addEventListener('change', function(){ try{ localStorage.setItem('tritalk_wake', $('wakeOn').checked ? '1' : '0'); }catch(_){} if(!$('wakeOn').checked) wakeStop(); });
-    setInterval(function(){ if(wakeWanted()) wakeStart(); else if(wakeRun && !(!!SR && $('wakeOn').checked && !talking && !busy)) wakeStop(); }, 1500);
+    setInterval(function(){ if(wakeWanted()) wakeStart(); else if(wakeRun && !(!!SR && $('wakeOn').checked && !talking && !busy && !recOn())) wakeStop(); }, 1500);
   }
   var wakeTest = function(t){ return WAKE.test(t); };
   var wakeState = function(){ return { talking: talking, busy: busy, en: isEn(), dead: wakeDead, run: wakeRun }; };
@@ -1426,9 +1459,25 @@ function tsGoBack(){
     status('応答を止めました。続けるときは「🎙 話しかける」を押してください。');
   }
   $('stopAll').addEventListener('click', stopAll);
-  function sendTyped(){ var v = $('txt').value.trim(); if(!v || busy) return; $('txt').value = ''; handle(v); }
+  function sendTyped(){ var v = $('txt').value.trim(); if(!v || busy) return; if(recOn()){ status('録音中は秘書が答えません。録音を終えてから送ってください。', true); return; } $('txt').value = ''; handle(v); }
   $('send').addEventListener('click', sendTyped);
   $('txt').addEventListener('keydown', function(e){ if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendTyped(); } });
+
+  /* ---- 録音だけ（2026-12-28・中身は TriTalkRec.js） ---- */
+  if(R) R.init({
+    status: status,
+    canStart: function(){
+      if(busy){ status('秘書が答えている途中です。答え終わるか、「⏹ 応答ストップ」を押してから録音してください。', true); return false; }
+      if(talking) stop(); wakeStop(); hush(); return true;
+    },
+    change: function(on){ $('recGo').textContent = on ? '⏹ 録音を終える' : '⏺ 録音だけ'; $('recGo').classList.toggle('on', on); $('talk').disabled = on; },
+    consult: function(rec){
+      if(busy) return;
+      stop(); newConv(); conv.rec = rec.id; render(); fillPast(); gkOpen(null);
+      $('txt').value = 'この録音の要点と、決まったこと、これからやることを教えてください。'; $('txt').focus();
+      status(R.when(rec.at) + 'の録音について相談できます。下の文のまま「送る」を押すか、聞きたいことに書き換えてください。');
+    }
+  });
 
   /* ---- 会話の切り替え・書き出し・印刷 ---- */
   $('newConv').addEventListener('click', function(){ if(busy) return; stop(); newConv(); render(); fillPast(); status('新しい会話を始めました。'); });
@@ -1535,6 +1584,7 @@ function tsGoBack(){
   function iBusy(b){ busy = b; $('send').disabled = b; iRender(); }
   function iListen(lang, msg, cb){
     if(typeof TriVoice === 'undefined' || !TriVoice.listen){ ist('音声エンジンが読み込めません（文字で入力してください）。', true); return; }
+    if(recOn()){ ist('Recording now. Please finish the recording first.', true); return; }
     if(talking) stop();
     hush();
     var g = ++lisGen;   /* 2026-11-28：古い聞き取りから届いた文字は捨てる（二重の返答を出さない） */

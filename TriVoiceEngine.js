@@ -1,5 +1,5 @@
 /*! ===========================================================================
- *  TriVoiceEngine.js  —  TriSight® 横串・共通音声エンジン（正）  v2.10（2026-12-25：会話で先に文字にし始める early／2026-11-30：会議室向けの聞き取り room／2026-11-26：声の保存用 synth／声の会話 listen・speak／2026-11-15：録音の取り消し・元に戻す・今入れた分を取り消す／2026-10-28：欄ごとの「話して入力」fieldMics／2026-10-15：小さいマイク small）
+ *  TriVoiceEngine.js  —  TriSight® 横串・共通音声エンジン（正）  v2.11（2026-12-28：録っておいた声を文字にする stt／2026-12-25：会話で先に文字にし始める early／2026-11-30：会議室向けの聞き取り room／2026-11-26：声の保存用 synth／声の会話 listen・speak／2026-11-15：録音の取り消し・元に戻す・今入れた分を取り消す／2026-10-28：欄ごとの「話して入力」fieldMics／2026-10-15：小さいマイク small）
  *  ---------------------------------------------------------------------------
  *  役割：録音 → リレー → 文字起こし(OpenAI) → ［任意］AI構造化(Claude) → 落とし込み
  *  構成：iPad Safari でも確実に動く MediaRecorder 方式。
@@ -836,6 +836,16 @@
       say('マイクを使用できません（端末設定でマイク許可を確認）：' + e.name); if(opts.onEnd) opts.onEnd('error');
     });
   }
+  /* 2026-12-28（v2.11）：録っておいた声を文字にするだけ（トライトークの「録音だけ」）。声の無い所・雑音の決まり文句は空の文字で返す */
+  function stt(blob, mime, opts){
+    var c = merge(opts);
+    return sttSend(blob, mime, c).then(function(r){
+      if(tsAuthFail(r.status)){ var e = new Error('認証コードが合いません'); e.auth = true; throw e; }
+      if(!r.ok || r.d.error){ var m = r.d.error; throw new Error((m && (m.message || m)) || ('HTTP ' + r.status)); }
+      var t = String(r.d.text || '').trim();
+      return (t.length < 40 && isNoiseText(t)) ? '' : t;   /* 長い録音は、会話の中に「いいね」等があっても丸ごと捨てない */
+    });
+  }
   var speaking = null;
   function stopSpeak(){ if(speaking){ try{ speaking.pause(); }catch(e){} speaking = null; } }
   /* v = { vendor:'openai'|'google', voice:'marin', model:'…', instructions:'…' }
@@ -879,10 +889,11 @@
     listen:    listen,      // ⑥ 声の会話：話の区切りで自動で止めて文字にする（2026-11-26）
     stopListen: function(){ stopListen(true); },
     endListen: function(){ if(lis) stopListen(false); },   // 2026-11-30（v2.9）：聞き取りをここで締めて、ここまでの声を文字にして送る（トライトークの「✅ 依頼終了」）
+    stt:       stt,         // 録っておいた声を文字にするだけ（2026-12-28）
     speak:     speak,       // ⑥ 声の会話：返答を声で読み上げる（リレーの /api/tts）
     synth:     synth,       // ⑥ 声を作るだけ（保存用）。{ blob, route } を返す（2026-11-26）
     stopSpeak: stopSpeak,
-    version:   '2.10'
+    version:   '2.11'
   };
 
 })(window);

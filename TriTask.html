@@ -454,7 +454,7 @@ function tsGoBack(){
     <div style="text-align:center"><button class="reset" id="resetBtn">別の理論で、最初からやり直す</button></div>
   </section>
 
-  <footer>TriTask® v0.3（版 2026-11-27-02） ／ TriSight® Family 共通基盤エンジン</footer>
+  <footer>TriTask® v0.3（版 2026-12-30-01） ／ TriSight® Family 共通基盤エンジン</footer>
 </div>
 
 <script>
@@ -2290,6 +2290,54 @@ window.TSB_HOST = "task";
     },function(){go.disabled=false;msg.style.color="#b42318";msg.textContent="中継につながりませんでした。通信を確かめて、もう一度押してください。";});
   };
   setTimeout(function(){inp.focus();},50);
+})();
+</script>
+<!-- 2026-12-30：声の伴走（あずさ）。この画面の案内の順番・言葉・使い方だけを書く。声・帯は TriBanso.js、始め方と守りは TriBansoHajime.js -->
+<script src="TriBanso.js?v=1.8"></script>
+<script src="TriBansoHajime.js?v=1.0"></script>
+<script>
+(function(){
+  "use strict";
+  if(!window.TriBansoHajime) return;
+  var seen = TriBansoHajime.seen;
+  function id(x){ return document.getElementById(x); }
+  function q(s){ return document.querySelector(s); }
+  TriBansoHajime({
+    nanori: "こちらは、トライタスク。届いた案件を、作業の工程にして進めるシステムです。", saki: "それでは、今日の作業に参りましょう。",
+    id: "tritask", namae: "トライタスク", honrai: "届いた案件を開き、工程を一つずつ進めて、終わりまで管理する",
+    hajime: "今日の作業を始めましょう。", hajimetai: "今日の作業をご案内したいと思います。",
+    chui: "会社やお客様のお名前は、入れないでください。", note: "会社やお客様のお名前は、言わずに聞いてください。",
+    kimari: "申請をするかどうか、要件に当てはまるかの判断には答えず、ご自身か制度の窓口で確かめるよう伝えてください。",
+    tsukaikata: [
+      "「各システムから届いた案件」に、トライゲイトなどから届いた案件が並ぶ。案件を押すと、作業の工程が出る。",
+      "「分解待ち」の案件は、まだ工程に分かれていない。押すと出る「TriFormで分解する」で、トライフォームを開いて工程に分ける。分けて渡すと、ここで工程として開ける。",
+      "案件を初めて開くと、AIが済ませられる工程を先に済ませ、下書きできるものには下書きを付ける。結果は必ず目で確かめる。やり直すときは「AIの仕分けをやり直す（AI・API利用）」。",
+      "作業が終わったら、左の番号を押すと印が付き、進み具合が進む。もう一度押すと印が外れる。印は端末に残る。",
+      "「この予定表を印刷する」で、工程を紙の予定表にできる。",
+      "全部に印が付くと、金額や日付を入れて「実績として記録する」で成果を残せる（任意）。",
+      "工程を見ているときに「案件一覧へ戻る」を押すと、一覧に戻る。",
+      "一覧の「トライタイムに載せる」を押すと、その案件の期限がトライタイムの事務局の予定に載る。",
+      "案件が無いときは、理論や要件の文を貼り付けて「行動プランを作成する」を押すと、作業の工程を作れる。"
+    ].join("\n"),
+    steps: [
+      { key: "matsu", when: function(){ return seen(id("loading")); }, el: function(){ return null; },
+        text: "作業の工程を作っています。このままお待ちください。" },
+      { key: "owari", when: function(){ return seen(id("achieve")); }, el: function(){ return id("aSaveBtn"); },
+        text: "すべての作業に印が付きました。お疲れさまでした{呼}。成果を残すときは、金額などを入れて「実績として記録する」を押してください。" },
+      { key: "ai", when: function(){ return seen(id("result")) && id("aiPrepBtn").disabled; }, el: function(){ return null; },
+        text: "AIにできる作業を、先に済ませています。終わるまで、この画面のままお待ちください。" },
+      { key: "sagyo", when: function(){ return seen(q(".step.now")); }, el: function(){ return q(".step.now .num"); },
+        text: "光っている番号が、いまの作業です。書いてあることを終えたら、その番号を押してください。印が付いて、次の作業へ進みます。AIの結果や下書きは、必ず目で確かめてください。" },
+      { key: "bunkai", when: function(){ return seen(id("ttPendingBox")); }, el: function(){ return q("#ttPendingBox a"); },
+        text: "この案件は、まだ作業の工程に分かれていません。「TriFormで分解する」を押してください。" },
+      { key: "tsukuru", when: function(){ return seen(id("goBtn")) && id("theory").value.trim(); }, el: function(){ return id("goBtn"); },
+        text: "書けたら、「行動プランを作成する」を押してください。作業の工程に分けます。" },
+      { key: "erabu", when: function(){ return seen(q("#grantList > .gitem")); }, el: function(){ return q("#grantList > .gitem"); },
+        text: "届いている案件が並んでいます。今日進める案件を押してください。作業の工程が出ます。" },
+      { key: "nashi", when: function(){ return true; }, el: function(){ return seen(id("theory")) ? id("theory") : null; },
+        text: "進める案件は、いまはありません。トライゲイトから送ると、ここに届きます。手元の文から始めるときは、「親システムの理論・目標を入れてください」の欄に貼り付けてください。" }
+    ]
+  });
 })();
 </script>
 </body>

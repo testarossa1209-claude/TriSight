@@ -100,7 +100,7 @@ pre.out{white-space:pre-wrap;font-size:12px;font-family:var(--font-mono);backgro
     <div style="font-size:20px;font-weight:500">基本情報シート</div>
   </div>
   <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">発行：合同会社トライサイト</div>
-  <div style="font-size:11px;color:var(--text-muted);margin-top:2px"><span data-tv-row>版 <span id="verLabel">2026-12-15-01</span></span> <span id="verMsg"></span></div>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:2px"><span data-tv-row>版 <span id="verLabel">2026-12-30-01</span></span> <span id="verMsg"></span></div>
   <div style="border-top:1px solid var(--border-strong);margin:8px 0 12px"></div>
   <!-- 2026-10-19：認証コードで端末どうし共有する（宏史さんの指示）。印を付けた端末だけが共有する。部品は TriSheetSync.js -->
   <div id="tssBox" style="margin:0 0 12px;padding:10px 12px;border:0.5px solid var(--border-accent);border-radius:var(--radius);background:var(--surface-1);font-size:13px">
@@ -1805,6 +1805,59 @@ window.addEventListener('storage',e=>{
     },function(){go.disabled=false;msg.style.color="#b42318";msg.textContent="中継につながりませんでした。通信を確かめて、もう一度押してください。";});
   };
   setTimeout(function(){inp.focus();},50);
+})();
+</script>
+<!-- 2026-12-30：声の伴走（あずさ）。この画面の案内の順番・言葉・使い方だけを書く。声・帯は TriBanso.js、始め方と守りは TriBansoHajime.js -->
+<script src="TriBanso.js?v=1.8"></script>
+<script src="TriBansoHajime.js?v=1.0"></script>
+<script>
+(function(){
+  "use strict";
+  if(!window.TriBansoHajime) return;
+  var seen = TriBansoHajime.seen;
+  function id(x){ return document.getElementById(x); }
+  function q(s){ return document.querySelector(s); }
+  TriBansoHajime({
+    nanori: "こちらは、基本情報シート。会社の情報を登録するシステムです。", saki: "それでは、登録に参りましょう。",
+    id: "trisheet", namae: "基本情報シート", honrai: "会社の情報を、順番に登録する・見直す",
+    hajime: "登録を始めましょう。", hajimetai: "登録の順番をご案内したいと思います。",
+    chui: "会社名やお名前は、ここには入れないでください。", note: "会社名やお名前は、言わずに聞いてください。",
+    kimari: "入れる順番と、どの欄に何を入れるかだけを答えてください。",
+    tsukaikata: [
+      "入れる順番は、①「自社の情報」か「起案の相手（顧客）の情報」を選ぶ ②「ご利用の契約」を選ぶと入力欄が出る ③法人名から順に入れる ④「空欄を確認」で入れ忘れを見る。",
+      "処遇改善加算を使う会社は、「追加で利用するシステム」の「トライリワード（処遇改善加算）」に印を付けると、加算の欄が出る。",
+      "入れた内容は、入れるたびにこの端末に自動で残る。保存のボタンを押さなくても消えない。",
+      "郵便番号を7桁入れると、都道府県・市区町村と町名が自動で入る。フリガナも自動で入るので、違っていれば直す。",
+      "FAX番号や本店以外の拠点は、無ければ空けたままでよい。",
+      "入力の見出し（会社カードなど）を押すと、中の欄が開いたり閉じたりする。",
+      "前に登録した会社は「更新登録」で見直す。変わったものに印を付けるとその欄が出る。変わりが無ければ「表示中の項目は確認済み（変更なし）」を押す。",
+      "別の会社を足すときは「初回登録（新しい会社）」を押す。会社の切り替えは「登録している会社」で選ぶ。",
+      "控えのファイルが要るときは「ファイルに保存（.json）」。前に保存したファイルは「今ある基礎情報（.json）から始める」で読み込める。",
+      "ほかの端末でも使うときは、「この端末と共有」の印を付ける。"
+    ].join("\n"),
+    steps: [
+      { key: "minaoshi2", when: function(){ return seen(id("updPanel")) && /確認済みにしました/.test(id("updMsg").textContent); }, el: function(){ return null; },
+        text: "見直しが済みました。お疲れさまでした{呼}。内容は、この端末に自動で残っています。" },
+      { key: "minaoshi1", when: function(){ return seen(id("updPanel")) && q("#chgOps input:checked"); }, el: function(){ return null; },
+        text: "下に、直す欄が出ました。直し終わったら、「表示中の項目は確認済み（変更なし）」を押してください。" },
+      { key: "minaoshi", when: function(){ return seen(id("updPanel")); }, el: function(){ return id("chgOps"); },
+        text: "前に登録した内容の見直しです。前回から変わったものがあれば、印を付けてください。変わりが無ければ、その下の「表示中の項目は確認済み（変更なし）」を押してください。" },
+      { key: "kubun", when: function(){ return !q("input[name=orgRole]:checked"); }, el: function(){ return id("roleBar"); },
+        text: "はじめに、「自社の情報」か「起案の相手（顧客）の情報」かを選んでください。" },
+      { key: "keiyaku", when: function(){ return !id("plan").value; }, el: function(){ return id("plan"); },
+        text: "次に、「ご利用の契約」を選んでください。選ぶと、下に入力欄が出ます。" },
+      { key: "houjin", when: function(){ var i = q("#r_法人名 input"); return seen(i) && (!i.value.trim() || document.activeElement === i); }, el: function(){ return id("r_法人名"); },
+        text: "「法人名」から入れてください。フリガナは自動で入ります。" },
+      { key: "zumi", when: function(){ return /^必要な項目はすべて/.test(id("res").textContent); }, el: function(){ return id("dl"); },
+        text: "必要な項目は、すべて埋まりました。お疲れさまでした{呼}。内容はこの端末に自動で残っています。控えが要るときだけ、「ファイルに保存」を押してください。" },
+      { key: "hissu", when: function(){ return /^必須の空欄/.test(id("res").textContent); }, el: function(){ return null; },
+        text: "先に入れておく、必須の欄が空いています。「空欄を確認」の横に、欄の名前が出ています。入れたら、もう一度「空欄を確認」を押してください。" },
+      { key: "akiran", when: function(){ return /^空欄 /.test(id("res").textContent); }, el: function(){ return null; },
+        text: "まだ空いている欄があります。「空欄を確認」の横に、欄の名前が出ています。分かる所から埋めてください。分からない欄は、後からでも入れられます。" },
+      { key: "junban", when: function(){ return id("plan").value; }, el: function(){ return null; },
+        text: "このまま、上から順に入れてください。郵便番号を入れると、住所は自動で入ります。入れた内容は、自動で残ります。ひととおり入れたら、いちばん下の「空欄を確認」を押してください。" }
+    ]
+  });
 })();
 </script>
 <!-- 2026-12-15：版の表示は当社の端末（印のある端末）でだけ出す（宏史さんの指示）。印の読み書きと隠す処理は TriVersions.js -->

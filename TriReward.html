@@ -160,5 +160,44 @@ function tsGoBack(){
   setTimeout(function(){inp.focus();},50);
 })();
 </script>
+<!-- 2026-12-30：声の伴走（あずさ）。この画面の案内の順番・言葉・使い方だけを書く。声・帯は TriBanso.js、始め方と守りは TriBansoHajime.js -->
+<script src="TriBanso.js?v=1.8"></script>
+<script src="TriBansoHajime.js?v=1.0"></script>
+<script>
+(function(){
+  "use strict";
+  if(!window.TriBansoHajime) return;
+  var seen = TriBansoHajime.seen;
+  function id(x){ return document.getElementById(x); }
+  function q(s){ return document.querySelector(s); }
+  TriBansoHajime({
+    nanori: "こちらは、トライリワード。処遇改善加算の計算と届出のシステムです。", saki: "それでは、画面選びに参りましょう。",
+    id: "trireward", namae: "トライリワード", honrai: "処遇改善加算の計画書と実績報告を作る画面を選ぶ",
+    hajime: "使う画面を選んでいきましょう。", hajimetai: "使う順番をご案内したいと思います。",
+    chui: "お給料の額やお名前は、入れないでください。", note: "お給料の額やお名前は、言わずに聞いてください。",
+    kimari: "加算が取れるか、いくらになるかは答えず、それぞれの画面で確かめるよう伝えてください。",
+    modori: /TriReward_|TriSheet/,
+    tsukaikata: [
+      "この画面は入口で、使う画面を選ぶ。",
+      "初めに「はじめに（基本情報シート）」で、法人・事業所・サービス・加算区分・地域区分を登録する。ここが空だと、計画書も実績報告も作れない。",
+      "「年に1回（要件の申告）」で、実績報告のキャリアパス要件・職場環境等要件のチェックと、0円報告先を入れる。",
+      "「高齢版（介護保険サービス）」は、訪問介護・通所介護などの処遇改善加算。",
+      "「障害版（障害福祉サービス）」は、居宅介護・同行援護などの処遇改善加算。",
+      "どちらも、計画書（様式2）と実績報告（様式3）を、システムが計算し、○×と転記先まで示す。",
+      "「按分・配分」は、医療・介護・障害の財源ごとに部門へ按分し、職員一人ずつの月額支給まで計算する。"
+    ].join("\n"),
+    walk: function(){
+      function c(h){ return q('.cards a[href^="' + h + '"]'); }
+      return [
+        { name: "はじめに", subs: [{ el: c("TriSheet"), text: "初めての方は、「はじめに」から開いてください。法人と事業所を登録します。ここが空だと、計画書も実績報告も作れません。" }] },
+        { name: "年に1回の申告", subs: [{ el: c("TriReward_youken"), text: "実績報告を出す前に、「年に1回」を開いて、要件の申告を入れます。" }] },
+        { name: "計画書と実績報告", subs: [{ el: c("TriReward_kourei"), text: "計画書と実績報告は、介護保険のサービスなら「高齢版」を開きます。" }, { el: c("TriReward_shogai"), text: "障害福祉のサービスなら、「障害版」を開きます。" }] },
+        { name: "職員への配り方", subs: [{ el: c("TriReward_anbun"), text: "加算を部門と職員に分ける計算は、「按分・配分」で行います。" }] },
+        { name: "おわり", last: true, subs: [{ el: null, text: "ご案内は以上です{呼}。使う画面を押して、始めてください。" }] }
+      ];
+    }
+  });
+})();
+</script>
 </body>
 </html>

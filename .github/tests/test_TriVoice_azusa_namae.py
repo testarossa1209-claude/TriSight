@@ -45,7 +45,7 @@ async def test(p):
         got = await pg.evaluate("TriVoice.nameOff('次は、あずさがお答えします。', false)"); assert got == '次は、構想担当がお答えします。', '①ほかの秘書の声：' + got
         words = await pg.evaluate("[].map.call(document.querySelectorAll('#aisatsu .read'), e => e.textContent)")
         src = open(os.path.join(os.path.dirname(__file__), '..', '..', 'TriBanso.js'), encoding='utf-8').read()
-        assert len(words) == 2 and all('"' + w + '"' in src for w in words), '③選ぶ画面の言葉が、TriBanso.js のご挨拶と違います：%s' % words
+        assert len(words) == 1 and all('"' + w + '"' in src for w in words), '③選ぶ画面の言葉が、TriBanso.js のご挨拶と違います：%s' % words
         row = '#aisatsu [data-ai="0"] '
         assert await pg.is_disabled(row + '[data-ai-do="save"]'), '③聞く前に保存できてしまいます'
         for i in range(2):
@@ -58,16 +58,16 @@ async def test(p):
         await pg.context.close()
         # ② 録音なし・あり
         for rec in (False, True):
-            for ask, f in ((False, 'azusa_aisatsu.wav'), (True, 'azusa_aisatsu_kiku.wav')):
+            for ask, f in ((False, 'azusa_aisatsu.wav'), (True, 'azusa_aisatsu.wav')):
                 sent.clear(); pg = await page('TriVoiceSample.html', rec); await pg.evaluate(SHIRO); await pg.wait_for_function("window.TriBanso", timeout=8000)
                 await pg.evaluate("a => TriBanso.hello(function(){}, { ask: a })", ask)
                 await pg.wait_for_function("window.__koe.log.length && window.__koe.log[0] !== '?'", timeout=15000)
                 k = await pg.evaluate("window.__koe.log[0]"); assert 'ナビゲーターのあずさです' in await pg.inner_text('#tgNaviMsg'), '②画面の文字が変わっています'
-                if rec: assert k.startswith('録音' + f) and not sent, '②録音を鳴らしていません：' + k
+                if rec: assert k.startswith('録音' + f) and not any('ナビゲーター' in x for x in sent), '②録音を鳴らしていません：' + k
                 else: assert 'ナビゲーターです。' in k and not any(x in k for x in ('あずさ', '梓', 'アズサ')), '②録音が無いのに名前を言っています：' + k
                 await pg.context.close()
         assert not errs, errs
     finally: await b.close()
 
 if __name__ == '__main__':
-    sys.exit(run(test, navi=True))
+    sys.exit(run(test, navi=True, yobina=False))

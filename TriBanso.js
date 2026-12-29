@@ -16,7 +16,7 @@
          …
        ]);
      最初に、あずさが名乗ってご挨拶をする（2026-12-29・宏史さんの指示「機能の紹介よりもナビゲーターとして、あずさが自己紹介が最初」）。
-     ご挨拶は、あずさの絵を大きく出した「ナビゲーターの画面」で行い（言葉は全部の画面で共通＝下の hello）、終わると閉じて段の案内に入る。
+     ご挨拶は、あずさの絵を大きく出した「ナビゲーターの画面」で行い（言葉は全部の画面で共通＝下の hello）、終わると閉じて段の案内に入る。初めてのときは呼び名を聞き、2回目からは名前でご挨拶をする。
      案内の間は、帯の左にいつもあずさの絵が出ていて、絵を押すとすぐ質問できる（onAsk を渡した画面だけ）。絵は azusa.png。
      必要な方だけを案内する画面では TriBanso.tour(steps, { ask:true })。ナビゲーターの画面に「必要」「不必要」のボタンが出て、
      「必要」を押したときだけ案内する（トライサイト・2026-12-29 17:47 の宏史さんの指示）。
@@ -41,7 +41,7 @@
 
   var cfg = {
     hello: "こんにちは。ナビゲーターのあずさです。ここからは、あずさがアテンドしていきますので、安心してついてきてくださいね。",   /* 最初のご挨拶（"" なら無し） */
-    helloAsk: "こんにちは。ナビゲーターのあずさです。ご案内が必要でしたら、あずさがアテンドしていきますので、安心してついてきてくださいね。ご案内は、必要ですか？",   /* 必要かどうかを先に聞く画面のご挨拶 */
+    who: null,                  /* 使う人が分かる画面だけ：{ id, name } を返す（呼び名を人ごとに分ける） */
     busy: null,                 /* true を返す間は案内の声を出さない（ご本人があずさと話している最中など） */
     voiceKey: "tribanso_koe",   /* 声の入・切を端末に覚える名前（"0" が切。初めは入） */
     quiet: false,               /* true なら声を一切出さない（夜の自動処理など） */
@@ -159,20 +159,20 @@
      録音は TriVoiceSample.html の「あずさのご挨拶の声を選ぶ」で作る。ファイルがまだ無い間と、ご挨拶の言葉を変えたときは、名前を外した声になる */
   var ROKUON = {};
   ROKUON[cfg.hello] = "azusa_aisatsu.wav";
-  ROKUON[cfg.helloAsk] = "azusa_aisatsu_kiku.wav";
   function rokuon(text){
     var f = ROKUON[text]; if(!f) return Promise.resolve(null);
     return fetch(f, { cache: "no-cache" }).then(function(r){ return r.ok ? r.blob() : null; }).then(function(b){ return b && b.size > 44 ? { blob: b } : null; }).catch(function(){ return null; });
   }
-  function enqueue(text){
-    var moto = text; text = yomi(text);
+  function enqueue(text, o){
+    /* 呼び名を入れて読む文は、ご本人の呼び名があずさの名前と同じ字でも外さない（raw）。あずさの名前が入る文では、これまでどおり外す */
+    var moto = text, raw = !!(o && o.raw) || (/\{呼\}/.test(moto) && !/あずさ|アズサ|梓/.test(moto)); text = yomi(voc(text));
     var g = qGen;
     qWait++;
     stopBtn(true);
     var made = rokuon(moto).then(function(o){ return o || parts().then(function(){
       var sec = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC.azusa;
       if(!window.TriVoice || !window.TriVoice.synth || !sec) return null;
-      return window.TriVoice.synth(text, sec.voice);
+      return window.TriVoice.synth(text, sec.voice, raw ? { raw: true } : undefined);
     }); });
     made.catch(function(){});
     var mine = qChain.then(function(){ return made; }).then(function(o){ if(o && g === qGen) return play(o.blob, g); });
@@ -209,6 +209,8 @@
     + "#tgBanso button.go{background:#16213a;color:#fff;border-color:#16213a;font-weight:bold}"
     + ".tgVol{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:#16213a;white-space:nowrap}.tgVol input{width:110px;margin:0;accent-color:#1f5aa6}.tgVol b{min-width:3em;text-align:left;color:#1f5aa6}"
     + "#tgBanso .tgVol button,#tgNavi .tgVol button{font-size:17px;font-weight:bold;line-height:1;width:34px;height:34px;padding:0;margin:0;border-radius:50%}.tgVol button:disabled{opacity:.4;cursor:default}"
+    + "#tgNavi .mid{font-size:14px}#tgNavi .toi{font-size:18px;font-weight:bold;color:#1f5aa6;margin:8px 0 4px}#tgNavi label{display:block;max-width:340px;margin:6px auto 0;text-align:left;font-size:13px;color:#5f6b7a}#tgNavi label input{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:8px 10px;border:1px solid #c9d1dc;border-radius:8px;color:#16213a;background:#fff}"
+    + "#tgNavi .mt{font-size:12.5px;color:#5f6b7a;margin-top:4px}#tgNavi button.mini{font-size:13px;padding:5px 14px;color:#1f5aa6}"
     + "#tgNavi .tgVol{margin:6px 0 2px}#tgNavi .ft{display:block}"
     /* あずさの絵（帯の左・いつも出ている）と、ナビゲーターの画面 */
     + "#tgBanso{padding-left:132px;min-height:124px}"
@@ -245,7 +247,7 @@
   var SQ = null, WT = null, RP = null, W = null, T = null;   /* 順に光らせる案内・待ち時間の話・「もう一度読む」・段ごとの読み上げ・tour */
   function askb(){ return '<button type="button" data-bs="again">もう一度読む</button>' + (cfg.onAsk ? '<button type="button" data-bs="ask">あずさに聞く（声で聞けます）</button>' : ""); }
   function note(t){ if(!t) sub.removeAttribute("data-note"); sub.textContent = t || ""; sub.style.display = t ? "" : "none"; }
-  function text(t){ msg.textContent = t; bar.style.display = ""; }
+  function text(t){ msg.textContent = dsp(t); bar.style.display = ""; }
   /* 帯が出ている間は、画面のいちばん下に帯の分の余白を足す（下の端のボタンが帯に隠れて押せなくならないように） */
   var pad0 = null;
   function room(){
@@ -319,7 +321,7 @@
     (function go(k){
       if(w.tok !== my || k >= x.subs.length) return;
       var u = x.subs[k];
-      msg.textContent = u.text;
+      msg.textContent = dsp(u.text);
       glow(pickEl(u.el));
       var p = say(u.text);
       if(k + 1 < x.subs.length) Promise.resolve(p).then(function(){ setTimeout(function(){ go(k + 1); }, p ? 400 : Math.max(1800, u.text.length * 110)); });
@@ -348,33 +350,110 @@
   function tour(steps, o){
     if(cfg.hello && !(o && o.hello === false)) hello(function(){ tourGo(steps); }, o); else tourGo(steps);
   }
-  /* 自己紹介。o.ask＝「必要」「不必要」を聞き、「必要」のときだけ then へ進む。
+  /* ---------- 呼び名（2026-12-30・宏史さんの指示「あずさが誰を見て話しているかを感じると、より親近感を持つ」） ----------
+     初めて開いたときに、使う人の呼び名を聞く。2回目からは「おはようございます、〇〇さん。」で始める。
+     ・この端末の中だけに置く（中継へは送らない。声を作るときに、読みだけが声の窓口へ渡る）。
+     ・使う人が分かる画面は、who に { id, name } を返す関数を渡す（人ごとに呼び名を分ける・氏名を先に出して「お呼びしてよいですか」と聞く）。
+       会社の情報に書いてある担当者の名前は渡さないこと（コンサルが使うと、お客様の名前になるため）。
+     ・呼びかけるのは、開いたときのご挨拶と、区切りのねぎらいだけ。ねぎらいの文には {呼} と書く（「お疲れさまでした{呼}。」→「お疲れさまでした、〇〇さん。」。呼び名が無ければ消える） */
+  var NK = "tribanso_yobina";
+  function whoNow(){ var w = null; try{ w = cfg.who && cfg.who(); }catch(_){} return w && w.id ? w : null; }
+  function yobiAll(){ var o = null; try{ o = JSON.parse(localStorage.getItem(NK) || "null"); }catch(_){} return o && typeof o === "object" && !Array.isArray(o) ? o : {}; }
+  function yobiKey(){ var w = whoNow(); return w ? "id:" + w.id : "_"; }
+  function yobi(){ return yobiAll()[yobiKey()] || null; }   /* { n:呼び名, y:読み }／{ no:1 }＝呼ばない／null＝まだ聞いていない */
+  function setYobi(v){ var a = yobiAll(); a[yobiKey()] = v; try{ localStorage.setItem(NK, JSON.stringify(a)); }catch(_){} }
+  function clean(t){ return String(t || "").replace(/[\x00-\x1f<>{}（）()「」。、,.]/g, "").trim().slice(0, 20); }
+  function sama(n){ return /(さん|さま|様|ちゃん|くん|君|せんせい|先生|社長|しゃちょう)$/.test(n) ? n : n + "さん"; }
+  function kanaOnly(t){ return /^[ぁ-んァ-ヶー・\s　]+$/.test(t); }
+  function dsp(t){ var v = yobi(); return String(t || "").replace(/\{呼\}/g, v && v.n ? "、" + sama(v.n) : ""); }
+  function voc(t){ var v = yobi(); return String(t || "").replace(/\{呼\}/g, v && v.n ? "、" + sama(v.y || v.n) : ""); }
+  function jikan(){ var h = new Date().getHours(); return h >= 3 && h < 11 ? "おはようございます" : h >= 11 && h < 18 ? "こんにちは" : "こんばんは"; }
+
+  /* ご挨拶。o.ask＝「必要」「不必要」を聞き、「必要」のときだけ then へ進む。
+     初めて：自己紹介をして、呼び名を聞く（決めるまで自分では進まない）。2回目から：時刻の挨拶と呼び名。
      ask でないときは、声が終わったら（声が切・声が作れないときは、読める長さだけ待って）自分で then へ進む */
   function hello(then, o){
     endTour(); SQ = null; WT = null;
-    var ask = !!(o && o.ask), words = ask ? cfg.helloAsk : cfg.hello, wait = false;
+    var ask = !!(o && o.ask), wait = null, turn = 0;
     var my = { talking: null, iv: 0 }; T = my;
-    function go(){ if(T !== my) return; endTour(); then(); }
-    function greet(){
-      wait = false;
-      var t0 = Date.now(), p = say(words); my.talking = p;
-      Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null;
-        if(!ask) setTimeout(go, Math.max(400, 5000 - (Date.now() - t0))); });
-    }
     bar.style.display = "none"; glow(null);
-    naviOpen(words, ask, function(){
-      if(T !== my) return;
-      if(wait && !ask){ this.textContent = "すぐに始める"; navi.querySelector("#tgNaviSub").textContent = ""; greet(); return; }
-      go();
-    }, function(){ end(); });
-    audioOk().then(function(ok){
-      if(T !== my) return;
-      if(ok || !on() || cfg.quiet){ greet(); return; }
-      wait = true;   /* 音が止められている：画面を押していただいてから、声で自己紹介を始める */
-      if(!ask) navi.querySelector("#tgNaviGo").textContent = "あずさの案内をはじめる";
-      navi.querySelector("#tgNaviSub").textContent = ask ? "絵を押すと、あずさが声でお話しします。" : "押すと、あずさが声でお話しします。";
-      navi.querySelector(".tgKao").addEventListener("click", function(){ if(T === my && wait){ navi.querySelector("#tgNaviSub").textContent = ""; greet(); } });
-    });
+    function q(s){ return navi.querySelector(s); }
+    function go(){ if(T !== my) return; endTour(); then(); }
+    function no(){ end(); }
+    /* 声を出す。音が止められている画面では、押していただいてから話す。終わったら next */
+    function talk(list, next){
+      var me = ++turn;
+      function run(){
+        if(wait && navi) q("#tgNaviSub").textContent = "";   /* 「絵を押すと…」の断りだけを消す（入れ直しのお願いは残す） */
+        wait = null;
+        var t0 = Date.now(), p = null; list.forEach(function(t){ p = say(t) || p; }); my.talking = p;
+        Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null;
+          if(next && T === my && me === turn) next(Date.now() - t0); });
+      }
+      audioOk().then(function(ok){
+        if(T !== my || me !== turn) return;
+        if(ok || !on() || cfg.quiet){ run(); return; }
+        wait = run;
+        var b = ask ? null : q("#tgNaviGo"); if(b) b.textContent = "あずさの案内をはじめる";
+        q("#tgNaviSub").textContent = b ? "押すと、あずさが声でお話しします。" : "あずさの絵を押すと、声でお話しします。";
+      });
+    }
+    function open(words, mid, btns){
+      naviOpen(words, mid, btns);
+      q(".tgKao").addEventListener("click", function(){ if(T === my && wait) wait(); });
+    }
+    function on1(id, f){ var b = q(id); if(b) b.addEventListener("click", function(){ if(T === my) f.call(b); }); }
+    var NO = '<button type="button" id="tgNaviNo">案内なしで使う</button>';
+
+    /* いつものご挨拶（呼び名が決まった後もここへ来る。saki＝決めたばかりのとき） */
+    function itsumo(saki){
+      var v = yobi() || {}, w = whoNow(), tail = ask ? "ご案内は、必要ですか？" : (saki ? "" : "今日も、よろしくお願いします。");
+      var t = saki ? (v.n ? sama(v.n) + "、よろしくお願いします。" : "よろしくお願いします。") + tail : jikan() + "{呼}。" + tail;
+      var y = saki ? (v.n ? sama(v.y || v.n) + "、よろしくお願いします。" : "よろしくお願いします。") + tail : t;
+      open(dsp(t), v.n && !w && !saki ? '<button type="button" class="mini" id="tgYbChigau"></button>' : "", (ask ? '<button type="button" class="go" id="tgNaviGo">必要</button><button type="button" id="tgNaviNo">不必要</button>'
+        : '<button type="button" class="go" id="tgNaviGo">すぐに始める</button>' + NO));
+      if(q("#tgYbChigau")) q("#tgYbChigau").textContent = sama(v.n) + "ではない";
+      q(".mid").insertAdjacentHTML("beforeend", '<button type="button" class="mini" id="tgYbKae">' + (v.n ? "呼び名を変える" : "呼び名を決める") + "</button>");
+      on1("#tgYbChigau", function(){ stop(); kiku("", ""); }); on1("#tgYbKae", function(){ stop(); kiku(v.n || "", v.y || ""); });
+      on1("#tgNaviGo", function(){ if(wait && !ask){ this.textContent = "すぐに始める"; wait(); return; } go(); }); on1("#tgNaviNo", no);
+      talk([y], ask ? null : function(ms){ setTimeout(function(){ if(T === my && my.men === "itsumo") go(); }, Math.max(400, (saki ? 2500 : 5000) - ms)); });
+      my.men = "itsumo";
+    }
+    /* 呼び名を決めてもらう。nm・ym＝欄に先に入れておくもの、hajime＝初めてのご挨拶から続けて聞くとき */
+    function kiku(nm, ym, hajime){
+      my.men = "kiku";
+      open(hajime ? cfg.hello : "何とお呼びすればよいですか？",
+        (hajime ? '<div class="toi">何とお呼びすればよいですか？</div>' : "")
+        + '<label>呼び名<input type="text" id="tgYbN" maxlength="20" autocomplete="off" placeholder="例：はなこ"></label><label>読み（ひらがな）<input type="text" id="tgYbY" maxlength="20" autocomplete="off" placeholder="声で呼ぶときの読み"></label>'
+        + '<div class="mt">「さん」は付けなくて大丈夫です。呼び名は、この端末の中だけに残ります。</div>',
+        '<button type="button" id="tgYbTest">聞いてみる</button><button type="button" class="go" id="tgYbOk">これでよい</button><button type="button" id="tgYbNo">名前は呼ばない</button>' + NO);
+      q("#tgYbN").value = nm || ""; q("#tgYbY").value = ym || "";
+      function get(){
+        var n = clean(q("#tgYbN").value), y = clean(q("#tgYbY").value);
+        if(!n){ q("#tgNaviSub").textContent = "呼び名を入れてください。"; q("#tgYbN").focus(); return null; }
+        if(!y && kanaOnly(n)) y = n;
+        if(!y || !kanaOnly(y)){ q("#tgNaviSub").textContent = "読みを、ひらがなで入れてください。声で正しくお呼びするためです。"; q("#tgYbY").focus(); return null; }
+        q("#tgNaviSub").textContent = ""; return { n: n, y: y };
+      }
+      on1("#tgYbTest", function(){ var v = get(); if(!v) return; stop(); turn++; wait = null; if(!on()){ q("#tgNaviSub").textContent = "いまは声が切になっています。"; return; } my.talking = enqueue(sama(v.y) + "。", { raw: true }); my.talking.catch(function(){}); });
+      on1("#tgYbOk", function(){ var v = get(); if(!v) return; setYobi(v); stop(); itsumo(true); });
+      on1("#tgYbNo", function(){ setYobi({ no: 1 }); stop(); itsumo(true); });
+      on1("#tgNaviNo", no);
+      talk(hajime ? [cfg.hello, "何とお呼びすればよいですか？"] : ["何とお呼びすればよいですか？"]);
+    }
+    /* 使う人の氏名が分かるとき：「〇〇さん、とお呼びしてよいですか」 */
+    function yoiKa(nm){
+      my.men = "yoi";
+      open(cfg.hello, '<div class="toi"></div>', '<button type="button" class="go" id="tgYbHai">はい</button><button type="button" id="tgYbHoka">別の呼び名にする</button><button type="button" id="tgYbNo">名前は呼ばない</button>' + NO);
+      q(".toi").textContent = sama(nm) + "、とお呼びしてよいですか？";
+      on1("#tgYbHai", function(){ stop(); if(kanaOnly(nm)){ setYobi({ n: nm, y: nm }); itsumo(true); } else { kiku(nm, ""); q("#tgNaviSub").textContent = "読みを、ひらがなで入れてください。声で正しくお呼びするためです。"; } });
+      on1("#tgYbHoka", function(){ stop(); kiku("", ""); });
+      on1("#tgYbNo", function(){ setYobi({ no: 1 }); stop(); itsumo(true); });
+      on1("#tgNaviNo", no);
+      talk([cfg.hello, "画面のお名前で、お呼びしてよいですか？"]);   /* 漢字の名前は読みが分からないので、声では言わない */
+    }
+    var w0 = whoNow(), nm0 = w0 ? clean(w0.name) : "";
+    if(yobi()) itsumo(); else if(nm0) yoiKa(nm0); else kiku("", "", true);
   }
   function tourGo(steps){
     endTour(); SQ = null; WT = null;
@@ -397,7 +476,7 @@
       if(my.said[my.cur] && !again) return;
       if(!on() || cfg.quiet) return;
       my.said[my.cur] = 1;
-      var p = say(s.voice === undefined ? msg.textContent : val(s.voice)); my.talking = p;
+      var p = say(s.voice === undefined ? val(s.text) : val(s.voice)); my.talking = p;
       if(p) p.then(function(){ if(my.talking === p) my.talking = null; });
     }
     function look(){
@@ -412,7 +491,7 @@
         RP = function(){ speak(true); };
         speak();
       }else{
-        if(msg.textContent !== t) msg.textContent = t;   /* 会社を切り替えたとき等 */
+        if(msg.textContent !== dsp(t)) msg.textContent = dsp(t);   /* 会社を切り替えたとき等 */
         if(el !== my.el || (el && !el.classList.contains("tgGlow"))){ glow(el); my.el = el; }   /* 描き直されて光が消えたとき */
       }
     }
@@ -422,16 +501,13 @@
   /* ナビゲーターの画面（あずさの自己紹介） */
   var navi = null;
   function naviClose(){ if(navi){ navi.remove(); navi = null; } }
-  function naviOpen(words, ask, go, no){
+  function naviOpen(words, mid, btns){
     naviClose();
     navi = document.createElement("div"); navi.id = "tgNavi"; navi.setAttribute("role", "dialog"); navi.setAttribute("aria-modal", "true"); navi.setAttribute("aria-labelledby", "tgNaviMsg");
-    navi.innerHTML = '<div><span class="tgKao" role="img" aria-label="あずさ"></span><div class="nm">ナビゲーター　あずさ</div><div id="tgNaviMsg"></div><div id="tgNaviSub"></div>' + volHtml() + '<span class="ft"></span>'
-      + '<button type="button" class="go" id="tgNaviGo">' + (ask ? "必要" : "すぐに始める") + '</button><button type="button" id="tgNaviNo">' + (ask ? "不必要" : "案内なしで使う") + '</button></div>';
+    navi.innerHTML = '<div><span class="tgKao" role="img" aria-label="あずさ"></span><div class="nm">ナビゲーター　あずさ</div><div id="tgNaviMsg"></div><div class="mid">' + mid + '</div><div id="tgNaviSub"></div>' + volHtml() + '<span class="ft"></span>' + btns + '</div>';
     navi.querySelector("#tgNaviMsg").textContent = words;
     document.body.appendChild(navi); wireVol(navi);
-    navi.querySelector("#tgNaviGo").addEventListener("click", go);
-    navi.querySelector("#tgNaviNo").addEventListener("click", no);
-    try{ navi.querySelector("#tgNaviGo").focus({ preventScroll: true }); }catch(_){}
+    try{ (navi.querySelector("#tgYbN") || navi.querySelector("button.go")).focus({ preventScroll: true }); }catch(_){}
   }
   function audioOk(){
     var ua = navigator.userActivation;
@@ -518,12 +594,14 @@
   });
 
   window.TriBanso = {
-    version: "1.2",
+    version: "1.3",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawVoice(); drawVol(); },
     /* 声 */
     voiceOn: on, setVoice: setVoice, enqueue: enqueue, say: say, stop: stop, yomi: yomi, short: short, parts: parts,
     /* 音量（tune＝鳴らす音に今の音量を付ける・fit＝iPhoneなどのために声のデータを小さくする） */
     volume: volume, setVolume: setVolume, tune: tune, fit: fit,
+    /* 呼び名（{ n, y }／{ no:1 }／null） */
+    yobi: yobi,
     /* 案内 */
     show: show, guide: guide, seq: seq, walk: walk, waitTalk: waitTalk, tour: tour, hello: hello, askBox: askBox, end: end,
     glow: glow, note: note, text: text,

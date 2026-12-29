@@ -85,11 +85,20 @@ def _tsuzuki():
         ctx = await org(self, *a, **k); await ctx.add_init_script(TSUZUKI); return ctx
     Browser.new_context = new_context
 
-def run(test, navi=False, tsuzuki=True):
+# 2026-12-30：ご挨拶の画面は、初めて開くと呼び名を聞いて待つ。呼び名を見ない試験は「名前は呼ばない」と決めた後の端末で始める
+def _yobina():
+    from playwright.async_api import Browser
+    org = Browser.new_context
+    async def new_context(self, *a, **k):
+        ctx = await org(self, *a, **k); await ctx.add_init_script("""try{ if(!localStorage.getItem('tribanso_yobina')) localStorage.setItem('tribanso_yobina', '{"_":{"no":1}}'); }catch(_){}"""); return ctx
+    Browser.new_context = new_context
+
+def run(test, navi=False, tsuzuki=True, yobina=True):
     """試験の本体（async def test(p)）を動かす。誤りがあれば終了コード1。navi=True なら、ナビゲーターの画面を閉じずに試す。
-    tsuzuki=False なら、トライゲイトを新しく開いた状態で試す（前回の会社を引き継がない）"""
+    tsuzuki=False なら、トライゲイトを新しく開いた状態で試す（前回の会社を引き継がない）。yobina=False なら、呼び名をまだ聞いていない端末で試す"""
     if not navi: _close_navi()
     if tsuzuki: _tsuzuki()
+    if navi and yobina: _yobina()
     async def main():
         async with async_playwright() as p:
             await test(p)

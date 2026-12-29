@@ -50,7 +50,7 @@ async def test(p):
         if SHOTS: os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'bansou_0_aisatsu.png'))
         nv = await pg.inner_text('#tgNavi'); assert 'ナビゲーターのあずさです' in nv and '安心してついてきてくださいね' in nv and not await pg.is_visible('#tgBanso'), '最初のナビゲーターの画面が違います：' + nv
         assert await pg.evaluate("fetch('azusa.png').then(r => r.ok)"), 'あずさの絵がありません'
-        await said(pg, 'シートから読み込む'); assert 'ナビゲーターの梓' in await pg.evaluate("window.__koe.log[0]"), '最初の声がご挨拶ではありません'; await glow(pg, '#digFromSheet'); await shot(pg, 'bansou_1_touroku.png')
+        await said(pg, 'シートから読み込む'); assert await pg.evaluate("window.__koe.log[0]") == 'こんにちは。ナビゲーターです。ここからは、私がアテンドしていきますので、安心してついてきてくださいね。', '最初の声がご挨拶ではありません'; await glow(pg, '#digFromSheet'); await shot(pg, 'bansou_1_touroku.png')
         await pg.context.close()
         # ① 会社がある
         init = "try{localStorage.setItem('trisight_dig_company'," + json.dumps(json.dumps(CO)) + ");localStorage.setItem('trisight_dig_company_lib'," + json.dumps(json.dumps({"試験交通株式会社": CO})) + ");}catch(_){}"

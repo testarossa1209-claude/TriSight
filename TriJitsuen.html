@@ -277,7 +277,7 @@ function speak(t){
   t = String(t || '').replace(/申請の素/g, '申請のもと');   /* 2026-12-16-02：「申請の素」を「しんせいのそ」と読まないように */
   if(!$("voice").checked) return;
   const load = src => new Promise((ok, ng) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ng; document.head.appendChild(s); });
-  if(!speakReady) speakReady = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.9")).then(() => window.TriSecretaries ? null : load("TriSecretaries.js"));
+  if(!speakReady) speakReady = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.12")).then(() => window.TriSecretaries ? null : load("TriSecretaries.js"));
   speakReady.then(() => { const sec = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC.azusa;
     if(window.TriVoice && window.TriVoice.speak) window.TriVoice.speak(t, sec && sec.voice).catch(() => {}); }).catch(() => {});
 }

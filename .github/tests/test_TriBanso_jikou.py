@@ -45,7 +45,11 @@ async def test(p):
         assert 'おはようございます、花子さん。12月30日、水曜日です。' in t and '年の瀬' in t, '日付か時候が入っていません：' + t
         # ② 何もしなければ、つなぎの一言を話してから進む
         await msg(pg, '今年の締めくくりに、助成金の申請を始めたいと思います。'); assert await pg.query_selector('#tgNavi'), 'つなぎを話す前に画面が変わっています'
-        await pg.wait_for_selector('#tgBanso', state='visible', timeout=16000); await pg.close()
+        # 画面が変わったら、名乗り → あずさがナビをすること → いらないときのボタン。押せば案内は終わる
+        await pg.wait_for_function("() => { const t = document.getElementById('tgBansoMsg').innerText; return /^こちらは、トライゲイト。/.test(t) && /あずさがナビゲートします/.test(t) && /「ナビはいらない」/.test(t); }", timeout=15000)
+        assert await pg.inner_text('#tgBansoEnd') == 'ナビはいらない' and await pg.evaluate("document.querySelector('.tgGlow').id") == 'tgBansoEnd', '「ナビはいらない」が光っていません'; await shot(pg, 'jikou_8_nanori.png')
+        await pg.click('#tgBansoEnd'); await pg.wait_for_timeout(6500); assert not await pg.is_visible('#tgBanso'), '「ナビはいらない」を押したのに、案内が続いています'
+        await pg.close()
         pg = await open_(c); t = await pg.evaluate(MSG); assert '年の瀬' not in t and 'お寒くないですか' in t, '開き直しても同じ挨拶です：' + t; await shot(pg, 'jikou_1_aisatsu.png'); await msg(pg, '防寒の対策がお済みでしたら、助成金の申請を始めたいと思います。'); await shot(pg, 'jikou_6_tsunagi.png')
         await pg.fill('#tgHjT', 'は'); await pg.wait_for_timeout(13500); assert await pg.query_selector('#tgHjT'), '書いている途中で勝手に進みました'
         # ③ 3回で区切る

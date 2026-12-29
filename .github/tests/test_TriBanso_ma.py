@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """挨拶から案内までの間（2026-12-30-07・宏史さんの指摘「間が空きすぎ」「急いでいるように感じる」）の試験
-声を作るのに3秒かかる場合でも、挨拶 → 返事を待つ → つなぎの一言 → 案内 の順に鳴り、待つのは5秒以内、つなぎから案内までは4秒以内。声は先に作っておき、二重に作らない。声は重ならない"""
+声を作るのに3秒かかる場合でも、挨拶 → 返事を待つ → つなぎの一言 → 画面が変わって名乗り → 案内 の順に鳴り、待つのは5秒以内、つなぎから名乗り・名乗りから案内までは4.6秒以内（試験の声は短いので、読む時間のぶん長く出る）。声は先に作っておき、二重に作らない。声は重ならない"""
 import sys, os, json, asyncio
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import run, base
@@ -19,11 +19,11 @@ async def test(p):
         await c.add_init_script(FAKE_AUDIO + JI + "localStorage.setItem('tribanso_yobina', JSON.stringify({ _: { n: '花子', y: 'はなこ' } }));")
         pg = await c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); await pg.goto(base() + 'TriGate.html'); await pg.wait_for_timeout(1000)
         if await pg.query_selector('#ogGo'): await pg.click('#ogGo')
-        await pg.wait_for_function("window.__t.length >= 5", timeout=30000); t = await pg.evaluate("window.__t"); ma = (t[2][1] - t[1][1]) / 1000; ma2 = (t[4][1] - t[3][1]) / 1000
-        print('挨拶からつなぎまで %.1f 秒、つなぎから案内まで %.1f 秒' % (ma, ma2))
-        assert [x[0] for x in t[:5]] == ['s', 'e', 's', 'e', 's'], '声が重なっています'
-        assert 3 <= ma <= 5 and ma2 <= 4, '間が合っていません：%.1f 秒・%.1f 秒' % (ma, ma2)
-        await pg.wait_for_timeout(2500); assert len(koe) == len(set(koe)) == 3 and '始めたいと思います' in ' '.join(koe), '同じ声を二重に作っています：' + str(koe)
+        await pg.wait_for_function("window.__t.length >= 7", timeout=30000); t = await pg.evaluate("window.__t"); ma = (t[2][1] - t[1][1]) / 1000; ma2 = max(t[4][1] - t[3][1], t[6][1] - t[5][1]) / 1000
+        print('挨拶からつなぎまで %.1f 秒、その後の間は長くて %.1f 秒' % (ma, ma2))
+        assert [x[0] for x in t[:7]] == ['s', 'e'] * 3 + ['s'], '声が重なっています'
+        assert 3 <= ma <= 5 and ma2 <= 4.6, '間が合っていません：%.1f 秒・%.1f 秒' % (ma, ma2)
+        await pg.wait_for_timeout(2500); assert len(koe) == len(set(koe)) == 4 and '始めたいと思います' in ' '.join(koe) and (await pg.evaluate("window.__koe.log[2]")).startswith('こちらは、トライゲイト。'), '同じ声を二重に作っています：' + str(koe)
         assert not errs, errs[0]
     finally: await b.close()
 if __name__ == '__main__':

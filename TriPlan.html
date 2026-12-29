@@ -133,6 +133,7 @@
     @page{size:A4 landscape;margin:0}
     body{background:#fff}
     .bar,.noprint{display:none!important}
+    body{padding-bottom:0!important}   /* 2026-12-30：声の伴走の帯の分の余白は、紙に出さない */
     .page{margin:0;box-shadow:none;page-break-after:always;break-after:page}
     .page:last-child{page-break-after:auto;break-after:auto}
     .dec button,.dtb,tr.dt{display:none!important}
@@ -162,7 +163,7 @@ function tsGoBack(){
 })();
 </script>
 <div class="bar">
-  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-12-15-01</span></span>
+  <b>補助金・助成金 受給計画書</b><span class="ver">版 <span id="ver">2026-12-30-01</span></span>
   <label class="btn main">受給計画データを読み込む<input type="file" id="file" accept=".json,application/json" style="display:none"></label>
   <button class="btn" id="save" type="button">判断を入れて保存する</button>
   <button class="btn" id="saveDir" type="button" style="font-size:11.5px;padding:3px 10px;color:#5f6b7a" title="判断を入れて保存するときの保存の元のフォルダを選び直します">保存先のフォルダを選び直す</button>
@@ -584,6 +585,47 @@ function tsGoBack(){
   /* 2026-12-14-03：トライタイムの予定表（見るだけ）を、計画データの宛先の会社で開く。計画データが無いときは、予定表の画面で会社を選ぶ */
   $('yoteihyo').addEventListener('click', function(){ var c = P && P['宛先'] ? String(P['宛先']['会社名'] || '') : ''; location.href = 'TriTimeCal.html' + (c ? '?co=' + encodeURIComponent(c) : ''); });
   P = lj(KEY, null); render();
+})();
+</script>
+<!-- 2026-12-30：声の伴走（あずさ）。この画面の案内の順番・言葉・使い方だけを書く。声・帯は TriBanso.js、始め方と守りは TriBansoHajime.js -->
+<script src="TriBanso.js?v=1.8"></script>
+<script src="TriBansoHajime.js?v=1.0"></script>
+<script>
+(function(){
+  "use strict";
+  if(!window.TriBansoHajime) return;
+  var seen = TriBansoHajime.seen;
+  function id(x){ return document.getElementById(x); }
+  function q(s){ return document.querySelector(s); }
+  /* まだ判断の入っていない、最初の制度の「進める」 */
+  function mada(){ return [].map.call(document.querySelectorAll('#out td.dec'), function(d){ return d.querySelector('button.on') ? null : d.querySelector('button.go'); }).filter(Boolean)[0] || null; }
+  TriBansoHajime({
+    nanori: "こちらは、受給計画書。補助金と助成金の、どれを進めるかを決める画面です。", saki: "それでは、計画書の確認に参りましょう。",
+    id: "triplan", kagi: true, namae: "受給計画書", honrai: "計画書を読んで、制度ごとに進めるかどうかを決め、保存・印刷する",
+    hajime: "計画書を見ていきましょう。", hajimetai: "計画書の見方をご案内したいと思います。",
+    chui: "会社名やお名前は、入れないでください。", note: "会社名やお名前は、言わずに聞いてください。",
+    kimari: "どの制度を進めるべきか、受け取れるかどうかの判断には答えず、計画書の内容を見て決めていただくよう伝えてください。",
+    tsukaikata: [
+      "トライゲイトで作った計画書は、この画面を開くとそのまま出る。ファイルで持っている計画書は「受給計画データを読み込む」で選ぶ。",
+      "一覧の右の欄で、制度ごとに「進める」「保留」「再検討」「見送る」のどれかを押す。間違えたら「取り消す」を押す。",
+      "判断に迷うときは、制度の名前の下の「この制度の簡易詳細」を押すと、誰が何をするか、手間や費用、戻る額が出る。",
+      "「進める」にした制度は、トライゲイトの獲得スケジュールに載る。詳しいご案内と時期の一覧も、計画書の後ろに出る。",
+      "「保留」「再検討」にした制度は、トライゲイトでは「決裁待ち」に出る。",
+      "「判断を入れて保存する」で、判断の入った計画書をファイルに残す。保存先を変えるときは「保存先のフォルダを選び直す」。",
+      "「印刷する」で、紙やPDFに出せる。ボタンは印刷には出ない。",
+      "「予定表（トライタイム）」で、予定をカレンダーの形で見られる。「トライゲイトへ戻る」で、トライゲイトに戻る。"
+    ].join("\n"),
+    steps: [
+      { key: "yomu", when: function(){ return q("#out .empty"); }, el: function(){ return q(".bar label.main"); },
+        text: "計画書は、まだ出ていません。ファイルがあるときは「受給計画データを読み込む」を押して選んでください。これから作るときは、トライゲイトで作ると、ここに出ます。" },
+      { key: "shuryo", when: function(){ return !mada() && /保存しました/.test(id("msg").textContent); }, el: function(){ return id("print"); },
+        text: "保存できました。お疲れさまでした{呼}。紙で要るときは「印刷する」を押してください。" },
+      { key: "kimeru", when: mada, el: function(){ return q("#out .dtb.on") ? null : mada(); },
+        text: "制度ごとに、「進める」「保留」「再検討」「見送る」のどれかを押してください。迷うときは、制度の名前の下の「この制度の簡易詳細」を押すと、手間や費用が出ます。" },
+      { key: "hozon", when: function(){ return q("#out td.dec"); }, el: function(){ return id("save"); },
+        text: "すべての制度のご判断が入りました。「判断を入れて保存する」を押してください。" }
+    ]
+  });
 })();
 </script>
 </body>

@@ -56,6 +56,8 @@ async def test(p):
     assert '残りの2人も意見を出す' in await pg.inner_text('.tools') and 'ほかの秘書' not in await pg.inner_text('body'), '印の名前が替わっていません'
     # ④ 空のまま
     q, _ = await kakeru(pg, lambda: pg.click('#agoraGo'))
+    # 2026-12-30：アゴラへ掛けて開いたときは、あずさの挨拶の画面を出さない（「送る」がふさがれていた）
+    await q.wait_for_timeout(1500); assert not await q.evaluate("!!(document.getElementById('tgNavi') && document.getElementById('tgNavi').getClientRects().length)"), 'アゴラの上に、あずさの挨拶が重なっています'
     assert await q.input_value('#tkText') == '' and not s.ai, '会話が空なのに何か入っています'
     await q.close()
     # ②③

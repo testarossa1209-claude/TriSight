@@ -240,7 +240,7 @@ function tsGoBack(){
 
 <footer>
   合同会社トライサイト　TriSight&reg; ファミリー
-  <div class="verline">版 <span id="verLabel">2026-12-15-01</span>（v3）</div>
+  <div class="verline">版 <span id="verLabel">2026-12-30-01</span>（v3）</div>
 </footer>
 </div>
 
@@ -1480,6 +1480,60 @@ function tsGoBack(){
     },function(){go.disabled=false;msg.style.color="#b42318";msg.textContent="中継につながりませんでした。通信を確かめて、もう一度押してください。";});
   };
   setTimeout(function(){inp.focus();},50);
+})();
+</script>
+<!-- 2026-12-30：声の伴走（あずさ）。この画面の案内の順番・言葉・使い方だけを書く。声・帯は TriBanso.js、始め方と守りは TriBansoHajime.js -->
+<script src="TriBanso.js?v=1.8"></script>
+<script src="TriBansoHajime.js?v=1.0"></script>
+<script>
+(function(){
+  "use strict";
+  if(!window.TriBansoHajime) return;
+  var seen = TriBansoHajime.seen;
+  function id(x){ return document.getElementById(x); }
+  function q(s){ return document.querySelector(s); }
+  TriBansoHajime({
+    nanori: "こちらは、トライフォーム。案件を、書類の用意まで含めた工程に分けるシステムです。", saki: "それでは、案件選びに参りましょう。",
+    id: "triform", namae: "トライフォーム", honrai: "届いた案件を、書類の用意まで含めた作業の工程に分けて、トライタスクへ渡す",
+    hajime: "案件を工程に分けていきましょう。", hajimetai: "案件を工程に分ける順番を、ご案内したいと思います。",
+    chui: "会社やお客様のお名前は、入れないでください。", note: "会社やお客様のお名前は、言わずに聞いてください。",
+    kimari: "制度の要件に当てはまるか、この工程で足りるかの判断には答えず、要領か制度の窓口で確かめるよう伝えてください。",
+    tsukaikata: [
+      "「各システムから届いた案件」から、工程に分ける案件を押す。まだ分けていないものは「未分解」、渡し終えたものは「分解済み」と出る。",
+      "開くと、添付書類の名前に合う手続きの型が当てられ、書類の用意のしかたまで工程に分かれて出る。当てはめが違うときは「この当てはめは違う」を押す。",
+      "用意のしかたがまだ無い書類があるときは、「要領からまとめて用意のしかたを作る（AI・API利用）」か「手で1件ずつ作る」で作れる。一度作ると、次からは自動で出る。",
+      "「確かめる点を作る」を押すと、AIが要領から確かめる点を拾って並べる。結論は出さない。要領と見比べて、確かめたものに人が印を付ける。",
+      "工程の中身は、その場で直せる。「工程を足す」「この工程を消す」、上下の矢印での並べ替えができる。",
+      "「この内容でトライタスクへ渡す」を押すと、トライタスクに工程が届く。確かめていない点があっても渡せて、その点は先頭の工程に書き出される。",
+      "会社の基礎情報に足りない項目があるときは、渡すボタンが押せない。「基礎情報の照合」の枠で足りない項目を見て、トライゲイトの「企業基礎情報」でそろえるか、「足りないまま先へ進みます」に印を付けると渡せる。",
+      "渡した後は「TriTask で進捗を管理する」で、トライタスクを開く。「一覧へ戻る」で案件の一覧に戻る。",
+      "「手続きの型を見る」で、型の一覧を見て、直したり足したりできる。"
+    ].join("\n"),
+    steps: [
+      { key: "owari", when: function(){ return seen(id("work")) && seen(id("toTaskRow")) && seen(id("msg")) && id("msg").classList.contains("ok"); }, el: function(){ return q("#toTaskRow a"); },
+        text: "トライタスクへ渡しました。お疲れさまでした{呼}。続けて作業を進めるときは、「TriTask で進捗を管理する」を押してください。" },
+      { key: "matsu", when: function(){ return seen(id("work")) && (id("critBtn").disabled || (id("autoPatternBtn") && id("autoPatternBtn").disabled)); }, el: function(){ return null; },
+        text: "AIが要領を読んでいます。終わるまで、この画面のままお待ちください。" },
+      { key: "tarinai", when: function(){ return seen(id("work")) && q("#critBox input[data-crit]:checked") && !q("#critBox input[data-crit]:not(:checked)") && id("applyBtn").disabled; }, el: function(){ return id("factBox"); },
+        text: "会社の基礎情報に足りない項目があるため、まだ渡せません。光っている枠で中身を見て、トライゲイトの企業基礎情報でそろえてください。先に渡すときは、「足りないまま先へ進みます」に印を付けてください。" },
+      { key: "watasu", when: function(){ return seen(id("work")) && q("#critBox input[data-crit]:checked"); }, el: function(){ return q("#critBox input[data-crit]:not(:checked)") ? null : id("applyBtn"); },
+        text: "残りの点も、確かめたものに印を付けてください。済んだら、下の「この内容でトライタスクへ渡す」を押してください。" },
+      { key: "tashikameru", when: function(){ return seen(id("work")) && q("#critBox input[data-crit]"); }, el: function(){ return id("critBox"); },
+        text: "確かめる点が出ました。要領と見比べて、確かめたものに印を付けてください。" },
+      { key: "dekinai", when: function(){ return seen(id("work")) && seen(id("msg")) && id("msg").classList.contains("ng"); }, el: function(){ return id("msg"); },
+        text: "うまくいかなかった理由が、光っている所に出ています。読んで、もう一度押してみてください。" },
+      { key: "kata", when: function(){ return seen(id("work")) && id("autoPatternBtn"); }, el: function(){ return id("autoPatternBtn"); },
+        text: "用意のしかたが、まだ無い書類があります。「要領からまとめて用意のしかたを作る」を押すと、AIが作ります。後にするときは、下の「確かめる点を作る」へ進んでください。" },
+      { key: "ten", when: function(){ return seen(id("work")); }, el: function(){ return id("critBtn"); },
+        text: "書類の用意まで、工程に分かれました。次は「確かめる点を作る」を押してください。要領と見比べる所を、AIが並べます。" },
+      { key: "erabu", when: function(){ return seen(q("#gList .gbadge")); }, el: function(){ var b = q("#gList .gbadge.todo") || q("#gList .gbadge"); return b.closest("li"); },
+        text: "届いている案件が並んでいます。工程に分ける案件を押してください。" },
+      { key: "keiyaku", when: function(){ return /ご利用いただけません/.test(id("listHint").textContent); }, el: function(){ return q('header a[href="TriTask.html"]'); },
+        text: "いまのご契約では、この画面はお使いいただけません。工程の受け取りと進み具合の管理は、「TriTask で進捗を管理する」を押してください。" },
+      { key: "nashi", when: function(){ return /まだありません/.test(id("listHint").textContent); }, el: function(){ return q('header a[href="TriGate.html"]'); },
+        text: "届いている案件は、まだありません。先に、トライゲイトで制度の判定を行ってください。「TriGate へ戻る」を押すと開きます。" }
+    ]
+  });
 })();
 </script>
 <!-- 2026-12-15：版の表示は当社の端末（印のある端末）でだけ出す（宏史さんの指示）。印の読み書きと隠す処理は TriVersions.js -->

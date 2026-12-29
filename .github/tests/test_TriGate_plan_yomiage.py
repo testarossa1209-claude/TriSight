@@ -116,6 +116,9 @@ async def test(p):
         n = await tp.evaluate("document.querySelectorAll('#out .rdc').length")
         assert n == 8, '計画書の画面の補足資料にレーダーチャートが出ていません：%d' % n
         await tp.close()
+        # 2026-12-29-01：開いた時からの伴走の声は、この試験では見ない（test_TriGate_hiraku_bansou.py が見る）。帯を閉じておく
+        await pg.evaluate("() => { window.TriBanso.end(); }")
+        CALLS['tts'].clear()
         # 読み上げ：件数と上位3件を、あずさの声で頼む
         await pg.evaluate("rows => window.tsDigSpeak(rows)", ROWS[:5])
         for _ in range(30):

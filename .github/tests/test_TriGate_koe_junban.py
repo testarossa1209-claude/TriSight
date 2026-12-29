@@ -59,6 +59,8 @@ async def test(p):
             await pg.click('#ogGo'); await pg.wait_for_timeout(2500)
         await pg.evaluate("localStorage.setItem('tg_yomiage','1')")
         rows = [{"id": "t1", "title": "試験の補助金1"}, {"id": "t2", "title": "試験の補助金2"}]
+        # 2026-12-29-01：開いた時からの伴走の声は、この試験では見ない（test_TriGate_hiraku_bansou.py が見る）。帯を閉じておく
+        await pg.evaluate("() => { window.TriBanso.end(); window.__koe && (window.__koe.log = []); }")
         # ① 発掘の読み上げ → すぐに伴走の開始（「この補助金を取る」を押したときと同じ入口）
         await pg.evaluate("rows => window.tsDigSpeak(rows)", rows)
         await pg.wait_for_timeout(100)

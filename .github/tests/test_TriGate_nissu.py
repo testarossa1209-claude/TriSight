@@ -479,7 +479,7 @@ async def tanki_cases(b, base):
     assert await pg.is_disabled('#tgTanki button[data-tkb="ok"]'), '印が2つで進めます'
     await pg.click('#tgTanki button[data-tkb="no"]'); await pg.wait_for_timeout(400)
     inbox = await pg.evaluate("JSON.parse(localStorage.getItem('tritask_inbox') || '[]')"); ks = await pg.evaluate("JSON.parse(localStorage.getItem('tg_kessai') || '{}')")
-    bs = await pg.evaluate("document.getElementById('tgBanso').style.display")
+    bs = await pg.evaluate("(window.tgBanso.state() ? '伴走中' : 'none')")   # 2026-12-29-01：帯には開いた時からの案内が残るので、伴走が始まっていないことを見る
     assert inbox == [] and not any(v == 'go' for v in ks.values()) and bs == 'none', '「やめる」で何か付いています：%s %s 伴走=%s' % (inbox, ks, bs)
     await pg.click('#digOut button[data-act="take"]')
     await tanki_ok(pg, 7)

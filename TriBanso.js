@@ -276,7 +276,7 @@
     if(!el) return;
     el.classList.add("tgGlow");
     /* 説明している所の前に赤い「→」（つまみ等の固定の場所は付けない）。表の行・箇条書きの1つは、崩れないよう中の先頭に置く */
-    if(el.parentNode && getComputedStyle(el).position !== "fixed"){
+    if(el.parentNode && getComputedStyle(el).position !== "fixed" && el.id !== "tgBansoEnd"){   /* 帯の「ナビはいらない」は枠だけ（矢印が上の段に離れて出るため） */
       var ar = document.createElement("span"); ar.className = "tgArrow"; ar.textContent = "→"; ar.setAttribute("aria-hidden", "true");
       var inTo = el.tagName === "TR" ? el.querySelector("td,th") : (el.tagName === "LI" ? el : null);
       if(inTo) inTo.insertBefore(ar, inTo.firstChild); else el.parentNode.insertBefore(ar, el);

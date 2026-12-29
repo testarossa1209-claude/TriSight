@@ -71,7 +71,6 @@ function tsGoBack(){
   <div class="cmp" id="aisatsu"><b>あずさのご挨拶の声を選ぶ</b>
     <p style="margin:4px 0 8px;font-size:14px">「▶ 声を作って聞く」を押し、「あずさ」と正しく聞こえたら「✔ この声に決めて保存」を押してください。違って聞こえたら、もう一度「▶ 声を作って聞く」を押すと、名前の書き方を変えて作り直します。</p>
     <div data-ai="0"><p class="read"></p><div class="btns"><button class="main" data-ai-do="make">▶ 声を作って聞く</button><button data-ai-do="again" disabled>もう一度聞く</button><button data-ai-do="save" disabled>✔ この声に決めて保存</button></div></div>
-    <div data-ai="1" style="margin-top:14px"><p class="read"></p><div class="btns"><button class="main" data-ai-do="make">▶ 声を作って聞く</button><button data-ai-do="again" disabled>もう一度聞く</button><button data-ai-do="save" disabled>✔ この声に決めて保存</button></div></div>
     <p id="aiSt" style="margin:8px 0 0;font-size:14px;color:#5b6680;min-height:1.6em"></p>
   </div>
   <div class="cmp"><b>3人の声を同じ文で比べる</b>
@@ -243,11 +242,10 @@ function tsGoBack(){
   });
   document.getElementById('stop').addEventListener('click', stop);
 
-  /* あずさのご挨拶の声を選ぶ（2026-12-30）。保存するのは、聞いた声そのもの（作り直さない）。言葉は TriBanso.js の hello／helloAsk と同じにする */
+  /* あずさのご挨拶の声を選ぶ（2026-12-30）。保存するのは、聞いた声そのもの（作り直さない）。言葉は TriBanso.js の hello と同じにする */
   (function(){
     var AI = [
-      { file: 'azusa_aisatsu.wav', t: 'こんにちは。ナビゲーターのあずさです。ここからは、あずさがアテンドしていきますので、安心してついてきてくださいね。' },
-      { file: 'azusa_aisatsu_kiku.wav', t: 'こんにちは。ナビゲーターのあずさです。ご案内が必要でしたら、あずさがアテンドしていきますので、安心してついてきてくださいね。ご案内は、必要ですか？' }
+      { file: 'azusa_aisatsu.wav', t: 'こんにちは。ナビゲーターのあずさです。ここからは、あずさがアテンドしていきますので、安心してついてきてくださいね。' }
     ], KAKI = ['梓', 'あづさ', '亜寿沙', 'あずさ'], V = { vendor: 'google', voice: 'Sulafat', model: 'gemini-3.1-flash-tts-preview', instructions: '柔らかく明るい口調で、親しみを込めて話す。' };
     var ai = document.getElementById('aiSt'), au = null;
     function tell(t, w){ ai.textContent = t; ai.style.color = w ? '#b42318' : '#5b6680'; }

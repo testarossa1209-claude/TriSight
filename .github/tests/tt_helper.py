@@ -72,9 +72,24 @@ def _close_navi():
         ctx = await org(self, *a, **k); await ctx.add_init_script(NAVI_NO); return ctx
     Browser.new_context = new_context
 
-def run(test, navi=False):
-    """試験の本体（async def test(p)）を動かす。誤りがあれば終了コード1。navi=True なら、ナビゲーターの画面を閉じずに試す"""
+# 2026-12-30：トライゲイトは、新しく開くと前回の会社を出さない。会社を入れた状態から始める試験は「受給計画書から戻ってきた」ことにして、会社を引き継がせる
+TSUZUKI = """try{ if(/TriGate\\.html/.test(location.pathname)){
+  Object.defineProperty(document, 'referrer', { configurable: true, get: function(){ return location.origin + '/TriPlan.html'; } });
+  var o = performance.getEntriesByType.bind(performance); performance.getEntriesByType = function(t){ return t === 'navigation' ? [{ type: 'navigate' }] : o(t); };
+} }catch(_){}"""
+
+def _tsuzuki():
+    from playwright.async_api import Browser
+    org = Browser.new_context
+    async def new_context(self, *a, **k):
+        ctx = await org(self, *a, **k); await ctx.add_init_script(TSUZUKI); return ctx
+    Browser.new_context = new_context
+
+def run(test, navi=False, tsuzuki=True):
+    """試験の本体（async def test(p)）を動かす。誤りがあれば終了コード1。navi=True なら、ナビゲーターの画面を閉じずに試す。
+    tsuzuki=False なら、トライゲイトを新しく開いた状態で試す（前回の会社を引き継がない）"""
     if not navi: _close_navi()
+    if tsuzuki: _tsuzuki()
     async def main():
         async with async_playwright() as p:
             await test(p)

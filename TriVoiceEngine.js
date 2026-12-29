@@ -841,8 +841,29 @@
   /* v = { vendor:'openai'|'google', voice:'marin', model:'…', instructions:'…' }
      synth … 声を作るだけ（再生しない）。{ blob, route } を返す。route は声を作った経路（openai／vertex／gemini-api）。
              公開用の声を保存する画面は、Googleの声が vertex 以外の経路で作られたものを保存しないこと（2026-11-26）。 */
+  /* 2026-12-30（宏史さんの指摘「あずさがあさみになってます」）：声では「あずさ」の名前を言わせない。
+     Googleの声は同じ文でも毎回作り直すため、名前の読みが揺れる（ひらがな→「あさ」、カタカナ→「あそこ」、漢字の梓→「あさみ」と聞こえた）。
+     読み方を指定する欄も公式の説明に見当たらないので、声にする文からだけ名前を外し、違う名前を名乗らないようにする。画面の文字は変えない。
+     名前を名乗るのは、耳で確かめた録音（TriBanso.js のご挨拶）だけ。
+     own＝あずさ本人の声か（違うときは「私」ではなく「構想担当」と言う）。opts.raw＝名前を外さない（聞き比べ・録音の画面） */
+  function nameOff(text, own){
+    var N = '(?:あずさ|アズサ|梓(?![一-龠々]))(?:さん|ちゃん)?', D = '(?:です|でございます|と申します)', me = own ? '私' : '構想担当', t = String(text || '');
+    function r(p, f){ t = t.replace(new RegExp(p, 'g'), f); }
+    if(!/あずさ|アズサ|梓/.test(t)) return t;
+    r('(ナビゲーター|秘書|構想担当)(?:の|、|[\\s　])?' + N, '$1');                               /* ナビゲーターのあずさです → ナビゲーターです */
+    r('(はい|こんにちは|こんばんは|おはようございます|もしもし|どうも)[、,]\\s*' + N + D + '(?=[。！!]|$)', '$1');   /* はい、あずさです。 → はい。 */
+    if(own){
+      r('(^|[。！？!?\\n])[\\s　]*' + N + D + '(?:[。！!]|$)', '$1');                                /* 〜。あずさです。 → 〜。 */
+      r('(は[、,]?)' + N + '(?=' + D + ')', '$1秘書');                                             /* 私の名前は、あずさです → …は、秘書です */
+      r('(私|わたし)[、,]?[\\s　]*' + N, '$1');                                                  /* 私、あずさが → 私が */
+    }
+    /* 残り。前が漢字のとき（職員・利用者の姓に続く「あずさ」さん、梓を含む言葉）は別の方の名前なので、そのまま */
+    t = t.replace(new RegExp(N, 'g'), function(m, i, all){ return /[一-龠々]/.test(all.charAt(i - 1)) ? m : me; });
+    return t.trim() || 'はい。';
+  }
   function synth(text, v, opts){
     opts = opts || {};
+    if(!opts.raw) text = nameOff(text, !!v && v.voice === 'Sulafat');
     var c = merge(opts);
     return fetch(c.relay + (opts.ttsPath || '/api/tts'), {
       method: 'POST',
@@ -880,6 +901,7 @@
     listen:    listen,      // ⑥ 声の会話：話の区切りで自動で止めて文字にする（2026-11-26）
     stopListen: function(){ stopListen(true); },
     endListen: function(){ if(lis) stopListen(false); },   // 2026-11-30（v2.9）：聞き取りをここで締めて、ここまでの声を文字にして送る（トライトークの「✅ 依頼終了」）
+    nameOff:   nameOff,     // 声にする文から「あずさ」の名前を外す（2026-12-30・読み違い対策）
     speak:     speak,       // ⑥ 声の会話：返答を声で読み上げる（リレーの /api/tts）
     synth:     synth,       // ⑥ 声を作るだけ（保存用）。{ blob, route } を返す（2026-11-26）
     stopSpeak: stopSpeak,

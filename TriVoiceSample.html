@@ -67,6 +67,13 @@ function tsGoBack(){
   声の割り振り（2026-11-26決定）：説明は全場面<b>あずさ</b>（Google Sulafat）。場面9-3の<b>なぎさ</b>（Google Achernar）と場面9-4の<b>つかさ</b>（Google Kore・2026-12-24変更）の自己紹介だけ本人の声。</div>
 
   <div class="note" style="background:#eef5ff;border-color:#9cc0e8">「💾 全場面の声を保存」は、動画に使う声のファイルを作ります。なぎさ・あずさ（Google）の声は、Vertex AI の窓口で作れたときだけ保存します（規約上、公開用に使えるのはその声だけのため）。保存したZIPは「全タク役員会資料作成」の会話に添付し、添付後はダウンロードフォルダから消してください。</div>
+  <!-- 2026-12-30：あずさの名前の読み違い（あさ・あそこ・あさみ）対策。耳で確かめた声そのものを保存し、開いたときのご挨拶に使う（TriBanso.js） -->
+  <div class="cmp" id="aisatsu"><b>あずさのご挨拶の声を選ぶ</b>
+    <p style="margin:4px 0 8px;font-size:14px">「▶ 声を作って聞く」を押し、「あずさ」と正しく聞こえたら「✔ この声に決めて保存」を押してください。違って聞こえたら、もう一度「▶ 声を作って聞く」を押すと、名前の書き方を変えて作り直します。</p>
+    <div data-ai="0"><p class="read"></p><div class="btns"><button class="main" data-ai-do="make">▶ 声を作って聞く</button><button data-ai-do="again" disabled>もう一度聞く</button><button data-ai-do="save" disabled>✔ この声に決めて保存</button></div></div>
+    <div data-ai="1" style="margin-top:14px"><p class="read"></p><div class="btns"><button class="main" data-ai-do="make">▶ 声を作って聞く</button><button data-ai-do="again" disabled>もう一度聞く</button><button data-ai-do="save" disabled>✔ この声に決めて保存</button></div></div>
+    <p id="aiSt" style="margin:8px 0 0;font-size:14px;color:#5b6680;min-height:1.6em"></p>
+  </div>
   <div class="cmp"><b>3人の声を同じ文で比べる</b>
     <p class="read" id="cmpText">全国ハイヤー・タクシー連合会の役員の皆さま、本日はお時間をいただき、ありがとうございます。合同会社トライサイトです。</p>
     <div class="btns"><button data-cmp="azusa">あずさで聞く</button><button data-cmp="nagisa">なぎさで聞く</button><button data-cmp="tsukasa">つかさで聞く</button></div>
@@ -104,7 +111,7 @@ function tsGoBack(){
     for(var i = 0; i < cs.length; i++){
       if(my !== run) return false;
       say(VOICE[who].name + 'の声を作っています…（' + (i + 1) + '／' + cs.length + '）');
-      try{ var v = vOf(it, who); if(voice) v.voice = voice; await TriVoice.speak(cs[i], v); }
+      try{ var v = vOf(it, who); if(voice) v.voice = voice; await TriVoice.speak(cs[i], v, { raw: true }); }
       catch(e){ say('声にできませんでした：' + e.message, true); run++; return false; }
     }
     return my === run;
@@ -151,7 +158,7 @@ function tsGoBack(){
       for(var i = 0; i < cs.length; i++){
         if(my !== run){ say('保存を止めました。'); return; }
         say('声を作っています：' + it.scene + '（' + (i + 1) + '／' + cs.length + '）');
-        var o = await TriVoice.synth(cs[i], vOf(it, it.who));
+        var o = await TriVoice.synth(cs[i], vOf(it, it.who), { raw: true });
         if(VOICE[it.who].v.vendor === 'google' && o.route !== 'vertex'){ say('保存を中止しました：' + VOICE[it.who].name + 'の声が Vertex AI の窓口で作れていません。', true); return; }
         if(!/wav/.test(o.blob.type) && cs.length > 1){ say('保存を中止しました：この声はWAVで返らないため1本につなげません。', true); return; }
         parts.push(o.blob);
@@ -218,7 +225,7 @@ function tsGoBack(){
         for(var i = 0; i < cs.length; i++){
           if(my !== run){ say('保存を止めました。'); return; }
           mark(k); say('声を作っています：' + it.scene + '（' + (k + 1) + '／' + ITEMS.length + '）');
-          var o = await TriVoice.synth(cs[i], vOf(it, it.who));
+          var o = await TriVoice.synth(cs[i], vOf(it, it.who), { raw: true });
           if(VOICE[it.who].v.vendor === 'google' && o.route !== 'vertex'){
             say('保存を中止しました：' + VOICE[it.who].name + 'の声が Vertex AI の窓口で作れていません（いまは評価用の経路です）。Google Cloud の登録とリレーの設定が済んでから、もう一度押してください。', true);
             mark(-1); return;
@@ -235,6 +242,43 @@ function tsGoBack(){
     finally{ btn.disabled = false; }
   });
   document.getElementById('stop').addEventListener('click', stop);
+
+  /* あずさのご挨拶の声を選ぶ（2026-12-30）。保存するのは、聞いた声そのもの（作り直さない）。言葉は TriBanso.js の hello／helloAsk と同じにする */
+  (function(){
+    var AI = [
+      { file: 'azusa_aisatsu.wav', t: 'こんにちは。ナビゲーターのあずさです。ここからは、あずさがアテンドしていきますので、安心してついてきてくださいね。' },
+      { file: 'azusa_aisatsu_kiku.wav', t: 'こんにちは。ナビゲーターのあずさです。ご案内が必要でしたら、あずさがアテンドしていきますので、安心してついてきてくださいね。ご案内は、必要ですか？' }
+    ], KAKI = ['梓', 'あづさ', '亜寿沙', 'あずさ'], V = { vendor: 'google', voice: 'Sulafat', model: 'gemini-3.1-flash-tts-preview', instructions: '柔らかく明るい口調で、親しみを込めて話す。' };
+    var ai = document.getElementById('aiSt'), au = null;
+    function tell(t, w){ ai.textContent = t; ai.style.color = w ? '#b42318' : '#5b6680'; }
+    function hush(){ run++; try{ TriVoice.stopSpeak(); }catch(_){} mark(-1); say(''); if(au){ au.pause(); au = null; } }
+    document.getElementById('stop').addEventListener('click', function(){ if(au){ au.pause(); au = null; } });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ai]'), function(box, i){
+      var x = AI[i], n = 0, got = null, b = {};
+      Array.prototype.forEach.call(box.querySelectorAll('[data-ai-do]'), function(e){ b[e.getAttribute('data-ai-do')] = e; });
+      box.querySelector('.read').textContent = x.t;
+      function play(){ hush(); var u = URL.createObjectURL(got), a = au = new Audio(u); a.onended = a.onerror = function(){ URL.revokeObjectURL(u); }; a.play().catch(function(){ tell('音を鳴らせませんでした。「もう一度聞く」を押してください。', true); }); }
+      b.make.addEventListener('click', async function(){
+        hush(); b.make.disabled = b.again.disabled = b.save.disabled = true; got = null;
+        var k = n++ % KAKI.length; tell('声を作っています…');
+        try{
+          var o = await TriVoice.synth(x.t.replace(/あずさ/g, KAKI[k]), V, { raw: true });
+          if(o.route !== 'vertex') throw new Error('Vertex AI の窓口で作れていないため、使えません');
+          if(!/wav/.test(o.blob.type)) throw new Error('声がWAVで返りませんでした');
+          got = o.blob; b.again.disabled = b.save.disabled = false;
+          tell('名前が2回とも「あずさ」と聞こえたら、「✔ この声に決めて保存」を押してください。（書き方 ' + (k + 1) + '／' + KAKI.length + '）'); play();
+        }catch(e){ tell('声にできませんでした：' + e.message, true); }
+        finally{ b.make.disabled = false; }
+      });
+      b.again.addEventListener('click', function(){ if(got) play(); });
+      b.save.addEventListener('click', function(){
+        if(!got) return;
+        var a = document.createElement('a'); a.href = URL.createObjectURL(got); a.download = x.file;
+        document.body.appendChild(a); a.click(); a.remove();
+        tell('保存しました：' + x.file + '（ダウンロードフォルダ）。なぎさとの会話に添付してください。');
+      });
+    });
+  })();
   if(typeof TriVoice === 'undefined' || !TriVoice.speak) say('音声エンジンが読み込めません。画面を開き直してください。', true);
 })();
 </script>

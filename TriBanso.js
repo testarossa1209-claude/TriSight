@@ -69,7 +69,7 @@
   var ready = null;
   function parts(){
     if(!ready){
-      ready = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.9"))
+      ready = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.12"))
         .then(function(){ return window.TriSecretaries ? null : load("TriSecretaries.js"); });
       ready.catch(function(){ ready = null; });
     }
@@ -152,19 +152,28 @@
     }); });
   }
   /* 声で読み違える言葉を、読み方に置き換えてから声にする（画面の文字はそのまま） */
-  /* 名前は、声だけ漢字で読ませる（ひらがなだと「あさ」と読み違えるため・2026-11-29の宏史さんの案） */
-  var YOMI = [[/あずさ/g, "梓"], [/申請の素/g, "申請のもと"], [/素情報/g, "もと情報"]];
+  /* 「あずさ」の名前は、漢字の梓でも「あさみ」と読み違えたので、声を作る側（TriVoiceEngine.js の nameOff）で声からだけ外す（2026-12-30） */
+  var YOMI = [[/申請の素/g, "申請のもと"], [/素情報/g, "もと情報"]];
   function yomi(t){ t = String(t || ""); YOMI.forEach(function(r){ t = t.replace(r[0], r[1]); }); return t; }
+  /* ご挨拶は、宏史さんが耳で確かめて選んだ録音を鳴らす（作り直さないので、名前の読みが揺れない・2026-12-30）。
+     録音は TriVoiceSample.html の「あずさのご挨拶の声を選ぶ」で作る。ファイルがまだ無い間と、ご挨拶の言葉を変えたときは、名前を外した声になる */
+  var ROKUON = {};
+  ROKUON[cfg.hello] = "azusa_aisatsu.wav";
+  ROKUON[cfg.helloAsk] = "azusa_aisatsu_kiku.wav";
+  function rokuon(text){
+    var f = ROKUON[text]; if(!f) return Promise.resolve(null);
+    return fetch(f, { cache: "no-cache" }).then(function(r){ return r.ok ? r.blob() : null; }).then(function(b){ return b && b.size > 44 ? { blob: b } : null; }).catch(function(){ return null; });
+  }
   function enqueue(text){
-    text = yomi(text);
+    var moto = text; text = yomi(text);
     var g = qGen;
     qWait++;
     stopBtn(true);
-    var made = parts().then(function(){
+    var made = rokuon(moto).then(function(o){ return o || parts().then(function(){
       var sec = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC.azusa;
       if(!window.TriVoice || !window.TriVoice.synth || !sec) return null;
       return window.TriVoice.synth(text, sec.voice);
-    });
+    }); });
     made.catch(function(){});
     var mine = qChain.then(function(){ return made; }).then(function(o){ if(o && g === qGen) return play(o.blob, g); });
     function done(){ if(g === qGen){ qWait--; if(qWait <= 0){ qWait = 0; stopBtn(false); } } }

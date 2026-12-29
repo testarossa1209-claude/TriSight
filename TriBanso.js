@@ -16,7 +16,8 @@
          …
        ]);
      最初に、あずさが名乗ってご挨拶をする（2026-12-29・宏史さんの指示「機能の紹介よりもナビゲーターとして、あずさが自己紹介が最初」）。
-     言葉は全部の画面で共通（下の hello）。挨拶が終わってから、段の案内に入る。
+     ご挨拶は、あずさの絵を大きく出した「ナビゲーターの画面」で行い（言葉は全部の画面で共通＝下の hello）、終わると閉じて段の案内に入る。
+     案内の間は、帯の左にいつもあずさの絵が出ていて、絵を押すとすぐ質問できる（onAsk を渡した画面だけ）。絵は azusa.png。
      そのあと tour は上から順に when を見て、最初に当てはまった段を案内する。画面が進めば、段も自分で進む。
      当てはまる段が無い間は、いまの案内のまま待つ。声は段ごとに最初の1回だけ（戻ってきたときは文字と光る枠だけ）。
      ほかの案内（show・guide・seq・walk・waitTalk）が始まったら、tour は自分で退く。
@@ -93,7 +94,8 @@
     });
   }
   /* 声で読み違える言葉を、読み方に置き換えてから声にする（画面の文字はそのまま） */
-  var YOMI = [[/申請の素/g, "申請のもと"], [/素情報/g, "もと情報"]];
+  /* 名前は、声だけ漢字で読ませる（ひらがなだと「あさ」と読み違えるため・2026-11-29の宏史さんの案） */
+  var YOMI = [[/あずさ/g, "梓"], [/申請の素/g, "申請のもと"], [/素情報/g, "もと情報"]];
   function yomi(t){ t = String(t || ""); YOMI.forEach(function(r){ t = t.replace(r[0], r[1]); }); return t; }
   function enqueue(text){
     text = yomi(text);
@@ -138,17 +140,31 @@
     + "#tgBanso .btns{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}"
     + "#tgBanso button{font:inherit;font-size:13px;border:1px solid var(--line,#c9d1dc);background:#fff;color:inherit;border-radius:999px;padding:4px 14px;cursor:pointer}"
     + "#tgBanso button.go{background:var(--ink,#16213a);color:#fff;border-color:var(--ink,#16213a);font-weight:bold}"
-    + "@media print{#tgBanso{display:none!important}.tgGlow{outline:none!important;animation:none!important}.tgArrow{display:none!important}}";
+    /* あずさの絵（帯の左・いつも出ている）と、ナビゲーターの画面 */
+    + "#tgBanso{padding-left:132px;min-height:124px}"
+    + ".tgKao{background:#e9eef6 url(azusa.png) 60% 0/167% no-repeat;border-radius:50%;border:3px solid #1f5aa6;box-sizing:border-box;display:block}"
+    + "#tgBanso #tgBansoKao{position:absolute;left:14px;top:-22px;width:104px;border:0;background:none;padding:0;border-radius:12px;text-align:center;font-size:11.5px;font-weight:bold;color:#1f5aa6;line-height:1.4}"
+    + "#tgBansoKao .tgKao{width:104px;height:104px;margin-bottom:4px;box-shadow:0 4px 14px rgba(22,33,58,.25)}"
+    + "#tgBansoKao:not(:disabled):hover .tgKao{border-color:#f0a020}#tgBanso #tgBansoKao:disabled{cursor:default}"
+    + "#tgNavi{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(12,24,48,.72);font-family:inherit}"
+    + "#tgNavi>div{background:#fff;color:#16213a;border-radius:18px;width:min(560px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:28px 28px 22px;text-align:center;box-shadow:0 26px 60px -20px rgba(0,0,0,.6)}"
+    + "#tgNavi .tgKao{width:220px;height:220px;margin:0 auto 12px}"
+    + "#tgNavi .nm{font-size:14px;color:#1f5aa6;font-weight:bold}#tgNaviMsg{text-wrap:balance;font-size:18px;line-height:1.8;margin:8px 0 4px}#tgNaviSub{font-size:13px;color:#5f6b7a;min-height:1.6em}"
+    + "#tgNavi button{font:inherit;font-size:15px;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:999px;padding:9px 22px;margin:8px 4px 0;cursor:pointer}"
+    + "#tgNavi button.go{background:#1f5aa6;border-color:#1f5aa6;color:#fff;font-weight:bold}"
+    + "@media (max-width:560px){#tgBanso{padding-left:86px;min-height:92px}#tgBanso #tgBansoKao{left:10px;width:68px}#tgBansoKao .tgKao{width:68px;height:68px}#tgNavi .tgKao{width:150px;height:150px}}"
+    + "@media print{#tgNavi{display:none!important}#tgBanso{display:none!important}.tgGlow{outline:none!important;animation:none!important}.tgArrow{display:none!important}}";
   document.head.appendChild(css);
   var bar = document.createElement("div");
   bar.id = "tgBanso"; bar.setAttribute("role", "status"); bar.setAttribute("aria-live", "polite"); bar.style.display = "none";
-  bar.innerHTML = '<span class="who">あずさ</span><span id="tgBansoMsg"></span><div id="tgBansoSub" style="display:none"></div>'
+  bar.innerHTML = '<button type="button" id="tgBansoKao"><span class="tgKao" role="img" aria-label="あずさ"></span><span id="tgBansoKaoT"></span></button><span class="who">あずさ</span><span id="tgBansoMsg"></span><div id="tgBansoSub" style="display:none"></div>'
     + '<div class="btns"><span id="tgBansoNext"></span><button type="button" id="tgBansoStop">読み上げを止める</button>'
     + '<button type="button" id="tgBansoVoice"></button><button type="button" id="tgBansoEnd">閉じる</button></div>';
   (document.body || document.documentElement).appendChild(bar);
   function part(id){ return bar.querySelector("#" + id); }
-  var msg = part("tgBansoMsg"), nx = part("tgBansoNext"), sub = part("tgBansoSub"), vb = part("tgBansoVoice");
-  function drawVoice(){ vb.textContent = on() ? "声を切る" : "声を入れる"; vb.style.display = cfg.quiet ? "none" : ""; }
+  var msg = part("tgBansoMsg"), nx = part("tgBansoNext"), sub = part("tgBansoSub"), vb = part("tgBansoVoice"), kao = part("tgBansoKao"), kaoT = part("tgBansoKaoT");
+  function drawVoice(){ vb.textContent = on() ? "声を切る" : "声を入れる"; vb.style.display = cfg.quiet ? "none" : "";
+    kao.disabled = !cfg.onAsk; kaoT.textContent = cfg.onAsk ? "押すと質問できます" : ""; kao.title = cfg.onAsk ? "あずさに、声で質問します" : ""; }
 
   var SQ = null, WT = null, RP = null, W = null, T = null;   /* 順に光らせる案内・待ち時間の話・「もう一度読む」・段ごとの読み上げ・tour */
   function askb(){ return '<button type="button" data-bs="again">もう一度読む</button>' + (cfg.onAsk ? '<button type="button" data-bs="ask">あずさに聞く（声で聞けます）</button>' : ""); }
@@ -168,7 +184,7 @@
     if(el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
   }
   function pickEl(x){ return (typeof x === "function" ? x() : x) || null; }
-  function endTour(){ if(T){ clearInterval(T.iv); cutTour(); T = null; } }
+  function endTour(){ if(T){ clearInterval(T.iv); naviClose(); cutTour(); T = null; } }
   /* 案内どおりに早く押したとき、済んだ段の声が後を引いて次の案内が遅れないよう、tour の声だけが鳴っている（待っている）ときは止める。
      ほかの声（発掘の結果の読み上げなど）が並んでいるときは止めない */
   function cutTour(){ if(T && T.talking && qWait === 1) stop(); if(T) T.talking = null; }
@@ -247,29 +263,42 @@
   function val(x){ return typeof x === "function" ? x() : x; }
   function tour(steps){
     endTour(); SQ = null; WT = null;
-    var my = { cur: null, said: {}, talking: null, hi: !!cfg.hello, hi0: null, iv: 0, el: null, unlock: false }; T = my;
+    var my = { cur: null, said: {}, talking: null, hi: !!cfg.hello, iv: 0, el: null, unlock: false }; T = my;
     /* 開いただけの画面では、ブラウザが音を止めることがある。止められているときは声を作らず、画面が一度押されてから話す */
     audioOk().then(function(ok){
       if(T !== my) return;
-      if(ok){ my.unlock = true; if(my.hi) greet(); else speak(); return; }
-      if(!on() || cfg.quiet){ my.unlock = true; if(my.hi) greet(); return; }
+      if(my.hi){
+        if(ok || !on() || cfg.quiet){ my.unlock = true; greet(); return; }
+        my.wait = true;   /* 音が止められている：ボタンを押していただいてから、声で自己紹介を始める */
+        navi.querySelector("#tgNaviGo").textContent = "あずさの案内をはじめる";
+        navi.querySelector("#tgNaviSub").textContent = "押すと、あずさが声でお話しします。";
+        return;
+      }
+      if(ok || !on() || cfg.quiet){ my.unlock = true; speak(); return; }
       note("画面のどこかを一度押すと、あずさの声が出ます。");
       var h = function(){
         document.removeEventListener("pointerdown", h, true); document.removeEventListener("keydown", h, true);
         if(T !== my) return;
         note(""); my.unlock = true;
-        if(my.hi){ greet(); return; }
         setTimeout(function(){ if(T === my) speak(); }, 900);   /* 押したボタンで段が進むことがあるので、進んだ後の段を話す */
       };
       document.addEventListener("pointerdown", h, true); document.addEventListener("keydown", h, true);
     });
-    /* ご挨拶。声が終わったら（声が切なら、読める長さだけ待って）段の案内へ */
+    /* 自己紹介。声が終わったら（声が切・声が作れないときは、読める長さだけ待って）段の案内へ */
     function greet(){
-      var p = say(cfg.hello); my.talking = p;
+      var t0 = Date.now(), p = say(cfg.hello); my.talking = p;
       Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null;
-        setTimeout(function(){ if(T === my && my.hi){ my.hi = false; look(); } }, p ? 400 : 4500); });
+        setTimeout(function(){ if(T === my) begin(); }, Math.max(400, 5000 - (Date.now() - t0))); });
     }
-    if(my.hi){ note(""); text(cfg.hello); nx.innerHTML = askb(); glow(null); RP = function(){ say(cfg.hello); }; }
+    function begin(){ if(!my.hi) return; cutTour(); my.hi = false; my.unlock = true; naviClose(); look(); }
+    if(my.hi){
+      bar.style.display = "none"; glow(null);
+      naviOpen(function(){
+        if(T !== my) return;
+        if(my.wait){ my.wait = false; this.textContent = "すぐに始める"; navi.querySelector("#tgNaviSub").textContent = ""; greet(); return; }
+        begin();
+      }, function(){ end(); });
+    }
     function speak(again){
       var s = my.cur; if(!s || !my.unlock) return;
       if(my.said[s.key] && !again) return;
@@ -279,15 +308,10 @@
       if(p) p.then(function(){ if(my.talking === p) my.talking = null; });
     }
     function look(){
-      if(T !== my) return;
+      if(T !== my || my.hi) return;   /* 自己紹介の間は、案内を始めない */
       var s = null;
       for(var i = 0; i < steps.length; i++){ var hit = false; try{ hit = !!steps[i].when(); }catch(_){} if(hit){ s = steps[i]; break; } }
       if(!s) return;
-      if(my.hi){   /* ご挨拶の途中。ご本人が先へ進めたときだけ、挨拶を切り上げる（idle＝画面が勝手に終える段は数えない） */
-        if(!my.hi0 || my.hi0.idle){ my.hi0 = s; return; }
-        if(s === my.hi0) return;
-        my.hi = false;
-      }
       var t = val(s.text), el = pickEl(s.el);
       if(my.cur !== s){
         cutTour(); my.cur = s; text(t); nx.innerHTML = askb(); glow(el); my.el = el;
@@ -300,6 +324,20 @@
     }
     my.iv = setInterval(look, 500);
     look();
+  }
+  /* ナビゲーターの画面（あずさの自己紹介） */
+  var navi = null;
+  function naviClose(){ if(navi){ navi.remove(); navi = null; } }
+  function naviOpen(go, no){
+    naviClose();
+    navi = document.createElement("div"); navi.id = "tgNavi"; navi.setAttribute("role", "dialog"); navi.setAttribute("aria-modal", "true"); navi.setAttribute("aria-labelledby", "tgNaviMsg");
+    navi.innerHTML = '<div><span class="tgKao" role="img" aria-label="あずさ"></span><div class="nm">ナビゲーター　あずさ</div><div id="tgNaviMsg"></div><div id="tgNaviSub"></div>'
+      + '<button type="button" class="go" id="tgNaviGo">すぐに始める</button><button type="button" id="tgNaviNo">案内なしで使う</button></div>';
+    navi.querySelector("#tgNaviMsg").textContent = cfg.hello;
+    document.body.appendChild(navi);
+    navi.querySelector("#tgNaviGo").addEventListener("click", go);
+    navi.querySelector("#tgNaviNo").addEventListener("click", no);
+    try{ navi.querySelector("#tgNaviGo").focus({ preventScroll: true }); }catch(_){}
   }
   function audioOk(){
     var ua = navigator.userActivation;
@@ -324,6 +362,7 @@
   part("tgBansoStop").addEventListener("click", stop);
   part("tgBansoEnd").addEventListener("click", function(){ end(); });
   vb.addEventListener("click", function(){ var v = !on(); setVoice(v); if(v){ if(RP) RP(); else say(msg.textContent); } });
+  kao.addEventListener("click", function(){ if(cfg.onAsk) cfg.onAsk(); });
   nx.addEventListener("click", function(ev){
     var k = ev.target && ev.target.getAttribute ? ev.target.getAttribute("data-bs") : "";
     if(k === "wnext" && W){ stop(); W.i++; walkStep(); }

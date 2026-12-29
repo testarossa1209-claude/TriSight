@@ -53,14 +53,14 @@ async def test(p):
         await said(pg, 'おはようございます、はなこさん。'); assert await pg.inner_text('#tgYbChigau') == '花子さんではない'
         if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, 'yobina_3_nikaime.png'))
         # 聞き逃したとき：自己紹介をもう一度聞ける
-        await pg.close(); pg = await open_(c, 'TriGate.html'); await pg.click('#tgYbMou'); await navi(pg, 'ナビゲーターのあずさです'); await said(pg, 'ナビゲーターです'); await navi(pg, 'おはようございます、花子さん。')
+        await pg.close(); pg = await open_(c, 'TriGate.html'); assert not await pg.query_selector('#tgYbMou'), '毎回のご挨拶に「自己紹介をもう一度聞く」が出ています'; await pg.click('#tgYbKae'); await pg.click('#tgYbMou'); await navi(pg, 'ナビゲーターのあずさです'); await said(pg, 'ナビゲーターです'); await navi(pg, 'おはようございます、花子さん。')
         # 音が止められている画面：自己紹介は、押していただいてから話す（黙って次へ進まない）
         c2 = await ctx(9); await c2.add_init_script("window.AudioContext = function(){ this.state = 'suspended'; this.close = function(){}; }; Object.defineProperty(navigator, 'userActivation', { get: () => ({ hasBeenActive: !!window.__oshita }) });")
         p2 = await open_(c2, 'TriGate.html'); await navi(p2, 'あずさの案内をはじめる'); await p2.wait_for_timeout(6000); assert await p2.evaluate("window.__koe.log.length") == 0 and not await p2.query_selector('#tgYbN'), '声が出ないまま、呼び名の質問へ進みました'
         await p2.evaluate("window.__oshita = 1"); await p2.click('#tgNaviGo'); await said(p2, 'ナビゲーターです'); await navi(p2, '何とお呼びすればよいですか'); await said(p2, '何とお呼び'); await c2.close()
         # ④
         await pg.close(); pg = await open_(c, 'TriGate.html')
-        await pg.click('#tgYbKae'); assert await pg.input_value('#tgYbN') == '花子' and await pg.input_value('#tgYbY') == 'はなこ'
+        await pg.click('#tgYbKae'); await shot(pg, 'yobina_6_kaeru.png'); assert await pg.input_value('#tgYbN') == '花子' and await pg.input_value('#tgYbY') == 'はなこ'
         await pg.wait_for_timeout(6000); assert await pg.query_selector('#tgYbN'), '呼び名を直している間に進みました'
         await pg.fill('#tgYbN', 'たろう先生'); await pg.fill('#tgYbY', 'たろうせんせい'); await pg.click('#tgYbOk'); await navi(pg, 'たろう先生、よろしく'); assert '先生さん' not in await pg.inner_text('#tgNavi')
         await pg.click('#tgNaviGo'); await pg.wait_for_selector('#tgBanso', state='visible', timeout=5000)

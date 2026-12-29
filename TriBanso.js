@@ -423,7 +423,7 @@
 
   /* ご挨拶。o.ask＝「必要」「不必要」を聞き、「必要」のときだけ then へ進む。
      初めて：まず自己紹介だけの画面を出し、話し終わってから、呼び名を聞く画面へ進む（2026-12-30 6:18 の宏史さんの指摘「最初は挨拶からじゃないの？」）。
-     2回目から：時刻の挨拶と呼び名。音が出ていなくて聞き逃したときのために、「自己紹介をもう一度聞く」を置く。
+     2回目から：時刻の挨拶と呼び名。音が出ていなくて聞き逃したときのために、「呼び名を変える」の先に「自己紹介をもう一度聞く」を置く。
      ask でないときは、声が終わったら（声が切・声が作れないときは、読める長さだけ待って）自分で then へ進む */
   function hello(then, o){
     endTour(); SQ = null; WT = null;
@@ -474,9 +474,8 @@
       open(dsp(t), v.n && !w && !saki ? '<button type="button" class="mini" id="tgYbChigau"></button>' : "", (ask ? '<button type="button" class="go" id="tgNaviGo">必要</button><button type="button" id="tgNaviNo">不必要</button>'
         : '<button type="button" class="go" id="tgNaviGo">すぐに始める</button>' + NO));
       if(q("#tgYbChigau")) q("#tgYbChigau").textContent = sama(v.n) + "ではない";
-      q(".mid").insertAdjacentHTML("beforeend", '<button type="button" class="mini" id="tgYbKae">' + (v.n ? "呼び名を変える" : "呼び名を決める") + '</button><button type="button" class="mini" id="tgYbMou">自己紹介をもう一度聞く</button>');
-      on1("#tgYbMou", function(){ stop(); aisatsu(function(){ itsumo(); }); });
-      on1("#tgYbChigau", function(){ stop(); kiku("", ""); }); on1("#tgYbKae", function(){ stop(); kiku(v.n || "", v.y || ""); });
+      q(".mid").insertAdjacentHTML("beforeend", '<button type="button" class="mini" id="tgYbKae">' + (v.n ? "呼び名を変える" : "呼び名を決める") + '</button>');
+      on1("#tgYbChigau", function(){ stop(); kiku("", ""); }); on1("#tgYbKae", function(){ stop(); kiku(v.n || "", v.y || "", true); });
       on1("#tgNaviGo", function(){ if(wait && !ask){ this.textContent = "すぐに始める"; wait(); return; } go(); }); on1("#tgNaviNo", no);
       talk([y], ask ? null : function(ms){ setTimeout(function(){ if(T === my && my.men === "itsumo" && !my.sawatta) go(); }, mado ? Math.max(5000, 12000 - ms) : Math.max(400, (saki ? 2500 : 5000) - ms)); });
       my.men = "itsumo";
@@ -538,13 +537,15 @@
         }).catch(function(){ st("声の用意ができませんでした。文字で入れてください。"); });
       });
     }
-    /* 呼び名を決めてもらう。nm・ym＝欄に先に入れておくもの*/
-    function kiku(nm, ym){
+    /* 呼び名を決めてもらう。nm・ym＝欄に先に入れておくもの。kae＝「呼び名を変える」から来たとき（デモを繰り返すときのために、自己紹介の聞き直しもここに置く） */
+    function kiku(nm, ym, kae){
       my.men = "kiku"; my.kai = null;
       open("何とお呼びすればよいですか？",
         '<label>呼び名<input type="text" id="tgYbN" maxlength="20" autocomplete="off" placeholder="例：はなこ"></label><label>読み（ひらがな）<input type="text" id="tgYbY" maxlength="20" autocomplete="off" placeholder="声で呼ぶときの読み"></label>'
-        + '<div class="mt">「さん」は付けなくて大丈夫です。呼び名は、この端末の中だけに残ります。</div>',
+        + '<div class="mt">「さん」は付けなくて大丈夫です。呼び名は、この端末の中だけに残ります。</div>'
+        + (kae ? '<button type="button" class="mini" id="tgYbMou">自己紹介をもう一度聞く</button>' : ""),
         '<button type="button" id="tgYbTest">聞いてみる</button><button type="button" class="go" id="tgYbOk">これでよい</button><button type="button" id="tgYbNo">名前は呼ばない</button>' + NO);
+      on1("#tgYbMou", function(){ stop(); aisatsu(function(){ itsumo(); }); });
       q("#tgYbN").value = nm || ""; q("#tgYbY").value = ym || "";
       function get(){
         var n = clean(q("#tgYbN").value), y = clean(q("#tgYbY").value);
@@ -711,7 +712,7 @@
   });
 
   window.TriBanso = {
-    version: "1.4",
+    version: "1.5",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawVoice(); drawVol(); },
     /* 声 */
     voiceOn: on, setVoice: setVoice, enqueue: enqueue, say: say, stop: stop, yomi: yomi, short: short, parts: parts,

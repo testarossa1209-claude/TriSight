@@ -48,6 +48,7 @@
     stopButton: null,           /* 帯の外に置いた「読み上げを止める」（声が鳴っている間だけ出す） */
     onVoice: null,              /* 声の入・切が変わったとき（画面の側のスイッチを合わせる） */
     onAsk: null,                /* 「あずさに聞く」を押したとき。無ければボタンを出さない */
+    henji: null,                /* ご挨拶に返事の窓を出す画面だけ：{ namae:画面の名前, honrai:本題, hajime:「〇〇を始めましょう。」, hoka:{ 名:[画面の名前, ファイル, 受け持ち] } } */
     onEnd: null                 /* 帯を閉じる（伴走を終える）とき */
   };
 
@@ -211,6 +212,7 @@
     + "#tgBanso .tgVol button,#tgNavi .tgVol button{font-size:17px;font-weight:bold;line-height:1;width:34px;height:34px;padding:0;margin:0;border-radius:50%}.tgVol button:disabled{opacity:.4;cursor:default}"
     + "#tgNavi .mid{font-size:14px}#tgNavi .toi{font-size:18px;font-weight:bold;color:#1f5aa6;margin:8px 0 4px}#tgNavi label{display:block;max-width:340px;margin:6px auto 0;text-align:left;font-size:13px;color:#5f6b7a}#tgNavi label input{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:8px 10px;border:1px solid #c9d1dc;border-radius:8px;color:#16213a;background:#fff}"
     + "#tgNavi .mt{font-size:12.5px;color:#5f6b7a;margin-top:4px}#tgNavi button.mini{font-size:13px;padding:5px 14px;color:#1f5aa6}"
+    + "#tgHenji{margin:10px auto 0;max-width:400px}#tgHenji .gyo{display:flex;gap:6px;margin-top:4px}#tgHjT{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 12px;border:1px solid #afb8c1;border-radius:10px;background:#fff;color:#16213a}#tgNavi #tgHjS{margin:0;padding:8px 18px}#tgHjL{display:block;width:max-content;max-width:100%;box-sizing:border-box;margin:4px auto 8px;padding:9px 22px;border-radius:999px;background:#1f7a4a;color:#fff;font-weight:bold;text-decoration:none}"
     + "#tgNavi .tgVol{margin:6px 0 2px}#tgNavi .ft{display:block}"
     /* あずさの絵（帯の左・いつも出ている）と、ナビゲーターの画面 */
     + "#tgBanso{padding-left:132px;min-height:124px}"
@@ -270,7 +272,7 @@
     if(el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
   }
   function pickEl(x){ return (typeof x === "function" ? x() : x) || null; }
-  function endTour(){ if(T){ clearInterval(T.iv); naviClose(); cutTour(); T = null; } }
+  function endTour(){ if(T){ clearInterval(T.iv); if(T.kai){ T.kai = null; try{ window.TriVoice.stopListen(); }catch(_){} } naviClose(); cutTour(); T = null; } }
   /* 案内どおりに早く押したとき、済んだ段の声が後を引いて次の案内が遅れないよう、tour の声だけが鳴っている（待っている）ときは止める。
      ほかの声（発掘の結果の読み上げなど）が並んでいるときは止めない */
   function cutTour(){ if(T && T.talking && qWait === 1) stop(); if(T) T.talking = null; }
@@ -369,6 +371,56 @@
   function voc(t){ var v = yobi(); return String(t || "").replace(/\{呼\}/g, v && v.n ? "、" + sama(v.y || v.n) : ""); }
   function jikan(){ var h = new Date().getHours(); return h >= 3 && h < 11 ? "おはようございます" : h >= 11 && h < 18 ? "こんにちは" : "こんばんは"; }
 
+  /* 日付と、時候のひと言（2026-12-30・宏史さんの指示）。その日の天気や気温は分からないので、季節のこととして言う。
+     同じ日に開き直したら次の文にし、言い尽くしたら言わない。toi＝返事の窓がある画面だけで使う、問いかけの文 */
+  var KIDX = "tribanso_jikou";
+  var KISETSU = {
+    1: ["寒さが一番厳しい時季です。温かくして始めましょう。", "空気が乾く時季です。温かい飲み物を、お手元にどうぞ。"],
+    2: ["暦の上では春でも、寒さの残る時季です。温かくして始めましょう。", "梅の便りが届くころですね。"],
+    3: ["少しずつ春めいてくる時季ですね。", "年度の終わりで、お忙しい時季ですね。順番に片付けていきましょう。"],
+    4: ["新しい年度の季節ですね。気持ちも新たに始めましょう。", "花の便りが楽しみな時季ですね。"],
+    5: ["新緑のきれいな季節ですね。", "過ごしやすい時季ですが、連休の疲れも出やすいころです。ゆっくり始めましょう。"],
+    6: ["雨の多い時季です。足元に気をつけてお出かけください。", "あじさいの季節ですね。"],
+    7: ["暑さが本格的になる時季です。水分をとりながら始めましょう。", "夏の盛りに向かう時季ですね。ご無理のないように進めましょう。"],
+    8: ["暑さの厳しい時季です。こまめに水分をとってくださいね。", "夏のお疲れが出やすいころです。涼しくして始めましょう。"],
+    9: ["暑さが残る時季ですが、少しずつ秋めいてきますね。", "台風の多い時季です。お出かけの前は、天気予報もご確認ください。"],
+    10: ["秋の深まる季節ですね。", "朝晩の冷えてくる時季です。羽織るものがあると安心ですね。"],
+    11: ["日が短くなる季節ですね。", "冬の足音が近づく時季です。温かくして始めましょう。"],
+    12: ["寒さの増す時季です。温かくして始めましょう。", "年末に向けて、お忙しい時季ですね。順番に片付けていきましょう。"]
+  };
+  function jikou(toi){
+    var d = new Date(), m = d.getMonth() + 1, n = d.getDate(), h = d.getHours(), fuyu = m === 12 || m <= 2, natsu = m >= 7 && m <= 9, l = [];
+    if(m === 12 && n >= 26) l.push("年の瀬ですね。この一年、お疲れさまでした。");
+    if(m === 1 && n <= 7) l.push("新しい年が始まりましたね。本年も、よろしくお願いします。");
+    if(fuyu && h >= 3 && h < 11) l.push(toi ? "朝の冷え込みが厳しい季節です。お寒くないですか？" : "朝の冷え込みが厳しい季節です。温かくして始めましょう。");
+    if(natsu && h >= 11 && h < 18) l.push(toi ? "日中の暑さがこたえる季節です。水分はとれていますか？" : "日中の暑さがこたえる季節です。水分をとりながら始めましょう。");
+    l = l.concat(KISETSU[m]);
+    var key = d.getFullYear() + "-" + m + "-" + n, o = null, i = 0;
+    try{ o = JSON.parse(localStorage.getItem(KIDX) || "null"); }catch(_){}
+    if(o && o.d === key) i = Number(o.i) || 0;
+    try{ localStorage.setItem(KIDX, JSON.stringify({ d: key, i: i + 1 })); }catch(_){}
+    return m + "月" + n + "日、" + "日月火水木金土".charAt(d.getDay()) + "曜日です。" + (l[i] || "今日も、よろしくお願いします。");
+  }
+
+  /* 返事の窓の決まり（あずさに渡す）。渡すのは、あずさの挨拶とご本人の言葉だけ。会社名や画面の中身は渡さない */
+  function henjiKimari(saigo){
+    var h = cfg.henji;
+    return "あなたは、" + h.namae + "の入口で利用者を迎える、案内役の女性です。今は、本題の「" + h.honrai + "」に入る前の、短い挨拶のやり取りです。\n"
+      + "利用者の言葉を次のどれか1つに分け、返事を書いてください。\n"
+      + "・雑談：時候、体の調子がよい話、ひと言の世間話。受け止めて、やさしく短く返す。\n"
+      + "・体調：体や気持ちがつらい、具合が悪い、疲れ切っているという話。まず気づかい、無理をしないよう伝える。命や体に差し迫った危険がうかがえるときは、一人で抱えず、身近な人や医療機関・専門の相談窓口にすぐ連絡するよう伝える。\n"
+      + "・本題：" + h.honrai + "の話、または早く始めたいという言葉。\n"
+      + "・担当外：上のどれでもない、別の仕事の頼みや調べ物。中身には答えない。行き先を次から選ぶ。合うものが無ければ「なし」。\n"
+      + Object.keys(h.hoka).map(function(k){ return "　" + k + "：" + h.hoka[k][2]; }).join("\n") + "\n"
+      + "返事は話し言葉で2文まで。その日の天気や気温、知らないことを決めつけない。名前・会社名は言わない。" + (saigo ? "これが最後の返事なので、問いかけで終わらない。" : "") + "\n"
+      + '次のJSONだけを出力する：{"区分":"雑談|体調|本題|担当外","行き先":"' + Object.keys(h.hoka).join("|") + '|なし","返事":""}';
+  }
+  function henjiYomu(t){
+    var m = String(t || "").match(/\{[\s\S]*\}/), o = null; try{ o = JSON.parse(m[0]); }catch(_){}
+    if(!o || !/^(雑談|体調|本題|担当外)$/.test(o["区分"]) || !String(o["返事"] || "").trim()) throw new Error("返事を読み取れませんでした");
+    return { k: o["区分"], s: cfg.henji.hoka[o["行き先"]] || null, t: String(o["返事"]).trim().slice(0, 160) };
+  }
+
   /* ご挨拶。o.ask＝「必要」「不必要」を聞き、「必要」のときだけ then へ進む。
      初めて：まず自己紹介だけの画面を出し、話し終わってから、呼び名を聞く画面へ進む（2026-12-30 6:18 の宏史さんの指摘「最初は挨拶からじゃないの？」）。
      2回目から：時刻の挨拶と呼び名。音が出ていなくて聞き逃したときのために、「自己紹介をもう一度聞く」を置く。
@@ -408,7 +460,7 @@
 
     /* 自己紹介だけの画面。終わったら next へ */
     function aisatsu(next){
-      my.men = "aisatsu";
+      my.men = "aisatsu"; my.kai = null;
       open(cfg.hello, "", '<button type="button" class="go" id="tgNaviGo">次へ</button>' + NO);
       function susumu(){ if(T === my && my.men === "aisatsu"){ stop(); next(); } }
       on1("#tgNaviGo", function(){ if(wait){ this.textContent = "次へ"; wait(); return; } susumu(); }); on1("#tgNaviNo", no);
@@ -416,8 +468,8 @@
     }
     /* いつものご挨拶（呼び名が決まった後もここへ来る。saki＝決めたばかりのとき） */
     function itsumo(saki){
-      var v = yobi() || {}, w = whoNow(), tail = ask ? "ご案内は、必要ですか？" : (saki ? "" : "今日も、よろしくお願いします。");
-      var t = saki ? (v.n ? sama(v.n) + "、よろしくお願いします。" : "よろしくお願いします。") + tail : jikan() + "{呼}。" + tail;
+      var mado = !!(cfg.henji && !ask && !saki), v = yobi() || {}, w = whoNow(), tail = ask ? "ご案内は、必要ですか？" : "";
+      var t = saki ? (v.n ? sama(v.n) + "、よろしくお願いします。" : "よろしくお願いします。") + tail : jikan() + "{呼}。" + jikou(mado) + tail;
       var y = saki ? (v.n ? sama(v.y || v.n) + "、よろしくお願いします。" : "よろしくお願いします。") + tail : t;
       open(dsp(t), v.n && !w && !saki ? '<button type="button" class="mini" id="tgYbChigau"></button>' : "", (ask ? '<button type="button" class="go" id="tgNaviGo">必要</button><button type="button" id="tgNaviNo">不必要</button>'
         : '<button type="button" class="go" id="tgNaviGo">すぐに始める</button>' + NO));
@@ -426,12 +478,69 @@
       on1("#tgYbMou", function(){ stop(); aisatsu(function(){ itsumo(); }); });
       on1("#tgYbChigau", function(){ stop(); kiku("", ""); }); on1("#tgYbKae", function(){ stop(); kiku(v.n || "", v.y || ""); });
       on1("#tgNaviGo", function(){ if(wait && !ask){ this.textContent = "すぐに始める"; wait(); return; } go(); }); on1("#tgNaviNo", no);
-      talk([y], ask ? null : function(ms){ setTimeout(function(){ if(T === my && my.men === "itsumo") go(); }, Math.max(400, (saki ? 2500 : 5000) - ms)); });
+      talk([y], ask ? null : function(ms){ setTimeout(function(){ if(T === my && my.men === "itsumo" && !my.sawatta) go(); }, mado ? Math.max(5000, 12000 - ms) : Math.max(400, (saki ? 2500 : 5000) - ms)); });
       my.men = "itsumo";
+      if(mado) kaiwa(dsp(t));
+    }
+    /* 返事の窓（cfg.henji を渡した画面だけ・2026-12-30）。最大3回で区切り、本題へ戻す。やり取りはどこにも残さない */
+    function kaiwa(aisatsuBun){
+      var h = cfg.henji, n = 0, busy = false, hist = [{ role: "assistant", content: aisatsuBun }], toku = {};
+      my.sawatta = false;
+      q(".mid").insertAdjacentHTML("beforeend", '<div id="tgHenji"><div class="mt">よろしければ、お返事をどうぞ。何もしなくても始まります。</div><div class="gyo"><input type="text" id="tgHjT" maxlength="200" autocomplete="off" aria-label="あずさへの返事"><button type="button" id="tgHjS">送る</button></div><button type="button" class="mini" id="tgHjM">🎤 声で答える</button></div>');
+      function ima(){ return T === my && my.kai === toku && navi; }
+      my.kai = toku;
+      function sawaru(){ my.sawatta = true; }
+      function mimi(){ try{ if(window.TriVoice && window.TriVoice.stopListen) window.TriVoice.stopListen(); }catch(_){} }
+      function st(t){ if(ima()) q("#tgNaviSub").textContent = t; }
+      function owari(){ if(q("#tgHenji")) q("#tgHenji").remove(); }
+      function hanasu(t, next){ q("#tgNaviMsg").textContent = t; st(""); stop(); wait = null; turn++; var p = say(t), t0 = Date.now(); my.talking = p;
+        Promise.resolve(p).then(function(){ if(next) setTimeout(function(){ if(ima()) next(); }, Math.max(700, Math.min(6000, t.length * 110) - (Date.now() - t0))); }); }
+      function tojiru(t){ owari(); hanasu(t, go); }
+      function send(t){
+        t = String(t || "").trim(); if(!t || busy || !ima()) return;
+        q("#tgHenji .mt").textContent = "";
+        sawaru(); mimi(); busy = true; n++; var saigo = n >= 3, kai = n;
+        q("#tgHjT").value = ""; q("#tgHjS").disabled = true; st("あずさが考えています…"); stop();
+        var old = q("#tgHjL"); if(old) old.remove();
+        hist.push({ role: "user", content: t });
+        var toki = new Promise(function(_, ng){ setTimeout(function(){ ng(new Error("時間切れ")); }, 15000); });
+        Promise.race([toki, parts().then(function(){ return window.TriSecretaries.ask("azusa", hist, { fast: true, system: henjiKimari(saigo) }); }).then(henjiYomu)]).then(function(r){
+          if(!ima()) return; busy = false; q("#tgHjS").disabled = false;
+          hist.push({ role: "assistant", content: r.t });
+          if(r.k === "本題"){ tojiru("はい。では、" + h.hajime); return; }
+          var t2 = r.t, tsugi = null;
+          if(r.k === "担当外"){
+            t2 = r.s ? "それは私の担当外なので、" + r.s[0] + "にお願いします。" : "申し訳ありません。それは私の担当外で、お答えできません。";
+            if(r.s){ var a = document.createElement("a"); a.id = "tgHjL"; a.href = r.s[1]; a.target = "_blank"; a.rel = "noopener"; a.textContent = r.s[0] + "を開く"; q(".mid").insertBefore(a, q(".mid").firstChild); }
+          }
+          if(saigo){
+            owari();
+            /* つらい話と、別の画面を案内したときは、勝手に進めず、押していただくのを待つ */
+            if(r.k === "体調"){ hanasu(t2 + "申請は、ご無理のないときに始めましょう。"); return; }
+            t2 += "では、そろそろ" + h.hajime;
+            hanasu(t2, r.k === "担当外" ? null : go); return;
+          }
+          if(r.k === "雑談") tsugi = function(){ setTimeout(function(){ if(ima() && n === kai && !busy && !my.kaite && q("#tgHjT") && !q("#tgHjT").value.trim()) tojiru("では、" + h.hajime); }, 15000); };
+          my.kaite = false; hanasu(t2, tsugi);
+        }).catch(function(){ if(ima()) tojiru("お返事、ありがとうございます。では、そろそろ" + h.hajime); });
+      }
+      q("#tgHjT").addEventListener("focus", sawaru);
+      q("#tgHjT").addEventListener("input", function(){ sawaru(); my.kaite = true; });
+      q("#tgHjT").addEventListener("keydown", function(e){ if(e.key === "Enter" && !e.isComposing) { e.preventDefault(); send(this.value); } });
+      on1("#tgHjS", function(){ var v = q("#tgHjT").value; if(!v.trim()){ st("お返事を入れてください。"); return; } send(v); });
+      on1("#tgHjM", function(){
+        if(busy) return; sawaru(); my.kaite = true; stop(); wait = null;
+        parts().then(function(){
+          if(!ima()) return;
+          if(!window.TriVoice || !window.TriVoice.listen){ st("この端末は声の会話に未対応です。文字で入れてください。"); return; }
+          window.TriVoice.listen({ language: "ja", endSilenceMs: 1300, listeningMessage: "聞いています…（話し終えると自動で送ります）", status: function(x){ if(x && !busy) st(x); }, onText: function(x){ if(ima()) send(x); },
+            onEnd: function(why){ if(why === "nospeech") st("声が聞こえませんでした。もう一度押すか、文字で入れてください。"); } });
+        }).catch(function(){ st("声の用意ができませんでした。文字で入れてください。"); });
+      });
     }
     /* 呼び名を決めてもらう。nm・ym＝欄に先に入れておくもの*/
     function kiku(nm, ym){
-      my.men = "kiku";
+      my.men = "kiku"; my.kai = null;
       open("何とお呼びすればよいですか？",
         '<label>呼び名<input type="text" id="tgYbN" maxlength="20" autocomplete="off" placeholder="例：はなこ"></label><label>読み（ひらがな）<input type="text" id="tgYbY" maxlength="20" autocomplete="off" placeholder="声で呼ぶときの読み"></label>'
         + '<div class="mt">「さん」は付けなくて大丈夫です。呼び名は、この端末の中だけに残ります。</div>',

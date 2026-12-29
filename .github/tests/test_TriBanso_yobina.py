@@ -69,7 +69,7 @@ async def test(p):
         await pg.click('#tgYbNo'); await pg.wait_for_selector('#tgBanso', state='visible', timeout=8000); await pg.evaluate("() => TriBanso.show('お疲れさまでした{呼}。')"); assert await pg.evaluate(MSG) == 'お疲れさまでした。'
         await pg.evaluate("localStorage.setItem('tribanso_yobina', JSON.stringify({ _: { n: '花子', y: 'はなこ' } }))"); await pg.close()
         # ⑤
-        pg = await open_(c, 'TriSight_v5.html'); await navi(pg, '花子さん。ご案内は、必要ですか'); assert await pg.inner_text('#tgNaviGo') == '必要' and await pg.inner_text('#tgNaviNo') == '不必要'; await shot(pg, 'yobina_4_trisight.png')
+        pg = await open_(c, 'TriSight_v5.html'); await navi(pg, 'ご案内は、必要ですか'); assert await pg.inner_text('#tgNaviGo') == '必要' and await pg.inner_text('#tgNaviNo') == '不必要'; await shot(pg, 'yobina_4_trisight.png')
         await pg.wait_for_timeout(5500); assert await pg.query_selector('#tgNavi'), '選ぶ前に閉じました'
         await c.close()
         # ⑥

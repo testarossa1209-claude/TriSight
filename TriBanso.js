@@ -15,7 +15,9 @@
          { key:"kaisha", when:function(){ return 今この段か; }, el:function(){ return 光らせる所; }, text:"「○○」を押してください。" },
          …
        ]);
-     tour は上から順に when を見て、最初に当てはまった段を案内する。画面が進めば、段も自分で進む。
+     最初に、あずさが名乗ってご挨拶をする（2026-12-29・宏史さんの指示「機能の紹介よりもナビゲーターとして、あずさが自己紹介が最初」）。
+     言葉は全部の画面で共通（下の hello）。挨拶が終わってから、段の案内に入る。
+     そのあと tour は上から順に when を見て、最初に当てはまった段を案内する。画面が進めば、段も自分で進む。
      当てはまる段が無い間は、いまの案内のまま待つ。声は段ごとに最初の1回だけ（戻ってきたときは文字と光る枠だけ）。
      ほかの案内（show・guide・seq・walk・waitTalk）が始まったら、tour は自分で退く。
 
@@ -33,6 +35,7 @@
   if(window.TriBanso) return;
 
   var cfg = {
+    hello: "こんにちは。ナビゲーターのあずさです。ここからは、あずさがアテンドしていきますので、安心してついてきてくださいね。",   /* 最初のご挨拶（"" なら無し） */
     voiceKey: "tribanso_koe",   /* 声の入・切を端末に覚える名前（"0" が切。初めは入） */
     quiet: false,               /* true なら声を一切出さない（夜の自動処理など） */
     stopButton: null,           /* 帯の外に置いた「読み上げを止める」（声が鳴っている間だけ出す） */
@@ -244,20 +247,29 @@
   function val(x){ return typeof x === "function" ? x() : x; }
   function tour(steps){
     endTour(); SQ = null; WT = null;
-    var my = { cur: null, said: {}, talking: null, iv: 0, el: null, unlock: false }; T = my;
+    var my = { cur: null, said: {}, talking: null, hi: !!cfg.hello, hi0: null, iv: 0, el: null, unlock: false }; T = my;
     /* 開いただけの画面では、ブラウザが音を止めることがある。止められているときは声を作らず、画面が一度押されてから話す */
     audioOk().then(function(ok){
       if(T !== my) return;
-      if(ok){ my.unlock = true; speak(); return; }
-      if(on() && !cfg.quiet) note("画面のどこかを一度押すと、あずさの声が出ます。");
+      if(ok){ my.unlock = true; if(my.hi) greet(); else speak(); return; }
+      if(!on() || cfg.quiet){ my.unlock = true; if(my.hi) greet(); return; }
+      note("画面のどこかを一度押すと、あずさの声が出ます。");
       var h = function(){
         document.removeEventListener("pointerdown", h, true); document.removeEventListener("keydown", h, true);
         if(T !== my) return;
         note(""); my.unlock = true;
+        if(my.hi){ greet(); return; }
         setTimeout(function(){ if(T === my) speak(); }, 900);   /* 押したボタンで段が進むことがあるので、進んだ後の段を話す */
       };
       document.addEventListener("pointerdown", h, true); document.addEventListener("keydown", h, true);
     });
+    /* ご挨拶。声が終わったら（声が切なら、読める長さだけ待って）段の案内へ */
+    function greet(){
+      var p = say(cfg.hello); my.talking = p;
+      Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null;
+        setTimeout(function(){ if(T === my && my.hi){ my.hi = false; look(); } }, p ? 400 : 4500); });
+    }
+    if(my.hi){ note(""); text(cfg.hello); nx.innerHTML = askb(); glow(null); RP = function(){ say(cfg.hello); }; }
     function speak(again){
       var s = my.cur; if(!s || !my.unlock) return;
       if(my.said[s.key] && !again) return;
@@ -271,6 +283,11 @@
       var s = null;
       for(var i = 0; i < steps.length; i++){ var hit = false; try{ hit = !!steps[i].when(); }catch(_){} if(hit){ s = steps[i]; break; } }
       if(!s) return;
+      if(my.hi){   /* ご挨拶の途中。ご本人が先へ進めたときだけ、挨拶を切り上げる（idle＝画面が勝手に終える段は数えない） */
+        if(!my.hi0 || my.hi0.idle){ my.hi0 = s; return; }
+        if(s === my.hi0) return;
+        my.hi = false;
+      }
       var t = val(s.text), el = pickEl(s.el);
       if(my.cur !== s){
         cutTour(); my.cur = s; text(t); nx.innerHTML = askb(); glow(el); my.el = el;

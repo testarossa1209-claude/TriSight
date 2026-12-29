@@ -45,7 +45,10 @@ async def test(p):
     try:
         # ① 会社が無い
         pg = await page('TriGate.html')
-        await said(pg, 'シートから読み込む'); await glow(pg, '#digFromSheet'); await shot(pg, 'bansou_1_touroku.png')
+        await pg.wait_for_function("() => /ナビゲーターのあずさ/.test(" + MSG + ")", timeout=15000)
+        if SHOTS: os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'bansou_0_aisatsu.png'))
+        await said(pg, 'こんにちは。ナビゲーターのあずさです。'); assert '安心してついてきてくださいね' in await pg.evaluate(MSG) and not await pg.query_selector('.tgGlow'), '最初のご挨拶の文か見え方が違います'
+        await said(pg, 'シートから読み込む'); assert 'ナビゲーターのあずさ' in await pg.evaluate("window.__koe.log[0]"), '最初の声がご挨拶ではありません'; await glow(pg, '#digFromSheet'); await shot(pg, 'bansou_1_touroku.png')
         await pg.context.close()
         # ① 会社がある
         init = "try{localStorage.setItem('trisight_dig_company'," + json.dumps(json.dumps(CO)) + ");localStorage.setItem('trisight_dig_company_lib'," + json.dumps(json.dumps({"試験交通株式会社": CO})) + ");}catch(_){}"
@@ -111,10 +114,11 @@ async def test(p):
         async def html(route): await route.fulfill(status=200, content_type='text/html; charset=utf-8', body=HTML)
         await ctx.route('**/shiken.html', html); await ctx.route('**/api/tts*', tts); await ctx.add_init_script(FAKE_AUDIO)
         await pg.goto(base() + 'shiken.html'); await pg.wait_for_timeout(1500)
-        await glow(pg, '#a'); ti = await pg.title()
-        assert '一度押すと' in ti and ti.endswith('／声0'), '声が止められている画面で、その断りが出ていません：' + ti
+        ti = await pg.title()
+        assert '一度押すと' in ti and ti.endswith('／声0') and 'ナビゲーターのあずさ' in await pg.inner_text('#tgBansoMsg'), '声が止められている画面で、その断りが出ていません：' + ti
         assert not await pg.query_selector('#tgBansoNext [data-bs="ask"]'), '受け口の無い画面に「あずさに聞く」が出ています'
-        await pg.click('#a'); await glow(pg, '#c')
+        await pg.mouse.click(600, 500); await glow(pg, '#a'); await pg.wait_for_function("() => window.__koe.log.length === 2 && window.__koe.now === 0", timeout=10000)
+        await pg.evaluate("window.__koe.log = []"); await pg.click('#a'); await glow(pg, '#c')
         await pg.wait_for_function("() => window.__koe.log.length && window.__koe.log[0] !== '?' && window.__koe.now === 0", timeout=10000)
         assert await pg.evaluate("window.__koe.log") == ['「つぎ」を押してください。'], '声と文字の言い分けができていません：' + str(await pg.evaluate("window.__koe.log"))
         assert not errs, '画面の中で誤りが出ました：' + errs[0]

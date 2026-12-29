@@ -118,7 +118,7 @@ async def test(p):
         await tp.close()
         # 2026-12-29-01：開いた時からの伴走の声は、この試験では見ない（test_TriGate_hiraku_bansou.py が見る）。帯を閉じておく
         await pg.evaluate("() => { window.TriBanso.end(); }")
-        CALLS['tts'].clear()
+        await pg.wait_for_timeout(1000); CALLS['tts'].clear()   # 閉じる直前に頼んだ声が届き終わるのを待つ
         # 読み上げ：件数と上位3件を、あずさの声で頼む
         await pg.evaluate("rows => window.tsDigSpeak(rows)", ROWS[:5])
         for _ in range(30):

@@ -48,6 +48,7 @@
     stopButton: null,           /* 帯の外に置いた「読み上げを止める」（声が鳴っている間だけ出す） */
     onVoice: null,              /* 声の入・切が変わったとき（画面の側のスイッチを合わせる） */
     onAsk: null,                /* 「あずさに聞く」を押したとき。無ければボタンを出さない */
+    nanori: "",                 /* 挨拶が済んで画面が変わったとき、最初の案内の前に言う名乗り（「こちらは、〇〇です。それでは、〜に参りましょう。」） */
     henji: null,                /* ご挨拶に返事の窓を出す画面だけ：{ namae:画面の名前, honrai:本題, hajime:「〇〇を始めましょう。」, hoka:{ 名:[画面の名前, ファイル, 受け持ち] } } */
     onEnd: null                 /* 帯を閉じる（伴走を終える）とき */
   };
@@ -250,7 +251,7 @@
   bar.id = "tgBanso"; bar.setAttribute("role", "status"); bar.setAttribute("aria-live", "polite"); bar.style.display = "none";
   bar.innerHTML = '<button type="button" id="tgBansoKao"><span class="tgKao" role="img" aria-label="あずさ"></span><span id="tgBansoKaoT"></span></button><span class="who">あずさ</span><span id="tgBansoMsg"></span><div id="tgBansoSub" style="display:none"></div>'
     + '<div class="btns"><span id="tgBansoNext"></span><button type="button" id="tgBansoStop">読み上げを止める</button>'
-    + '<button type="button" id="tgBansoVoice"></button>' + volHtml() + '<button type="button" id="tgBansoEnd">閉じる</button></div>';
+    + '<button type="button" id="tgBansoVoice"></button>' + volHtml() + '<button type="button" id="tgBansoEnd">ナビはいらない</button></div>';
   (document.body || document.documentElement).appendChild(bar);
   function part(id){ return bar.querySelector("#" + id); }
   var msg = part("tgBansoMsg"), nx = part("tgBansoNext"), sub = part("tgBansoSub"), vb = part("tgBansoVoice"), kao = part("tgBansoKao"), kaoT = part("tgBansoKaoT");
@@ -337,7 +338,7 @@
       msg.textContent = dsp(u.text);
       glow(pickEl(u.el));
       var p = say(u.text);
-      if(k + 1 < x.subs.length) Promise.resolve(p).then(function(){ setTimeout(function(){ go(k + 1); }, p ? 400 : Math.max(1800, u.text.length * 110)); });
+      if(k + 1 < x.subs.length) Promise.resolve(p).then(function(){ setTimeout(function(){ go(k + 1); }, p ? 400 : Math.max(1800, Math.min(7000, u.text.length * 110))); });
     })(0);
     if(x.last) W = null;
   }
@@ -365,8 +366,18 @@
     for(var i = 0; i < steps.length; i++){ var s = steps[i], hit = false; try{ hit = !!s.when(); }catch(_){} if(hit) return s.el ? (s.voice === undefined ? val(s.text) : val(s.voice)) : ""; }
     return "";
   }
+  /* 画面が変わったら、いきなり「はじめに」と言わず、まず名乗り、あずさがナビをすることと、いらないときに押すボタンを伝える（2026-12-30 7:26・7:27 の宏史さんの指示） */
+  function nanoru(steps){
+    if(!cfg.nanori){ tourGo(steps); return; }
+    endTour(); SQ = null; WT = null;
+    var my = { talking: null, iv: 0 }, t0 = Date.now(), p; T = my;
+    note(""); text(cfg.nanori); nx.innerHTML = ""; glow(part("tgBansoEnd"));   /* いらない方のために、押す所を光らせておく */
+    p = say(cfg.nanori); my.talking = p; sakini(hitotsume(steps));
+    Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null;
+      setTimeout(function(){ if(T === my) tourGo(steps); }, Math.max(500, Math.min(5000, cfg.nanori.length * 90) - (Date.now() - t0))); });
+  }
   function tour(steps, o){
-    if(cfg.hello && !(o && o.hello === false)) hello(function(){ tourGo(steps); }, Object.assign({}, o, { tsugi: function(){ return hitotsume(steps); } })); else tourGo(steps);
+    if(cfg.hello && !(o && o.hello === false)) hello(function(){ nanoru(steps); }, Object.assign({}, o, { tsugi: function(){ return cfg.nanori || hitotsume(steps); } })); else tourGo(steps);
   }
   /* ---------- 呼び名（2026-12-30・宏史さんの指示「あずさが誰を見て話しているかを感じると、より親近感を持つ」） ----------
      初めて開いたときに、使う人の呼び名を聞く。2回目からは「おはようございます、〇〇さん。」で始める。
@@ -745,7 +756,7 @@
   });
 
   window.TriBanso = {
-    version: "1.7",
+    version: "1.8",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawVoice(); drawVol(); },
     /* 声 */
     voiceOn: on, setVoice: setVoice, enqueue: enqueue, say: say, stop: stop, yomi: yomi, short: short, parts: parts,
@@ -757,7 +768,7 @@
     show: show, guide: guide, seq: seq, walk: walk, waitTalk: waitTalk, tour: tour, hello: hello, askBox: askBox, end: end,
     glow: glow, note: note, text: text,
     /* 帯の中の部品（ボタンを足す・文字を書くため） */
-    el: { bar: bar, msg: msg, next: nx, sub: sub }
+    el: { bar: bar, msg: msg, next: nx, sub: sub, end: part("tgBansoEnd") }
   };
   drawVoice();
 })();

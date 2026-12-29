@@ -37,8 +37,8 @@ async def test(p):
             await pg.click('#ogGo')
         return pg
     async def said(pg, w, n=1):
-        await pg.wait_for_function("w => " + MSG + ".indexOf(w) >= 0", arg=w, timeout=15000)
-        await pg.wait_for_function("w => window.__koe.log.some(t => t.indexOf(w) >= 0) && window.__koe.now === 0", arg=w, timeout=15000)
+        await pg.wait_for_function("w => " + MSG + ".indexOf(w) >= 0", arg=w, timeout=30000)
+        await pg.wait_for_function("w => window.__koe.log.some(t => t.indexOf(w) >= 0) && window.__koe.now === 0", arg=w, timeout=30000)
     async def glow(pg, sel):
         await pg.wait_for_function("s => { const g = document.querySelector('.tgGlow'); return !!g && g.matches(s) && !!document.querySelector('.tgArrow'); }", arg=sel, timeout=8000)
     async def shot(pg, f):
@@ -104,12 +104,12 @@ async def test(p):
         await pg.context.close()
         # 「すぐに始める」で自己紹介を切り上げる／「案内なしで使う」で帯も出ない
         pg = await page('TriGate.html', init); await pg.click('#tgNaviGo', timeout=15000)
-        await pg.wait_for_function("() => " + MSG + ".indexOf('調べる会社は') >= 0", timeout=2500); await pg.context.close()
+        await pg.wait_for_function("() => " + MSG + ".indexOf('調べる会社は') >= 0", timeout=12000); await pg.context.close()
         pg = await page('TriGate.html', init); await pg.click('#tgNaviNo', timeout=15000); await pg.wait_for_timeout(1500)
         assert not await pg.is_visible('#tgBanso') and not await pg.query_selector('#tgNavi'), '「案内なしで使う」を押したのに出ています'
         await pg.context.close()
         # 話の途中で次へ進んだら、済んだ段の声は止めて次を話す
-        pg = await page('TriGate.html', init); await pg.click('#tgNaviGo', timeout=15000); await pg.wait_for_function("() => window.__koe.log.some(t => /調べる会社は/.test(t)) && window.__koe.now === 1", timeout=15000)
+        pg = await page('TriGate.html', init); await pg.click('#tgNaviGo', timeout=15000); await pg.wait_for_function("() => window.__koe.log.some(t => /調べる会社は/.test(t)) && window.__koe.now === 1", timeout=30000)
         await pg.evaluate("h => { window.__koe.log = []; document.getElementById('digOut').innerHTML = h; }", ROW); await said(pg, '前に調べた一覧が出ています')
         assert await pg.evaluate("window.__koe.max") == 1, '次の段へ進んだときに声が重なっています'
         await pg.context.close()

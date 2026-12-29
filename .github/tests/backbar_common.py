@@ -26,4 +26,4 @@ def make(name):
     return test
 
 def main(name):
-    return run(make(name))
+    return run(make(name), tsuzuki=False)

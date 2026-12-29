@@ -57,6 +57,7 @@ async def test(p):
         assert not await pg.query_selector('.tgGlow'), '探している間に、押せないボタンが光っています'
         await pg.evaluate("h => { document.getElementById('digOut').innerHTML = h; document.getElementById('digBtn').disabled = false; }", ROW)
         await said(pg, '一番上の「詳細」'); await glow(pg, '#digOut [data-act="detail"]'); await shot(pg, 'bansou_3_shousai.png')
+        assert '前に調べた' not in await pg.evaluate(MSG), 'いま探した一覧を、前に調べた一覧と言っています'
         await pg.evaluate(DET)
         await said(pg, 'この補助金を取る'); await glow(pg, '#digOut [data-act="take"]'); await shot(pg, 'bansou_4_toru.png')
         # 詳細を閉じて戻ったとき：文字と光は戻るが、同じ段は話さない
@@ -91,7 +92,7 @@ async def test(p):
         await pg.context.close()
         # 話の途中で次へ進んだら、済んだ段の声は止めて次を話す
         pg = await page('TriGate.html', init); await pg.wait_for_function("() => window.__koe.now === 1", timeout=15000)
-        await pg.evaluate("h => { window.__koe.log = []; document.getElementById('digOut').innerHTML = h; }", ROW); await said(pg, '一番上の「詳細」')
+        await pg.evaluate("h => { window.__koe.log = []; document.getElementById('digOut').innerHTML = h; }", ROW); await said(pg, '前に調べた一覧が出ています')
         assert await pg.evaluate("window.__koe.max") == 1, '次の段へ進んだときに声が重なっています'
         await pg.context.close()
         # ⑤ 夜の自動発掘・トライトークから開いたとき

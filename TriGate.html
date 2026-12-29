@@ -10736,8 +10736,9 @@ window.tsSyncBanner = function(msg){
   function rows(){ return document.querySelectorAll("#digOut tr[data-id]").length; }
   function first(sel){ return [].filter.call(document.querySelectorAll(sel), seen)[0] || null; }
   function take(){ return first('#digOut tr.digdetail button[data-act="take"]'); }
-  var dug = false;   /* この画面を開いてから、新着探索を押したか */
-  id("digBtn").addEventListener("click", function(){ setTimeout(function(){ if(id("digBtn").disabled) dug = true; }, 0); });
+  var dug = false;   /* この画面を開いてから探したか（新着探索のボタンが押せない状態になったのを見て決める） */
+  function digging(){ var d = id("digBtn").disabled && !vault(); if(d) dug = true; return d; }
+  new MutationObserver(digging).observe(id("digBtn"), { attributes: true, attributeFilter: ["disabled"] });
   var STEPS = [
     { key: "wait0", when: vault, text: "こんにちは。あずさです。これまでの記録を読み込んでいます。終わったら、次に押すボタンをご案内します。" },
     { key: "mochi3", when: function(){ return id("digTeikyou").checked && seen(id("matchBtn")); }, el: function(){ return id("matchBtn"); },
@@ -10750,7 +10751,7 @@ window.tsSyncBanner = function(msg){
       text: "制度の詳細が開きました。中身を確かめて、進めるなら、光っている「この補助金を取る」を押してください。ほかの制度を見るときは、この制度の行の右にある「閉じる」を押すと、一覧に戻ります。" },
     { key: "shousai", when: function(){ return rows() && !document.querySelector("#digOut tr.digdetail"); }, el: function(){ return first('#digOut button[data-act="detail"]'); },
       text: function(){ return (dug ? "" : "前に調べた一覧が出ています。") + "気になる制度の右にある「詳細」を押してください。迷ったら、光っている一番上の「詳細」からご覧ください。" + (dug ? "" : "もう一度調べるときは、「新着探索」を押します。"); } },
-    { key: "sagasu", when: function(){ return id("digBtn").disabled && !rows(); },
+    { key: "sagasu", when: function(){ return digging() && !rows(); },
       text: "合う制度を探しています。進み具合は、画面の中ほどに出ています。終わったらお知らせしますので、このままお待ちください。" },
     { key: "touroku", when: function(){ return !co() && !(id("digCompanySel").value); }, el: function(){ return id("digFromSheet"); },
       text: "はじめに、調べる会社を入れます。光っている「シートから読み込む」を押してください。基本情報シートに登録した会社が入ります。" },

@@ -30,6 +30,9 @@
   function arr(x){ return Array.isArray(x) ? x.filter(Boolean) : []; }
   function co(){ return (window.tsCompanyName && window.tsCompanyName()) || ""; }
 
+  /* 申請書に書く担当者（調査の電話は、この人あてに来る・2026-12-30の宏史さんの指摘）。会社に一人、この人が答えられればよい */
+  function tanto(){ try{ var c = JSON.parse(localStorage.getItem("trisight_dig_company") || "null"); return String((c && c["会社"] && c["会社"]["連絡先_担当者名"]) || "").trim(); }catch(_){ return ""; } }
+
   /* ---------- カード（制度ごとの記録） ---------- */
   function inbox(){ try{ var l = JSON.parse(localStorage.getItem("tritask_inbox") || "[]"); return Array.isArray(l) ? l : []; }catch(_){ return []; } }
   function mine(){
@@ -221,7 +224,7 @@
     show(3, '<h2>返還防止：この制度は、どんなお金ですか</h2><p class="mt">' + esc(S.title) + "</p>"
       + '<div class="box"><dl style="margin:0"><dt>何のためのお金か</dt><dd>' + esc(s["目的"]) + "</dd><dt>何に使えるか</dt><dd>" + esc(s["使い道"]) + "</dd><dt>受け取った後にすること</dt><dd>" + esc(s["取った後"]) + "</dd></dl></div>"
       + '<p class="mt">' + (S.yoryo ? "公募要領と掲載元の情報に書かれている中身です。" : "公募要領を取り寄せられなかったため、掲載元の情報だけでまとめました。") + "</p>"
-      + '<p>申請の後、確かめの電話が来ることがあります。中身を知らずに出すと、答えられずに不支給になることがあります。次の3つの質問に、ご自分の言葉で答えてください。</p>'
+      + '<p>申請の後、申請書に書いた担当者の方あてに、確かめの電話が来ることがあります。中身を知らずに出すと、答えられずに不支給になることがあります。次の3つの質問には、担当者の方' + (tanto() ? "（" + esc(tanto()) + "さん）" : "") + 'が、ご自分の言葉で答えてください。</p>'
       + '<div class="btns"><button type="button" class="go" data-g="toi">質問に答える</button><button type="button" data-g="seido">ほかの制度にする</button></div>',
       "この制度の説明をします。" + s["目的"] + "。使えるのは、" + s["使い道"] + "。受け取った後は、" + s["取った後"] + "。分かったら、光っている、質問に答える、を押してください。", "button.go");
   }
@@ -339,13 +342,13 @@
   }
   /* 食い違った答えの、正しい中身（問の番号ごと） */
   function naoshi(g){ var o = {}; arr(g.tashikame).concat(arr(g.tashikame2)).forEach(function(x){ o[Number(x["問"])] = x["正しい中身"]; }); return o; }
-  /* 代表者の手元に置く1枚（調査の電話は代表者あてに来る・2026-12-30の宏史さんの指摘）。長い答えは切り、下に書き足せる余白を残す */
+  /* 申請書に書いた担当者の手元に置く1枚。長い答えは切り、下に書き足せる余白を残す */
   function sonaeHtml(g){
     var s = g.setsumei || {}, a = g.shinseisho || {}, k = arr(g.kotae), th = function(t, v){ return "<tr><th>" + t + "</th><td>" + v + "</td></tr>"; };
     var ny = naoshi(g);
-    return '<div class="tgapp-page tgapp-doc tgden"><h4>電話調査の備え（代表者の方の控え）</h4><div class="tgapp-sub">制度：' + esc(cut(g.seido, 80)) + "　／　作った日：" + esc(day(g.dashita || new Date().toISOString())) + "</div><table>"
+    return '<div class="tgapp-page tgapp-doc tgden"><h4>電話調査の備え（申請書に書いた担当者の控え）</h4><div class="tgapp-sub">制度：' + esc(cut(g.seido, 80)) + "　／　作った日：" + esc(day(g.dashita || new Date().toISOString())) + "</div><table>"
       + th("何のためのお金か", esc(cut(s["目的"], 80))) + th("使い道", esc(cut(arr(a.keikaku).join("／"), 140)) || esc(cut(k[0], 100))) + th("金額", "事業費の総額 " + (esc(a.sougaku) || "＿＿＿＿＿＿円") + "　／　申請額 " + (esc(a.shinsei) || "＿＿＿＿＿＿円")) + th("時期と買う物", esc(cut(ny[2] || k[1], 100)))
-      + th("取った後の報告", esc(cut(s["取った後"], 80))) + "</table>"
+      + th("取った後の報告", esc(cut(s["取った後"], 80))) + th("申請書に書いた担当者", esc(g.tanto || "")) + "</table>"
       + '<table><tr><th style="width:46%">聞かれそうなこと</th><th style="width:auto">答え</th></tr>'
       + arr(g.toi).map(function(t, i){ return "<tr><td>" + esc(t) + "</td><td>" + esc(cut(ny[i + 1] || k[i], 90)) + "</td></tr>"; }).join("")   /* 食い違った答えは載せない（控えを見ながら、そのまま答えてしまうため）。正しい中身だけを載せる */
       + arr(g.kikareru).map(function(x){ return "<tr><td>" + esc(cut(x["問"], 60)) + "</td><td>" + esc(cut(x["中身"], 60)) + "</td></tr>"; }).join("") + "</table>"
@@ -353,11 +356,11 @@
   }
   async function print(){
     var now = new Date().toISOString();
-    S.card = keep(S.cardId, { kakunin_at: now, dashita: now });
+    S.card = keep(S.cardId, { kakunin_at: now, dashita: now, tanto: tanto() });
     try{ window.tgDig.go(S.cardId); }catch(_){}
     var html = (S.app.html || "") + sonaeHtml(S.card), web = S.app.web, res = S.resEl;
     show(4, "<h2>できました。あとは出すだけです</h2><div class=\"box\"><ol style=\"margin:0 0 0 1.4em;padding:0\">" + (web ? "<li>一覧を見ながら、事務局の申請システムに打ち込みます。</li><li>添付する書類をそろえて、送ります。</li>" : "<li>申請書の「ご本人がご記入ください」の所と、申請日を書きます。</li><li>押印して、窓口へ出します。</li>")
-      + "<li>「電話調査の備え」を、代表者の方のお手元に置きます。調査の電話は、代表者の方あてに来ます。</li></ol></div>"
+      + "<li>「電話調査の備え」を、申請書に書いた担当者の方のお手元に置きます。調査の電話は、その方あてに来ます。</li></ol></div>"
       + '<div class="btns"><button type="button" class="go" data-g="renshu" data-id="' + esc(S.cardId) + '">電話の練習をする</button><button type="button" data-g="again">もう一度印刷する</button><button type="button" data-g="seido">ほかの制度も申請する</button></div><div class="box tgsRes"></div>',
       "申請書と、電話調査の備えができました。出す前に、一度、電話の練習をしておくと安心です。光っているボタンを押してください。", "button.go");
     if(res) body.querySelector(".tgsRes").appendChild(res);
@@ -372,8 +375,8 @@
       { t: "いくらの申請で、何を、いつ買いますか。", n: "申請額：" + ((g.shinseisho || {}).shinsei || "未記入") + "／総額：" + ((g.shinseisho || {}).sougaku || "未記入") + "／時期と買う物：" + (arr(g.kotae)[1] || "") }];
     var k = arr(g.kikareru).filter(function(x){ return x["中身"] && !/見当たりません/.test(x["中身"]); }), x = k.length ? k[Math.floor(Math.random() * k.length)] : { "問": "お金を受け取った後、何を報告しますか。", "中身": (g.setsumei || {})["取った後"] };
     l.push({ t: x["問"], n: x["中身"] });
-    show(4, '<h2>電話の練習</h2><p class="mt">' + esc(g.seido) + '</p><p>代表者の方が答えてください。あずさが調査員の役をして、3つ聞きます。「電話調査の備え」を見ながら答えて構いません。</p><div class="btns"><button type="button" class="go" data-g="denwa">電話に出る</button><button type="button" data-g="seido">やめる</button></div>',
-      "電話の練習です。代表者の方が答えてください。私が調査員の役をして、3つ聞きます。備えの紙を見ながらで構いません。用意ができたら、電話に出る、を押してください。", "button.go");
+    show(4, '<h2>電話の練習</h2><p class="mt">' + esc(g.seido) + '</p><p>申請書に書いた担当者の方が答えてください。あずさが調査員の役をして、3つ聞きます。「電話調査の備え」を見ながら答えて構いません。</p><div class="btns"><button type="button" class="go" data-g="denwa">電話に出る</button><button type="button" data-g="seido">やめる</button></div>',
+      "電話の練習です。申請書に書いた担当者の方が答えてください。私が調査員の役をして、3つ聞きます。備えの紙を見ながらで構いません。用意ができたら、電話に出る、を押してください。", "button.go");
     S.denwa = { id: cardId, l: l, seido: g.seido };
   }
   async function saiten(ans){

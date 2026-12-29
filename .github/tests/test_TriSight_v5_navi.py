@@ -21,12 +21,13 @@ async def test(p):
         await pg.context.route('**/api/gate*', gate)
         await pg.evaluate("localStorage.setItem('trisight_banso_koe','0')")
         await pg.reload(); await pg.wait_for_timeout(800); await s.unlock(); await pg.wait_for_selector('#tgNavi', timeout=15000)
+        await pg.click('#tgNaviGo'); await pg.wait_for_function("() => document.getElementById('tgNaviMsg').innerText === 'ご案内は、必要ですか？'", timeout=5000)
         assert await pg.inner_text('#tgNaviGo') == '必要' and await pg.inner_text('#tgNaviNo') == '不必要', 'ボタンが「必要」「不必要」ではありません'
         await shot(pg, 'navi_trisight_1.png'); await pg.wait_for_timeout(6500)
         assert await pg.query_selector('#tgNavi'), '選んでいないのに、画面が閉じました'
         await pg.click('#tgNaviNo'); await pg.wait_for_timeout(1500)
         assert not await pg.is_visible('#tgBanso') and not await pg.query_selector('.tgGlow'), '「不必要」なのに案内が出ています'
-        await pg.reload(); await pg.click('#tgNaviGo', timeout=15000)
+        await pg.reload(); await pg.click('#tgNaviGo', timeout=15000); await pg.wait_for_function("() => document.getElementById('tgNaviMsg').innerText === 'ご案内は、必要ですか？'", timeout=5000); await pg.click('#tgNaviGo')
         await step('.launch-btn', 'ワークフロー開始'); await pg.click('.launch-btn')
         await step('#purpose', '達成したい目的'); await pg.fill('#purpose', '試験の目的'); await pg.focus('#purpose'); await pg.wait_for_timeout(1300)
         assert '達成したい目的' in await pg.evaluate(MSG), '書いている途中で次へ進んでいます'

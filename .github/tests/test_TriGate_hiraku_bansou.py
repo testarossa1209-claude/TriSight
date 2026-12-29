@@ -5,6 +5,7 @@
 ③ 帯の「声を切る」で声が止まり、画面のスイッチも切になる。「声を入れる」で今の案内を読む
 ④ 帯の「閉じる」の後は、段が進んでも出てこない。伴走（tgBanso）が始まったら、開いた時からの案内は退く
 ⑤ 前の一覧が出ている・夜の自動発掘・トライトークから開いたとき
+⑦ ナビゲーターの画面（自己紹介）と、帯のあずさの絵（押すと質問）
 ⑥ 部品だけを、トライゲイトではない白い画面に載せても動く（声が止められている画面では、押してから話す）"""
 import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
@@ -45,12 +46,23 @@ async def test(p):
     try:
         # ① 会社が無い
         pg = await page('TriGate.html')
-        await said(pg, 'シートから読み込む'); await glow(pg, '#digFromSheet'); await shot(pg, 'bansou_1_touroku.png')
+        await pg.wait_for_selector('#tgNavi', timeout=15000); await pg.wait_for_timeout(500)
+        if SHOTS: os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'bansou_0_aisatsu.png'))
+        nv = await pg.inner_text('#tgNavi'); assert 'ナビゲーターのあずさです' in nv and '安心してついてきてくださいね' in nv and not await pg.is_visible('#tgBanso'), '最初のナビゲーターの画面が違います：' + nv
+        assert await pg.evaluate("fetch('azusa.png').then(r => r.ok)"), 'あずさの絵がありません'
+        await said(pg, 'シートから読み込む'); assert 'ナビゲーターの梓' in await pg.evaluate("window.__koe.log[0]"), '最初の声がご挨拶ではありません'; await glow(pg, '#digFromSheet'); await shot(pg, 'bansou_1_touroku.png')
         await pg.context.close()
         # ① 会社がある
         init = "try{localStorage.setItem('trisight_dig_company'," + json.dumps(json.dumps(CO)) + ");localStorage.setItem('trisight_dig_company_lib'," + json.dumps(json.dumps({"試験交通株式会社": CO})) + ");}catch(_){}"
         pg = await page('TriGate.html', init)
-        await said(pg, '調べる会社は、試験交通株式会社です'); await glow(pg, '#digBtn'); await shot(pg, 'bansou_2_tansaku.png')
+        await said(pg, '調べる会社は、試験交通株式会社です'); assert not await pg.query_selector('#tgNavi'), '自己紹介が終わったのに画面が残っています'
+        await glow(pg, '#digBtn'); await shot(pg, 'bansou_2_tansaku.png')
+        # あずさの絵がいつも帯に出ていて、押すとすぐ質問の窓が開き、聞き取りが始まる。窓は帯に隠れない
+        await pg.evaluate("() => { window.__mic = 0; window.TriVoice.listen = function(){ window.__mic++; }; }")
+        assert await pg.is_visible('#tgBansoKao'), '伴走中にあずさの絵が出ていません'
+        await pg.click('#tgBansoKao'); await pg.wait_for_function("() => window.__mic === 1", timeout=8000); await shot(pg, 'bansou_5_shitsumon.png')
+        assert await pg.evaluate("() => { const a = document.getElementById('tgAzBox').getBoundingClientRect(), b = document.getElementById('tgBansoKao').getBoundingClientRect(); return a.height > 0 && a.top >= 0 && a.bottom <= b.top; }"), '質問の窓が帯か絵に重なっています'
+        await pg.click('#tgAzBox .x')
         # ② 新着探索の間 → 一覧 → 詳細（発掘そのものは試験の側で置き換える）
         await pg.evaluate("() => { const b = document.getElementById('digBtn'); b.disabled = true; }")
         await said(pg, '合う制度を探しています')
@@ -90,8 +102,14 @@ async def test(p):
         await pg.click('#tgBansoEnd'); await pg.evaluate("h => { document.getElementById('digOut').innerHTML = h; }", ROW); await pg.wait_for_timeout(1500)
         assert not await pg.is_visible('#tgBanso'), '閉じたのに、また出ています'
         await pg.context.close()
+        # 「すぐに始める」で自己紹介を切り上げる／「案内なしで使う」で帯も出ない
+        pg = await page('TriGate.html', init); await pg.click('#tgNaviGo', timeout=15000)
+        await pg.wait_for_function("() => " + MSG + ".indexOf('調べる会社は') >= 0", timeout=2500); await pg.context.close()
+        pg = await page('TriGate.html', init); await pg.click('#tgNaviNo', timeout=15000); await pg.wait_for_timeout(1500)
+        assert not await pg.is_visible('#tgBanso') and not await pg.query_selector('#tgNavi'), '「案内なしで使う」を押したのに出ています'
+        await pg.context.close()
         # 話の途中で次へ進んだら、済んだ段の声は止めて次を話す
-        pg = await page('TriGate.html', init); await pg.wait_for_function("() => window.__koe.now === 1", timeout=15000)
+        pg = await page('TriGate.html', init); await pg.click('#tgNaviGo', timeout=15000); await pg.wait_for_function("() => window.__koe.log.some(t => /調べる会社は/.test(t)) && window.__koe.now === 1", timeout=15000)
         await pg.evaluate("h => { window.__koe.log = []; document.getElementById('digOut').innerHTML = h; }", ROW); await said(pg, '前に調べた一覧が出ています')
         assert await pg.evaluate("window.__koe.max") == 1, '次の段へ進んだときに声が重なっています'
         await pg.context.close()
@@ -106,15 +124,17 @@ async def test(p):
           TriBanso.setup({ voiceKey:'t_koe' });
           TriBanso.tour([ { key:'1', when:function(){ return s === 1; }, el:function(){ return document.getElementById('a'); }, text:'「はじめる」を押してください。' },
             { key:'2', when:function(){ return s === 2; }, el:function(){ return document.getElementById('c'); }, text:'〇〇さんの記録です。「つぎ」を押してください。', voice:'「つぎ」を押してください。' } ]);
-          setTimeout(function(){ document.title = document.getElementById('tgBansoSub').innerText + '／声' + window.__koe.log.length; }, 900);</script>"""
+          setTimeout(function(){ document.title = document.getElementById('tgNaviSub').innerText + '／声' + window.__koe.log.length; }, 900);</script>"""
         ctx = await b.new_context(service_workers='block'); pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
         async def html(route): await route.fulfill(status=200, content_type='text/html; charset=utf-8', body=HTML)
         await ctx.route('**/shiken.html', html); await ctx.route('**/api/tts*', tts); await ctx.add_init_script(FAKE_AUDIO)
         await pg.goto(base() + 'shiken.html'); await pg.wait_for_timeout(1500)
-        await glow(pg, '#a'); ti = await pg.title()
-        assert '一度押すと' in ti and ti.endswith('／声0'), '声が止められている画面で、その断りが出ていません：' + ti
+        ti = await pg.title()
+        assert '押すと、あずさが声で' in ti and ti.endswith('／声0'), '声が止められている画面で、その断りが出ていません：' + ti
         assert not await pg.query_selector('#tgBansoNext [data-bs="ask"]'), '受け口の無い画面に「あずさに聞く」が出ています'
-        await pg.click('#a'); await glow(pg, '#c')
+        assert await pg.is_disabled('#tgBansoKao'), '受け口の無い画面で、あずさの絵が押せてしまいます'
+        await pg.click('#tgNaviGo'); await glow(pg, '#a'); await pg.wait_for_function("() => window.__koe.log.length === 2 && window.__koe.now === 0", timeout=10000)
+        await pg.evaluate("window.__koe.log = []"); await pg.click('#a'); await glow(pg, '#c')
         await pg.wait_for_function("() => window.__koe.log.length && window.__koe.log[0] !== '?' && window.__koe.now === 0", timeout=10000)
         assert await pg.evaluate("window.__koe.log") == ['「つぎ」を押してください。'], '声と文字の言い分けができていません：' + str(await pg.evaluate("window.__koe.log"))
         assert not errs, '画面の中で誤りが出ました：' + errs[0]
@@ -122,4 +142,4 @@ async def test(p):
         await b.close()
 
 if __name__ == '__main__':
-    sys.exit(run(test))
+    sys.exit(run(test, navi=True))

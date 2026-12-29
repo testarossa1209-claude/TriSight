@@ -62,8 +62,19 @@ class Screen:
     async def close(self):
         await self.b.close()
 
-def run(test):
-    """試験の本体（async def test(p)）を動かす。誤りがあれば終了コード1"""
+# 2026-12-29：開くと最初に出る「ナビゲーターの画面」（あずさの自己紹介・TriBanso.js）は、その試験以外では「案内なしで使う」を押して閉じる
+NAVI_NO = """try{ new MutationObserver(function(){ var b = document.getElementById('tgNaviNo'); if(b) b.click(); }).observe(document, { childList: true, subtree: true }); }catch(_){}"""
+
+def _close_navi():
+    from playwright.async_api import Browser
+    org = Browser.new_context
+    async def new_context(self, *a, **k):
+        ctx = await org(self, *a, **k); await ctx.add_init_script(NAVI_NO); return ctx
+    Browser.new_context = new_context
+
+def run(test, navi=False):
+    """試験の本体（async def test(p)）を動かす。誤りがあれば終了コード1。navi=True なら、ナビゲーターの画面を閉じずに試す"""
+    if not navi: _close_navi()
     async def main():
         async with async_playwright() as p:
             await test(p)

@@ -858,9 +858,10 @@
   }
   function speak(text, v, opts){
     stopSpeak();
-    return synth(text, v, opts).then(function(o){
+    var B = global.TriBanso;   /* 2026-12-30：伴走の付いた画面では、帯の「音量」に合わせて鳴らす */
+    return synth(text, v, opts).then(function(o){ return B && B.fit ? B.fit(o.blob) : o.blob; }).then(function(blob){
       return new Promise(function(res){
-        var url = URL.createObjectURL(o.blob), a = new Audio(url);
+        var url = URL.createObjectURL(blob), a = new Audio(url); if(B && B.tune) B.tune(a);
         speaking = a;
         a.onended = a.onerror = function(){ URL.revokeObjectURL(url); if(speaking === a) speaking = null; res(); };
         a.play().catch(function(){ res(); });

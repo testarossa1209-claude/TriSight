@@ -248,10 +248,12 @@
   function streamVoice(k, opts){
     var TV = global.TriVoice, v = SEC[k].voice, said = 0, first = true, dead = false, cur = null, failed = '';
     var chain = Promise.resolve(true), alive = !!(TV && TV.synth);
-    function playBlob(b){
+    /* 2026-12-30：伴走（TriBanso.js）の付いた画面では、帯の「音量」に合わせて鳴らす */
+    async function playBlob(b){
+      var B = global.TriBanso; if(B && B.fit) b = await B.fit(b);
       return new Promise(function(res){
         if(dead) return res(false);
-        var url = URL.createObjectURL(b), a = new Audio(url); cur = a;
+        var url = URL.createObjectURL(b), a = new Audio(url); cur = a; if(B && B.tune) B.tune(a);
         a.onended = function(){ URL.revokeObjectURL(url); if(cur === a) cur = null; res(true); };
         a.onerror = function(){ URL.revokeObjectURL(url); if(cur === a) cur = null; failed = failed || '音を鳴らせませんでした'; res(false); };
         a.play().catch(function(e){ if(cur === a) cur = null; failed = failed || ((e && e.name) || '音を鳴らせませんでした'); res(false); });

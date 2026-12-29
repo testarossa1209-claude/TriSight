@@ -75,6 +75,57 @@
     }
     return ready;
   }
+  /* ---------- 音量（2026-12-30・宏史さんの指示「様々な人が利用するのでボリュームボタンは必須」） ----------
+     0〜100 を端末に覚える。同じ端末なら、伴走の付いた画面すべてで同じ音量になる。初めは 50。
+     耳の感じ方に合わせ、つまみの値を2乗して鳴らす（50 は元の音の4分の1の強さ。100 で元の音のまま） */
+  var VK = "trisight_koe_onryo", live = [];
+  function volume(){ var v = NaN; try{ v = parseInt(localStorage.getItem(VK), 10); }catch(_){} if(isNaN(v)) v = memVol; return Math.min(100, Math.max(0, v)); }
+  var memVol = 50;
+  function gain(){ var v = volume() / 100; return v * v; }
+  /* iPhone・iPad は、画面の側から音量を変えられない（音量の値を受け付けない）。そのときは声のデータそのものを小さくする */
+  var canVol = (function(){ try{ var a = new Audio(); a.volume = 0.5; return a.volume === 0.5; }catch(_){ return true; } })();
+  /* 鳴らす音に今の音量を付ける。鳴っている途中でつまみを動かしたときも、すぐ変わる */
+  function tune(a){
+    live = live.filter(function(x){ return !x.ended && !x.paused; }); live.push(a);
+    try{ a.volume = gain(); }catch(_){}
+    return a;
+  }
+  function fit(blob){
+    var g = gain();
+    if(canVol || g >= 1 || !blob || !blob.arrayBuffer) return Promise.resolve(blob);
+    return blob.arrayBuffer().then(function(buf){
+      var d = new DataView(buf), n = d.byteLength, i = 12;
+      if(n < 44 || d.getUint32(0) !== 0x52494646) return blob;   /* WAV でなければそのまま */
+      while(i + 8 <= n && d.getUint32(i) !== 0x64617461) i += 8 + d.getUint32(i + 4, true) + (d.getUint32(i + 4, true) % 2);
+      for(i += 8; i + 1 < n; i += 2) d.setInt16(i, Math.round(d.getInt16(i, true) * g), true);
+      return new Blob([buf], { type: "audio/wav" });
+    }).catch(function(){ return blob; });
+  }
+  function setVolume(v){
+    memVol = Math.min(100, Math.max(0, Math.round(v)));
+    try{ localStorage.setItem(VK, String(memVol)); }catch(_){}
+    live.forEach(function(a){ try{ a.volume = gain(); }catch(_){} });
+    drawVol();
+  }
+  function volHtml(){
+    return '<span class="tgVol" role="group" aria-label="声の音量">音量 <button type="button" data-vol="-10" aria-label="声を小さくする">－</button>'
+      + '<input type="range" min="0" max="100" step="5" aria-label="声の音量"><button type="button" data-vol="10" aria-label="声を大きくする">＋</button><b></b></span>';
+  }
+  function drawVol(){
+    var v = volume();
+    [].forEach.call(document.querySelectorAll(".tgVol"), function(w){
+      w.style.display = cfg.quiet ? "none" : "";
+      w.querySelector("input").value = v; w.querySelector("b").textContent = v ? String(v) : "音なし";
+      w.querySelector('[data-vol="-10"]').disabled = v <= 0; w.querySelector('[data-vol="10"]').disabled = v >= 100;
+    });
+  }
+  function wireVol(box){
+    var w = box.querySelector(".tgVol");
+    w.addEventListener("click", function(ev){ var k = ev.target.getAttribute && ev.target.getAttribute("data-vol"); if(k) setVolume(volume() + Number(k)); });
+    w.querySelector("input").addEventListener("input", function(){ setVolume(Number(this.value)); });
+    drawVol();
+  }
+
   /* 声は1本の列に並べ、押した順に1つずつ流す（2026-12-16-01「声がかぶる」）。声は並べた時点で作り始め、鳴らすのは前が終わってから。
      止めたときは、鳴っている声を終わったことにして列を空から始め直す（2026-12-16-04「あずさの声が全く出ない」） */
   var qChain = Promise.resolve(), qGen = 0, qWait = 0, qAudio = null, qDone = null;
@@ -87,17 +138,18 @@
     try{ if(window.TriVoice) window.TriVoice.stopSpeak(); }catch(_){}
     stopBtn(false);
   }
-  function play(blob, g){
-    return new Promise(function(res){
+  function play(blob0, g){
+    return fit(blob0).then(function(blob){ return new Promise(function(res){
       if(g !== qGen) return res();
       var url = URL.createObjectURL(blob), a = new Audio(url), fin = false;
       /* 少し遅く（声の高さは変えない）。2026-12-16-08「読み上げが早い」→ 2026-12-16-09「もう少しだけ早くてよい」で 0.92 */
       try{ a.playbackRate = 0.92; a.preservesPitch = true; }catch(_){}
+      tune(a);
       var end = function(){ if(fin) return; fin = true; URL.revokeObjectURL(url); if(qAudio === a) qAudio = null; if(qDone === end) qDone = null; res(); };
       qAudio = a; qDone = end;
       a.onended = a.onerror = end;
       a.play().catch(end);
-    });
+    }); });
   }
   /* 声で読み違える言葉を、読み方に置き換えてから声にする（画面の文字はそのまま） */
   /* 名前は、声だけ漢字で読ませる（ひらがなだと「あさ」と読み違えるため・2026-11-29の宏史さんの案） */
@@ -146,6 +198,9 @@
     + "#tgBanso .btns{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}"
     + "#tgBanso button{font:inherit;font-size:13px;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:999px;padding:4px 14px;cursor:pointer}"
     + "#tgBanso button.go{background:#16213a;color:#fff;border-color:#16213a;font-weight:bold}"
+    + ".tgVol{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:#16213a;white-space:nowrap}.tgVol input{width:110px;margin:0;accent-color:#1f5aa6}.tgVol b{min-width:3em;text-align:left;color:#1f5aa6}"
+    + "#tgBanso .tgVol button,#tgNavi .tgVol button{font-size:17px;font-weight:bold;line-height:1;width:34px;height:34px;padding:0;margin:0;border-radius:50%}.tgVol button:disabled{opacity:.4;cursor:default}"
+    + "#tgNavi .tgVol{margin:6px 0 2px}#tgNavi .ft{display:block}"
     /* あずさの絵（帯の左・いつも出ている）と、ナビゲーターの画面 */
     + "#tgBanso{padding-left:132px;min-height:124px}"
     + ".tgKao{background:#e9eef6 url(azusa.png) 60% 0/167% no-repeat;border-radius:50%;border:3px solid #1f5aa6;box-sizing:border-box;display:block}"
@@ -171,7 +226,7 @@
   bar.id = "tgBanso"; bar.setAttribute("role", "status"); bar.setAttribute("aria-live", "polite"); bar.style.display = "none";
   bar.innerHTML = '<button type="button" id="tgBansoKao"><span class="tgKao" role="img" aria-label="あずさ"></span><span id="tgBansoKaoT"></span></button><span class="who">あずさ</span><span id="tgBansoMsg"></span><div id="tgBansoSub" style="display:none"></div>'
     + '<div class="btns"><span id="tgBansoNext"></span><button type="button" id="tgBansoStop">読み上げを止める</button>'
-    + '<button type="button" id="tgBansoVoice"></button><button type="button" id="tgBansoEnd">閉じる</button></div>';
+    + '<button type="button" id="tgBansoVoice"></button>' + volHtml() + '<button type="button" id="tgBansoEnd">閉じる</button></div>';
   (document.body || document.documentElement).appendChild(bar);
   function part(id){ return bar.querySelector("#" + id); }
   var msg = part("tgBansoMsg"), nx = part("tgBansoNext"), sub = part("tgBansoSub"), vb = part("tgBansoVoice"), kao = part("tgBansoKao"), kaoT = part("tgBansoKaoT");
@@ -361,10 +416,10 @@
   function naviOpen(words, ask, go, no){
     naviClose();
     navi = document.createElement("div"); navi.id = "tgNavi"; navi.setAttribute("role", "dialog"); navi.setAttribute("aria-modal", "true"); navi.setAttribute("aria-labelledby", "tgNaviMsg");
-    navi.innerHTML = '<div><span class="tgKao" role="img" aria-label="あずさ"></span><div class="nm">ナビゲーター　あずさ</div><div id="tgNaviMsg"></div><div id="tgNaviSub"></div>'
+    navi.innerHTML = '<div><span class="tgKao" role="img" aria-label="あずさ"></span><div class="nm">ナビゲーター　あずさ</div><div id="tgNaviMsg"></div><div id="tgNaviSub"></div>' + volHtml() + '<span class="ft"></span>'
       + '<button type="button" class="go" id="tgNaviGo">' + (ask ? "必要" : "すぐに始める") + '</button><button type="button" id="tgNaviNo">' + (ask ? "不必要" : "案内なしで使う") + '</button></div>';
     navi.querySelector("#tgNaviMsg").textContent = words;
-    document.body.appendChild(navi);
+    document.body.appendChild(navi); wireVol(navi);
     navi.querySelector("#tgNaviGo").addEventListener("click", go);
     navi.querySelector("#tgNaviNo").addEventListener("click", no);
     try{ navi.querySelector("#tgNaviGo").focus({ preventScroll: true }); }catch(_){}
@@ -441,6 +496,7 @@
     bar.style.display = "none"; glow(null); if(!keepVoice) stop();
   }
 
+  wireVol(bar);
   part("tgBansoStop").addEventListener("click", stop);
   part("tgBansoEnd").addEventListener("click", function(){ end(); });
   vb.addEventListener("click", function(){ var v = !on(); setVoice(v); if(v){ if(RP) RP(); else say(msg.textContent); } });
@@ -453,10 +509,12 @@
   });
 
   window.TriBanso = {
-    version: "1.1",
-    setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawVoice(); },
+    version: "1.2",
+    setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawVoice(); drawVol(); },
     /* 声 */
     voiceOn: on, setVoice: setVoice, enqueue: enqueue, say: say, stop: stop, yomi: yomi, short: short, parts: parts,
+    /* 音量（tune＝鳴らす音に今の音量を付ける・fit＝iPhoneなどのために声のデータを小さくする） */
+    volume: volume, setVolume: setVolume, tune: tune, fit: fit,
     /* 案内 */
     show: show, guide: guide, seq: seq, walk: walk, waitTalk: waitTalk, tour: tour, hello: hello, askBox: askBox, end: end,
     glow: glow, note: note, text: text,

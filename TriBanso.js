@@ -164,17 +164,28 @@
     var f = ROKUON[text]; if(!f) return Promise.resolve(null);
     return fetch(f, { cache: "no-cache" }).then(function(r){ return r.ok ? r.blob() : null; }).then(function(b){ return b && b.size > 44 ? { blob: b } : null; }).catch(function(){ return null; });
   }
-  function enqueue(text, o){
+  /* 声を作る（鳴らさない）。raw＝あずさの名前を外さない */
+  function tsukuru(moto, o){
     /* 呼び名を入れて読む文は、ご本人の呼び名があずさの名前と同じ字でも外さない（raw）。あずさの名前が入る文では、これまでどおり外す */
-    var moto = text, raw = !!(o && o.raw) || (/\{呼\}/.test(moto) && !/あずさ|アズサ|梓/.test(moto)); text = yomi(voc(text));
-    var g = qGen;
-    qWait++;
-    stopBtn(true);
-    var made = rokuon(moto).then(function(o){ return o || parts().then(function(){
+    var raw = !!(o && o.raw) || (/\{呼\}/.test(moto) && !/あずさ|アズサ|梓/.test(moto)), text = yomi(voc(moto));
+    return rokuon(moto).then(function(o){ return o || parts().then(function(){
       var sec = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC.azusa;
       if(!window.TriVoice || !window.TriVoice.synth || !sec) return null;
       return window.TriVoice.synth(text, sec.voice, raw ? { raw: true } : undefined);
     }); });
+  }
+  /* 次に話す文の声を、前の話の間に作っておく（2026-12-30 6:54 の宏史さんの指摘「挨拶と説明の間が空きすぎ」）。使うのは1回だけ。作れていなければ、その場で作る */
+  var mae = null;
+  function sakini(t){
+    if(cfg.quiet || !on() || !t || (mae && mae.t === t)) return;
+    var p = tsukuru(t).catch(function(){ return null; }); mae = { t: t, p: p };
+  }
+  function enqueue(text, o){
+    var g = qGen, m = mae && mae.t === text && !o ? mae.p : null;
+    if(m) mae = null;
+    qWait++;
+    stopBtn(true);
+    var made = m ? m.then(function(x){ return x || tsukuru(text); }) : tsukuru(text, o);
     made.catch(function(){});
     var mine = qChain.then(function(){ return made; }).then(function(o){ if(o && g === qGen) return play(o.blob, g); });
     function done(){ if(g === qGen){ qWait--; if(qWait <= 0){ qWait = 0; stopBtn(false); } } }
@@ -349,8 +360,13 @@
 
   /* 開いた時からの伴走。steps＝[{ key, when, el, text, voice }]（使い方は冒頭） */
   function val(x){ return typeof x === "function" ? x() : x; }
+  /* いまの画面で最初に案内する段の声（押す所の無い、待つだけの段は除く） */
+  function hitotsume(steps){
+    for(var i = 0; i < steps.length; i++){ var s = steps[i], hit = false; try{ hit = !!s.when(); }catch(_){} if(hit) return s.el ? (s.voice === undefined ? val(s.text) : val(s.voice)) : ""; }
+    return "";
+  }
   function tour(steps, o){
-    if(cfg.hello && !(o && o.hello === false)) hello(function(){ tourGo(steps); }, o); else tourGo(steps);
+    if(cfg.hello && !(o && o.hello === false)) hello(function(){ tourGo(steps); }, Object.assign({}, o, { tsugi: function(){ return hitotsume(steps); } })); else tourGo(steps);
   }
   /* ---------- 呼び名（2026-12-30・宏史さんの指示「あずさが誰を見て話しているかを感じると、より親近感を持つ」） ----------
      初めて開いたときに、使う人の呼び名を聞く。2回目からは「おはようございます、〇〇さん。」で始める。
@@ -440,7 +456,9 @@
         if(wait && navi) q("#tgNaviSub").textContent = "";   /* 「絵を押すと…」の断りだけを消す（入れ直しのお願いは残す） */
         wait = null;
         var t0 = Date.now(), p = null; list.forEach(function(t){ p = say(t) || p; }); my.talking = p;
-        Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null;
+        function junbi(){ if(!ask && T === my && my.men === "itsumo" && o && o.tsugi) sakini(o.tsugi()); }
+        if(p) setTimeout(junbi, 1500);   /* 挨拶の声を先に頼んでから、次の案内の声を作り始める */
+        Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null; if(p) junbi();
           if(next && T === my && me === turn) next(Date.now() - t0); });
       }
       audioOk().then(function(ok){
@@ -477,7 +495,7 @@
       q(".mid").insertAdjacentHTML("beforeend", '<button type="button" class="mini" id="tgYbKae">' + (v.n ? "呼び名を変える" : "呼び名を決める") + '</button>');
       on1("#tgYbChigau", function(){ stop(); kiku("", ""); }); on1("#tgYbKae", function(){ stop(); kiku(v.n || "", v.y || "", true); });
       on1("#tgNaviGo", function(){ if(wait && !ask){ this.textContent = "すぐに始める"; wait(); return; } go(); }); on1("#tgNaviNo", no);
-      talk([y], ask ? null : function(ms){ setTimeout(function(){ if(T === my && my.men === "itsumo" && !my.sawatta) go(); }, mado ? Math.max(5000, 12000 - ms) : Math.max(400, (saki ? 2500 : 5000) - ms)); });
+      talk([y], ask ? null : function(ms){ setTimeout(function(){ if(T === my && my.men === "itsumo" && !my.sawatta) go(); }, mado ? Math.max(3000, 6000 - ms) : Math.max(400, (saki ? 2500 : 5000) - ms)); });
       my.men = "itsumo";
       if(mado) kaiwa(dsp(t));
     }
@@ -519,7 +537,7 @@
             t2 += "では、そろそろ" + h.hajime;
             hanasu(t2, r.k === "担当外" ? null : go); return;
           }
-          if(r.k === "雑談") tsugi = function(){ setTimeout(function(){ if(ima() && n === kai && !busy && !my.kaite && q("#tgHjT") && !q("#tgHjT").value.trim()) tojiru("では、" + h.hajime); }, 15000); };
+          if(r.k === "雑談") tsugi = function(){ setTimeout(function(){ if(ima() && n === kai && !busy && !my.kaite && q("#tgHjT") && !q("#tgHjT").value.trim()) tojiru("では、" + h.hajime); }, 8000); };
           my.kaite = false; hanasu(t2, tsugi);
         }).catch(function(){ if(ima()) tojiru("お返事、ありがとうございます。では、そろそろ" + h.hajime); });
       }
@@ -712,7 +730,7 @@
   });
 
   window.TriBanso = {
-    version: "1.5",
+    version: "1.6",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawVoice(); drawVol(); },
     /* 声 */
     voiceOn: on, setVoice: setVoice, enqueue: enqueue, say: say, stop: stop, yomi: yomi, short: short, parts: parts,

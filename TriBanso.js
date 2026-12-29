@@ -370,7 +370,8 @@
   function jikan(){ var h = new Date().getHours(); return h >= 3 && h < 11 ? "おはようございます" : h >= 11 && h < 18 ? "こんにちは" : "こんばんは"; }
 
   /* ご挨拶。o.ask＝「必要」「不必要」を聞き、「必要」のときだけ then へ進む。
-     初めて：自己紹介をして、呼び名を聞く（決めるまで自分では進まない）。2回目から：時刻の挨拶と呼び名。
+     初めて：まず自己紹介だけの画面を出し、話し終わってから、呼び名を聞く画面へ進む（2026-12-30 6:18 の宏史さんの指摘「最初は挨拶からじゃないの？」）。
+     2回目から：時刻の挨拶と呼び名。音が出ていなくて聞き逃したときのために、「自己紹介をもう一度聞く」を置く。
      ask でないときは、声が終わったら（声が切・声が作れないときは、読める長さだけ待って）自分で then へ進む */
   function hello(then, o){
     endTour(); SQ = null; WT = null;
@@ -394,7 +395,7 @@
         if(T !== my || me !== turn) return;
         if(ok || !on() || cfg.quiet){ run(); return; }
         wait = run;
-        var b = ask ? null : q("#tgNaviGo"); if(b) b.textContent = "あずさの案内をはじめる";
+        var b = ask && my.men !== "aisatsu" ? null : q("#tgNaviGo"); if(b) b.textContent = "あずさの案内をはじめる";
         q("#tgNaviSub").textContent = b ? "押すと、あずさが声でお話しします。" : "あずさの絵を押すと、声でお話しします。";
       });
     }
@@ -405,6 +406,14 @@
     function on1(id, f){ var b = q(id); if(b) b.addEventListener("click", function(){ if(T === my) f.call(b); }); }
     var NO = '<button type="button" id="tgNaviNo">案内なしで使う</button>';
 
+    /* 自己紹介だけの画面。終わったら next へ */
+    function aisatsu(next){
+      my.men = "aisatsu";
+      open(cfg.hello, "", '<button type="button" class="go" id="tgNaviGo">次へ</button>' + NO);
+      function susumu(){ if(T === my && my.men === "aisatsu"){ stop(); next(); } }
+      on1("#tgNaviGo", function(){ if(wait){ this.textContent = "次へ"; wait(); return; } susumu(); }); on1("#tgNaviNo", no);
+      talk([cfg.hello], function(ms){ setTimeout(susumu, Math.max(600, 5000 - ms)); });
+    }
     /* いつものご挨拶（呼び名が決まった後もここへ来る。saki＝決めたばかりのとき） */
     function itsumo(saki){
       var v = yobi() || {}, w = whoNow(), tail = ask ? "ご案内は、必要ですか？" : (saki ? "" : "今日も、よろしくお願いします。");
@@ -413,18 +422,18 @@
       open(dsp(t), v.n && !w && !saki ? '<button type="button" class="mini" id="tgYbChigau"></button>' : "", (ask ? '<button type="button" class="go" id="tgNaviGo">必要</button><button type="button" id="tgNaviNo">不必要</button>'
         : '<button type="button" class="go" id="tgNaviGo">すぐに始める</button>' + NO));
       if(q("#tgYbChigau")) q("#tgYbChigau").textContent = sama(v.n) + "ではない";
-      q(".mid").insertAdjacentHTML("beforeend", '<button type="button" class="mini" id="tgYbKae">' + (v.n ? "呼び名を変える" : "呼び名を決める") + "</button>");
+      q(".mid").insertAdjacentHTML("beforeend", '<button type="button" class="mini" id="tgYbKae">' + (v.n ? "呼び名を変える" : "呼び名を決める") + '</button><button type="button" class="mini" id="tgYbMou">自己紹介をもう一度聞く</button>');
+      on1("#tgYbMou", function(){ stop(); aisatsu(function(){ itsumo(); }); });
       on1("#tgYbChigau", function(){ stop(); kiku("", ""); }); on1("#tgYbKae", function(){ stop(); kiku(v.n || "", v.y || ""); });
       on1("#tgNaviGo", function(){ if(wait && !ask){ this.textContent = "すぐに始める"; wait(); return; } go(); }); on1("#tgNaviNo", no);
       talk([y], ask ? null : function(ms){ setTimeout(function(){ if(T === my && my.men === "itsumo") go(); }, Math.max(400, (saki ? 2500 : 5000) - ms)); });
       my.men = "itsumo";
     }
-    /* 呼び名を決めてもらう。nm・ym＝欄に先に入れておくもの、hajime＝初めてのご挨拶から続けて聞くとき */
-    function kiku(nm, ym, hajime){
+    /* 呼び名を決めてもらう。nm・ym＝欄に先に入れておくもの*/
+    function kiku(nm, ym){
       my.men = "kiku";
-      open(hajime ? cfg.hello : "何とお呼びすればよいですか？",
-        (hajime ? '<div class="toi">何とお呼びすればよいですか？</div>' : "")
-        + '<label>呼び名<input type="text" id="tgYbN" maxlength="20" autocomplete="off" placeholder="例：はなこ"></label><label>読み（ひらがな）<input type="text" id="tgYbY" maxlength="20" autocomplete="off" placeholder="声で呼ぶときの読み"></label>'
+      open("何とお呼びすればよいですか？",
+        '<label>呼び名<input type="text" id="tgYbN" maxlength="20" autocomplete="off" placeholder="例：はなこ"></label><label>読み（ひらがな）<input type="text" id="tgYbY" maxlength="20" autocomplete="off" placeholder="声で呼ぶときの読み"></label>'
         + '<div class="mt">「さん」は付けなくて大丈夫です。呼び名は、この端末の中だけに残ります。</div>',
         '<button type="button" id="tgYbTest">聞いてみる</button><button type="button" class="go" id="tgYbOk">これでよい</button><button type="button" id="tgYbNo">名前は呼ばない</button>' + NO);
       q("#tgYbN").value = nm || ""; q("#tgYbY").value = ym || "";
@@ -439,21 +448,20 @@
       on1("#tgYbOk", function(){ var v = get(); if(!v) return; setYobi(v); stop(); itsumo(true); });
       on1("#tgYbNo", function(){ setYobi({ no: 1 }); stop(); itsumo(true); });
       on1("#tgNaviNo", no);
-      talk(hajime ? [cfg.hello, "何とお呼びすればよいですか？"] : ["何とお呼びすればよいですか？"]);
+      talk(["何とお呼びすればよいですか？"]);
     }
     /* 使う人の氏名が分かるとき：「〇〇さん、とお呼びしてよいですか」 */
     function yoiKa(nm){
       my.men = "yoi";
-      open(cfg.hello, '<div class="toi"></div>', '<button type="button" class="go" id="tgYbHai">はい</button><button type="button" id="tgYbHoka">別の呼び名にする</button><button type="button" id="tgYbNo">名前は呼ばない</button>' + NO);
-      q(".toi").textContent = sama(nm) + "、とお呼びしてよいですか？";
+      open(sama(nm) + "、とお呼びしてよいですか？", "", '<button type="button" class="go" id="tgYbHai">はい</button><button type="button" id="tgYbHoka">別の呼び名にする</button><button type="button" id="tgYbNo">名前は呼ばない</button>' + NO);
       on1("#tgYbHai", function(){ stop(); if(kanaOnly(nm)){ setYobi({ n: nm, y: nm }); itsumo(true); } else { kiku(nm, ""); q("#tgNaviSub").textContent = "読みを、ひらがなで入れてください。声で正しくお呼びするためです。"; } });
       on1("#tgYbHoka", function(){ stop(); kiku("", ""); });
       on1("#tgYbNo", function(){ setYobi({ no: 1 }); stop(); itsumo(true); });
       on1("#tgNaviNo", no);
-      talk([cfg.hello, "画面のお名前で、お呼びしてよいですか？"]);   /* 漢字の名前は読みが分からないので、声では言わない */
+      talk(["画面のお名前で、お呼びしてよいですか？"]);   /* 漢字の名前は読みが分からないので、声では言わない */
     }
     var w0 = whoNow(), nm0 = w0 ? clean(w0.name) : "";
-    if(yobi()) itsumo(); else if(nm0) yoiKa(nm0); else kiku("", "", true);
+    if(yobi()) itsumo(); else aisatsu(function(){ if(nm0) yoiKa(nm0); else kiku("", ""); });
   }
   function tourGo(steps){
     endTour(); SQ = null; WT = null;
@@ -594,7 +602,7 @@
   });
 
   window.TriBanso = {
-    version: "1.3",
+    version: "1.4",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawVoice(); drawVol(); },
     /* 声 */
     voiceOn: on, setVoice: setVoice, enqueue: enqueue, say: say, stop: stop, yomi: yomi, short: short, parts: parts,

@@ -497,7 +497,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-24-01</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-29-01</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -9270,6 +9270,8 @@ function mnGuideHTML(q, hl, has){
   return (q ? '' : toc) + body;
 }
 var MN_OPEN = 0;
+/* 2026-12-29-01：「使い方」の中身を文字だけで返す（あずさに質問されたときに渡す。利用者さんの記録は入らない） */
+window.ttGuideText = function(){ return MN_GUIDE.map(function(c){ return c[0] + '\n' + c[1].map(function(x){ return '・' + x[0] + '：' + x[1]; }).join('\n'); }).join('\n'); };
 function mnRender(){
   var q = String($('mnFind').value || '').trim();
   var tb = document.querySelector('#tabs button.on'), sec = tb ? $('tab-' + tb.getAttribute('data-tab')) : null;
@@ -11367,6 +11369,52 @@ if('serviceWorker' in navigator){
 }
 </script>
 
+<!-- 2026-12-29-01（宏史さんの指示「トライゲイトとトライタイムは同じナビゲーターのテイストでファーストインプレッション」）：
+     開くとナビゲーターの画面であずさが自己紹介し、よく使う所をひと回り案内する。伴走中は、帯のあずさの絵を押すと質問できる。
+     ・出すのは、その端末でその日はじめて開いたときだけ（訪問の合間に何度も開くため）
+     ・認証コード・使う人を選ぶ画面・スタートの窓・野木画面の鍵の窓が出ている間は待つ
+     ・案内するのは、その人の端末に出ているボタンだけ（職員に見せない所は案内しない）
+     ・あずさには、「使い方」の中身とタブの名前だけを渡す。利用者さんのお名前・記録は渡さない -->
+<script src="TriBanso.js"></script>
+<script>
+(function(){
+  "use strict";
+  var B = window.TriBanso; if(!B) return;
+  var DAY = "tribanso_tritime_day", today = new Date().toDateString();
+  function seen(el){ return !!(el && el.getClientRects().length); }
+  function id(x){ return document.getElementById(x); }
+  function tab(k){ return document.querySelector('#tabs button[data-tab="' + k + '"]'); }
+  B.setup({ voiceKey: "tritime_banso_koe", onAsk: B.askBox({
+    note: "利用者さんのお名前は、言わずに聞いてください。",
+    rule: "あなたは今、トライタイム（訪問の予定と記録の画面）の横で、職員の方に使い方を案内しています。下の【使い方】に書かれていることだけで答え、書かれていないことは推測で言わず、管理者か事務局に確かめるよう伝えてください。"
+      + "押す場所を案内するときは、【使い方】か【いま出ているタブ】にある名前だけを「」で示してください。病状や医療の判断には答えず、管理者か主治医に確かめるよう伝えてください。利用者さんのお名前を聞いても、答えの中で繰り返さないでください。",
+    context: function(){
+      var t = [].filter.call(document.querySelectorAll("#tabs button"), seen).map(function(b){ return b.textContent.trim(); });
+      return "【いま出ているタブ】" + t.join("／") + "\n\n【使い方】\n" + window.ttGuideText();
+    } }) });
+  function guide(){
+    var st = [], add = function(name, el, text){ if(seen(el)) st.push({ name: name, subs: [{ el: el, text: text }] }); };
+    if(document.querySelectorAll("#deptBar button, #deptBar select").length) add("使う部署", id("deptBar"), "いちばん上の「使う部署」です。ご自分の部署になっているか、確かめてください。");
+    add("予定", tab("plan"), "毎日いちばん使うのが、光っている「予定」です。1日の予定は、ここで見ます。");
+    add("キャンセル受付", tab("intake"), "キャンセルの連絡を受けたら、「キャンセル受付」を押して入れます。");
+    add("仮スケジュール表", id("ssTab"), "予定を組むときは、右の端の「仮スケジュール表」を押します。");
+    add("使い方", id("mnTab"), "使い方を調べるときは、左の端の「使い方」を押します。分からない言葉を打って、探すこともできます。");
+    st.push({ name: "おわり", last: true, subs: [{ el: null, text: "ご案内は以上です。分からないことがあったら、私の絵を押して、いつでも聞いてください。" }] });
+    B.walk(st);
+  }
+  try{ if(localStorage.getItem(DAY) === today) return; }catch(_){}
+  var ok = 0;
+  (function wait(){
+    var c = document.documentElement.className;
+    var shut = c.indexOf("openLocked") >= 0 || c.indexOf("labLocked") >= 0
+      || [].some.call(document.querySelectorAll("#ttLogin,#zeusGate,#shPick,#stStart,#chgPop,.ttWait"), seen);
+    ok = shut ? 0 : ok + 1;
+    if(ok < 4){ setTimeout(wait, 500); return; }   /* 窓が続けて出ることがあるので、2秒続けて何も出ていないのを見てから */
+    try{ localStorage.setItem(DAY, today); }catch(_){}
+    B.hello(guide);
+  })();
+})();
+</script>
 <!-- 2026-11-27：版の一覧（全システムの版をリアルタイムで出す・宏史さんの指示） -->
 <script src="TriVersions.js"></script>
 </body>

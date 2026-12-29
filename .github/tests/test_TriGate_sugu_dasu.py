@@ -81,7 +81,9 @@ async def test(p):
         assert not await pg.is_visible('#digBtn') and not await pg.is_visible('#tgAzBtn') and await pg.is_visible('#tgBanso'), 'いつもの画面のボタンが残っているか、あずさの帯が出ていません'
         assert await pg.evaluate("window.tsCompanyName()") == '', '前の会社を選んだことになっています'
         await pg.click(S + '.top [data-g="close"]'); assert await pg.is_visible('#digBtn') and not await pg.is_visible('#tgSugu'), 'いつもの画面に戻れません'
-        await pg.click('#tgSuguBtn'); await shot(pg, 'sugu_1_kaisha.png')
+        await pg.click('#tgSuguBtn'); t = await pg.inner_text('#tgSugu'); assert N not in t and N2 not in t, '開いただけで、登録した会社の名前が並んでいます'
+        await pg.fill('#tgsCo', '株式会社'); assert not await pg.query_selector(S + '[data-g="co"]'), '「株式会社」だけで、全部の会社が出ています'
+        await pg.fill('#tgsCo', '緑川'); t = await pg.inner_text('#tgSugu'); assert N2 in t and N not in t, '名前の一部で、合う会社だけが出ていません'; await shot(pg, 'sugu_1_kaisha.png')
         # ② 一覧の無い会社：探すところから
         await pg.click(S + '[data-g="co"] >> text=' + N2); await h2(pg, '取れる制度を探します')
         await pg.evaluate("""sv => document.getElementById('digBtn').addEventListener('click', function(ev){ ev.stopImmediatePropagation(); const b = this; b.disabled = true; document.getElementById('digStatus').textContent = '探しています（試験）';
@@ -97,7 +99,7 @@ async def test(p):
         # ③④ もう1社：食い違い・重なり・印刷
         MODE['yotei'] = 'ある'
         await pg.evaluate("sv => localStorage.setItem('trisight_dig_saved', JSON.stringify(sv))", SV(N))
-        await pg.click('#tgSuguBtn'); await pg.click(S + '[data-g="co"] >> text=' + N); await h2(pg, 'どの制度')
+        await pg.click('#tgSuguBtn'); await pg.fill('#tgsCo', '青空'); await pg.click(S + '[data-g="co"] >> text=' + N); await h2(pg, 'どの制度')
         t = await pg.inner_text('#tgsDashita'); assert '電話に、まだ' in t and '前に出した補助金' in t, '出した制度の一覧がありません：' + t
         await pg.click(S + '[data-g="sd"]'); await h2(pg, 'どんなお金'); await pg.click(S + '[data-g="toi"]'); await kotae(pg, ['お客様を待たせないため', '来年4月に配車システムを買う', '報告は要らない'])
         await h2(pg, 'あと少し'); t = await pg.inner_text('#tgSugu'); assert '実績報告を出します' in t and '費用が重なるかもしれません' in t, '食い違いか重なりの知らせがありません：' + t; await shot(pg, 'sugu_4_kekka.png')
@@ -108,6 +110,7 @@ async def test(p):
         await pg.check('#tgsKaku'); await shot(pg, 'sugu_6_kakunin.png'); await pg.click(S + '[data-g="print"]'); await h2(pg, 'あとは出すだけ')
         assert await pg.evaluate("window.__p") == 1, '印刷されていません'
         a = await pg.evaluate("document.getElementById('tgAppPrintArea').textContent"); assert '申請書一式の確認表' in a and '電話調査の備え' in a and '来年4月に配車システム' in a and '見積書は何社' in a, '印刷物の中身が足りません'
+        d = await pg.evaluate("document.querySelector('#tgAppPrintArea .tgden').textContent"); assert '報告は要らない' not in d and '実績報告を出します' in d, '電話のそばに置く紙に、間違えた答えが載っています'
         hh = await pg.evaluate("() => { const x = document.querySelector('#tgAppPrintArea .tgden'); const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;width:703px'; d.innerHTML = x.innerHTML; document.body.appendChild(d); document.getElementById('tgAppPrintArea').style.display = 'block'; const h = x.getBoundingClientRect().height; document.getElementById('tgAppPrintArea').style.display = ''; d.remove(); return h; }")
         assert hh < 1032 * 0.7, '「電話調査の備え」の下に余白が残っていません：' + str(hh)
         c = await pg.evaluate("() => JSON.parse(localStorage.getItem('tritask_inbox')).filter(x => x.src_id === 'mlit-apptest' && x.tg_sugu && x.tg_sugu.dashita)[0]")
@@ -123,7 +126,7 @@ async def test(p):
         assert await pg.evaluate("window.__koe.max") == 1, '声が重なっています'
         await pg.context.close()
         # ⑥
-        pg = await page(390, 800); await pg.click('#tgSuguBtn'); await fit(pg, '会社'); await pg.click(S + '[data-g="co"] >> text=' + N); await h2(pg, 'どの制度'); await fit(pg, '制度')
+        pg = await page(390, 800); await pg.click('#tgSuguBtn'); await fit(pg, '会社'); await pg.click(S + '[data-g="coall"]'); await pg.click(S + '[data-g="co"] >> text=' + N); await h2(pg, 'どの制度'); await fit(pg, '制度')
         await pg.click(S + '[data-g="sd"]'); await h2(pg, 'どんなお金'); await fit(pg, '説明'); await pg.click(S + '[data-g="toi"]'); await fit(pg, '質問'); await shot(pg, 'sugu_9_iphone.png'); await pg.context.close()
         assert not errs, '画面の中で誤りが出ました：' + errs[0]
     finally:

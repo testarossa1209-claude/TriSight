@@ -121,8 +121,24 @@
   }
 
   /* ---------- ① 会社 ---------- */
-  function kaisha(){
+  /* 会社が2社以上あるときは、名前を並べない（コンサルが新しいお客様の前で開くと、ほかのお客様の名前が見えてしまうため）。
+     名前の一部を2文字以上入れると、合う会社だけを出す。1社だけのとき（自社で使う方）は、そのまま出す */
+  function kaisha(all){
     var ops = [].filter.call(id("digCompanySel").options, function(o){ return o.value; });
+    if(ops.length > 1 && all !== true){
+      show(1, "<h2>どの会社の申請ですか</h2>"
+        + '<p>会社の名前の一部を、2文字以上入れてください。</p><input type="text" id="tgsCo" autocomplete="off" aria-label="会社の名前" style="width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:12px 14px;border:1px solid #afb8c1;border-radius:10px"><div id="tgsCoHit" style="margin-top:10px"></div>'
+        + '<div class="btns"><button type="button" data-g="sheet">基本情報シートから会社を読み込む</button><button type="button" data-g="coall">登録した会社をすべて見る</button></div><p class="ng tgsMsg"></p>',
+        "光っている欄に、申請書を出す会社の名前を入れてください。一部だけで構いません。", "#tgsCo");
+      var nz = function(t){ return String(t || "").normalize("NFKC").replace(/\s/g, "").toLowerCase(); }, inp = id("tgsCo"), hit = id("tgsCoHit");
+      inp.addEventListener("input", function(){
+        var w = nz(inp.value), kabu = /^(株式|式会|会社|株式会|式会社|株式会社|合同|同会|合同会|合同会社|有限|限会|有限会|有限会社)$/.test(w);
+        var h = w.length < 2 || kabu ? [] : ops.map(function(o, i){ return { t: o.text, i: i }; }).filter(function(x){ return nz(x.t).indexOf(w) >= 0; });
+        hit.innerHTML = h.map(function(x){ return '<button type="button" class="pick" data-g="co" data-i="' + x.i + '">' + esc(x.t) + "</button>"; }).join("")
+          || (w.length < 2 ? "" : '<p class="mt">' + (kabu ? "「株式会社」などの前後の、会社ごとの名前を入れてください。" : "合う会社がありません。初めての会社は、基本情報シートに登録してから読み込んでください。") + "</p>");
+      });
+      return;
+    }
     show(1, "<h2>どの会社の申請ですか</h2>"
       + (ops.length ? ops.map(function(o, i){ return '<button type="button" class="pick" data-g="co" data-i="' + i + '">' + esc(o.text) + "</button>"; }).join("")
         : '<p>まだ会社が登録されていません。基本情報シートに登録した会社を読み込みます。</p>')
@@ -328,10 +344,10 @@
     var s = g.setsumei || {}, a = g.shinseisho || {}, k = arr(g.kotae), th = function(t, v){ return "<tr><th>" + t + "</th><td>" + v + "</td></tr>"; };
     var ny = naoshi(g);
     return '<div class="tgapp-page tgapp-doc tgden"><h4>電話調査の備え（電話のそばに置いてください）</h4><div class="tgapp-sub">制度：' + esc(cut(g.seido, 80)) + "　／　作った日：" + esc(day(g.dashita || new Date().toISOString())) + "</div><table>"
-      + th("何のためのお金か", esc(cut(s["目的"], 80))) + th("使い道", esc(cut(arr(a.keikaku).join("／"), 140)) || esc(cut(k[0], 100))) + th("金額", "事業費の総額 " + (esc(a.sougaku) || "＿＿＿＿＿＿円") + "　／　申請額 " + (esc(a.shinsei) || "＿＿＿＿＿＿円")) + th("時期と買う物", esc(cut(k[1], 100)))
+      + th("何のためのお金か", esc(cut(s["目的"], 80))) + th("使い道", esc(cut(arr(a.keikaku).join("／"), 140)) || esc(cut(k[0], 100))) + th("金額", "事業費の総額 " + (esc(a.sougaku) || "＿＿＿＿＿＿円") + "　／　申請額 " + (esc(a.shinsei) || "＿＿＿＿＿＿円")) + th("時期と買う物", esc(cut(ny[2] || k[1], 100)))
       + th("取った後の報告", esc(cut(s["取った後"], 80))) + th("電話に出る担当者", "") + "</table>"
       + '<table><tr><th style="width:46%">聞かれそうなこと</th><th style="width:auto">答え</th></tr>'
-      + arr(g.toi).map(function(t, i){ return "<tr><td>" + esc(t) + "</td><td>" + esc(cut(k[i], 90)) + (ny[i + 1] ? "<br><b>正しくは：" + esc(cut(ny[i + 1], 80)) + "</b>" : "") + "</td></tr>"; }).join("")
+      + arr(g.toi).map(function(t, i){ return "<tr><td>" + esc(t) + "</td><td>" + esc(cut(ny[i + 1] || k[i], 90)) + "</td></tr>"; }).join("")   /* 食い違った答えは載せない（電話に出た職員が、そのまま読んでしまうため）。正しい中身だけを載せる */
       + arr(g.kikareru).map(function(x){ return "<tr><td>" + esc(cut(x["問"], 60)) + "</td><td>" + esc(cut(x["中身"], 60)) + "</td></tr>"; }).join("") + "</table>"
       + '<p>分からないことを聞かれたら、その場で作らず「確かめて折り返します」と答えてください。</p></div>';
   }
@@ -381,6 +397,7 @@
     if(k === "close") close();
     else if(k === "co") pickCo(Number(b.getAttribute("data-i")));
     else if(k === "sheet") sheet();
+    else if(k === "coall") kaisha(true);
     else if(k === "dig") digStart();
     else if(k === "motto"){ S.motto = true; seidoMe(); }
     else if(k === "seido"){ hush(); if(co()) seidoMe(); else kaisha(); }

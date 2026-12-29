@@ -75,6 +75,9 @@ async def test(p):
         assert g and g['pref'] == '東京都' and g['src'] == 'mlit', '①②東京都・国交省の発掘がトライゲイトへ渡りません：' + str(g)
         await pg.click('#digPaneClose')
         # ③ 厚生労働省
+        # 2026-12-30：トライトークは答えている最中に届いた頼みを受けない決まり。前の発掘の返事が終わるのを待ってから頼む
+        #（待たずに頼むと、頼みが受け付けられず「渡りません：None」で落ちる。夜の巡回 #376・#389）
+        await pg.wait_for_function("!TriTalk._wakeState().busy", timeout=60000)
         await pg.evaluate("localStorage.removeItem('__dig_got')")
         await pg.evaluate("void TriTalk._handle('東京の厚生労働省の助成金を発掘して', true)")
         # 前の発掘（国交省）の遅れた書き込みが混ざることがあるため、厚生労働省の分が届くまで待つ（点検の機械で一度起きた）

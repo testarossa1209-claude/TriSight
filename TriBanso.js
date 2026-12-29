@@ -18,6 +18,10 @@
      最初に、あずさが名乗ってご挨拶をする（2026-12-29・宏史さんの指示「機能の紹介よりもナビゲーターとして、あずさが自己紹介が最初」）。
      ご挨拶は、あずさの絵を大きく出した「ナビゲーターの画面」で行い（言葉は全部の画面で共通＝下の hello）、終わると閉じて段の案内に入る。
      案内の間は、帯の左にいつもあずさの絵が出ていて、絵を押すとすぐ質問できる（onAsk を渡した画面だけ）。絵は azusa.png。
+     必要な方だけを案内する画面では TriBanso.tour(steps, { ask:true })。ナビゲーターの画面に「必要」「不必要」のボタンが出て、
+     「必要」を押したときだけ案内する（トライサイト・2026-12-29 17:47 の宏史さんの指示）。
+     段を画面の状態で決めないとき（使い方をひと回り案内するだけなど）は TriBanso.hello(function(){ TriBanso.walk([…]); })。
+     「あずさに聞く」の窓が無い画面は、onAsk に TriBanso.askBox({ rule:"…", context:function(){ return 渡す説明; } }) を渡すと、共通の窓が使える。
      そのあと tour は上から順に when を見て、最初に当てはまった段を案内する。画面が進めば、段も自分で進む。
      当てはまる段が無い間は、いまの案内のまま待つ。声は段ごとに最初の1回だけ（戻ってきたときは文字と光る枠だけ）。
      ほかの案内（show・guide・seq・walk・waitTalk）が始まったら、tour は自分で退く。
@@ -37,6 +41,8 @@
 
   var cfg = {
     hello: "こんにちは。ナビゲーターのあずさです。ここからは、あずさがアテンドしていきますので、安心してついてきてくださいね。",   /* 最初のご挨拶（"" なら無し） */
+    helloAsk: "こんにちは。ナビゲーターのあずさです。ご案内が必要でしたら、あずさがアテンドしていきますので、安心してついてきてくださいね。ご案内は、必要ですか？",   /* 必要かどうかを先に聞く画面のご挨拶 */
+    busy: null,                 /* true を返す間は案内の声を出さない（ご本人があずさと話している最中など） */
     voiceKey: "tribanso_koe",   /* 声の入・切を端末に覚える名前（"0" が切。初めは入） */
     quiet: false,               /* true なら声を一切出さない（夜の自動処理など） */
     stopButton: null,           /* 帯の外に置いた「読み上げを止める」（声が鳴っている間だけ出す） */
@@ -116,7 +122,7 @@
   }
   /* 声が終わったら解ける約束を返す。声が切・読まないときは null */
   function say(text){
-    if(cfg.quiet || !on() || !text) return null;
+    if(cfg.quiet || !on() || !text || (cfg.busy && cfg.busy())) return null;
     return enqueue(text).catch(function(){});
   }
   /* 括弧の中身ごと読まない（2026-12-03-08「かっこ内は読まなくてもいい・途中で切れている」） */
@@ -134,12 +140,12 @@
     + ".tgArrow{display:inline-block;color:#d62828;font-weight:900;font-size:20px;line-height:1;margin:0 6px 0 0;vertical-align:middle;animation:tgArrowA .9s ease-in-out infinite}"
     + "@keyframes tgArrowA{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}"
     + "@keyframes tgGlowA{0%,100%{box-shadow:0 0 0 0 rgba(240,160,32,.55)}50%{box-shadow:0 0 0 8px rgba(240,160,32,0)}}"
-    + "#tgBanso{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:10002;width:min(680px,94vw);box-sizing:border-box;background:#fff;border:2px solid #1f5aa6;border-radius:12px;box-shadow:0 8px 30px rgba(22,33,58,.25);padding:10px 14px;font-size:14px;line-height:1.7;color:var(--ink,#16213a)}"
+    + "#tgBanso{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:10002;width:min(680px,94vw);box-sizing:border-box;background:#fff;border:2px solid #1f5aa6;border-radius:12px;box-shadow:0 8px 30px rgba(22,33,58,.25);padding:10px 14px;font-size:14px;line-height:1.7;color:#16213a;text-align:left}"
     + "#tgBanso .who{font-weight:bold;color:#1f5aa6;margin-right:6px}"
-    + "#tgBansoSub{font-size:12.5px;color:var(--muted,#5f6b7a)}"
+    + "#tgBansoSub{font-size:12.5px;color:#5f6b7a}"
     + "#tgBanso .btns{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}"
-    + "#tgBanso button{font:inherit;font-size:13px;border:1px solid var(--line,#c9d1dc);background:#fff;color:inherit;border-radius:999px;padding:4px 14px;cursor:pointer}"
-    + "#tgBanso button.go{background:var(--ink,#16213a);color:#fff;border-color:var(--ink,#16213a);font-weight:bold}"
+    + "#tgBanso button{font:inherit;font-size:13px;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:999px;padding:4px 14px;cursor:pointer}"
+    + "#tgBanso button.go{background:#16213a;color:#fff;border-color:#16213a;font-weight:bold}"
     /* あずさの絵（帯の左・いつも出ている）と、ナビゲーターの画面 */
     + "#tgBanso{padding-left:132px;min-height:124px}"
     + ".tgKao{background:#e9eef6 url(azusa.png) 60% 0/167% no-repeat;border-radius:50%;border:3px solid #1f5aa6;box-sizing:border-box;display:block}"
@@ -152,8 +158,14 @@
     + "#tgNavi .nm{font-size:14px;color:#1f5aa6;font-weight:bold}#tgNaviMsg{text-wrap:balance;font-size:18px;line-height:1.8;margin:8px 0 4px}#tgNaviSub{font-size:13px;color:#5f6b7a;min-height:1.6em}"
     + "#tgNavi button{font:inherit;font-size:15px;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:999px;padding:9px 22px;margin:8px 4px 0;cursor:pointer}"
     + "#tgNavi button.go{background:#1f5aa6;border-color:#1f5aa6;color:#fff;font-weight:bold}"
+    /* 共通の「あずさに聞く」の窓 */
+    + "#tgKiku{position:fixed;left:50%;transform:translateX(-50%);z-index:10003;width:min(680px,94vw);box-sizing:border-box;background:#fff;color:#16213a;border:1px solid #1f5aa6;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px;line-height:1.7;overflow:hidden}"
+    + "#tgKiku .hd{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#eef4fc;font-weight:bold}#tgKikuLog{max-height:min(38vh,320px);overflow:auto;padding:8px 14px}"
+    + "#tgKikuLog p{margin:6px 0}#tgKikuLog b{color:#1f5aa6;margin-right:6px}#tgKikuSt{min-height:1.6em;padding:0 14px;font-size:12.5px;color:#5f6b7a}"
+    + "#tgKiku .ft{display:flex;gap:6px;padding:8px 14px 12px}#tgKiku input{flex:1;min-width:0;font:inherit;font-size:16px;padding:7px 10px;border:1px solid #c9d1dc;border-radius:8px;background:#fff;color:#16213a}"
+    + "#tgKiku button{font:inherit;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:8px;padding:6px 12px;cursor:pointer}"
     + "@media (max-width:560px){#tgBanso{padding-left:86px;min-height:92px}#tgBanso #tgBansoKao{left:10px;width:68px}#tgBansoKao .tgKao{width:68px;height:68px}#tgNavi .tgKao{width:150px;height:150px}}"
-    + "@media print{#tgNavi{display:none!important}#tgBanso{display:none!important}.tgGlow{outline:none!important;animation:none!important}.tgArrow{display:none!important}}";
+    + "@media print{#tgKiku,#tgNavi{display:none!important}#tgBanso{display:none!important}.tgGlow{outline:none!important;animation:none!important}.tgArrow{display:none!important}}";
   document.head.appendChild(css);
   var bar = document.createElement("div");
   bar.id = "tgBanso"; bar.setAttribute("role", "status"); bar.setAttribute("aria-live", "polite"); bar.style.display = "none";
@@ -170,7 +182,15 @@
   function askb(){ return '<button type="button" data-bs="again">もう一度読む</button>' + (cfg.onAsk ? '<button type="button" data-bs="ask">あずさに聞く（声で聞けます）</button>' : ""); }
   function note(t){ if(!t) sub.removeAttribute("data-note"); sub.textContent = t || ""; sub.style.display = t ? "" : "none"; }
   function text(t){ msg.textContent = t; bar.style.display = ""; }
+  /* 帯が出ている間は、画面のいちばん下に帯の分の余白を足す（下の端のボタンが帯に隠れて押せなくならないように） */
+  var pad0 = null;
+  function room(){
+    var b = document.body, h = bar.offsetHeight;
+    if(h){ if(pad0 === null) pad0 = b.style.paddingBottom; b.style.paddingBottom = (h + 70) + "px"; }
+    else if(pad0 !== null){ b.style.paddingBottom = pad0; pad0 = null; }
+  }
   function glow(el){
+    room();
     [].forEach.call(document.querySelectorAll(".tgGlow"), function(x){ x.classList.remove("tgGlow"); });
     [].forEach.call(document.querySelectorAll(".tgArrow"), function(x){ x.remove(); });
     if(!el) return;
@@ -261,19 +281,43 @@
 
   /* 開いた時からの伴走。steps＝[{ key, when, el, text, voice }]（使い方は冒頭） */
   function val(x){ return typeof x === "function" ? x() : x; }
-  function tour(steps){
+  function tour(steps, o){
+    if(cfg.hello && !(o && o.hello === false)) hello(function(){ tourGo(steps); }, o); else tourGo(steps);
+  }
+  /* 自己紹介。o.ask＝「必要」「不必要」を聞き、「必要」のときだけ then へ進む。
+     ask でないときは、声が終わったら（声が切・声が作れないときは、読める長さだけ待って）自分で then へ進む */
+  function hello(then, o){
     endTour(); SQ = null; WT = null;
-    var my = { cur: null, said: {}, talking: null, hi: !!cfg.hello, iv: 0, el: null, unlock: false }; T = my;
+    var ask = !!(o && o.ask), words = ask ? cfg.helloAsk : cfg.hello, wait = false;
+    var my = { talking: null, iv: 0 }; T = my;
+    function go(){ if(T !== my) return; endTour(); then(); }
+    function greet(){
+      wait = false;
+      var t0 = Date.now(), p = say(words); my.talking = p;
+      Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null;
+        if(!ask) setTimeout(go, Math.max(400, 5000 - (Date.now() - t0))); });
+    }
+    bar.style.display = "none"; glow(null);
+    naviOpen(words, ask, function(){
+      if(T !== my) return;
+      if(wait && !ask){ this.textContent = "すぐに始める"; navi.querySelector("#tgNaviSub").textContent = ""; greet(); return; }
+      go();
+    }, function(){ end(); });
+    audioOk().then(function(ok){
+      if(T !== my) return;
+      if(ok || !on() || cfg.quiet){ greet(); return; }
+      wait = true;   /* 音が止められている：画面を押していただいてから、声で自己紹介を始める */
+      if(!ask) navi.querySelector("#tgNaviGo").textContent = "あずさの案内をはじめる";
+      navi.querySelector("#tgNaviSub").textContent = ask ? "絵を押すと、あずさが声でお話しします。" : "押すと、あずさが声でお話しします。";
+      navi.querySelector(".tgKao").addEventListener("click", function(){ if(T === my && wait){ navi.querySelector("#tgNaviSub").textContent = ""; greet(); } });
+    });
+  }
+  function tourGo(steps){
+    endTour(); SQ = null; WT = null;
+    var my = { cur: null, said: {}, talking: null, iv: 0, el: null, unlock: false }; T = my;
     /* 開いただけの画面では、ブラウザが音を止めることがある。止められているときは声を作らず、画面が一度押されてから話す */
     audioOk().then(function(ok){
       if(T !== my) return;
-      if(my.hi){
-        if(ok || !on() || cfg.quiet){ my.unlock = true; greet(); return; }
-        my.wait = true;   /* 音が止められている：ボタンを押していただいてから、声で自己紹介を始める */
-        navi.querySelector("#tgNaviGo").textContent = "あずさの案内をはじめる";
-        navi.querySelector("#tgNaviSub").textContent = "押すと、あずさが声でお話しします。";
-        return;
-      }
       if(ok || !on() || cfg.quiet){ my.unlock = true; speak(); return; }
       note("画面のどこかを一度押すと、あずさの声が出ます。");
       var h = function(){
@@ -284,37 +328,23 @@
       };
       document.addEventListener("pointerdown", h, true); document.addEventListener("keydown", h, true);
     });
-    /* 自己紹介。声が終わったら（声が切・声が作れないときは、読める長さだけ待って）段の案内へ */
-    function greet(){
-      var t0 = Date.now(), p = say(cfg.hello); my.talking = p;
-      Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null;
-        setTimeout(function(){ if(T === my) begin(); }, Math.max(400, 5000 - (Date.now() - t0))); });
-    }
-    function begin(){ if(!my.hi) return; cutTour(); my.hi = false; my.unlock = true; naviClose(); look(); }
-    if(my.hi){
-      bar.style.display = "none"; glow(null);
-      naviOpen(function(){
-        if(T !== my) return;
-        if(my.wait){ my.wait = false; this.textContent = "すぐに始める"; navi.querySelector("#tgNaviSub").textContent = ""; greet(); return; }
-        begin();
-      }, function(){ end(); });
-    }
     function speak(again){
-      var s = my.cur; if(!s || !my.unlock) return;
-      if(my.said[s.key] && !again) return;
+      var s = my.step; if(!s || !my.unlock) return;
+      if(my.said[my.cur] && !again) return;
       if(!on() || cfg.quiet) return;
-      my.said[s.key] = 1;
+      my.said[my.cur] = 1;
       var p = say(s.voice === undefined ? msg.textContent : val(s.voice)); my.talking = p;
       if(p) p.then(function(){ if(my.talking === p) my.talking = null; });
     }
     function look(){
-      if(T !== my || my.hi) return;   /* 自己紹介の間は、案内を始めない */
+      if(T !== my) return;
       var s = null;
       for(var i = 0; i < steps.length; i++){ var hit = false; try{ hit = !!steps[i].when(); }catch(_){} if(hit){ s = steps[i]; break; } }
       if(!s) return;
       var t = val(s.text), el = pickEl(s.el);
-      if(my.cur !== s){
-        cutTour(); my.cur = s; text(t); nx.innerHTML = askb(); glow(el); my.el = el;
+      var key = val(s.key); my.step = s;
+      if(my.cur !== key){
+        cutTour(); my.cur = key; text(t); nx.innerHTML = askb(); glow(el); my.el = el;
         RP = function(){ speak(true); };
         speak();
       }else{
@@ -328,12 +358,12 @@
   /* ナビゲーターの画面（あずさの自己紹介） */
   var navi = null;
   function naviClose(){ if(navi){ navi.remove(); navi = null; } }
-  function naviOpen(go, no){
+  function naviOpen(words, ask, go, no){
     naviClose();
     navi = document.createElement("div"); navi.id = "tgNavi"; navi.setAttribute("role", "dialog"); navi.setAttribute("aria-modal", "true"); navi.setAttribute("aria-labelledby", "tgNaviMsg");
     navi.innerHTML = '<div><span class="tgKao" role="img" aria-label="あずさ"></span><div class="nm">ナビゲーター　あずさ</div><div id="tgNaviMsg"></div><div id="tgNaviSub"></div>'
-      + '<button type="button" class="go" id="tgNaviGo">すぐに始める</button><button type="button" id="tgNaviNo">案内なしで使う</button></div>';
-    navi.querySelector("#tgNaviMsg").textContent = cfg.hello;
+      + '<button type="button" class="go" id="tgNaviGo">' + (ask ? "必要" : "すぐに始める") + '</button><button type="button" id="tgNaviNo">' + (ask ? "不必要" : "案内なしで使う") + '</button></div>';
+    navi.querySelector("#tgNaviMsg").textContent = words;
     document.body.appendChild(navi);
     navi.querySelector("#tgNaviGo").addEventListener("click", go);
     navi.querySelector("#tgNaviNo").addEventListener("click", no);
@@ -352,11 +382,63 @@
     });
   }
 
+  /* 共通の「あずさに聞く」の窓。開く関数を返す（onAsk に渡す）。開くと、すぐ声を聞き取り始める。
+     o＝{ rule:その画面での答え方の決まり, context:毎回渡す説明を返す, note:窓に出しておく断り }。
+     画面の中身（お名前など）は渡さない。渡すのは context が返したものと、ご本人が話した言葉だけ */
+  function askBox(o){
+    var box = null, log, st, inp, hist = [], busy = false, gen = 0;
+    function line(who, t){ var p = document.createElement("p"), b = document.createElement("b"); b.textContent = who; p.appendChild(b); p.appendChild(document.createTextNode(t)); log.appendChild(p); log.scrollTop = log.scrollHeight; }
+    function hush(){ gen++; try{ if(window.TriVoice && window.TriVoice.stopListen) window.TriVoice.stopListen(); }catch(_){} }
+    function close(){ hush(); stop(); if(box){ box.remove(); box = null; } }
+    function send(t){
+      t = String(t || "").trim(); if(!t || busy || !box) return;
+      busy = true; line("あなた", t); st.textContent = "あずさが考えています…";
+      hist.push({ role: "user", content: t });
+      parts().then(function(){
+        return window.TriSecretaries.ask("azusa", hist, { fast: true, extra: "\n\n【この会話の決まり】" + (o.rule || "") + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。\n\n" + (o.context ? o.context() : "") });
+      }).then(function(a){
+        a = String(a || "").replace(/^\s*あずさ[：:]\s*/, "").trim();
+        hist.push({ role: "assistant", content: a }); hist = hist.slice(-20);
+        if(box){ line("あずさ", a); st.textContent = ""; say(a); }
+      }).catch(function(e){ hist.pop(); if(box) st.textContent = "あずさに届きませんでした：" + (e && e.message ? e.message : e); })
+      .then(function(){ busy = false; });
+    }
+    function listen(){
+      stop(); var g = ++gen;
+      parts().then(function(){
+        if(g !== gen || !box) return;
+        if(!window.TriVoice || !window.TriVoice.listen){ st.textContent = "この端末は声の会話に未対応です（文字で入力してください）。"; return; }
+        window.TriVoice.listen({ language: "ja", endSilenceMs: 1300, listeningMessage: "聞いています…（話し終えると自動で送ります）",
+          status: function(t){ if(g === gen && t && box) st.textContent = t; },
+          onText: function(t){ if(g !== gen) return; gen++; if(box) st.textContent = ""; send(t); },
+          onEnd: function(why){ if(g === gen && why === "nospeech" && box) st.textContent = "声が聞こえませんでした。もう一度🎤を押してください。"; } });
+      }).catch(function(e){ if(box) st.textContent = String(e && e.message || e); });
+    }
+    return function(){
+      if(!box){
+        box = document.createElement("div"); box.id = "tgKiku";
+        box.innerHTML = '<div class="hd"><span>あずさに聞く</span><button type="button" data-k="x">閉じる</button></div><div id="tgKikuLog"></div><div id="tgKikuSt"></div>'
+          + '<div class="ft"><input type="text" placeholder="文字で聞くときはここに"><button type="button" data-k="mic" title="話して聞く">🎤</button><button type="button" data-k="send">送る</button></div>';
+        document.body.appendChild(box);
+        log = box.querySelector("#tgKikuLog"); st = box.querySelector("#tgKikuSt"); inp = box.querySelector("input");
+        line("あずさ", "何でもお聞きください。" + (o.note || ""));
+        box.addEventListener("click", function(ev){
+          var k = ev.target.getAttribute && ev.target.getAttribute("data-k");
+          if(k === "x") close(); else if(k === "mic") listen(); else if(k === "send"){ hush(); var v = inp.value; inp.value = ""; send(v); }
+        });
+        inp.addEventListener("keydown", function(ev){ if(ev.key === "Enter" && !ev.isComposing){ hush(); var v = inp.value; inp.value = ""; send(v); } });
+      }
+      var r = bar.getBoundingClientRect();
+      box.style.bottom = (r.height ? Math.round(window.innerHeight - r.top + 30) : 14) + "px";
+      listen();
+    };
+  }
+
   /* 帯を閉じる。keepVoice＝次の案内を続けて始めるとき（鳴っている声は最後まで流す） */
   function end(keepVoice){
     endTour(); SQ = null; WT = null; if(W) W.tok = null; W = null;
     if(cfg.onEnd) cfg.onEnd();
-    glow(null); bar.style.display = "none"; if(!keepVoice) stop();
+    bar.style.display = "none"; glow(null); if(!keepVoice) stop();
   }
 
   part("tgBansoStop").addEventListener("click", stop);
@@ -371,12 +453,12 @@
   });
 
   window.TriBanso = {
-    version: "1.0",
+    version: "1.1",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawVoice(); },
     /* 声 */
     voiceOn: on, setVoice: setVoice, enqueue: enqueue, say: say, stop: stop, yomi: yomi, short: short, parts: parts,
     /* 案内 */
-    show: show, guide: guide, seq: seq, walk: walk, waitTalk: waitTalk, tour: tour, end: end,
+    show: show, guide: guide, seq: seq, walk: walk, waitTalk: waitTalk, tour: tour, hello: hello, askBox: askBox, end: end,
     glow: glow, note: note, text: text,
     /* 帯の中の部品（ボタンを足す・文字を書くため） */
     el: { bar: bar, msg: msg, next: nx, sub: sub }

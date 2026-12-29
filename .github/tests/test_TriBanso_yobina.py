@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """あずさが使う人を呼び名で呼ぶ（2026-12-30・宏史さんの指示「親近感を持たせる声かけ」）の試験
-① 初めて開くと、自己紹介のあと「何とお呼びすればよいですか」と聞き、決めるまで勝手に進まない。漢字の呼び名は読みを入れるまで決まらない
+① 初めて開くと、まず自己紹介だけの画面が出て、話し終わってから「何とお呼びすればよいですか」と聞き、決めるまで勝手に進まない。漢字の呼び名は読みを入れるまで決まらない
 ② 「聞いてみる」と声は読みで呼び、画面は呼び名で出る。「さん」は二重に付かない。決めると案内に入る
 ③ 2回目からは時刻の挨拶と呼び名で始まり、自己紹介はしない。案内の文には名前が付かず、ねぎらいには付く
 ④ 「〇〇さんではない」「呼び名を変える」で聞き直せる。聞き直している間は進まない。「名前は呼ばない」なら名前なしの挨拶
@@ -38,7 +38,7 @@ async def test(p):
     try:
         # ①
         c = await ctx(9); pg = await open_(c, 'TriGate.html')
-        await navi(pg, 'ナビゲーターのあずさです'); await navi(pg, '何とお呼びすればよいですか'); await said(pg, 'ナビゲーターです'); await said(pg, '何とお呼びすればよいですか'); await shot(pg, 'yobina_1_hajimete.png')
+        await navi(pg, 'ナビゲーターのあずさです'); assert not await pg.query_selector('#tgYbN') and '何とお呼び' not in await pg.inner_text('#tgNavi'), '自己紹介と同時に呼び名を聞いています'; await shot(pg, 'yobina_0_aisatsu.png'); await navi(pg, '何とお呼びすればよいですか'); await said(pg, 'ナビゲーターです'); await said(pg, '何とお呼びすればよいですか'); await shot(pg, 'yobina_1_hajimete.png')
         await pg.wait_for_timeout(5500); assert await pg.query_selector('#tgYbN'), '決める前に勝手に進みました'
         await pg.click('#tgYbOk'); assert '呼び名を入れて' in await pg.inner_text('#tgNaviSub')
         await pg.fill('#tgYbN', '花子'); await pg.click('#tgYbOk'); assert '読みを、ひらがなで' in await pg.inner_text('#tgNaviSub'), '読みが無いのに決まりました'
@@ -52,6 +52,12 @@ async def test(p):
         pg = await open_(c, 'TriGate.html'); await navi(pg, 'おはようございます、花子さん。'); t = await pg.inner_text('#tgNavi'); assert 'ナビゲーターのあずさです' not in t, '2回目も自己紹介をしています'
         await said(pg, 'おはようございます、はなこさん。'); assert await pg.inner_text('#tgYbChigau') == '花子さんではない'
         if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, 'yobina_3_nikaime.png'))
+        # 聞き逃したとき：自己紹介をもう一度聞ける
+        await pg.close(); pg = await open_(c, 'TriGate.html'); await pg.click('#tgYbMou'); await navi(pg, 'ナビゲーターのあずさです'); await said(pg, 'ナビゲーターです'); await navi(pg, 'おはようございます、花子さん。')
+        # 音が止められている画面：自己紹介は、押していただいてから話す（黙って次へ進まない）
+        c2 = await ctx(9); await c2.add_init_script("window.AudioContext = function(){ this.state = 'suspended'; this.close = function(){}; }; Object.defineProperty(navigator, 'userActivation', { get: () => ({ hasBeenActive: !!window.__oshita }) });")
+        p2 = await open_(c2, 'TriGate.html'); await navi(p2, 'あずさの案内をはじめる'); await p2.wait_for_timeout(6000); assert await p2.evaluate("window.__koe.log.length") == 0 and not await p2.query_selector('#tgYbN'), '声が出ないまま、呼び名の質問へ進みました'
+        await p2.evaluate("window.__oshita = 1"); await p2.click('#tgNaviGo'); await said(p2, 'ナビゲーターです'); await navi(p2, '何とお呼びすればよいですか'); await said(p2, '何とお呼び'); await c2.close()
         # ④
         await pg.click('#tgYbKae'); assert await pg.input_value('#tgYbN') == '花子' and await pg.input_value('#tgYbY') == 'はなこ'
         await pg.wait_for_timeout(6000); assert await pg.query_selector('#tgYbN'), '呼び名を直している間に進みました'

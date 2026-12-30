@@ -66,14 +66,14 @@ async def test(p):
     await pg.evaluate("localStorage.setItem('tritime_zreg','1')"); await pg.reload(); await pg.wait_for_timeout(2000)
     if SHOTS: await pg.evaluate("document.getElementById('cardToday').scrollIntoView()"); await pg.screenshot(path=os.path.join(SHOTS, 'watashi_3.png'))
     t = await pg.inner_text('#cardToday'); assert await pg.is_visible('#my_open') and '私の予定' in t and '訪問' not in t, '宏史さんの画面に「訪問」が出ています：' + t
-    # ⑥ 宏史さんの端末では「ご要望」を出さず、自分の予定のページでは「対照表」「2名体制」も出さない（12-30 14:17）
+    # ⑥ 宏史さんの端末では「ご要望」「使い方」を出さず、自分の予定のページでは「対照表」「2名体制」も出さない（12-30 14:17）
     TAB = "['rqTab','kpTab','nmTab','mnTab'].filter(function(i){ return document.getElementById(i).offsetParent; })"
-    assert await pg.evaluate(TAB) == ['mnTab'], 'ふつうの画面のつまみが違います：' + str(await pg.evaluate(TAB))
+    assert await pg.evaluate(TAB) == [], 'ふつうの画面のつまみが違います：' + str(await pg.evaluate(TAB))
     if SHOTS: await pg.evaluate("window.scrollTo(0,0)"); await pg.wait_for_timeout(300); await pg.screenshot(path=os.path.join(SHOTS, 'watashi_4.png'))
     await pg.click('#deptBar button:has-text("訪問看護部")'); await pg.wait_for_timeout(600)
-    assert await pg.evaluate(TAB) == ['kpTab', 'nmTab', 'mnTab'], '訪問看護部を選んだときのつまみが違います：' + str(await pg.evaluate(TAB))
+    assert await pg.evaluate(TAB) == ['kpTab', 'nmTab'], '訪問看護部を選んだときのつまみが違います：' + str(await pg.evaluate(TAB))
     await pg.click('#deptBar button:has-text("経営企画")'); await pg.evaluate("localStorage.setItem('tritime_mkey','TESTKEY'); sessionStorage.setItem('tritime_okey','TESTKEY')"); await pg.reload(); await pg.wait_for_selector('#my_list', state='visible', timeout=15000)
-    assert await pg.evaluate(TAB) == ['mnTab'], '野木画面のつまみが違います：' + str(await pg.evaluate(TAB))
+    assert await pg.evaluate(TAB) == [], '野木画面のつまみが違います：' + str(await pg.evaluate(TAB))
     if SHOTS: await pg.wait_for_timeout(800); await pg.screenshot(path=os.path.join(SHOTS, 'watashi_5.png'))
     await s.close()
 

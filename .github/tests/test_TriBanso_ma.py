@@ -23,7 +23,7 @@ async def test(p):
         print('挨拶からつなぎまで %.1f 秒、その後の間は長くて %.1f 秒' % (ma, ma2))
         assert [x[0] for x in t[:7]] == ['s', 'e'] * 3 + ['s'], '声が重なっています'
         assert 3 <= ma <= 5 and ma2 <= 4.6, '間が合っていません：%.1f 秒・%.1f 秒' % (ma, ma2)
-        await pg.wait_for_timeout(2500); assert len(koe) == len(set(koe)) == 4 and '始めたいと思います' in ' '.join(koe) and (await pg.evaluate("window.__koe.log[2]")).startswith('こちらは、トライゲイト。'), '同じ声を二重に作っています：' + str(koe)
+        await pg.wait_for_timeout(2500); assert len(koe) == len(set(koe)) == 4 and '始めたいと思います' in ' '.join(koe) and (await pg.evaluate("window.__koe.log[2]")).startswith('こちらは、助成金・補助金受給システム、トライゲイトです。'), '同じ声を二重に作っています：' + str(koe)
         assert not errs, errs[0]
     finally: await b.close()
 if __name__ == '__main__':

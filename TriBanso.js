@@ -46,6 +46,11 @@
     nagisa:  { name: "なぎさ", kao: "url(nagisa.png) 60% 0/167%" },
     tsukasa: { name: "つかさ", kao: "url(tsukasa.png) 50% 0/104%" }   /* もとの絵で顔が大きく写っているため、拡大しない */
   };
+  /* 画面の名前（2026-12-30 9:26 の宏史さんの指示「おはようございます、宏史さん、の後に、トライゲイトナビゲーターのなぎさです、と入れる」）。
+     2回目からのご挨拶の名乗りに使う。ナビを付ける画面を足したら、ここにも足す（無い画面では「ナビゲーターの〇〇です。」になる） */
+  var GAMEN = { TriGate: "トライゲイト", TriSight_v5: "トライサイト", TriTime: "トライタイム", TriTask: "トライタスク", TriForm: "トライフォーム",
+    TriSheet: "基本情報シート", TriPlan: "受給計画書", TriReward: "トライリワード" };
+  function nanoriBun(){ return na((GAMEN[(location.pathname.split("/").pop() || "").replace(/\.html$/, "")] || "") + "ナビゲーターの{名}です。"); }
   function na(t){ return String(t || "").replace(/\{名\}/g, TANTOU[cfg.tantou].name); }
 
   var cfg = {
@@ -58,7 +63,7 @@
     stopButton: null,           /* 帯の外に置いた「読み上げを止める」（声が鳴っている間だけ出す） */
     onVoice: null,              /* 声の入・切が変わったとき（画面の側のスイッチを合わせる） */
     onAsk: null,                /* 「あずさに聞く」を押したとき。無ければボタンを出さない */
-    nanori: "",                 /* 挨拶が済んで画面が変わったとき、最初の案内の前に言う名乗り（「こちらは、〇〇です。それでは、〜に参りましょう。」） */
+    nanori: "",                 /* 挨拶が済んで画面が変わったとき、最初の案内の前に言う名乗り（「こちらは、（目的の分かるシステム名）、〇〇です。それでは、〜に参りましょう。」。システム名は 2026-12-30 9:30 の宏史さんの指示） */
     henji: null,                /* ご挨拶に返事の窓を出す画面だけ：{ namae:画面の名前, honrai:本題, hajime:「〇〇を始めましょう。」, hoka:{ 名:[画面の名前, ファイル, 受け持ち] } } */
     machi: 30000,               /* 段の説明が終わってから、操作が無いまま何ミリ秒たったら、あずさから声をかけるか（0 なら声をかけない） */
     onEnd: null                 /* 帯を閉じる（伴走を終える）とき */
@@ -179,9 +184,13 @@
   /* 声を作る（鳴らさない）。raw＝あずさの名前を外さない */
   function tsukuru(moto, o){
     moto = na(moto);
-    /* 呼び名を入れて読む文は、ご本人の呼び名があずさの名前と同じ字でも外さない（raw）。あずさの名前が入る文では、これまでどおり外す */
-    var raw = !!(o && o.raw) || (/\{呼\}/.test(moto) && !/あずさ|アズサ|梓/.test(moto)), text = yomi(voc(moto));
+    /* 呼び名を入れて読む文は、ご本人の呼び名があずさの名前と同じ字でも外さない（raw）。
+       そのため、文の中のあずさの名乗りは、呼び名を入れる前に外しておく（2026-12-30：ご挨拶に名乗りが入ったため） */
+    var raw = !!(o && o.raw), yobu = /\{呼\}/.test(moto);
     return rokuon(moto).then(function(o){ return o || parts().then(function(){
+      var bun = moto;
+      if(yobu && !raw){ if(window.TriVoice && window.TriVoice.nameOff) bun = window.TriVoice.nameOff(bun, cfg.tantou === "azusa"); raw = true; }
+      var text = yomi(voc(bun));
       var sec = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC[cfg.tantou];
       if(!window.TriVoice || !window.TriVoice.synth || !sec) return null;
       return window.TriVoice.synth(text, sec.voice, raw ? { raw: true } : undefined);
@@ -535,9 +544,9 @@
       talk([cfg.hello], function(ms){ setTimeout(susumu, Math.max(600, 5000 - ms)); });
     }
     /* いつものご挨拶（呼び名が決まった後もここへ来る。saki＝決めたばかりのとき） */
-    function itsumo(saki){
+    function itsumo(saki, sunda){   /* sunda＝いま自己紹介を聞き直したばかり（名乗りを重ねない） */
       var mado = !!(cfg.henji && !saki), sugu = ask && !mado, v = yobi() || {}, w = whoNow(), tail = sugu ? "ご案内は、必要ですか？" : "";
-      var t = saki ? (v.n ? sama(v.n) + "、よろしくお願いします。" : "よろしくお願いします。") + tail : jikan() + "{呼}。" + jikou(mado) + tail;
+      var t = saki ? (v.n ? sama(v.n) + "、よろしくお願いします。" : "よろしくお願いします。") + tail : jikan() + "{呼}。" + (sunda ? "" : nanoriBun()) + jikou(mado) + tail;
       var y = saki ? (v.n ? sama(v.y || v.n) + "、よろしくお願いします。" : "よろしくお願いします。") + tail : t;
       open(dsp(t), v.n && !w && !saki ? '<button type="button" class="mini" id="tgYbChigau"></button>' : "", (sugu ? '<button type="button" class="go" id="tgNaviGo">必要</button><button type="button" id="tgNaviNo">不必要</button>'
         : '<button type="button" class="go" id="tgNaviGo">すぐに始める</button>' + NO));
@@ -548,7 +557,7 @@
       my.askUi = sugu; my.ato = ask && !sugu;
       talk([y], sugu ? null : function(ms){ setTimeout(function(){ if(T !== my || my.men !== "itsumo" || my.sawatta) return; if(mado) my.tsunagu(); else go(); }, mado ? Math.max(4000, 7000 - ms) : Math.max(400, (saki ? 2500 : 5000) - ms)); });
       my.men = "itsumo"; my.tsunagi = mado ? tsunagi(t) : "";
-      if(mado) kaiwa(dsp(t));
+      if(mado) kaiwa(na(t).replace(/\{呼\}/g, ""));   /* AIに渡す挨拶からは、呼び名を抜く */
     }
     /* 返事の窓（cfg.henji を渡した画面だけ・2026-12-30）。最大3回で区切り、本題へ戻す。やり取りはどこにも残さない */
     function kaiwa(aisatsuBun){
@@ -616,7 +625,7 @@
         + '<div class="mt">「さん」は付けなくて大丈夫です。呼び名は、この端末の中だけに残ります。</div>'
         + (kae ? '<button type="button" class="mini" id="tgYbMou">自己紹介をもう一度聞く</button>' : ""),
         '<button type="button" id="tgYbTest">聞いてみる</button><button type="button" class="go" id="tgYbOk">これでよい</button><button type="button" id="tgYbNo">名前は呼ばない</button>' + NO);
-      on1("#tgYbMou", function(){ stop(); aisatsu(function(){ itsumo(); }); });
+      on1("#tgYbMou", function(){ stop(); aisatsu(function(){ itsumo(false, true); }); });
       q("#tgYbN").value = nm || ""; q("#tgYbY").value = ym || "";
       function get(){
         var n = clean(q("#tgYbN").value), y = clean(q("#tgYbY").value);
@@ -802,7 +811,7 @@
   });
 
   window.TriBanso = {
-    version: "2.0",
+    version: "2.1",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,

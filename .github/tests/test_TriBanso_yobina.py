@@ -49,7 +49,7 @@ async def test(p):
         assert '花子' not in await pg.evaluate(MSG), '案内の文に毎回名前が付いています'
         await pg.close()
         # ③
-        pg = await open_(c, 'TriGate.html'); await navi(pg, 'おはようございます、花子さん。'); t = await pg.inner_text('#tgNavi'); assert 'ナビゲーターのなぎさです' not in t, '2回目も自己紹介をしています'
+        pg = await open_(c, 'TriGate.html'); await navi(pg, 'おはようございます、花子さん。'); t = await pg.inner_text('#tgNavi'); assert 'トライゲイトナビゲーターのなぎさです。' in t and 'アテンドして' not in t, '2回目も自己紹介をしています'
         await said(pg, 'おはようございます、はなこさん。'); assert await pg.inner_text('#tgYbChigau') == '花子さんではない'
         if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, 'yobina_3_nikaime.png'))
         # 聞き逃したとき：自己紹介をもう一度聞ける

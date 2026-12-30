@@ -46,7 +46,7 @@ async def test(p):
         await pg.wait_for_selector('#tgNavi', timeout=20000); await pg.wait_for_selector('#tgHjT', timeout=20000)
         await pg.wait_for_function("w => { const m = document.getElementById('tgNaviMsg'); return !m || m.innerText.indexOf(w) >= 0; }", arg=honrai, timeout=25000)
         await pg.wait_for_selector('#tgBanso', state='visible', timeout=20000); assert not await pg.query_selector('#tgNavi')
-        t = await pg.evaluate(MSG); assert t.startswith('こちらは、' + na) and 'あずさがナビゲートします' in t and '「ナビはいらない」' in t and '参りましょう。' in t, '名乗りが違います：' + t
+        t = await pg.evaluate(MSG); assert t.startswith('こちらは、') and na + 'です。ここからは' in t and 'あずさがナビゲートします' in t and '「ナビはいらない」' in t and '参りましょう。' in t, '名乗りが違います：' + t
     async def msg(pg, w):
         try: await pg.wait_for_function("w => document.getElementById('tgBansoMsg').innerText.indexOf(w) >= 0", arg=w, timeout=12000)
         except Exception: raise AssertionError('「%s」の案内が出ません。いまの案内：%s' % (w, await pg.evaluate(MSG)))

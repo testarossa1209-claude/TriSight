@@ -36,7 +36,8 @@ async def test(p):
     await pg.add_init_script(INIT); await pg.reload(); await pg.wait_for_timeout(2500)
     if await pg.is_visible('#ogGo'):   # 認証コードの入口が出たとき（読み込みの早さによる）は通す
         await pg.click('#ogGo'); await pg.wait_for_timeout(2500)
-    await pg.wait_for_selector('#np_title', state='visible', timeout=15000)
+    await pg.wait_for_selector('#my_list', state='visible', timeout=15000)
+    await pg.evaluate("['np_new','td_new'].forEach(function(i){ document.getElementById(i).open = true; })")   # 2026-12-30-17：ふだんはたたんである
     assert await pg.evaluate("document.body.classList.contains('ngMode')"), '野木画面が開いていません'
     # 手入力の画面が残っている
     for sel in ['#np_new', '#np_title', '#np_date', '#np_appo', '#np_save', '#td_new', '#td_save']:

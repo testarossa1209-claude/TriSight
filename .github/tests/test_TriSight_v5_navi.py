@@ -45,9 +45,9 @@ async def test(p):
         await pg.wait_for_function("() => /お疲れさまでした/.test(" + MSG + ")", timeout=5000)
         await pg.evaluate("() => { window.__lis = 0; TriVoice.listen = function(){ window.__lis++; }; }")
         await pg.click('#tgBansoKao'); await pg.wait_for_function("() => window.__lis > 0", timeout=5000)
-        assert await pg.evaluate("document.querySelector('#tkSec .on').getAttribute('data-s')") == 'azusa', 'あずさにつながっていません'
+        assert await pg.inner_text('#tgKiku .hd span') == 'あずさに聞く' and not await pg.is_visible('#tkPanel'), '質問の窓が帯の中に開いていません'
         await shot(pg, 'navi_trisight_4.png')
-        assert await pg.evaluate("() => { const a = document.getElementById('tkPanel').getBoundingClientRect(), b = document.getElementById('tgBansoKao').getBoundingClientRect(); return a.top >= 0 && a.height > 300 && a.bottom <= b.top; }"), '「秘書と話す」が絵に重なっています'
+        assert await pg.evaluate("() => { const a = document.getElementById('tgKiku').getBoundingClientRect(), b = document.getElementById('tgBansoKao').getBoundingClientRect(); return a.top >= 0 && a.height > 100 && a.left >= b.right; }"), '質問の窓が絵に重なっています'
         assert not s.errs, '画面の中で誤りが出ました：' + s.errs[0]
     finally:
         await s.close()

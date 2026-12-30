@@ -309,6 +309,13 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   .jsAzRow{border:1px solid #e3e6ea;border-radius:8px;padding:10px 12px;margin:10px 0;background:#fcfcfd}
   .jsAzRow textarea{width:100%;min-height:220px;font:inherit;font-size:13px;line-height:1.5;box-sizing:border-box}
   .jsAzRow input.jsSubj{width:100%;font:inherit;font-size:13px;box-sizing:border-box}
+  .myBox{scroll-margin-top:64px;border:2px solid var(--blue,#1f4e79);border-radius:12px;padding:12px 14px;margin:0 0 16px;background:#fff}
+  .myHead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.myHead #my_date{font-size:18px;margin:0 4px}.myHead input{width:auto;font-size:14px;padding:5px 8px}
+  .myRow{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid #e3e8ee;font-size:16px}.myRow .t{flex:0 0 110px;font-weight:700}.myRow .w{flex:1;min-width:0}.myRow small{color:#5b6680;display:block;line-height:1.6}
+  .myRow.rule{color:#5b6680;font-size:14px}.myRow.now{background:#fff7e0}.myNone{padding:14px 4px;font-size:16px}
+  @media (max-width:560px){.myRow{flex-wrap:wrap;gap:4px 8px}.myRow .t{flex:0 0 auto}.myRow .w{flex:1 1 60%}}
+  .mySh{display:inline-block;background:#1f4e79;color:#fff;border-radius:6px;font-size:13px;font-weight:700;padding:1px 9px;margin-right:8px}
+  .myForm{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.myForm input{flex:1 1 280px;font-size:17px;padding:11px 12px}.myMsg{margin:6px 0 0;font-size:14px;line-height:1.7;color:#3a4a63}
   .npCard{display:block;margin:3px 0;padding:4px 6px;border-radius:6px;background:#eef3f8;border:1px solid #c9d6e4;font-size:12px;line-height:1.35;cursor:grab;user-select:none}
   .npCard.go{background:#fff4e2;border-color:#ecd2a2}
   .npCard.todo{background:#eef7ee;border-color:#b9d8b9}   /* 2026-12-15-03：やること（todo）の札 */
@@ -502,7 +509,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-30-16</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-30-18</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -689,8 +696,18 @@ function tsPortalAsk(){
   </div>
   <!-- 2026-11-18（宏史さんの指示）：野木画面の経営企画部ページの予定は、宏史さんが入れた予定を1か月で出す。札はドラッグで日へ置く・動かす -->
   <div class="card" id="cardNgPlan" style="display:none">
+    <!-- 2026-12-30-17（宏史さんの指摘 13:20「１日の予定を私のみ見たいのに表示されない」「予定がない日は表が出ない」「入力があっちこっちに行ってめんどくさい」）：
+         いちばん上に「私の1日」。予定がない日も出す。入力は1行だけ（書くか話す）。細かい欄（やること・札）はふだんたたんでおく -->
+    <section id="my_box" class="myBox">
+      <div class="myHead"><h2 style="margin:0">私の1日</h2>
+        <button type="button" class="btn sub small" id="my_prev">‹ 前の日</button><b id="my_date"></b><button type="button" class="btn sub small" id="my_next">次の日 ›</button>
+        <button type="button" class="btn sub small" id="my_today">今日</button><input type="date" id="my_pick" aria-label="見る日を選ぶ"></div>
+      <div id="my_list"></div>
+      <form id="my_form" class="myForm" autocomplete="off"><input type="text" id="my_text" maxlength="200" aria-label="予定を1行で入れる" placeholder="例：1月5日 14時 今井タクシーと打ち合わせ"><button type="button" class="btn sub" id="my_mic">🎤 話す</button><button type="submit" class="btn" id="my_go">入れる</button></form>
+      <p class="myMsg" id="my_msg" aria-live="polite">日を書かなければ、上に出ている日に入ります。</p>
+    </section>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">野木の予定（1か月）</h2><button type="button" class="btn sub small" id="np_onlyBtn">野木専用の予定表で表示する</button></div>
-    <p class="lead">下で札を作り、カレンダーの日へドラッグして置きます。公休や毎日の出勤の時間は、いちばん下の「毎週の決まりを変える」で一括で入れられます（1日だけ外すときは、その日の「外す」ボタン）。祝日はカレンダーに赤い字で出ます。置いた札もドラッグで別の日へ動かせます（タブレットでは、札を押してから日を押しても置けます）。札の中の「直す」ボタンで中身を直せます。外出の札には、アポの時刻とは別に「出発の時刻」が出ます。外出先から次のアポ先へ行くときは、同じ日・後の時刻で外出の札を作ると、出発地が自動で「前の予定地から」になります。</p>
+    <details style="margin:4px 0 8px"><summary>この下の使い方（札・カレンダー）</summary><p class="lead">下で札を作り、カレンダーの日へドラッグして置きます。公休や毎日の出勤の時間は、いちばん下の「毎週の決まりを変える」で一括で入れられます（1日だけ外すときは、その日の「外す」ボタン）。祝日はカレンダーに赤い字で出ます。置いた札もドラッグで別の日へ動かせます（タブレットでは、札を押してから日を押しても置けます）。札の中の「直す」ボタンで中身を直せます。外出の札には、アポの時刻とは別に「出発の時刻」が出ます。外出先から次のアポ先へ行くときは、同じ日・後の時刻で外出の札を作ると、出発地が自動で「前の予定地から」になります。</p></details>
     <!-- 2026-12-16-01（宏史さんの追加の決定 09:07）：「さあ、やるぞ」のときに開く小さな引き出し。毎日使う物ではないので、ふだんは閉じておく。
          決意を一言（手で書く・声で残す）、日付付きで残す（mgmt の own:ngketsui＝宏史さん専用の記録。職員の画面・購読の .ics には出さない）。
          続けた記録＝予定（手で作った札・声で入れた予定の両方）を入れた日を印で並べ、今週の件数と続いている日数を、実際の記録から数えて出す。
@@ -705,7 +722,7 @@ function tsPortalAsk(){
     </details>
     <!-- 2026-12-15-04（宏史さんの指示）：開始の時刻を足す。iPhoneのカレンダーに入れると、開始の1時間前と30分前に知らせが出る -->
     <!-- 2026-12-15-03（宏史さんの指示）：やること（todo）。日にち、時間（短・中・長・終日）、業務の区分（ノア・トライサイト・営業・会議・セミナーや情報収集）をチェックボックスで選ぶ -->
-    <details id="td_new" open><summary id="td_formTitle">やること（todo）を入れる</summary>
+    <details id="td_new"><summary id="td_formTitle">やること（todo）を入れる</summary>
       <div class="row">
         <div style="flex:2 1 320px"><label class="f" for="td_text">やること</label><input type="text" id="td_text" maxlength="200" placeholder="例：今井タクシーの契約書の確認"></div>
         <div><label class="f" for="td_date">日にち（空けると下の置き場へ）</label><input type="date" id="td_date"></div>
@@ -717,10 +734,10 @@ function tsPortalAsk(){
       <div class="tdChk" id="td_cat"><label><input type="checkbox" value="ノア">ノア</label><label><input type="checkbox" value="トライサイト">トライサイト</label><label><input type="checkbox" value="営業">営業</label><label><input type="checkbox" value="会議">会議</label><label><input type="checkbox" value="セミナー・情報収集">セミナー・情報収集</label></div>
       <div class="btns"><button type="button" class="btn" id="td_save">やることを入れる</button><button type="button" class="btn sub" id="td_cancel" style="display:none">直すのをやめる</button><button type="button" class="btn small danger" id="td_del" style="display:none">このやることを消す</button><span class="muted" id="td_msg"></span></div>
     </details>
-    <details id="np_new" open><summary id="np_formTitle">札を作る</summary>
+    <details id="np_new"><summary id="np_formTitle">札を作る</summary>
       <div class="row">
-        <div><label class="f" for="np_title">訪問先・相手の名前</label><input type="text" id="np_title" maxlength="100" placeholder="例：M&amp;M、今井タクシー"></div>
-        <div><label class="f" for="np_purpose">目的</label><select id="np_purpose"><option>通常の社内業務</option><option>営業</option><option>打ち合わせ</option><option>会議</option><option>役所の手続き</option><option>研修・セミナー</option><option>車・設備</option><option>私用</option><option>買い物</option><option>休暇</option><option>出張</option><option>その他</option></select></div>
+        <div><label class="f" for="np_title">用件・相手の名前</label><input type="text" id="np_title" maxlength="100" placeholder="例：M&amp;M、今井タクシー"></div>
+        <div><label class="f" for="np_purpose">目的</label><select id="np_purpose"><option>通常の社内業務</option><option>営業</option><option>面談</option><option>打ち合わせ</option><option>会議</option><option>役所の手続き</option><option>研修・セミナー</option><option>車・設備</option><option>私用</option><option>買い物</option><option>休暇</option><option>出張</option><option>その他</option></select></div>
         <div><label class="f" for="np_date">日（空けると下の置き場へ）</label><input type="date" id="np_date"></div>
         <!-- 2026-12-16-02（宏史さんの依頼 2026-12-15・12-16再確認）：休暇・出張など日をまたぐ予定。入れると始まりの日から終わりの日まで、各日に同じ札（1件）が出る -->
         <div><label class="f" for="np_endDate">終わりの日（何日も続くときだけ）</label><input type="date" id="np_endDate"></div>
@@ -787,11 +804,11 @@ function tsPortalAsk(){
     <h2>1日の予定と地図</h2>
     <p class="lead">選んだ日の訪問先を地図に番号で出し、その下に、その日を含む1週間の本スケジュール表（職員 × 曜日）を出します。選んだ日の列は色付きで、札の丸い番号が地図の番号です。タブレットでは、この端末を使う人の予定が最初から出ます。</p>
     <div class="row">
-      <div><label class="f" for="td_date">日付</label><input type="date" id="td_date"></div>
+      <div><label class="f" for="tdy_date">日付</label><input type="date" id="tdy_date"></div>
       <div><label class="f" for="td_staff">職員</label><select id="td_staff"></select></div>
       <div><label class="f">&nbsp;</label><button class="btn sub" id="td_geo">住所から位置を取る</button></div>
     </div>
-    <p class="muted" id="td_msg"></p>
+    <p class="muted" id="tdy_msg"></p>
     <div id="td_half" class="btns" style="margin:6px 0 0;display:none"></div>
     <div id="td_map" style="height:360px;border-radius:10px;border:1px solid var(--paper-deep);margin:6px 0 10px;display:none"></div>
     <div id="td_week"></div>
@@ -5968,10 +5985,10 @@ function geoFill(no){
 }
 function geoFillAll(){
   var list = patients().filter(function(p){ return p.addr && p.geoAddr !== p.addr; }).map(function(p){ return p.no; });
-  $('td_msg').textContent = list.length ? '住所から位置を取っています（' + list.length + '件）…' : '位置を取り直す住所はありません（住所の入っていない利用者は、利用者登録で住所を入れてください）。';
+  $('tdy_msg').textContent = list.length ? '住所から位置を取っています（' + list.length + '件）…' : '位置を取り直す住所はありません（住所の入っていない利用者は、利用者登録で住所を入れてください）。';
   var ok = 0, miss = [];
   return list.reduce(function(pr, no){ return pr.then(function(){ return geoFill(no).then(function(r){ if(r === 'ok') ok++; else if(r === 'miss') miss.push(dnn(no)); }); }); }, Promise.resolve()).then(function(){
-    if(list.length) $('td_msg').textContent = '位置を取りました：' + ok + '件。' + (miss.length ? '取れなかった住所：' + miss.join('・') + '（住所の書き方を「東村山市本町2-3-4」の形に直してください）' : '');
+    if(list.length) $('tdy_msg').textContent = '位置を取りました：' + ok + '件。' + (miss.length ? '取れなかった住所：' + miss.join('・') + '（住所の書き方を「東村山市本町2-3-4」の形に直してください）' : '');
     renderToday();
   });
 }
@@ -5988,7 +6005,7 @@ function leafletLoad(){
   return leafletP;
 }
 function todayFill(){
-  if(!$('td_date').value) $('td_date').value = ymd(new Date());
+  if(!$('tdy_date').value) $('tdy_date').value = ymd(new Date());
   var R = role(), me = dev().me, list = deptStaff().filter(function(s){ return !staffOrphan(s) && jobOf(s) !== '事務局'; });
   if(R.lv === 'staff' && R.s) list = list.filter(function(s){ return s.id === R.s.id; });
   /* 2026-11-03（宏史さん「看護師でないと出ないの？管理者はすべての画面を見れるようにするはず」）：職員の欄に「全員」を足し、
@@ -6029,12 +6046,25 @@ function gnRender(){
   h += '<p class="muted sm" style="margin:6px 0 0">見込みは、今日までは実績、明日からはいまの予定（直前3か月のキャンセルの割合を引いたもの）です。中身は「モデルコース」タブで見られます。</p>';
   b.innerHTML = h;
 }
+/* 2026-12-30-17：経営企画事務職のふつうの画面。この表は訪問の予定なので、自分の予定の見方を案内する（野木画面を開ける端末だけ、入口のボタンを出す） */
+function myGuideHTML(){
+  return zIsReg() ? '<p style="margin:4px 0 10px;font-size:16px">営業・面談・打ち合わせ・会議・セミナー・出張など、ご自分の予定は「私の1日」で見て、入れられます。</p><button type="button" class="btn" id="my_open">私の1日を開く</button>'
+    : '<p class="empty">1週間の表は、上の「使う部署」で部署を選ぶと出ます。</p>';
+}
+/* 経営企画事務職で野木画面を開ける端末（宏史さん）では、訪問の表の部品（日付・職員・地図・説明）をしまい、見出しも替える */
+function myToday(){
+  var on = D().kind === 'office' && zIsReg(), c = $('cardToday'); c.querySelector('h2').textContent = on ? '私の予定' : '1日の予定と地図';
+  [c.querySelector('.lead'), c.querySelector('.row'), $('tdy_msg'), $('td_dayBox'), $('td_join')].forEach(function(e){ if(e) e.style.display = on ? 'none' : ''; });
+  if(on){ $('td_map').style.display = 'none'; if($('td_half')) $('td_half').style.display = 'none'; $('td_week').innerHTML = myGuideHTML(); $('my_open').onclick = zEnter; }
+  return on;
+}
 function renderToday(){
   if(!$('cardToday')) return;
   try{ gnRender(); }catch(e){ if($('cardGoalNow')) $('cardGoalNow').style.display = 'none'; }
   setTimeout(function(){ try{ joinRender(); }catch(e){ if($('td_join')) $('td_join').innerHTML = ''; } }, 0);   /* 2026-11-07：2名体制の合流のしかた */
   todayFill();
-  var date = $('td_date').value, sid = $('td_staff').value;
+  if(myToday()) return;
+  var date = $('tdy_date').value, sid = $('td_staff').value;
   if(!sid){ $('td_list').innerHTML = ''; $('td_week').innerHTML = '<p class="empty">職員を選ぶと、その人の予定と地図が出ます（「全員」を選ぶと全員の分）。</p>'; $('td_map').style.display = 'none'; if($('td_half')) $('td_half').style.display = 'none'; return; }
   var ALL = sid === '*', COL = ['#1f4e79', '#c0392b', '#2e7d32', '#8e44ad', '#d35400', '#00838f', '#6d4c41', '#c2185b', '#455a64', '#7cb342'];
   var vs = visitsOn(date).filter(function(v){ return ALL || v.staffId === sid || v.withId === sid; });
@@ -6052,8 +6082,9 @@ function renderToday(){
   /* 2026-11-03（宏史さん「地図の下に当日の分しか出ていない。本スケジュール表を出すのではなかったか」）：地図の下に、選んだ日を含む1週間の本スケジュール表を出す */
   var num = {}; live.forEach(function(v, i){ num[date + '|' + v.no + '|' + v.time + '|' + v.staffId] = ALL ? v._n : i + 1; });
   var mon = mondayOf(parseYmd(date)), wdays = []; for(var di = 0; di < 7; di++) wdays.push(ymd(addDays(mon, di)));
-  var wg = D().kind === 'office' ? { empty:'' } : ssGridHTML(wdays, { only:ALL ? null : sid, mark:date, num:num, col:colOf });   /* 2026-11-08：本体の表は見る表。札を動かすのは仮スケジュール表（下書き）だけ */   /* 2026-11-04：本体の表でも札を動かせる（予定を組む人の端末）。2026-11-05：一般の職員は自分の担当の札だけ（宏史さんの決め(b)） */
+  var wg = D().kind === 'office' ? { empty:myGuideHTML() } : ssGridHTML(wdays, { only:ALL ? null : sid, mark:date, num:num, col:colOf });   /* 2026-11-08：本体の表は見る表。札を動かすのは仮スケジュール表（下書き）だけ */   /* 2026-11-04：本体の表でも札を動かせる（予定を組む人の端末）。2026-11-05：一般の職員は自分の担当の札だけ（宏史さんの決め(b)） */
   $('td_week').innerHTML = wg.empty != null ? wg.empty : '<h3 style="margin:6px 0 4px;font-size:15px">本スケジュール表 <small class="muted" style="font-weight:400">' + esc(jpDate(wdays[0])) + ' 〜 ' + esc(jpDate(wdays[6])) + '</small></h3><div class="ssBody tdWeek">' + wg.html + '</div><p class="muted sm" style="margin:4px 0 0">色の付いた列が選んだ日です。日付を変えると、その日の週の表に変わります。札の丸い番号は地図の番号と同じです。' + (canSched() ? '予定を変えるときは、右端の「仮スケジュール表」を開き、いちばん上の「予定を組み直す」を押すか札を動かして、「この内容で予定を確定する」を押します。点線の札は人情変更です。' : '') + '</p>' + (canSched() ? ptrBtnHTML('ptr_td', 'ptr_tdbox') : '') + hbBtnHTML() + jsBtnHTML();   /* 2026-11-05：空の表から組む（手組み） */
+  if($('my_open')) $('my_open').onclick = zEnter;
   if($('ptr_td')) $('ptr_td').onclick = function(){ ptrRun(wdays, 'ptr_tdbox', '#td_week', '本スケジュール表'); };
   if($('hb_open')) $('hb_open').onclick = hbToggle; if(window.HB && HB.on) hbRender();
   if($('pw_open')) $('pw_open').onclick = pwOpen;   /* 2026-11-05：予定表の作り方を選ぶ */
@@ -6064,7 +6095,7 @@ function renderToday(){
     /* 2026-11-08（宏史さん「地図がでていません」）：訪問が無い日は、地図が壊れたのか訪問が無いのか見分けがつかないので、地図の場所に知らせを出し、次に訪問のある日へ一押しで移れるようにする */
     var nx = ''; for(var k = 1; k <= 14 && !nx; k++){ var dk = ymd(addDays(parseYmd(date), k)); if(visitsOn(dk).some(function(v){ return !v.cx && (ALL || v.staffId === sid || v.withId === sid); })) nx = dk; }
     $('td_week').insertAdjacentHTML('afterbegin', '<div class="judge free" style="margin:6px 0 10px"><b>' + esc(jpDate(date)) + 'の訪問はありません。</b>そのため地図は出していません。' + (nx ? '<br><button type="button" class="btn" id="td_next" style="margin-top:6px">' + esc(jpDate(nx)) + 'の予定と地図を出す</button>' : '<br>この先2週間にも訪問がありません。') + '</div>');
-    if($('td_next')) $('td_next').onclick = function(){ $('td_date').value = nx; renderToday(); };
+    if($('td_next')) $('td_next').onclick = function(){ $('tdy_date').value = nx; renderToday(); };
     return; }
   $('td_map').style.display = '';
   leafletLoad().then(function(){
@@ -7445,7 +7476,7 @@ $('pr_save').addEventListener('click', prSave);
 $('pt_no').addEventListener('change', prRender);
 if(!$('pr_date').value) $('pr_date').value = ymd(new Date());
 prRender();
-['td_date','td_staff'].forEach(function(id){ $(id).addEventListener('change', renderToday); });
+['tdy_date','td_staff'].forEach(function(id){ $(id).addEventListener('change', renderToday); });
 $('td_geo').addEventListener('click', geoFillAll);
 $('au_make').addEventListener('click', function(){ ttWait('予定を組んでいます', function(){ ssdLoad(); if(SSD) ssdWith(function(){ auMake(); }); else auMake(); }); });   /* 2026-11-20：組む間は砂時計を出す */
 $('au_apply').addEventListener('click', function(){ ssdLoad(); if(!SSD) ssdStart(); ssdWith(auApply); });   /* 2026-11-08：AIのベースは下書きに入れる */
@@ -9275,6 +9306,7 @@ function mnGuideHTML(q, hl, has){
   return (q ? '' : toc) + body;
 }
 var MN_OPEN = 0;
+window.ttOffice = function(){ return D().kind === 'office'; };
 /* 2026-12-29-01：「使い方」の中身を文字だけで返す（あずさに質問されたときに渡す。利用者さんの記録は入らない） */
 /* 2026-12-30：ログインしている職員（あずさが呼び名を人ごとに分けるため） */
 /* 2026-12-30-16（宏史さんの指摘 12:26「なぜ、つかさだけ、私をフルネームで呼ぶのですか」）：名簿の氏名をそのまま渡していた。
@@ -9405,7 +9437,7 @@ function npOnlyApply(){
   var b = $('np_onlyBtn'); if(b) b.textContent = on ? '元の表示に戻す（引き出しを出す）' : '野木専用の予定表で表示する';
 }
 function npApply(R, d){
-  var on = !!(R && R.zeus && d && d.kind === 'office'); NP_ON = on;
+  var on = !!(R && R.zeus && d && d.kind === 'office'), hajimete = on && !NP_ON; NP_ON = on;
   document.body.classList.toggle('ngMode', on);
   var rt = document.querySelector('.sideTabs:not(.lft)'), lt = document.querySelector('.sideTabs.lft'), pl = $('plTab');
   ['mnTab','osTab','rqTab'].forEach(function(id){ var t = $(id); if(!t) return;
@@ -9434,6 +9466,7 @@ function npApply(R, d){
   var rf = $('rqFormCard'); if(rf) rf.style.display = on ? 'none' : '';
   osBadge(); rqBadge();
   npOnlyApply();
+  if(hajimete) setTimeout(function(){ var m = $('my_box'); if(m && m.offsetParent && window.scrollY < 60) m.scrollIntoView({ block:'start' }); }, 400);   /* 2026-12-30-17：野木画面を開いたら「私の1日」から見える */
   if(on){ npRender(); calFirst(0); calPutSoon(); ktRender(); }
 }
 /* ご要望：まだ取り込んでいないもののうち、前に引き出しを開いたときより後に届いたものを赤い丸で数える */
@@ -9547,6 +9580,82 @@ function npRender(){
   [['np_oNoa','noa'],['np_oTri','tri']].forEach(function(p){ var el = $(p[0]); if(el && document.activeElement !== el) el.value = D0.origins[p[1]] || ''; });
   npWire();
   if(!$('np_ruleT').firstChild) npRuleRender();
+  myRender();
+}
+/* ===== 私の1日（2026-12-30-17・宏史さんの指摘 13:20）=====
+   野木の予定（own:ngplan）を1日ずつ出す。予定がない日も「予定はありません」と出す。1行で書いた（話した）言葉はAIが日・時刻・内容に分けて札にする。
+   日が読めなければ、出している日に入れる。入れた直後に「取り消す」「直す」を出す */
+var MY_DAY = '', MY_LAST = null, MY_BUSY = false;
+function myShow(k){ MY_DAY = k; myRender(); }
+function myMove(n){ myShow(ymd(addDays(parseYmd(MY_DAY || ymd(new Date())), n))); }
+function myRender(){
+  var box = $('my_list'); if(!box || !NP_ON) return;
+  var today = ymd(new Date()), k = MY_DAY || (MY_DAY = today), D0 = npData(), hol = holidayName(k);
+  $('my_date').textContent = jpDate(k) + (k === today ? ' 今日' : '') + (hol ? ' ' + hol : ''); $('my_pick').value = k;
+  var r = D0.skip.indexOf(k) < 0 ? npRuleOf(k, D0.rules) : null, h = '';
+  if(r) h += '<div class="myRow rule"><span class="t">' + (r.st === 'off' ? '公休' : esc((r.from || '') + (r.to ? '〜' + r.to : ''))) + '</span><span class="w">' + (r.st === 'off' ? 'お休みの日です' : esc((NP_KIND[r.kind] || '') + ' ' + (r.purpose || ''))) + '</span></div>';
+  var its = D0.items.filter(function(x){ return npOnDay(x, k); }).sort(function(a, b){ return npSortKey(a) - npSortKey(b); });
+  h += its.map(function(x){
+    var dp = npDepart(x), sub = x.t === 'todo' ? ['やること', TD_DUR[x.dur] || '', (x.cats || []).join('・')] : [npEndOf(x) ? npSpanText(x) : '', NP_KIND[x.kind] || '', x.kind === 'go' ? x.place : '', dp ? dp + ' 出発' : '', x.memo || ''];
+    return '<div class="myRow"><span class="t">' + (x.appo ? esc(x.appo + (x.end ? '〜' + x.end : '')) : '時刻なし') + '</span><span class="w">' + (x.t !== 'todo' && x.purpose ? '<span class="mySh">' + esc(x.purpose) + '</span>' : '') + '<b>' + esc(x.title || '（名前なし）') + '</b><small>' + esc(sub.filter(Boolean).join('・')) + '</small></span>' +
+      '<button type="button" class="btn sub small" data-myed="' + esc(x.id) + '">直す</button><button type="button" class="btn sub small" data-mydel="' + esc(x.id) + '">消す</button></div>';
+  }).join('');
+  if(!its.length) h += '<div class="myNone">この日の予定は、まだありません。</div>';
+  box.innerHTML = h;
+  [].forEach.call(box.querySelectorAll('[data-myed]'), function(b){ b.onclick = function(){ npEdit(b.getAttribute('data-myed')); }; });
+  [].forEach.call(box.querySelectorAll('[data-mydel]'), function(b){ b.onclick = function(){
+    var id = b.getAttribute('data-mydel'), x = npData().items.filter(function(y){ return y.id === id; })[0]; if(!x || !confirm('「' + (x.title || '') + '」を消しますか？' + (npEndOf(x) ? '\n' + npSpanText(x) + 'の全部の日から消えます。' : ''))) return;
+    npSave({ items:npData().items.filter(function(y){ return y.id !== id; }) }); MY_LAST = null; myMsg('消しました。'); npRender(); }; });
+}
+function myMsg(t, undo){
+  var m = $('my_msg'); m.textContent = t; if(!undo) return;
+  var mk = function(w, f){ var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sub small'; b.textContent = w; b.style.marginLeft = '8px'; b.onclick = f; m.appendChild(b); };
+  mk('取り消す', function(){ npSave({ items:npData().items.filter(function(y){ return y.id !== undo; }) }); myMsg('取り消しました。'); npRender(); });
+  mk('直す', function(){ npEdit(undo); });
+}
+/* 2026-12-30-18（宏史さんの指摘 13:36「私の場合、訪問はまずありません。営業や面談、打ち合わせ、会議、セミナー参加、出張」）：用件の種類を「目的」に入れて出す */
+var MY_SHURUI = ['営業', '面談', '打ち合わせ', '会議', '研修・セミナー', '出張', '役所の手続き', '休暇', '私用', '通常の社内業務', 'その他'];
+function myPrompt(text){
+  var d0 = new Date(), t = []; for(var i = 0; i < 35; i++){ var d = addDays(d0, i); t.push(ymd(d) + '（' + '日月火水木金土'[d.getDay()] + '）' + (i === 0 ? '今日' : i === 1 ? '明日' : i === 2 ? 'あさって' : '') + (ymd(mondayOf(d)) === ymd(mondayOf(d0)) ? '［今週］' : ymd(mondayOf(d)) === ymd(addDays(mondayOf(d0), 7)) ? '［来週］' : '')); }
+  return 'あなたは予定表の係です。1行の言葉を、予定の日付・時刻・内容に分けます。\n【決まり】\n・出力はJSONオブジェクトだけ。前置き・説明・コードフェンスは付けない。\n' +
+    '・キー：date（YYYY-MM-DD。日が書かれていなければ空）、end_date（何日も続くときだけ、終わりの日。なければ空）、time（HH:MM。時刻が書かれていなければ空）、end（終わりの時刻。なければ空）、title（日付と時刻を除いた用件。言葉はなるべくそのまま。「夕方」「午前中」のように何時か決まらない言葉は、time を空にして title に残す）、kind（go＝相手先や役所などへ出かける／guest＝来客／web＝オンライン／noa＝ノアの社内／tri＝トライサイトの社内。分からなければ空）、place（住所や場所が書かれているときだけ。なければ空）、shurui（' + MY_SHURUI.join('／') + ' から、言葉に当てはまるものを1つ。商談・売り込み・ご挨拶回り＝営業、面接・相談・来社して話す＝面談、セミナー・展示会・講習＝研修・セミナー、泊まりや遠方＝出張。分からなければ空）、fumei（日付や時刻を言おうとしているのに、どの日・何時か決められないときだけ true）\n' +
+    '・日付は下の表から選ぶ。表より先の日は暦どおり。月日だけなら、今日以降でいちばん近いその日。曜日だけなら、今日以降でいちばん近いその曜日。週は月曜始まり。\n' +
+    '・午前・午後を言わない1〜6時は午後とする。\n・書かれていないことを推し量って埋めない。\n【今日】' + ymd(d0) + '\n【日付の表】\n' + t.join('\n') + '\n【言葉】\n' + text;
+}
+/* 曜日だけで書かれた日は、AIが取り違えることがある（本物で確かめると「金曜」を土曜の日付にした）ので、暦から決める。月日が書いてあれば触らない */
+function myYoubi(text, today){
+  text = String(text || ''); if(/\d+\s*(月|日|\/)|明日|あした|あさって|明後日|今日|毎週/.test(text)) return '';
+  var m = text.match(/(今週|来週|再来週)?\s*の?\s*([月火水木金土日])曜/g); if(!m || m.length !== 1) return '';
+  var x = /(今週|来週|再来週)?\s*の?\s*([月火水木金土日])曜/.exec(text), w = '月火水木金土日'.indexOf(x[2]), t = parseYmd(today), mon = mondayOf(t), wk = x[1] === '再来週' ? 14 : x[1] === '来週' ? 7 : 0, d = addDays(mon, w + wk);
+  if(!x[1] && d < t) d = addDays(d, 7);
+  return ymd(d);
+}
+function myParse(raw, day, youbi){
+  var m = String(raw || '').match(/\{[\s\S]*\}/), o = null; try{ o = m ? JSON.parse(m[0]) : null; }catch(e){}
+  if(!o) return { err:'言葉を読み取れませんでした。もう一度「入れる」を押してください。' };
+  if(youbi) o.date = youbi;
+  var isD = function(x){ return /^\d{4}-\d{2}-\d{2}$/.test(x) && ymd(parseYmd(x)) === x; }, tm = /^([01]\d|2[0-3]):[0-5]\d$/, date = String(o.date || ''), ed = String(o.end_date || ''), time = String(o.time || ''), end = String(o.end || ''), title = String(o.title || '').trim();
+  if(o.fumei === true || (date && !isD(date)) || (time && !tm.test(time))) return { err:'日か時刻がはっきりしません。「1月5日 14時 〇〇」のように入れてください。' };
+  if(!title) return { err:'何の予定かが分かりません。用件も入れてください。' };
+  if(ed && !(isD(ed) && ed >= (date || day))) return { err:'終わりの日がはっきりしません。「1月5日から7日まで 〇〇」のように入れてください。' };
+  var kind = NP_KIND[o.kind] && o.kind !== 'in' ? o.kind : 'noa';
+  return { rec:{ title:title.slice(0, 100), date:date || day, endDate:ed > (date || day) ? ed : '', appo:time, end:time && tm.test(end) && end > time ? end : '', kind:kind, purpose:MY_SHURUI.indexOf(o.shurui) >= 0 ? o.shurui : '', place:kind === 'go' ? String(o.place || '').trim().slice(0, 200) : '', from:'noa', fromOther:'', mode:'car', move:'', memo:'' } };
+}
+window.ttMyYoubi = myYoubi;
+function myAdd(text){
+  text = String(text || '').trim(); if(!text || MY_BUSY) return;
+  var day = MY_DAY || ymd(new Date()); MY_BUSY = true; $('my_go').disabled = true; myMsg('入れています…');
+  var done = function(){ MY_BUSY = false; $('my_go').disabled = false; };
+  fetch('https://trisight-relay.vercel.app/api/anthropic', { method:'POST', headers:{ 'Content-Type':'application/json', 'x-trisight-code':tsCodeQuiet() },
+    body:JSON.stringify({ model:'claude-sonnet-4-6', max_tokens:400, messages:[{ role:'user', content:myPrompt(text) }] }) })
+    .then(function(r){ if(!r.ok) throw new Error('中継の応答 ' + r.status); return r.json(); })
+    .then(function(j){
+      done(); var p = myParse((j && j.content && j.content[0] && j.content[0].text) || '', day, myYoubi(text, ymd(new Date())));
+      if(p.err){ myMsg(p.err); return; }
+      var x = Object.assign({ id:uid(), created:nowLocal() }, p.rec), items = npData().items; items.push(x); npSave({ items:items });
+      $('my_text').value = ''; MY_DAY = x.date; var dd = parseYmd(x.date); NP_MON = new Date(dd.getFullYear(), dd.getMonth(), 1); npRender();
+      myMsg(jpDate(x.date) + (x.endDate ? '〜' + jpDate(x.endDate) : '') + (x.appo ? ' ' + x.appo : '') + '「' + x.title + '」を入れました。', x.id);
+    }).catch(function(e){ done(); myMsg('入れられませんでした（' + ((e && e.message) || '通信') + '）。言葉は残してあります。もう一度「入れる」を押してください。'); });
 }
 /* 毎週の決まり：rules[キー] = { st:'' | 'off' | 'work', kind:'noa'|'tri', from:'06:00', to:'15:00', purpose } 。キーは '1'〜'6'・'0'（日）・'hol'（祝日） */
 var NP_RULE_ROWS = [['1','月曜日'],['2','火曜日'],['3','水曜日'],['4','木曜日'],['5','金曜日'],['6','土曜日'],['0','日曜日'],['hol','祝日']];
@@ -9822,6 +9931,13 @@ $('kt_mic').addEventListener('click', function(){
   if(!window.TriVoice || !TriVoice.listen){ $('kt_msg').textContent = 'この端末は声の入力に対応していません。'; return; }
   TriVoice.listen({ sttPath:'/api/transcribe?p=tritime', status:function(m){ $('kt_msg').textContent = m || ''; }, onText:function(tx){ $('kt_text').value = ($('kt_text').value ? $('kt_text').value + ' ' : '') + tx; $('kt_msg').textContent = '入れました。よければ「決意を残す」を押してください。'; } });
 });
+$('my_prev').addEventListener('click', function(){ myMove(-1); }); $('my_next').addEventListener('click', function(){ myMove(1); });
+$('my_today').addEventListener('click', function(){ myShow(ymd(new Date())); }); $('my_pick').addEventListener('change', function(){ if(this.value) myShow(this.value); });
+$('my_form').addEventListener('submit', function(e){ e.preventDefault(); myAdd($('my_text').value); });
+$('my_mic').addEventListener('click', function(){
+  if(!window.TriVoice || !TriVoice.listen){ myMsg('この端末は声の入力に対応していません。'); return; }
+  TriVoice.listen({ sttPath:'/api/transcribe?p=tritime', endSilenceMs:2500, sttPrompt:'予定の登録です。日付と時刻と予定を話します。例：1月5日 午後2時、今井タクシーと打ち合わせ。', status:function(m){ if(m) myMsg(m); }, onText:function(tx){ $('my_text').value = tx; myAdd(tx); } });
+});
 $('kt_box').addEventListener('toggle', function(){ if(this.open) ktRender(); });
 $('np_ruleOpen').addEventListener('click', function(){ npRuleRender(); $('np_ruleBox').style.display = ''; this.style.display = 'none'; try{ $('np_ruleBox').scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){} });
 function npDropId(ev){ var id = ''; try{ id = ev.dataTransfer.getData('text/plain'); }catch(e){} return id; }
@@ -9847,7 +9963,7 @@ function npWire(){
     c.addEventListener('click', function(){
       var day = c.getAttribute('data-npday');
       if(NP_PICK){ npMove(NP_PICK, day); return; }
-      if(!NP_EDIT){ $('np_date').value = day; $('np_new').open = true; try{ $('np_title').focus(); }catch(e){} $('np_msg').textContent = jpDate(day) + 'の札を作ります。'; }
+      myShow(day); try{ $('my_box').scrollIntoView({ behavior:'smooth', block:'start' }); $('my_text').focus({ preventScroll:true }); }catch(e){}   /* 2026-12-30-17：日を押すと、上の「私の1日」にその日を出す */
     });
   });
   var tr = $('np_tray');
@@ -9901,7 +10017,7 @@ function npAutoFrom(){
 ['np_date','np_appo','np_kind'].forEach(function(id){ $(id).addEventListener('change', function(){ npAutoFrom(); npDepShow(); }); });
 ['np_kind','np_appo','np_move','np_from','np_date'].forEach(function(id){ $(id).addEventListener('input', npDepShow); $(id).addEventListener('change', npDepShow); });
 $('np_save').addEventListener('click', function(){
-  var t = $('np_title').value.trim(); if(!t){ $('np_msg').textContent = '訪問先・相手の名前を入れてください。'; return; }
+  var t = $('np_title').value.trim(); if(!t){ $('np_msg').textContent = '用件・相手の名前を入れてください。'; return; }
   var mv = $('np_move').value === '' ? '' : Math.max(0, Math.round(+$('np_move').value || 0));
   var rec = { title:t, date:$('np_date').value || '', appo:$('np_appo').value || '', end:$('np_end').value || '', kind:$('np_kind').value, purpose:$('np_purpose').value, place:$('np_kind').value === 'go' ? $('np_place').value.trim() : '', from:$('np_from').value, fromOther:$('np_fromOther').value.trim(), mode:$('np_mode').value, move:mv, memo:$('np_memo').value.trim() };
   /* 2026-12-16-02：終わりの日（何日も続くときだけ）。始まりの日より前なら保存しない */
@@ -10852,7 +10968,7 @@ function tdArrows(l2, col){
   }
 }
 function joinRender(){
-  var box = $('td_join'); if(!box) return; var date = $('td_date').value, sid = $('td_staff').value;
+  var box = $('td_join'); if(!box) return; var date = $('tdy_date').value, sid = $('td_staff').value;
   if(!date || !sid){ box.innerHTML = ''; return; }
   var runs = jnRuns(visitsOn(date)).filter(function(r){ return sid === '*' || r.a === sid || r.b === sid; });
   if(!runs.length){ box.innerHTML = ''; return; }
@@ -11403,7 +11519,7 @@ if('serviceWorker' in navigator){
      ・案内するのは、その人の端末に出ているボタンだけ（職員に見せない所は案内しない）
      ・つかさには、「使い方」の中身とタブの名前だけを渡す。利用者さんのお名前・記録は渡さない -->
 <script src="TriSecretaries.js?v=2026123016"></script><!-- 2026-12-30-16：つかさの声を替えた。版を付けて、古い声の設定が残らないようにする -->
-<script src="TriBanso.js?v=2.5"></script>
+<script src="TriBanso.js?v=2.6"></script>
 <script>
 (function(){
   "use strict";
@@ -11413,7 +11529,7 @@ if('serviceWorker' in navigator){
   function id(x){ return document.getElementById(x); }
   function tab(k){ return document.querySelector('#tabs button[data-tab="' + k + '"]'); }
   B.setup({ tantou: "tsukasa", voiceKey: "tritime_banso_koe", who: window.ttMe,
-    henji: { namae: "訪問の予定と記録", honrai: "訪問・勤務の予定を見る、入れる、直す、キャンセルを受ける", hajime: "今日の予定を見ていきましょう。", hajimetai: "今日の予定をご案内したいと思います。", chui: "利用者さんのお名前は、入れないでください。", hoka: {
+    henji: { namae: window.ttOffice && window.ttOffice() ? "予定の管理" : "訪問の予定と記録", honrai: window.ttOffice && window.ttOffice() ? "ご自分の予定（営業・面談・打ち合わせ・会議・セミナー・出張）を見る、入れる、直す" : "訪問・勤務の予定を見る、入れる、直す、キャンセルを受ける", hajime: "今日の予定を見ていきましょう。", hajimetai: "今日の予定をご案内したいと思います。", chui: "利用者さんのお名前は、入れないでください。", hoka: {
       trigate: ["トライゲイト", "TriGate.html", "補助金・助成金を探す、申請する"],
       trisight: ["トライサイト", "TriSight_v5.html", "経営や業務の問題、施策の相談"],
       trireward: ["トライリワード", "TriReward.html", "介護・障害の処遇改善加算の計算や届出"],
@@ -11427,15 +11543,18 @@ if('serviceWorker' in navigator){
       var t = [].filter.call(document.querySelectorAll("#tabs button"), seen).map(function(b){ return b.textContent.trim(); });
       return "【いま出ているタブ】" + t.join("／") + "\n\n【使い方】\n" + window.ttGuideText();
     } }) });
+  /* 2026-12-30-18：経営企画事務職では「訪問」と言わない（宏史さんの指摘 13:36・13:37「他の職員は訪問がベースですが、私は違います」） */
+  function office(){ return !!(window.ttOffice && window.ttOffice()); }
   function guide(){
     var st = [], add = function(name, el, text){ if(seen(el)) st.push({ name: name, subs: [{ el: el, text: text }] }); };
     if(document.querySelectorAll("#deptBar button, #deptBar select").length) add("使う部署", id("deptBar"), "いちばん上の「使う部署」です。ご自分の部署になっているか、確かめてください。");
-    add("予定", tab("plan"), "毎日いちばん使うのが、光っている「予定」です。1日の予定は、ここで見ます。");
-    add("キャンセル受付", tab("intake"), "キャンセルの連絡を受けたら、「キャンセル受付」を押して入れます。");
-    add("仮スケジュール表", id("ssTab"), "予定を組むときは、右の端の「仮スケジュール表」を押します。");
+    if(office()) add("私の1日", seen(id("my_open")) ? id("my_open") : id("my_box"), id("my_open") && seen(id("my_open")) ? "営業や面談、打ち合わせ、会議など、ご自分の予定は「私の1日を開く」から見て、入れられます。" : "こちらが「私の1日」です。用件を1行で書くか、「話す」を押して話すと、予定に入ります。");
+    else add("予定", tab("plan"), "毎日いちばん使うのが、光っている「予定」です。1日の予定は、ここで見ます。");
+    if(!office()) add("キャンセル受付", tab("intake"), "キャンセルの連絡を受けたら、「キャンセル受付」を押して入れます。");
+    if(!office()) add("仮スケジュール表", id("ssTab"), "予定を組むときは、右の端の「仮スケジュール表」を押します。");
     add("使い方", id("mnTab"), "使い方を調べるときは、左の端の「使い方」を押します。分からない言葉を打って、探すこともできます。");
     st.push({ name: "おわり", last: true, subs: [{ el: null, text: "ご案内は以上です{呼}。分からないことがあったら、私の絵を押して、いつでも聞いてください。" }] });
-    st[0].subs.unshift({ el: B.el.end, text: "こちらは、訪問・勤務スケジュール管理システム、トライタイムです。ここからは、私、{名}がナビゲートします。ナビがいらない場合は、「ナビはいらない」を押してください。それでは、今日の予定に参りましょう。" });
+    st[0].subs.unshift({ el: B.el.end, text: "こちらは、" + (office() ? "" : "訪問・勤務") + "スケジュール管理システム、トライタイムです。ここからは、私、{名}がナビゲートします。ナビがいらない場合は、「ナビはいらない」を押してください。それでは、今日の予定に参りましょう。" });
     B.walk(st);
   }
   try{ if(localStorage.getItem(DAY) === today) return; }catch(_){}

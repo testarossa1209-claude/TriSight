@@ -1,7 +1,7 @@
 /* =====================================================================
    TriBanso.js — 声の伴走の共通部品（2026-12-29・宏史さんの決定「すべてのシステムに音声による伴走をつける」）
 
-   あずさが「次に押す所」を、下の帯の文字・光る枠と赤い「→」・声の3つで案内する。
+   あずさが「次に押す所」を、上の帯の文字・光る枠と赤い「→」・声の3つで案内する。
    もとはトライゲイト（TriGate.html 2026-12-16-10）の中にあった伴走。動きはそのまま、どの画面でも使える形に切り出した。
 
    ■ 分担
@@ -51,7 +51,7 @@
   var GAMEN = { TriGate: "トライゲイト", TriSight_v5: "トライサイト", TriTime: "トライタイム", TriTask: "トライタスク", TriForm: "トライフォーム",
     TriSheet: "基本情報シート", TriPlan: "受給計画書", TriReward: "トライリワード" };
   function nanoriBun(){ return na((GAMEN[(location.pathname.split("/").pop() || "").replace(/\.html$/, "")] || "") + "ナビゲーターの{名}です。"); }
-  function na(t){ return String(t || "").replace(/\{名\}/g, TANTOU[cfg.tantou].name); }
+  function na(t){ return String(t || "").replace(/\{名\}/g, TANTOU[cfg.tantou].name).replace(/(の中の)?「ナビはいらない」を押して/g, function(m, x){ return x ? m : "「設定」の中の「ナビはいらない」を押して"; }); }   /* ボタンは「設定」の中（2026-12-30） */
 
   var cfg = {
     tantou: "azusa",            /* 案内の担当：azusa／nagisa／tsukasa */
@@ -235,37 +235,46 @@
     + ".tgArrow{display:inline-block;color:#d62828;font-weight:900;font-size:20px;line-height:1;margin:0 6px 0 0;vertical-align:middle;animation:tgArrowA .9s ease-in-out infinite}"
     + "@keyframes tgArrowA{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}"
     + "@keyframes tgGlowA{0%,100%{box-shadow:0 0 0 0 rgba(240,160,32,.55)}50%{box-shadow:0 0 0 8px rgba(240,160,32,0)}}"
-    + "#tgBanso{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:10002;width:min(680px,94vw);box-sizing:border-box;background:#fff;border:2px solid #1f5aa6;border-radius:12px;box-shadow:0 8px 30px rgba(22,33,58,.25);padding:10px 14px;font-size:14px;line-height:1.7;color:#16213a;text-align:left}"
-    + "#tgBanso .who{font-weight:bold;color:#1f5aa6;margin-right:6px}"
-    + "#tgBansoSub{font-size:12.5px;color:#5f6b7a}"
-    + "#tgBanso .btns{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}"
-    + "#tgBanso button{font:inherit;font-size:13px;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:999px;padding:4px 14px;cursor:pointer}"
+    /* 2026-12-30（宏史さんの指摘 13:21・13:25）：帯は画面のいちばん上に横長で置き、画面のほうを帯の分だけ下げる（帯で画面を隠さない）。
+       左に絵、真ん中に案内と会話、右に「次へ」などその時に押すものと「設定」「音量」だけ。ほかのボタンは「設定」の中 */
+    + "#tgBanso{position:fixed;left:0;right:0;top:0;z-index:10002;box-sizing:border-box;background:#fff;border-bottom:2px solid #1f5aa6;box-shadow:0 4px 16px rgba(22,33,58,.18);padding:8px 16px;font-size:16px;line-height:1.6;color:#16213a;text-align:left;display:flex;gap:14px;align-items:flex-start;font-family:'Noto Sans JP','Hiragino Sans','Yu Gothic UI',Meiryo,sans-serif}"
+    + "#tgBanso .tgMid{flex:1;min-width:0;max-width:1100px;align-self:center}#tgBansoLine{max-height:5em;overflow:auto}"
+    + "#tgBanso .tgSide{position:relative;flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end;max-width:46%;padding-top:18px}"
+    + "#tgBansoNext{display:contents}"
+    + "#tgBanso .who{font-weight:bold;color:#1f5aa6;margin-right:8px}"
+    + "#tgBansoSub{font-size:13.5px;color:#5f6b7a}"
+    + "#tgBanso button{font:inherit;font-size:14px;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:999px;padding:6px 16px;cursor:pointer}"
     + "#tgBanso button.go{background:#16213a;color:#fff;border-color:#16213a;font-weight:bold}"
+    + ".tgPop{position:absolute;right:0;top:calc(100% + 8px);z-index:2;background:#fff;border:1px solid #1f5aa6;border-radius:12px;box-shadow:0 12px 30px rgba(22,33,58,.28);padding:10px;min-width:210px}.tgPop[hidden]{display:none}"
+    + "#tgBanso #tgSetBox button{display:block;width:100%;text-align:left;border:0;border-radius:8px;padding:10px 12px;font-size:15px}#tgBanso #tgSetBox button:hover{background:#eef4fc}#tgBanso #tgSetBox #tgBansoEnd{border-top:1px solid #dfe5ec;border-radius:0 0 8px 8px;color:#b42318}"
     + ".tgVol{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:#16213a;white-space:nowrap}.tgVol input{width:110px;margin:0;accent-color:#1f5aa6}.tgVol b{min-width:3em;text-align:left;color:#1f5aa6}"
     + "#tgBanso .tgVol button,#tgNavi .tgVol button{font-size:17px;font-weight:bold;line-height:1;width:34px;height:34px;padding:0;margin:0;border-radius:50%}.tgVol button:disabled{opacity:.4;cursor:default}"
-    + "#tgNavi .mid{font-size:14px}#tgNavi .toi{font-size:18px;font-weight:bold;color:#1f5aa6;margin:8px 0 4px}#tgNavi label{display:block;max-width:340px;margin:6px auto 0;text-align:left;font-size:13px;color:#5f6b7a}#tgNavi label input{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:8px 10px;border:1px solid #c9d1dc;border-radius:8px;color:#16213a;background:#fff}"
+    + "#tgNavi .mid{font-size:14px}#tgNavi .toi{font-size:18px;font-weight:bold;color:#1f5aa6;margin:4px 0}#tgNavi label{display:block;max-width:340px;margin:4px 0 0;text-align:left;font-size:13px;color:#5f6b7a}#tgNavi label input{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:8px 10px;border:1px solid #c9d1dc;border-radius:8px;color:#16213a;background:#fff}"
     + "#tgNavi .mt{font-size:12.5px;color:#5f6b7a;margin-top:4px}#tgNavi button.mini{font-size:13px;padding:5px 14px;color:#1f5aa6}"
-    + "#tgHenji{margin:10px auto 0;max-width:400px}#tgHenji .gyo{display:flex;gap:6px;margin-top:4px}#tgHjT{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 12px;border:1px solid #afb8c1;border-radius:10px;background:#fff;color:#16213a}#tgNavi #tgHjS{margin:0;padding:8px 18px}#tgHjL{display:block;width:max-content;max-width:100%;box-sizing:border-box;margin:4px auto 8px;padding:9px 22px;border-radius:999px;background:#1f7a4a;color:#fff;font-weight:bold;text-decoration:none}"
-    + "#tgNavi .tgVol{margin:6px 0 2px}#tgNavi .ft{display:block}"
+    + "#tgHenji{margin:6px 0 0;max-width:640px}#tgHenji .gyo{display:flex;gap:6px;margin-top:4px}#tgHjT{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 12px;border:1px solid #afb8c1;border-radius:10px;background:#fff;color:#16213a}#tgNavi #tgHjS{margin:0;padding:8px 18px}#tgHjL{display:block;width:max-content;max-width:100%;box-sizing:border-box;margin:4px 0 8px;padding:9px 22px;border-radius:999px;background:#1f7a4a;color:#fff;font-weight:bold;text-decoration:none}"
+    + "#tgNavi .tgVol{margin:4px 0 0}#tgNavi .tgVol+.ft{display:none}#tgNavi .tgVol{margin-right:12px}"
+    + "#tgNavi .mid{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}#tgNavi .mid #tgHenji{order:-1;flex:1 1 560px;max-width:760px;margin:0}#tgNavi .mid button.mini{margin:0}"
     /* あずさの絵（帯の左・いつも出ている）と、ナビゲーターの画面 */
-    + "#tgBanso{padding-left:132px;min-height:124px}"
     + ".tgKao{background:#e9eef6 var(--tgKaoE) no-repeat;border-radius:50%;border:3px solid #1f5aa6;box-sizing:border-box;display:block}"
-    + "#tgBanso #tgBansoKao{position:absolute;left:14px;top:-22px;width:104px;border:0;background:none;padding:0;border-radius:12px;text-align:center;font-size:11.5px;font-weight:bold;color:#1f5aa6;line-height:1.4}"
-    + "#tgBansoKao .tgKao{width:104px;height:104px;margin-bottom:4px;box-shadow:0 4px 14px rgba(22,33,58,.25)}"
+    + "#tgBanso #tgBansoKao{flex:0 0 auto;width:84px;border:0;background:none;padding:0;border-radius:12px;text-align:center;font-size:11px;font-weight:bold;color:#1f5aa6;line-height:1.3}"
+    + "#tgBansoKao .tgKao{width:72px;height:72px;margin:0 auto 2px}"
     + "#tgBansoKao:not(:disabled):hover .tgKao{border-color:#f0a020}#tgBanso #tgBansoKao:disabled{cursor:default}"
-    + "#tgNavi{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(12,24,48,.72);font-family:inherit}"
-    + "#tgNavi>div{background:#fff;color:#16213a;border-radius:18px;width:min(560px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:28px 28px 22px;text-align:center;box-shadow:0 26px 60px -20px rgba(0,0,0,.6)}"
-    + "#tgNavi .tgKao{width:220px;height:220px;margin:0 auto 12px}"
-    + "#tgNavi .nm{font-size:14px;color:#1f5aa6;font-weight:bold}#tgNaviMsg{text-wrap:balance;font-size:18px;line-height:1.8;margin:8px 0 4px}#tgNaviSub{font-size:13px;color:#5f6b7a;min-height:1.6em}"
-    + "#tgNavi button{font:inherit;font-size:15px;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:999px;padding:9px 22px;margin:8px 4px 0;cursor:pointer}"
+    + "#tgNavi{position:fixed;left:0;right:0;top:0;z-index:99999;font-family:'Noto Sans JP','Hiragino Sans','Yu Gothic UI',Meiryo,sans-serif}"
+    + "#tgNavi>div{position:relative;background:#fff;color:#16213a;border-bottom:2px solid #1f5aa6;width:100%;max-height:60vh;overflow:auto;box-sizing:border-box;padding:12px 20px 12px 164px;min-height:152px;text-align:left;box-shadow:0 4px 16px rgba(22,33,58,.18)}"
+    + "#tgNavi .tgKao{position:absolute;left:20px;top:12px;width:126px;height:126px}"
+    + "#tgNavi .nm{font-size:14px;color:#1f5aa6;font-weight:bold}#tgNaviMsg{font-size:18px;line-height:1.6;margin:2px 0 4px;max-width:1100px}#tgNaviSub{font-size:13px;color:#5f6b7a}#tgNaviSub:empty{display:none}"
+    + "#tgNavi button{font:inherit;font-size:15px;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:999px;padding:7px 20px;margin:6px 6px 0 0;cursor:pointer}"
     + "#tgNavi button.go{background:#1f5aa6;border-color:#1f5aa6;color:#fff;font-weight:bold}"
     /* 共通の「あずさに聞く」の窓 */
-    + "#tgKiku{position:fixed;left:50%;transform:translateX(-50%);z-index:10003;width:min(680px,94vw);box-sizing:border-box;background:#fff;color:#16213a;border:1px solid #1f5aa6;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px;line-height:1.7;overflow:hidden}"
-    + "#tgKiku .hd{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#eef4fc;font-weight:bold}#tgKiku .hd button{min-height:36px;padding:6px 16px;font-size:15px;font-weight:bold;border:1px solid #1f5aa6;color:#1f5aa6}#tgKikuLog{max-height:min(38vh,320px);overflow:auto;padding:8px 14px}"
+    + "#tgKiku{position:fixed;left:16px;right:16px;bottom:14px;z-index:10003;box-sizing:border-box;background:#fff;color:#16213a;border:1px solid #1f5aa6;border-radius:12px;font-size:15px;line-height:1.6;overflow:hidden}"
+    + "#tgKiku .hd{display:flex;align-items:center;justify-content:space-between;padding:4px 12px;background:#eef4fc;font-weight:bold}#tgKikuLog{overflow:auto;padding:4px 12px}"
+    + "#tgBanso #tgKiku,#tgBanso #tgAzBox{position:static;width:auto;max-width:none;margin-top:6px;border:1px solid #c9d6ea;border-radius:10px;box-shadow:none;font-size:15px}#tgBanso #tgAzBox .ft,#tgBanso #tgKiku .ft{padding:6px 12px}#tgBanso #tgAzBox .hd{padding:4px 12px}#tgBanso .hd button{padding:4px 16px!important;min-height:34px!important;font-size:14px!important}#tgBanso #tgKiku .hd,#tgBanso #tgAzBox .hd{padding:2px 12px;font-size:13px}#tgBanso #tgAzBox .hd+div+.ft{display:inline-flex;vertical-align:middle;border:0}#tgBanso #tgAzBox .ft+.ft{display:inline-flex;vertical-align:middle;border:0;width:calc(100% - 280px);box-sizing:border-box}"
+    + "@media (max-width:900px){#tgBanso #tgAzBox .ft+.ft{width:100%}}"
+    + "html.tgUe{scroll-padding-top:calc(var(--tgH,0px) + 12px)}html.tgUe #zeusBar,html.tgUe #tgSugu,html.tgUe #tgSch,html.tgUe #tgMoto,html.tgUe #tgYz,html.tgUe #tgNight,html.tgUe .ssPanel,html.tgUe .gkPanel,html.tgUe .kb-map-modal,html.tgUe body>.bar{top:var(--tgH,0px)!important}"
     + "#tgKikuLog p{margin:6px 0}#tgKikuLog b{color:#1f5aa6;margin-right:6px}#tgKikuSt{min-height:1.6em;padding:0 14px;font-size:12.5px;color:#5f6b7a}"
     + "#tgKiku .ft{display:flex;gap:6px;padding:8px 14px 12px}#tgKiku input{flex:1;min-width:0;font:inherit;font-size:16px;padding:7px 10px;border:1px solid #c9d1dc;border-radius:8px;background:#fff;color:#16213a}"
     + "#tgKiku button{font:inherit;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:8px;padding:6px 12px;cursor:pointer}"
-    + "@media (max-width:560px){#tgBanso{padding-left:86px;min-height:92px}#tgBanso #tgBansoKao{left:10px;width:68px}#tgBansoKao .tgKao{width:68px;height:68px}#tgNavi .tgKao{width:150px;height:150px}}"
+    + "@media (max-width:640px){#tgBanso{flex-wrap:wrap;gap:6px 10px;padding:6px 10px;font-size:15px}#tgBanso #tgBansoKao{width:56px;font-size:0}#tgBansoKao .tgKao{width:52px;height:52px}#tgBanso .tgMid{flex:1 1 60%}#tgBanso .tgSide{flex:1 1 100%;max-width:none}#tgNavi>div{padding:10px 12px 10px 92px;min-height:88px;max-height:70vh}#tgNavi .tgKao{left:12px;top:10px;width:70px;height:70px}#tgNaviMsg{font-size:16px}}"
     /* 聞いている間の合図（2026-12-30 11:03 の宏史さんの指摘「絵を押して、マイクボタンを押さないと声では入力できません」：聞き取りは始まっていたが、合図が小さな灰色の文字だけだった） */
     + ".tgKiiteru{background:#d62828!important;border-color:#d62828!important;color:#fff!important;animation:tgKikiA 1.1s ease-in-out infinite}@keyframes tgKikiA{0%,100%{box-shadow:0 0 0 0 rgba(214,40,40,.55)}50%{box-shadow:0 0 0 9px rgba(214,40,40,0)}}"
     + ".tgKikuBun{color:#b42318!important;font-size:15px!important;font-weight:bold}"
@@ -273,28 +282,46 @@
   document.head.appendChild(css);
   var bar = document.createElement("div");
   bar.id = "tgBanso"; bar.setAttribute("role", "status"); bar.setAttribute("aria-live", "polite"); bar.style.display = "none";
-  bar.innerHTML = '<button type="button" id="tgBansoKao"><span class="tgKao" role="img"></span><span id="tgBansoKaoT"></span></button><span class="who"></span><span id="tgBansoMsg"></span><div id="tgBansoSub" style="display:none"></div>'
-    + '<div class="btns"><span id="tgBansoNext"></span><button type="button" id="tgBansoStop">読み上げを止める</button>'
-    + '<button type="button" id="tgBansoVoice"></button>' + volHtml() + '<button type="button" id="tgBansoEnd">ナビはいらない</button></div>';
+  bar.innerHTML = '<button type="button" id="tgBansoKao"><span class="tgKao" role="img"></span><span id="tgBansoKaoT"></span></button>'
+    + '<div class="tgMid"><div id="tgBansoLine"><span class="who"></span><span id="tgBansoMsg"></span></div><div id="tgBansoSub" style="display:none"></div></div>'
+    + '<div class="tgSide"><span id="tgBansoNext"></span><button type="button" id="tgBansoSet" aria-expanded="false" aria-controls="tgSetBox">⚙ 設定</button><button type="button" id="tgBansoVol" aria-expanded="false" aria-controls="tgVolBox">🔊 音量</button>'
+    + '<div class="tgPop" id="tgSetBox" hidden><button type="button" data-bs="ask" id="tgBansoAsk"></button><button type="button" data-bs="again">もう一度読む</button><button type="button" id="tgBansoStop">読み上げを止める</button>'
+    + '<button type="button" id="tgBansoVoice"></button><button type="button" id="tgBansoEnd">ナビはいらない</button></div>'
+    + '<div class="tgPop" id="tgVolBox" hidden>' + volHtml() + '</div></div>';
   (document.body || document.documentElement).appendChild(bar);
   function part(id){ return bar.querySelector("#" + id); }
   var msg = part("tgBansoMsg"), nx = part("tgBansoNext"), sub = part("tgBansoSub"), vb = part("tgBansoVoice"), kao = part("tgBansoKao"), kaoT = part("tgBansoKaoT");
   function drawTantou(){ var t = TANTOU[cfg.tantou]; document.documentElement.style.setProperty("--tgKaoE", t.kao);
     bar.querySelector(".who").textContent = t.name; bar.querySelector(".tgKao").setAttribute("aria-label", t.name); }
-  function drawVoice(){ vb.textContent = on() ? "声を切る" : "声を入れる"; vb.style.display = cfg.quiet ? "none" : "";
+  /* 「設定」「音量」：押すと下に開き、選ぶ・ほかを押すと閉じる */
+  function hiraku(id){ [["tgBansoSet", "tgSetBox"], ["tgBansoVol", "tgVolBox"]].forEach(function(x){ var b = part(x[1]), v = x[1] === id && b.hidden; b.hidden = !v; part(x[0]).setAttribute("aria-expanded", v ? "true" : "false"); }); }
+  function drawVoice(){ part("tgBansoAsk").textContent = na("{名}に聞く"); part("tgBansoAsk").style.display = cfg.onAsk ? "" : "none"; part("tgBansoStop").style.display = part("tgBansoVol").style.display = cfg.quiet ? "none" : ""; vb.textContent = on() ? "声を切る" : "声を入れる"; vb.style.display = cfg.quiet ? "none" : "";
     kao.disabled = !cfg.onAsk; kaoT.textContent = cfg.onAsk ? "押すと質問できます" : ""; kao.title = cfg.onAsk ? na("{名}に、声で質問します") : ""; }
 
   var SQ = null, WT = null, RP = null, W = null, T = null;   /* 順に光らせる案内・待ち時間の話・「もう一度読む」・段ごとの読み上げ・tour */
-  function askb(){ return '<button type="button" data-bs="again">もう一度読む</button>' + (cfg.onAsk ? '<button type="button" data-bs="ask">' + na("{名}に聞く（声で聞けます）") + '</button>' : ""); }
+  function askb(){ return ""; }   /* 「もう一度読む」「〇〇に聞く」は「設定」の中にいつも置いてある */
   function note(t){ if(!t) sub.removeAttribute("data-note"); sub.textContent = t || ""; sub.style.display = t ? "" : "none"; }
   function text(t){ koeYame(); koeKesu(); msg.textContent = dsp(t); bar.style.display = ""; }
-  /* 帯が出ている間は、画面のいちばん下に帯の分の余白を足す（下の端のボタンが帯に隠れて押せなくならないように） */
-  var pad0 = null;
+  /* 帯（ご挨拶の画面）が出ている間は、その高さの分だけ画面を下げる（帯で画面を隠さない）。高さが変わったら合わせ直す */
+  var pad0 = null, padB = 0;
   function room(){
-    var b = document.body, h = bar.offsetHeight;
-    if(h){ if(pad0 === null) pad0 = b.style.paddingBottom; b.style.paddingBottom = (h + 70) + "px"; }
-    else if(pad0 !== null){ b.style.paddingBottom = pad0; pad0 = null; }
+    var b = document.body, h = Math.max(bar.offsetHeight, navi ? navi.offsetHeight : 0), R = document.documentElement;
+    if(h){
+      if(pad0 === null){ pad0 = b.style.paddingTop; padB = parseFloat(getComputedStyle(b).paddingTop) || 0; }
+      b.style.paddingTop = (padB + h) + "px"; R.classList.add("tgUe"); R.style.setProperty("--tgH", h + "px"); tsumami(h);
+    } else if(pad0 !== null){ b.style.paddingTop = pad0; pad0 = null; R.classList.remove("tgUe"); R.style.removeProperty("--tgH"); tsumami(0); }
   }
+  /* 左右の端のつまみが帯に隠れるときは、同じ側のつまみをまとめて帯の下へずらす（並びは変えない） */
+  function tsumami(h){
+    var all = [].slice.call(document.querySelectorAll(".sideTabs,.gkTabs,#tgSchTab,#tgMotoTab,#tgYzTab")); all.forEach(function(e){ e.style.translate = ""; });
+    if(h) [true, false].forEach(function(hidari){
+      var L = all.filter(function(e){ var r = e.getBoundingClientRect(); return r.height && (r.left < window.innerWidth / 2) === hidari; });
+      var d = L.length ? h + 8 - Math.min.apply(null, L.map(function(e){ return e.getBoundingClientRect().top; })) : 0;
+      if(d > 0) L.forEach(function(e){ e.style.translate = "0 " + Math.round(d) + "px"; });
+    });
+  }
+  if(window.ResizeObserver) new ResizeObserver(room).observe(bar);
+  window.addEventListener("resize", room);
   function glow(el){
     room();
     [].forEach.call(document.querySelectorAll(".tgGlow"), function(x){ x.classList.remove("tgGlow"); });
@@ -302,12 +329,12 @@
     if(!el) return;
     el.classList.add("tgGlow");
     /* 説明している所の前に赤い「→」（つまみ等の固定の場所は付けない）。表の行・箇条書きの1つは、崩れないよう中の先頭に置く */
-    if(el.parentNode && getComputedStyle(el).position !== "fixed" && el.id !== "tgBansoEnd"){   /* 帯の「ナビはいらない」は枠だけ（矢印が上の段に離れて出るため） */
+    if(el.parentNode && getComputedStyle(el).position !== "fixed" && !bar.contains(el)){   /* 帯の中のボタンは枠だけ（矢印が上の段に離れて出るため） */
       var ar = document.createElement("span"); ar.className = "tgArrow"; ar.textContent = "→"; ar.setAttribute("aria-hidden", "true");
       var inTo = el.tagName === "TR" ? el.querySelector("td,th") : (el.tagName === "LI" ? el : null);
       if(inTo) inTo.insertBefore(ar, inTo.firstChild); else el.parentNode.insertBefore(ar, el);
     }
-    if(el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    if(el.scrollIntoView && !bar.contains(el)) el.scrollIntoView({ behavior: "smooth", block: "center" });
   }
   function pickEl(x){ return (typeof x === "function" ? x() : x) || null; }
   function endTour(){ if(T){ clearInterval(T.iv); if(T.kai){ T.kai = null; try{ window.TriVoice.stopListen(); }catch(_){} } naviClose(); cutTour(); T = null; } }
@@ -408,7 +435,7 @@
     if(!cfg.nanori){ tourGo(steps); return; }
     endTour(); SQ = null; WT = null;
     var my = { talking: null, iv: 0 }, t0 = Date.now(), p; T = my;
-    note(""); text(cfg.nanori); nx.innerHTML = ""; glow(part("tgBansoEnd"));   /* いらない方のために、押す所を光らせておく */
+    note(""); text(cfg.nanori); nx.innerHTML = ""; glow(part("tgBansoSet"));   /* いらない方のために、押す所を光らせておく */
     p = say(cfg.nanori); my.talking = p; sakini(hitotsume(steps));
     Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null;
       setTimeout(function(){ if(T === my) tourGo(steps); }, Math.max(500, Math.min(5000, cfg.nanori.length * 90) - (Date.now() - t0))); });
@@ -731,7 +758,7 @@
     if(bar.style.display === "none" || navi){ KO.m = ""; ugoita(); return; }
     if(m !== KO.m){ koeKesu(); KO.m = m; KO.sumi = false; ugoita(); return; }
     if(!cfg.machi || KO.sumi) return;
-    if(WT || part("tgBansoEnd").classList.contains("tgGlow") || qWait > 0 || document.hidden || kikichu() || (T && T.unlock === false) || (cfg.busy && cfg.busy())){ ugoita(); return; }
+    if(WT || part("tgBansoSet").classList.contains("tgGlow") || qWait > 0 || document.hidden || kikichu() || (T && T.unlock === false) || (cfg.busy && cfg.busy())){ ugoita(); return; }
     if(Date.now() - KO.t0 < cfg.machi) return;
     if(/お疲れさまでした|お待ちください/.test(m)) return;
     var i = irai(m); if(!i && !document.querySelector(".tgGlow")) return;
@@ -746,13 +773,15 @@
 
   /* ナビゲーターの画面（あずさの自己紹介） */
   var navi = null;
-  function naviClose(){ if(navi){ navi.remove(); navi = null; } }
+  var naviRO = null;
+  function naviClose(){ if(navi){ navi.remove(); navi = null; if(naviRO) naviRO.disconnect(); room(); } }
   function naviOpen(words, mid, btns){
     naviClose();
-    navi = document.createElement("div"); navi.id = "tgNavi"; navi.setAttribute("role", "dialog"); navi.setAttribute("aria-modal", "true"); navi.setAttribute("aria-labelledby", "tgNaviMsg");
+    navi = document.createElement("div"); navi.id = "tgNavi"; navi.setAttribute("role", "dialog"); navi.setAttribute("aria-labelledby", "tgNaviMsg");
     navi.innerHTML = '<div><span class="tgKao" role="img" aria-label="' + na("{名}") + '"></span><div class="nm">' + na("ナビゲーター　{名}") + '</div><div id="tgNaviMsg"></div><div class="mid">' + mid + '</div><div id="tgNaviSub"></div>' + volHtml() + '<span class="ft"></span>' + btns + '</div>';
     navi.querySelector("#tgNaviMsg").textContent = words;
     document.body.appendChild(navi); wireVol(navi);
+    if(window.ResizeObserver){ naviRO = new ResizeObserver(room); naviRO.observe(navi); } room();
     try{ (navi.querySelector("#tgYbN") || navi.querySelector("button.go")).focus({ preventScroll: true }); }catch(_){}
   }
   function audioOk(){
@@ -768,26 +797,20 @@
     });
   }
 
-  /* 質問の窓を、画面の中に収める（2026-12-30 9:53 の宏史さんの指摘「窓の一番上が消えており、ラップトップでは見えません」）。
-     帯のすぐ上に置き、上端は画面から8以上あける。高さの余りは会話の欄（log）だけで吸収し、見出し（閉じる）と入力欄は縮めない。
-     帯の下が狭すぎるときは、帯に重ねて置く。会話が増えたとき・帯の高さや画面の大きさが変わったときも置き直す。やめる関数を返す */
+  /* 質問の窓を、帯の中（絵の横・案内の下）に置く（2026-12-30 13:25 の宏史さんの指示「イラストの横に横長で会話記録や回答を出す」）。
+     帯が出ていないときは、画面の下に出す。会話が増えても、伸びるのは会話の欄（log）の中だけ。上の「閉じる」と入力欄は縮めない。やめる関数を返す */
   function osameru(box, log){
-    var raf = 0, ro = null, mo = null, UE = 8;
+    var ro = null, mid = bar.querySelector(".tgMid"), moto = box.parentNode;
     function oku(){
-      raf = 0; if(!box.isConnected || !box.getClientRects().length) return;
-      var H = window.innerHeight, r = bar.getBoundingClientRect(), hoka = box.offsetHeight - log.offsetHeight, sita = r.height ? Math.round(H - r.top + 30) : 14;   /* 30＝帯の上に出ている絵に重ねない */
-      if(r.height && H - sita - UE - hoka < 120) sita -= 18;   /* 低い画面では、すき間を詰める */
-      if(H - sita - UE - hoka < 90) sita = 8;
-      box.style.bottom = sita + "px";
-      var was = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-      log.style.maxHeight = Math.max(40, Math.min(H - sita - UE - hoka, Math.max(320, Math.round(H * 0.4)))) + "px";
-      if(was) log.scrollTop = log.scrollHeight;
+      if(!box.isConnected) return;
+      var deru = bar.style.display !== "none";
+      if(deru && box.parentNode !== mid) mid.appendChild(box); else if(!deru && box.parentNode === mid) (moto || document.body).appendChild(box);
+      log.style.maxHeight = Math.max(64, Math.round(window.innerHeight * (deru ? 0.2 : 0.4))) + "px";
+      log.scrollTop = log.scrollHeight;
     }
-    function yobu(){ if(!raf) raf = requestAnimationFrame(oku); }
-    if(window.ResizeObserver){ ro = new ResizeObserver(yobu); ro.observe(bar); ro.observe(box); }
-    mo = new MutationObserver(yobu); mo.observe(box, { childList: true, subtree: true, characterData: true });
-    window.addEventListener("resize", yobu); oku();
-    return function(){ if(ro) ro.disconnect(); mo.disconnect(); window.removeEventListener("resize", yobu); if(raf) cancelAnimationFrame(raf); };
+    if(window.MutationObserver){ ro = new MutationObserver(oku); ro.observe(bar, { attributes: true, attributeFilter: ["style"] }); }
+    window.addEventListener("resize", oku); oku();
+    return function(){ if(ro) ro.disconnect(); window.removeEventListener("resize", oku); };
   }
 
   /* 聞いている間：🎤を赤く光らせ、「聞いています」を大きく出す。聞き終わったら戻す */
@@ -859,15 +882,21 @@
   part("tgBansoEnd").addEventListener("click", function(){ end(); });
   vb.addEventListener("click", function(){ var v = !on(); setVoice(v); if(v){ if(RP) RP(); else say(msg.textContent); } });
   kao.addEventListener("click", function(){ if(cfg.onAsk) cfg.onAsk(); });
-  nx.addEventListener("click", function(ev){
+  part("tgBansoSet").addEventListener("click", function(){ hiraku("tgSetBox"); }); part("tgBansoVol").addEventListener("click", function(){ hiraku("tgVolBox"); });
+  part("tgSetBox").addEventListener("click", function(){ hiraku(""); });
+  document.addEventListener("pointerdown", function(ev){ if(!ev.target.closest || !ev.target.closest(".tgSide")) hiraku(""); }, true);
+  document.addEventListener("keydown", function(ev){ if(ev.key === "Escape") hiraku(""); });
+  part("tgSetBox").addEventListener("click", osu);
+  nx.addEventListener("click", osu);
+  function osu(ev){
     var k = ev.target && ev.target.getAttribute ? ev.target.getAttribute("data-bs") : "";
     if(k === "wnext" && W){ stop(); W.i++; walkStep(); }
     else if(k === "again"){ stop(); if(RP) RP(); else say(msg.textContent); }
     else if(k === "ask" && cfg.onAsk) cfg.onAsk();
-  });
+  }
 
   window.TriBanso = {
-    version: "2.5",
+    version: "2.6",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,
@@ -885,7 +914,7 @@
     KIKU: KIKU, KIKENAI: KIKENAI, kikiHyouji: kikiHyouji,
     /* 段の案内（tour）が出ているか */
     touring: function(){ return !!T; },
-    el: { bar: bar, msg: msg, next: nx, sub: sub, end: part("tgBansoEnd") }
+    el: { bar: bar, msg: msg, next: nx, sub: sub, end: part("tgBansoSet") }
   };
   drawTantou(); drawVoice();
 })();

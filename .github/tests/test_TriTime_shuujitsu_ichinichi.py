@@ -34,7 +34,8 @@ async def test(p):
     await pg.add_init_script(INIT); await pg.reload(); await pg.wait_for_timeout(2500)
     if await pg.is_visible('#ogGo'):
         await pg.click('#ogGo'); await pg.wait_for_timeout(2500)
-    await pg.wait_for_selector('#np_title', state='visible', timeout=15000)
+    await pg.wait_for_selector('#my_list', state='visible', timeout=15000)
+    await pg.evaluate("['np_new','td_new'].forEach(function(i){ document.getElementById(i).open = true; })")   # 2026-12-30-17：ふだんはたたんである
     # 時刻の無い1日だけの休暇
     await pg.fill('#np_title', '休暇（1日）'); await pg.select_option('#np_purpose', '休暇')
     await pg.fill('#np_date', A); await pg.fill('#np_endDate', ''); await pg.fill('#np_appo', ''); await pg.click('#np_save'); await pg.wait_for_timeout(400)

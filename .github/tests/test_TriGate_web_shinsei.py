@@ -125,13 +125,13 @@ async def test(p):
         await pg.evaluate("""() => { window.__msgs = []; const m = document.getElementById('tgBansoMsg');
           new MutationObserver(() => { window.__msgs.push(m.innerText + '｜' + ((document.querySelector('.tgGlow') || {}).innerText || '').slice(0, 40)); }).observe(m, { childList: true, characterData: true, subtree: true }); }""")
         await pg.wait_for_function("() => /ご本人がご記入ください.*欄が/.test(document.getElementById('tgBansoMsg').innerText)", timeout=10000)
-        assert await pg.query_selector('#tgBansoNext [data-bs="wnext"]') and await pg.query_selector('#tgBansoNext [data-bs="ask"]') and await pg.query_selector('#tgBansoNext [data-bs="again"]'), '帯に「次へ」「もう一度読む」「あずさに聞く」が出ていません'
+        assert await pg.query_selector('#tgBansoNext [data-bs="wnext"]') and await pg.query_selector('#tgSetBox [data-bs="ask"]') and await pg.query_selector('#tgSetBox [data-bs="again"]'), '帯に「次へ」「もう一度読む」「あずさに聞く」が出ていません'
         await pg.wait_for_function("() => /事業者番号/.test(document.getElementById('tgBansoMsg').innerText)", timeout=15000)
         assert await pg.evaluate("() => { const g = document.querySelector('.tgGlow'); const a = document.querySelector('.tgArrow'); return !!g && g.tagName === 'TR' && /事業者番号/.test(g.innerText) && !!a && g.contains(a); }"), '読んでいる「ご本人がご記入ください」の行に「→」と光る枠が移っていません'
         if SHOTS:
             os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'honnin_yajirushi.png'))
         # 「もう一度読む」：段の最初から読み直す
-        await pg.click('#tgBansoNext [data-bs="again"]'); await pg.wait_for_timeout(300)
+        await pg.click('#tgBansoSet'); await pg.click('#tgSetBox [data-bs="again"]'); await pg.wait_for_timeout(300)
         assert 'ご本人がご記入ください' in await pg.inner_text('#tgBansoMsg'), '「もう一度読む」で段の最初から読み直していません'
         # 2026-12-16-10：段の終わりで黙らず「次へ」を押すよう言い、「次へ」を光らせる
         await pg.wait_for_function("() => /確かめたら、帯の「次へ」を押してください。②の添付する書類へ進みます。/.test(document.getElementById('tgBansoMsg').innerText)", timeout=20000)

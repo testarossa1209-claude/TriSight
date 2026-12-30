@@ -50,7 +50,7 @@ async def test(p):
         assert abs(await pg.evaluate("window.__a[0].volume") - 0.16) < 1e-6, '鳴っている声の音量が、すぐ変わっていません'
         assert not await pg.evaluate("window.__a[0].paused"), '音量を押したら声が止まりました'
         # ② 帯
-        await pg.click('#tgNaviGo'); await pg.wait_for_selector('#tgBanso .tgVol', state='visible', timeout=8000)
+        await pg.click('#tgNaviGo'); await pg.wait_for_selector('#tgBanso', state='visible', timeout=8000); await pg.click('#tgBansoVol'); await pg.wait_for_selector('#tgBanso .tgVol', state='visible', timeout=8000)
         assert await pg.evaluate(NOW) == '40', '帯の音量が、ご挨拶の画面で決めた値と違います'
         await shot(pg, 'onryo_2_obi.png')
         for _ in range(4): await pg.click('#tgBanso [data-vol="-10"]')
@@ -80,7 +80,7 @@ async def test(p):
         # ⑥ iPhoneの幅
         IN = "s => { const r = document.querySelector(s).getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height > 0; }"
         assert await pg.evaluate(IN, '#tgNavi .tgVol'), 'ご挨拶の画面で、音量が画面からはみ出しています'
-        await pg.click('#tgNaviGo'); await pg.wait_for_selector('#tgBanso .tgVol', state='visible', timeout=8000)
+        await pg.click('#tgNaviGo'); await pg.wait_for_selector('#tgBanso', state='visible', timeout=8000); await pg.click('#tgBansoVol'); await pg.wait_for_selector('#tgBanso .tgVol', state='visible', timeout=8000)
         assert await pg.evaluate(IN, '#tgBanso .tgVol'), '帯の音量が画面からはみ出しています'
         await shot(pg, 'onryo_4_iphone.png')
         await c.close()

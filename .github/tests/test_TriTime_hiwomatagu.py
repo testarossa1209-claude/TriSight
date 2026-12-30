@@ -39,7 +39,8 @@ async def test(p):
     await pg.add_init_script(INIT); await pg.reload(); await pg.wait_for_timeout(2500)
     if await pg.is_visible('#ogGo'):
         await pg.click('#ogGo'); await pg.wait_for_timeout(2500)
-    await pg.wait_for_selector('#np_title', state='visible', timeout=15000)
+    await pg.wait_for_selector('#my_list', state='visible', timeout=15000)
+    await pg.evaluate("['np_new','td_new'].forEach(function(i){ document.getElementById(i).open = true; })")   # 2026-12-30-17：ふだんはたたんである
     # 目的に休暇・出張
     opts = await pg.eval_on_selector_all('#np_purpose option', 'os => os.map(o => o.textContent)')
     assert '休暇' in opts and '出張' in opts, '目的に休暇・出張がありません：' + str(opts)

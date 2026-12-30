@@ -92,7 +92,7 @@ async def test(p):
         await pg.evaluate("window.__koe.log = []")
         await pg.evaluate("rows => window.tsDigSpeak(rows)", rows)
         await pg.evaluate("() => window.tgBanso.start({ cardId:'c2', srcId:'t2', name:'試験の補助金2', box:null })")
-        await pg.click('#tgBansoEnd')
+        await pg.click('#tgBansoSet'); await pg.click('#tgBansoEnd')
         await pg.wait_for_timeout(2500)
         k = await pg.evaluate("window.__koe")
         assert not k['log'] and k['now'] == 0, '伴走を閉じたのに声が流れました：' + json.dumps(k['log'], ensure_ascii=False)[:200]
@@ -107,7 +107,7 @@ async def test(p):
         await pg.evaluate("window.__koe.log = []")
         await pg.evaluate("() => window.tgBanso.start({ cardId:'c9', srcId:'t9', name:'試験の補助金9', box:null })")
         await pg.wait_for_function("() => window.__koe.now === 1", timeout=10000)
-        await pg.click('#tgBansoEnd')
+        await pg.click('#tgBansoSet'); await pg.click('#tgBansoEnd')
         await pg.evaluate("rows => window.tsDigSpeak(rows)", rows)
         await pg.wait_for_function("() => window.__koe.log.some(t => /発掘が終わりました/.test(t))", timeout=10000)
         await pg.wait_for_function("() => window.__koe.now === 0", timeout=10000)

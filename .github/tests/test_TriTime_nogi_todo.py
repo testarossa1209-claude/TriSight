@@ -29,6 +29,7 @@ async def test(p):
     await pg.click('#np_onlyBtn'); await pg.wait_for_timeout(300)
     assert await tabs(pg) == before, '元に戻しても引き出しが戻りません：' + str(await tabs(pg))
     # やること
+    await pg.evaluate("['np_new','td_new'].forEach(function(i){ document.getElementById(i).open = true; })")   # 2026-12-30-17：ふだんはたたんである
     await pg.fill('#td_text', '試験のやること'); await pg.fill('#td_date', D); await pg.fill('#td_time', '10:00')
     await pg.click('#td_dur input[value=s]'); await pg.click('#td_dur input[value=m]')
     assert await pg.evaluate("[].map.call(document.querySelectorAll('#td_dur input:checked'), function(c){ return c.value; })") == ['m'], '時間が2つ選べてしまいます'

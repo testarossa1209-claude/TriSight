@@ -50,6 +50,7 @@
     onAsk: null,                /* 「あずさに聞く」を押したとき。無ければボタンを出さない */
     nanori: "",                 /* 挨拶が済んで画面が変わったとき、最初の案内の前に言う名乗り（「こちらは、〇〇です。それでは、〜に参りましょう。」） */
     henji: null,                /* ご挨拶に返事の窓を出す画面だけ：{ namae:画面の名前, honrai:本題, hajime:「〇〇を始めましょう。」, hoka:{ 名:[画面の名前, ファイル, 受け持ち] } } */
+    machi: 30000,               /* 段の説明が終わってから、操作が無いまま何ミリ秒たったら、あずさから声をかけるか（0 なら声をかけない） */
     onEnd: null                 /* 帯を閉じる（伴走を終える）とき */
   };
 
@@ -284,7 +285,8 @@
     if(el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
   }
   function pickEl(x){ return (typeof x === "function" ? x() : x) || null; }
-  function endTour(){ if(T){ clearInterval(T.iv); if(T.kai){ T.kai = null; try{ window.TriVoice.stopListen(); }catch(_){} } naviClose(); cutTour(); T = null; } }
+  var UGOKI = ["pointerdown", "keydown", "input", "change", "wheel", "touchmove"];
+  function endTour(){ if(T){ clearInterval(T.iv); if(T.hazusu) T.hazusu(); if(T.koekake) note(""); if(T.kai){ T.kai = null; try{ window.TriVoice.stopListen(); }catch(_){} } naviClose(); cutTour(); T = null; } }
   /* 案内どおりに早く押したとき、済んだ段の声が後を引いて次の案内が遅れないよう、tour の声だけが鳴っている（待っている）ときは止める。
      ほかの声（発掘の結果の読み上げなど）が並んでいるときは止めない */
   function cutTour(){ if(T && T.talking && qWait === 1) stop(); if(T) T.talking = null; }
@@ -361,9 +363,20 @@
 
   /* 開いた時からの伴走。steps＝[{ key, when, el, text, voice }]（使い方は冒頭） */
   function val(x){ return typeof x === "function" ? x() : x; }
+  /* 2026-12-30 8:46 の宏史さんの指示「操作をお願いするときは必ず、操作をお願いします、まず何をしてください、と促す」。
+     押す所のある段は、説明で終わらせず、お願いの言葉で結ぶ（言葉がお願いで終わっていれば足さない。ねぎらいの段は除く） */
+  function musubu(s, t){ t = String(t || ""); return t && s.el && !/お疲れさまでした/.test(t) && !/ください。$/.test(t) ? t + "それでは、操作をお願いします。" : t; }
+  function moji(s){ return musubu(s, val(s.text)); }
+  function koe(s){ return s.voice === undefined ? moji(s) : val(s.voice); }
+  /* その段でお願いしている操作の一文（無ければ ""）。待つだけの段・ねぎらいの段は ""。 */
+  function irai(t){
+    if(/お疲れさまでした/.test(t)) return "";
+    var l = String(t).split("。").filter(function(x){ return /(押し|選ん|入れ|書い|付け|埋め|貼り付け|そろえ).*ください$/.test(x); }), x = l.pop() || "";
+    return x ? x.replace(/^(それでは、|まず、|はじめに、|次に、|次は、)+/, "") + "。" : "";
+  }
   /* いまの画面で最初に案内する段の声（押す所の無い、待つだけの段は除く） */
   function hitotsume(steps){
-    for(var i = 0; i < steps.length; i++){ var s = steps[i], hit = false; try{ hit = !!s.when(); }catch(_){} if(hit) return s.el ? (s.voice === undefined ? val(s.text) : val(s.voice)) : ""; }
+    for(var i = 0; i < steps.length; i++){ var s = steps[i], hit = false; try{ hit = !!s.when(); }catch(_){} if(hit) return s.el ? koe(s) : ""; }
     return "";
   }
   /* 画面が変わったら、いきなり「はじめに」と言わず、まず名乗り、あずさがナビをすることと、いらないときに押すボタンを伝える（2026-12-30 7:26・7:27 の宏史さんの指示） */
@@ -416,8 +429,9 @@
     12: ["寒さの増す時季です。温かくして始めましょう。", "年末に向けて、お忙しい時季ですね。順番に片付けていきましょう。"]
   };
   /* 返事が無いときのつなぎ（2026-12-30 7:09 の宏史さんの指示「返答がないときは、防寒対策済みでしたら助成金申請を始めたいと思います、みたいなことを言ってから画面が変わるように」）。時候の文に合わせて言う */
-  var TSUNAGI = [[/お寒くないですか/, "防寒の対策がお済みでしたら、"], [/水分はとれていますか/, "水分のご用意がお済みでしたら、"], [/この一年、お疲れさま/, "今年の締めくくりに、"], [/本年も/, "今年最初のお仕事に、"],
-    [/お忙しい/, "お忙しいところ恐れ入りますが、"], [/寒|冷え|冬|温か/, "温かくしていただけましたら、"], [/暑|水分|涼しく/, "涼しくしていただけましたら、"]];
+  /* 2026-12-30 8:46 の宏史さんの指摘「お忙しいところと言って、更に忙しいなかにと言っている。しつこい」：時候の文と同じ言葉をつなぎで繰り返さない（「お忙しい」「温かく」「涼しく」） */
+  var TSUNAGI = [[/温か|涼しく|水分をとり/, "ご準備がよろしければ、"], [/お寒くないですか/, "防寒の対策がお済みでしたら、"], [/水分はとれていますか/, "水分のご用意がお済みでしたら、"], [/この一年、お疲れさま/, "今年の締めくくりに、"], [/本年も/, "今年最初のお仕事に、"],
+    [/寒|冷え|冬|温か/, "温かくしていただけましたら、"], [/暑|水分|涼しく/, "涼しくしていただけましたら、"]];
   function tsunagi(bun){ for(var i = 0; i < TSUNAGI.length; i++) if(TSUNAGI[i][0].test(bun)) return TSUNAGI[i][1] + cfg.henji.hajimetai; return "ご準備がよろしければ、" + cfg.henji.hajimetai; }
   function jikou(toi){
     var d = new Date(), m = d.getMonth() + 1, n = d.getDate(), h = d.getHours(), fuyu = m === 12 || m <= 2, natsu = m >= 7 && m <= 9, l = [];
@@ -638,7 +652,7 @@
       if(my.said[my.cur] && !again) return;
       if(!on() || cfg.quiet) return;
       my.said[my.cur] = 1;
-      var p = say(s.voice === undefined ? val(s.text) : val(s.voice)); my.talking = p;
+      var p = say(koe(s)); my.talking = p;
       if(p) p.then(function(){ if(my.talking === p) my.talking = null; });
     }
     function look(){
@@ -646,10 +660,10 @@
       var s = null;
       for(var i = 0; i < steps.length; i++){ var hit = false; try{ hit = !!steps[i].when(); }catch(_){} if(hit){ s = steps[i]; break; } }
       if(!s) return;
-      var t = val(s.text), el = pickEl(s.el);
+      var t = moji(s), el = pickEl(s.el);
       var key = val(s.key); my.step = s;
       if(my.cur !== key){
-        cutTour(); my.cur = key; text(t); nx.innerHTML = askb(); glow(el); my.el = el;
+        cutTour(); my.cur = key; ugoita(); if(my.koekake){ my.koekake = false; note(""); } text(t); nx.innerHTML = askb(); glow(el); my.el = el;
         RP = function(){ speak(true); };
         speak();
       }else{
@@ -657,7 +671,26 @@
         if(el !== my.el || (el && !el.classList.contains("tgGlow"))){ glow(el); my.el = el; }   /* 描き直されて光が消えたとき */
       }
     }
-    my.iv = setInterval(look, 500);
+    /* 声かけ（2026-12-30 8:46 の宏史さんの指示「30秒くらい待って何も操作が無い場合は、何か分からないことがありますか、とか」）。
+       説明の声が終わってから数え、画面に触れる・文字を打つ・画面を送るたびに数え直す。同じ段では1回だけ（しつこくしない）。
+       待つだけの段・ねぎらいの段・あずさに質問している間・ほかの画面を見ている間は、声をかけない */
+    function ugoita(){ my.t0 = Date.now(); }
+    function kikichu(){ return ["tgKiku", "tgAzBox"].some(function(x){ var e = document.getElementById(x); return e && e.getClientRects().length; }); }
+    function koekake(){
+      if(!cfg.machi || !my.step || !my.unlock || (my.kaketa || (my.kaketa = {}))[my.cur]) return;
+      if(qWait > 0 || my.talking || document.hidden || kikichu() || (cfg.busy && cfg.busy())){ ugoita(); return; }
+      if(Date.now() - my.t0 < cfg.machi) return;
+      var i = irai(moji(my.step)); if(!i && !pickEl(my.step.el)) return;
+      if(!i && /お疲れさまでした/.test(moji(my.step))) return;
+      my.kaketa[my.cur] = 1; my.koekake = true;
+      var t = "何か、分からないことはありますか？" + (cfg.onAsk ? "私の絵を押すと、声で質問できます。" : "") + (i ? "次の操作は、こちらです。" + i : "光っている所から、操作をお願いします。");
+      note(t); var p = say(t); my.talking = p;
+      if(p) p.then(function(){ if(my.talking === p) my.talking = null; });
+    }
+    ugoita();
+    UGOKI.forEach(function(e){ document.addEventListener(e, ugoita, { capture: true, passive: true }); });
+    my.hazusu = function(){ UGOKI.forEach(function(e){ document.removeEventListener(e, ugoita, { capture: true }); }); };
+    my.iv = setInterval(function(){ look(); if(T === my) koekake(); }, 500);
     look();
   }
   /* ナビゲーターの画面（あずさの自己紹介） */
@@ -756,7 +789,7 @@
   });
 
   window.TriBanso = {
-    version: "1.8",
+    version: "1.9",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawVoice(); drawVol(); },
     /* 声 */
     voiceOn: on, setVoice: setVoice, enqueue: enqueue, say: say, stop: stop, yomi: yomi, short: short, parts: parts,

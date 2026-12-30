@@ -42,6 +42,7 @@ async def test(p):
             await iu('はい', ''); assert await pg.input_value('#r2') == '新しい言葉', f + ' の欄を書き換えられません'
             # ④
             x = (await pg.evaluate("__ai"))[0]; assert 'あなたは画面を動かせます' in x and '見本を開く' in x and 'ひみつの中身' not in x, f + '：AIに渡す文が違います'
+            if f != 'TriGate.html': assert 'してかまいません' in x, f + '：操作してよい、と伝えていません'
             if f in ('TriTask.html', 'TriSheet.html'): assert '試験花子商会' not in x and '試験の見出し' not in x, f + '：会社の名前を渡しています'
             if SHOTS and f != 'TriSheet.html': os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'sousa_%s.png' % f[:-5]))
             await c.close()

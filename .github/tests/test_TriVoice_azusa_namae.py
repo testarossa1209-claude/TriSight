@@ -44,7 +44,7 @@ async def test(p):
             got = await pg.evaluate("t => TriVoice.nameOff(t, true)", moto); assert got == saki, '①%s → %s（正：%s）' % (moto, got, saki)
         got = await pg.evaluate("TriVoice.nameOff('次は、あずさがお答えします。', false)"); assert got == '次は、構想担当がお答えします。', '①ほかの秘書の声：' + got
         words = await pg.evaluate("[].map.call(document.querySelectorAll('#aisatsu .read'), e => e.textContent)")
-        src = open(os.path.join(os.path.dirname(__file__), '..', '..', 'TriBanso.js'), encoding='utf-8').read()
+        src = open(os.path.join(os.path.dirname(__file__), '..', '..', 'TriBanso.js'), encoding='utf-8').read().replace('{名}', 'あずさ')   # 2026-12-30-10：ご挨拶の名前は、担当の名前が入る
         assert len(words) == 1 and all('"' + w + '"' in src for w in words), '③選ぶ画面の言葉が、TriBanso.js のご挨拶と違います：%s' % words
         row = '#aisatsu [data-ai="0"] '
         assert await pg.is_disabled(row + '[data-ai-do="save"]'), '③聞く前に保存できてしまいます'

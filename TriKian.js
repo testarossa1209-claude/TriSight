@@ -100,10 +100,10 @@
   function yomu(t){ var m = String(t || "").match(/\{[\s\S]*\}/), o = null; try{ o = JSON.parse(m[0]); }catch(_){} if(!o || typeof o !== "object") throw new Error("返事の形を読み取れませんでした"); return o; }
   function moji(x){ return typeof x === "string" ? x.trim() : ""; }
   function narabi(x, n){ return (Array.isArray(x) ? x : []).map(moji).filter(Boolean).slice(0, n); }
-  function tanomu(system, hist, kata){
+  function tanomu(system, hist, kata, hayaku){
     function ikkai(){
       var tk, toki = new Promise(function(_, ng){ tk = setTimeout(function(){ ng(new Error("時間がかかりすぎています")); }, MACHI); });
-      var p = B.parts().then(function(){ return window.TriSecretaries.ask("azusa", hist, { system: system, maxTokens: 2000, noFallback: true }); });
+      var p = B.parts().then(function(){ return window.TriSecretaries.ask("azusa", hist, { system: system, maxTokens: 2000, noFallback: true, fast: !!hayaku }); });
       return Promise.race([p, toki]).then(function(t){ clearTimeout(tk); return t; }, function(e){ clearTimeout(tk); throw e; });
     }
     function kakunin(t){ var o = yomu(t); if(!kata(o)) throw new Error("返事の形を読み取れませんでした"); return o; }
@@ -159,7 +159,7 @@
     var g = el("div", "gyo");
     my.okuruB = btn("答える", function(){ koeDe = false; hush(); my.okuru(my.inp.value); }, "go");
     my.mic = btn("🎤 声で答える", listen);
-    my.wakaran = btn("まだ分からない", function(){ hush(); my.wa = (my.wa || 0) + 1; my.okuru("まだ分かりません。"); });
+    my.wakaran = btn("まだ分からない", function(){ hush(); my.wa = (my.wa || 0) + 1; my.kari = !!(x.era && x.era.length); my.okuru("まだ分かりません。"); });
     g.appendChild(my.okuruB); g.appendChild(my.mic);
     if(my.kaisu > 1 || my.kai) g.appendChild(my.wakaran);
     g.appendChild(btn("自分で書く", function(){ var k = my.k; jibun[k] = true; tojiru(); id(k).focus(); }));
@@ -188,9 +188,10 @@
     B.stop(); hush(); kangae = true; my.koeE = ""; kinshi(my, true); my.st.textContent = "あずさが考えています…";
     var R = RAN[my.k], saigo = my.kaisu - Math.min(my.wa || 0, 2) >= SAIDAI, zai = zairyo(my.k);
     var sys = "あなたはトライサイトのナビゲーター、あずさです。起案者に1問ずつ聞いて、文を一緒に仕上げます。\n" + R.kimari + KATACHI
+      + (my.kari ? "\n起案者は、選択肢を見ても「分からない」と答えました。今回は必ず、仮の答えを1つ勧める質問をして、選択肢は「仮に〜として進める」「決めずに進める」の2つにする。同じ質問や、数を減らしただけの選択肢は出さない。" : "")
       + (saigo ? "\nこれが最後です。質問は空にして、いま分かっていることだけで文案を仕上げる。" : "") + (my.naosu ? "\n起案者が、できた文案の直しを頼んでいます。頼まれた所だけを直し、質問は空にして仕上げる。" : "") + (zai ? "\n\n以下は、すでに分かっていることです。\n" + zai : "");
-    tanomu(sys, my.hist, function(o){ return moji(o["質問"]) || moji(o["文案"]) || o["目的を直す"] === true; }).then(function(o){
-      if(S !== my) return; kangae = false;
+    tanomu(sys, my.hist, function(o){ return moji(o["質問"]) || moji(o["文案"]) || o["目的を直す"] === true; }, true).then(function(o){
+      if(S !== my) return; kangae = false; my.kari = false;
       if(my.k === "input" && o["目的を直す"] === true){ mokutekiE(my.moto.join("\n")); return; }
       var q = moji(o["質問"]), bun = moji(o["文案"]), n = narabi(o["分からないこと"], 5);
       if((q && !saigo && !my.naosu && o["仕上がり"] !== true) || !bun){

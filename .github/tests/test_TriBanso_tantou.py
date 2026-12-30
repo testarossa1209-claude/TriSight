@@ -9,7 +9,7 @@ import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import run, base, SHOTS
 from test_TriGate_koe_junban import FAKE_AUDIO
-NA = {'azusa': 'あずさ', 'nagisa': 'なぎさ', 'tsukasa': 'つかさ'}; KOE = {'azusa': 'Sulafat', 'nagisa': 'Achernar', 'tsukasa': 'Kore'}
+NA = {'azusa': 'あずさ', 'nagisa': 'なぎさ', 'tsukasa': 'つかさ'}; KOE = {'azusa': 'Sulafat', 'nagisa': 'Achernar', 'tsukasa': 'Zephyr'}
 GAMEN = [('TriSight_v5.html', 'azusa'), ('TriGate.html', 'nagisa'), ('TriTime.html', 'tsukasa'), ('TriTask.html', 'azusa')]
 MSG = "document.getElementById('tgBansoMsg').innerText"
 

@@ -284,7 +284,7 @@
   var SQ = null, WT = null, RP = null, W = null, T = null;   /* 順に光らせる案内・待ち時間の話・「もう一度読む」・段ごとの読み上げ・tour */
   function askb(){ return '<button type="button" data-bs="again">もう一度読む</button>' + (cfg.onAsk ? '<button type="button" data-bs="ask">' + na("{名}に聞く（声で聞けます）") + '</button>' : ""); }
   function note(t){ if(!t) sub.removeAttribute("data-note"); sub.textContent = t || ""; sub.style.display = t ? "" : "none"; }
-  function text(t){ msg.textContent = dsp(t); bar.style.display = ""; }
+  function text(t){ koeYame(); koeKesu(); msg.textContent = dsp(t); bar.style.display = ""; }
   /* 帯が出ている間は、画面のいちばん下に帯の分の余白を足す（下の端のボタンが帯に隠れて押せなくならないように） */
   var pad0 = null;
   function room(){
@@ -307,8 +307,7 @@
     if(el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
   }
   function pickEl(x){ return (typeof x === "function" ? x() : x) || null; }
-  var UGOKI = ["pointerdown", "keydown", "input", "change", "wheel", "touchmove"];
-  function endTour(){ if(T){ clearInterval(T.iv); if(T.hazusu) T.hazusu(); if(T.koekake) note(""); if(T.kai){ T.kai = null; try{ window.TriVoice.stopListen(); }catch(_){} } naviClose(); cutTour(); T = null; } }
+  function endTour(){ if(T){ clearInterval(T.iv); if(T.kai){ T.kai = null; try{ window.TriVoice.stopListen(); }catch(_){} } naviClose(); cutTour(); T = null; } }
   /* 案内どおりに早く押したとき、済んだ段の声が後を引いて次の案内が遅れないよう、tour の声だけが鳴っている（待っている）ときは止める。
      ほかの声（発掘の結果の読み上げなど）が並んでいるときは止めない */
   function cutTour(){ if(T && T.talking && qWait === 1) stop(); if(T) T.talking = null; }
@@ -685,7 +684,7 @@
       var t = moji(s), el = pickEl(s.el);
       var key = val(s.key); my.step = s;
       if(my.cur !== key){
-        cutTour(); my.cur = key; ugoita(); if(my.koekake){ my.koekake = false; note(""); } text(t); nx.innerHTML = askb(); glow(el); my.el = el;
+        cutTour(); my.cur = key; text(t); nx.innerHTML = askb(); glow(el); my.el = el;
         RP = function(){ speak(true); };
         speak();
       }else{
@@ -693,28 +692,37 @@
         if(el !== my.el || (el && !el.classList.contains("tgGlow"))){ glow(el); my.el = el; }   /* 描き直されて光が消えたとき */
       }
     }
-    /* 声かけ（2026-12-30 8:46 の宏史さんの指示「30秒くらい待って何も操作が無い場合は、何か分からないことがありますか、とか」）。
-       説明の声が終わってから数え、画面に触れる・文字を打つ・画面を送るたびに数え直す。同じ段では1回だけ（しつこくしない）。
-       待つだけの段・ねぎらいの段・あずさに質問している間・ほかの画面を見ている間は、声をかけない */
-    function ugoita(){ my.t0 = Date.now(); }
-    function kikichu(){ return ["tgKiku", "tgAzBox"].some(function(x){ var e = document.getElementById(x); return e && e.getClientRects().length; }); }
-    function koekake(){
-      if(!cfg.machi || !my.step || !my.unlock || (my.kaketa || (my.kaketa = {}))[my.cur]) return;
-      if(qWait > 0 || my.talking || document.hidden || kikichu() || (cfg.busy && cfg.busy())){ ugoita(); return; }
-      if(Date.now() - my.t0 < cfg.machi) return;
-      var i = irai(moji(my.step)); if(!i && !pickEl(my.step.el)) return;
-      if(!i && /お疲れさまでした/.test(moji(my.step))) return;
-      my.kaketa[my.cur] = 1; my.koekake = true;
-      var t = "何か、分からないことはありますか？" + (cfg.onAsk ? "私の絵を押すと、声で質問できます。" : "") + (i ? "次の操作は、こちらです。" + i : "光っている所から、操作をお願いします。");
-      note(t); var p = say(t); my.talking = p;
-      if(p) p.then(function(){ if(my.talking === p) my.talking = null; });
-    }
-    ugoita();
-    UGOKI.forEach(function(e){ document.addEventListener(e, ugoita, { capture: true, passive: true }); });
-    my.hazusu = function(){ UGOKI.forEach(function(e){ document.removeEventListener(e, ugoita, { capture: true }); }); };
-    my.iv = setInterval(function(){ look(); if(T === my) koekake(); }, 500);
+    my.iv = setInterval(look, 500);
     look();
   }
+  /* ---------- 声かけ ----------
+     2026-12-30 8:46 の宏史さんの指示「30秒くらい待って何も操作が無い場合は、何か分からないことがありますか、とか」。
+     同 10:37「案内の後、無言です」・10:38「手取り足取りを徹底」：はじめは tour の段だけだったのを、帯に出る案内すべて（show・guide・seq・walk・tour）に広げた。
+     声が終わってから数え、画面に触れる・文字を打つ・画面を送るたびに数え直す。同じ案内では1回だけ（しつこくしない）。
+     待つだけの案内（waitTalk・「お待ちください」）・ねぎらい・質問の窓を開いている間・ほかの画面を見ている間は、声をかけない */
+  var KO = { t0: Date.now(), m: "", sumi: false, note: "", moto: "" };
+  function ugoita(){ KO.t0 = Date.now(); }
+  function kikichu(){ return ["tgKiku", "tgAzBox"].some(function(x){ var e = document.getElementById(x); return e && e.getClientRects().length; }); }
+  function koeKesu(){ if(KO.note && sub.textContent === KO.note) note(KO.moto); KO.note = KO.moto = ""; }
+  ["pointerdown", "keydown", "input", "change", "wheel", "touchmove"].forEach(function(e){ document.addEventListener(e, ugoita, { capture: true, passive: true }); });
+  setInterval(function(){
+    var m = msg.textContent;
+    if(bar.style.display === "none" || navi){ KO.m = ""; ugoita(); return; }
+    if(m !== KO.m){ koeKesu(); KO.m = m; KO.sumi = false; ugoita(); return; }
+    if(!cfg.machi || KO.sumi) return;
+    if(WT || part("tgBansoEnd").classList.contains("tgGlow") || qWait > 0 || document.hidden || kikichu() || (T && T.unlock === false) || (cfg.busy && cfg.busy())){ ugoita(); return; }
+    if(Date.now() - KO.t0 < cfg.machi) return;
+    if(/お疲れさまでした|お待ちください/.test(m)) return;
+    var i = irai(m); if(!i && !document.querySelector(".tgGlow")) return;
+    KO.sumi = true;
+    var t = "何か、分からないことはありますか？" + (cfg.onAsk ? "私の絵を押すと、声で質問できます。" : "") + (i ? "次の操作は、こちらです。" + i : "光っている所から、操作をお願いします。");
+    KO.moto = sub.textContent; note((KO.moto ? KO.moto + "　" : "") + t); KO.note = sub.textContent;
+    var p = say(t); KO.p = p; if(T) T.talking = p;
+    if(p) p.then(function(){ if(KO.p === p) KO.p = null; if(T && T.talking === p) T.talking = null; });
+  }, 500);
+  /* 声かけの途中で次の案内に進んだら、声かけの残りは言わない（ほかの声が並んでいるときは止めない） */
+  function koeYame(){ if(KO.p){ KO.p = null; if(qWait === 1) stop(); } }
+
   /* ナビゲーターの画面（あずさの自己紹介） */
   var navi = null;
   function naviClose(){ if(navi){ navi.remove(); navi = null; } }
@@ -832,7 +840,7 @@
   });
 
   window.TriBanso = {
-    version: "2.2",
+    version: "2.3",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,

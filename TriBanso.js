@@ -187,14 +187,14 @@
     moto = na(moto);
     /* 呼び名を入れて読む文は、ご本人の呼び名があずさの名前と同じ字でも外さない（raw）。
        そのため、文の中のあずさの名乗りは、呼び名を入れる前に整えておく（2026-12-30：ご挨拶に名乗りが入ったため） */
-    var raw = !!(o && o.raw), yobu = /\{呼\}/.test(moto);
+    var koe = o && o.koe, raw = !!(o && o.raw), yobu = /\{呼\}/.test(moto);
     return rokuon(moto).then(function(o){ return o || parts().then(function(){
       var sec = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC[cfg.tantou];
       if(!window.TriVoice || !window.TriVoice.synth || !sec) return null;
-      var bun = moto;
-      if(yobu && !raw){ if(window.TriVoice && window.TriVoice.namae) bun = window.TriVoice.namae(bun, sec.voice); raw = true; }
+      var bun = moto, voice = koe || sec.voice;
+      if(yobu && !raw){ if(window.TriVoice && window.TriVoice.namae) bun = window.TriVoice.namae(bun, voice); raw = true; }
       var text = yomi(voc(bun));
-      return window.TriVoice.synth(text, sec.voice, raw ? { raw: true } : undefined);
+      return window.TriVoice.synth(text, voice, raw ? { raw: true } : undefined);
     }); });
   }
   /* 次に話す文の声を、前の話の間に作っておく（2026-12-30 6:54 の宏史さんの指摘「挨拶と説明の間が空きすぎ」）。使うのは1回だけ。作れていなければ、その場で作る */
@@ -217,9 +217,9 @@
     return mine;
   }
   /* 声が終わったら解ける約束を返す。声が切・読まないときは null */
-  function say(text){
+  function say(text, o){   /* o.koe＝案内の担当とは別の声で話すとき（起案作成窓の相手・2026-12-31） */
     if(cfg.quiet || !on() || !text || (cfg.busy && cfg.busy())) return null;
-    return enqueue(text).catch(function(){});
+    return enqueue(text, o).catch(function(){});
   }
   /* 括弧の中身ごと読まない（2026-12-03-08「かっこ内は読まなくてもいい・途中で切れている」） */
   function short(t){

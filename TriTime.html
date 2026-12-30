@@ -9278,11 +9278,11 @@ var MN_OPEN = 0;
 /* 2026-12-29-01：「使い方」の中身を文字だけで返す（あずさに質問されたときに渡す。利用者さんの記録は入らない） */
 /* 2026-12-30：ログインしている職員（あずさが呼び名を人ごとに分けるため） */
 /* 2026-12-30-16（宏史さんの指摘 12:26「なぜ、つかさだけ、私をフルネームで呼ぶのですか」）：名簿の氏名をそのまま渡していた。
-   呼び名は名字にする。同じ名字の職員がほかにいるときと、宏史さんは、下の名前にする */
+   呼び名は名字にする。同じ名字の職員がほかにいるときはフルネーム（12:32 の指示）。宏史さんは「宏史さん」 */
 function yobuNa(name){
   var p = String(name || '').trim().split(/[\s　]+/); if(p.length < 2) return p[0];
   var onaji = staff().filter(function(x){ return String(x.name || '').trim().split(/[\s　]+/)[0] === p[0]; }).length > 1;
-  return onaji || p[1] === '宏史' ? p[1] : p[0];
+  return p[1] === '宏史' ? p[1] : onaji ? p.join(' ') : p[0];
 }
 window.ttMe = function(){ var s = meStaff(); return s ? { id: s.id, name: yobuNa(s.name) } : null; };
 /* 前の版でフルネームのまま覚えた呼び名を、短い呼び名に直す。読みを分けられないときは消して、もう一度聞く */

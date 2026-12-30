@@ -2,7 +2,7 @@
 """トライサイトを開いたときのナビゲーター（2026-12-29-01）の試験
 ① 自己紹介の画面に「必要」「不必要」が出て、押すまで勝手に進まない
 ② 「不必要」なら帯も案内も出ない
-③ 「必要」なら、ワークフロー開始 → 目的 → 立ち位置 → インプット → 確かめ → 実行、の順に進む。書いている途中では次へ進まない
+③ 「必要」なら、ワークフロー開始 → 起案作成窓（自分で書くときは、目的 → 立ち位置 → インプット） → 確かめ → 実行、の順に進む。書いている途中では次へ進まない
 ④ 受け渡しのボタンが出たら光り、段が変わるたびに案内する。3人の答えが出たら終わりの案内
 ⑤ あずさの絵を押すと「秘書と話す」があずさで開き、会話が始まる。帯や絵に重ならない"""
 import sys, os, json
@@ -29,9 +29,9 @@ async def test(p):
         assert not await pg.is_visible('#tgBanso') and not await pg.query_selector('.tgGlow'), '「不必要」なのに案内が出ています'
         await pg.reload(); await pg.click('#tgNaviGo', timeout=15000); await pg.wait_for_function("() => document.getElementById('tgNaviMsg').innerText === 'ご案内は、必要ですか？'", timeout=5000); await pg.click('#tgNaviGo')
         await step('.launch-btn', 'ワークフロー開始'); await pg.click('.launch-btn')
-        # 2026-12-30-16：欄ごとに、あずさの質問の窓が開く。「自分で書く」を選ぶと、欄そのものを案内する（質問の中身は test_TriSight_v5_kian_bansou.py）
+        # 2026-12-31-02：先に起案作成窓へ案内する。4つの窓に自分で書き始めると、欄そのものを案内する（起案作成窓の中身は test_TriSight_v5_kian_mado.py）
+        await step('#kianHanashi', '起案作成窓'); await pg.click('#purpose')
         for k, w in (('purpose', '達成したい目的'), ('situation', '起案者の立ち位置'), ('input', '起案者インプット')):
-            await step('#tknA', '答えを書いてください'); await pg.click('#tkn button:has-text("自分で書く")')
             await step('#' + k, w); await pg.fill('#' + k, '試験の' + w); await pg.focus('#' + k); await pg.wait_for_timeout(1300)
             assert w in await pg.evaluate(MSG), '書いている途中で次へ進んでいます'
             if k == 'purpose': await shot(pg, 'navi_trisight_2.png')

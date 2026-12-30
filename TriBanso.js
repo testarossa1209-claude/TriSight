@@ -46,16 +46,17 @@
     nagisa:  { name: "なぎさ", kao: "url(nagisa.png) 60% 0/167%" },
     tsukasa: { name: "つかさ", kao: "url(tsukasa.png) 50% 0/104%" }   /* もとの絵で顔が大きく写っているため、拡大しない */
   };
-  /* 画面の名前（2026-12-30 9:26 の宏史さんの指示「おはようございます、宏史さん、の後に、トライゲイトナビゲーターのなぎさです、と入れる」）。
-     2回目からのご挨拶の名乗りに使う。ナビを付ける画面を足したら、ここにも足す（無い画面では「ナビゲーターの〇〇です。」になる） */
-  var GAMEN = { TriGate: "トライゲイト", TriSight_v5: "トライサイト", TriTime: "トライタイム", TriTask: "トライタスク", TriForm: "トライフォーム",
-    TriSheet: "基本情報シート", TriPlan: "受給計画書", TriReward: "トライリワード" };
-  function nanoriBun(){ return na((GAMEN[(location.pathname.split("/").pop() || "").replace(/\.html$/, "")] || "") + "ナビゲーターの{名}です。"); }
-  function na(t){ return String(t || "").replace(/\{名\}/g, TANTOU[cfg.tantou].name).replace(/(の中の)?「ナビはいらない」を押して/g, function(m, x){ return x ? m : "「設定」の中の「ナビはいらない」を押して"; }); }   /* ボタンは「設定」の中（2026-12-30） */
+  /* 名乗り（2026-12-31 6:09 の宏史さんの指示「自己紹介は各システム名をいうのではなく、あずさは一本化して、トライサイトシステムメインナビゲーターのあずさでいい。それぞれのシステムナビとすると利用者は混乱する」）。
+     あずさは、どの画面でも同じ名乗り。画面の名前は、名乗りの後の紹介（こちらは、〇〇です）で言う。{係} がこの肩書きになる。
+     なぎさ・つかさは、2回目からのご挨拶で、受け持つ画面の名前を言う（2026-12-30 9:26 の宏史さんの指示） */
+  var KAKARI = { azusa: "トライサイトシステムメインナビゲーター" };
+  var GAMEN = { TriGate: "トライゲイト", TriTime: "トライタイム" };
+  function nanoriBun(){ return na((KAKARI[cfg.tantou] ? "" : GAMEN[(location.pathname.split("/").pop() || "").replace(/\.html$/, "")] || "") + "{係}の{名}です。"); }
+  function na(t){ return String(t || "").replace(/\{係\}/g, KAKARI[cfg.tantou] || "ナビゲーター").replace(/\{名\}/g, TANTOU[cfg.tantou].name).replace(/(の中の)?「ナビはいらない」を押して/g, function(m, x){ return x ? m : "「設定」の中の「ナビはいらない」を押して"; }); }   /* ボタンは「設定」の中（2026-12-30） */
 
   var cfg = {
     tantou: "azusa",            /* 案内の担当：azusa／nagisa／tsukasa */
-    hello: "こんにちは。ナビゲーターの{名}です。ここからは、{名}がアテンドしていきますので、安心してついてきてくださいね。",   /* 最初のご挨拶（"" なら無し） */
+    hello: "こんにちは。{係}の{名}です。ここからは、{名}がアテンドしていきますので、安心してついてきてくださいね。",   /* 最初のご挨拶（"" なら無し） */
     who: null,                  /* 使う人が分かる画面だけ：{ id, name } を返す（呼び名を人ごとに分ける） */
     busy: null,                 /* true を返す間は案内の声を出さない（ご本人があずさと話している最中など） */
     voiceKey: "tribanso_koe",   /* 声の入・切を端末に覚える名前（"0" が切。初めは入） */

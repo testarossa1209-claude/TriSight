@@ -31,7 +31,8 @@ async def test(p):
     await pg.add_init_script(INIT); await pg.reload(); await pg.wait_for_timeout(2500)
     if await pg.is_visible('#ogGo'):
         await pg.click('#ogGo'); await pg.wait_for_timeout(2500)
-    await pg.wait_for_selector('#np_title', state='visible', timeout=15000)
+    await pg.wait_for_selector('#my_list', state='visible', timeout=15000)
+    await pg.evaluate("['np_new','td_new'].forEach(function(i){ document.getElementById(i).open = true; })")   # 2026-12-30-17：ふだんはたたんである
     assert not await pg.evaluate("document.getElementById('kt_box').open"), '引き出しが最初から開いています'
     # 札を2枚（手入力）と、やることを1件入れる
     for n in ['札その一', '札その二']:

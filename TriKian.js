@@ -138,7 +138,7 @@
     var r = await fetch("https://trisight-relay.vercel.app/api/gemini", { method: "POST", headers: { "Content-Type": "application/json", "x-trisight-code": typeof window.tsCode === "function" ? window.tsCode() : localStorage.getItem("trisight_access_code") || "" },
       body: JSON.stringify({ model: (c && c.primary) || a.model, max_tokens: 16000, messages: [{ role: "system", content: "【今日の日付】" + d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日\n\n" + system }].concat(hist) }) });
     var j = null; try{ j = await r.json(); }catch(_){}
-    if(!r.ok) throw new Error(String((j && j.error && (j.error.message || j.error)) || r.status));
+    if(!r.ok){ var w = String((j && j.error && (j.error.message || j.error)) || r.status); throw new Error(/GEMINI_API_KEY/.test(w) ? "Gemini を使う準備が、まだ中継にできていません。ほかの相手を選ぶと、いまのお話のまま続けられます" : w); }
     var t = String((j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "").trim();
     if(!t) throw new Error("空の答えが返りました"); return t;
   }

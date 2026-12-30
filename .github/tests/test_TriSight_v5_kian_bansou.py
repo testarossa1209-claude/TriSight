@@ -2,7 +2,8 @@
 """起案の伴走（TriKian.js・2026-12-30-16）の試験。あずさの返事は試験の側で決めて返す
 ① 目的：ひと言に対して1問ずつ聞き、文に仕上げる。「これでよい」を押すまで欄に入らない。言っていない数字は画面に出る
 ② 立ち位置：「立ち位置」という言葉で聞かない（返事に入っていたら、決めてある質問に替える）
-③ 「まだ分からない」は文に残る。質問は4問まで
+③ 「まだ分からない」には、仮の答えを勧めるよう頼む。選択肢は押すだけで答えになる。決まらないことは文に残る。質問は5問まで（分からないの後の聞き直しは2回まで数えない）
+⑦ インプットの話の中で目的を変えると決まったら、目的の欄に戻る
 ④ 返事が届かないときは、別のAIに切り替えずに知らせ、答えを消さない。もう一度頼める
 ⑤ 実行の前に、食い違いと足りない所が出る。直せる。「このまま進む」で実行へ進める（実行は止めない）
 ⑥ ナビ無しでも、欄のボタンから使える"""
@@ -12,7 +13,7 @@ from tt_helper import Screen, run, SHOTS
 MSG = "document.getElementById('tgBansoMsg').innerText"
 async def shot(pg, f):
     if SHOTS: os.makedirs(SHOTS, exist_ok=True); await pg.wait_for_timeout(700); await pg.screenshot(path=os.path.join(SHOTS, f))
-def A(q='', rei=(), bun='', n=(), ok=False): return json.dumps({'質問': q, '例': list(rei), '文案': bun, '分からないこと': list(n), '仕上がり': ok}, ensure_ascii=False)
+def A(q='', rei=(), bun='', n=(), ok=False, era=(), mokuteki=False): return json.dumps({'質問': q, '選択肢': list(era), '目的を直す': mokuteki, '例': list(rei), '文案': bun, '分からないこと': list(n), '仕上がり': ok}, ensure_ascii=False)
 
 async def test(p):
     s = Screen(); pg = await s.open(p, 'TriSight_v5.html', w=1300, h=900); kotae = []; okutta = []
@@ -54,11 +55,21 @@ async def test(p):
         await q('どういう間柄'); assert '立ち位置' not in await pg.inner_text('#tkn'), '立ち位置という言葉で聞いています'
         kotae += [A('あなたの立ち位置はどこですか。')]; await kotaeru('社長です'); await q('ご自分の目で見たこと')
         assert '直した目的' in json.dumps(okutta[-1], ensure_ascii=False), '目的が渡っていません'
-        # ③ 4問で必ず文にする
-        kotae += [A('では、ほかには。')]; await pg.click('#tkn button:has-text("まだ分からない")'); await q('ほかには')
-        kotae += [A('もう一つ。')]; await kotaeru('勤務は変えられる'); await q('もう一つ')
-        kotae += [A('まだ聞きます。', [], '会社の社長。勤務は変えられる。')]; await kotaeru('お金は出せない'); await q('合っていますか')
+        # ③ 分からないとき・選択肢・問いの数
+        SYS = lambda: json.dumps(okutta[-1], ensure_ascii=False)
+        kotae += [A('お金はいくらまで。', era=['50万円まで', '100万円まで'])]; await kotaeru('会議で聞いた'); await q('お金はいくらまで')
+        assert await pg.locator('#tkn .era button').count() == 2, '選択肢が出ていません'; await shot(pg, 'kian_5.png')
+        kotae += [A('仮に50万円としませんか。', era=['仮に50万円として進める', '決めずに進める'])]; await pg.click('#tkn button:has-text("まだ分からない")'); await q('仮に50万円')
+        assert '仮の答えを1つ勧める質問をして' in SYS(), '仮の答えを勧めるよう頼んでいません'; await shot(pg, 'kian_6.png')
+        kotae += [A('もう一つ。')]; await pg.click('#tkn .era button >> nth=0'); await q('もう一つ')
+        assert '仮に50万円として進める' in SYS() and '仮の答えを1つ勧める質問をして' not in SYS(), '選んだ答えが渡っていません'
+        kotae += [A('さらに。')]; await kotaeru('勤務は変えられる'); await q('さらに')
+        kotae += [A('まだ聞きます。', [], '会社の社長。勤務は変えられる。50万円まで（仮）。')]; await kotaeru('ほかは無い'); await q('合っていますか')
+        assert not await pg.query_selector('#tkn .ki'), '選んだ数字を、言っていない数字として出しています'
         await pg.click('#tkn button:has-text("これでよい")')
+        await q('何を考えてほしい'); kotae += [A(mokuteki=True), A('新しい目的を聞きます。')]; await kotaeru('目的は利用者を増やすことに変える'); await q('新しい目的を聞きます')
+        assert '前の目的は、もう使いません' in SYS() and await val('purpose') != '', '目的の欄に戻っていません'
+        kotae += [A('', [], '利用者が増えている。', [], True)]; await kotaeru('利用者を増やす'); await q('合っていますか'); await pg.click('#tkn button:has-text("これでよい")')
         await q('何を考えてほしい'); kotae += [A('', [], '辞めない施策を考えてほしい。', [], True)]; await kotaeru('辞めない施策')
         # ⑤ 実行の前
         await q('合っていますか')

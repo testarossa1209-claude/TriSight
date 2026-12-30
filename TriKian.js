@@ -11,7 +11,7 @@
    ■ 守り
      ・立ち位置は「立ち位置は？」と聞かない（2026-05-05の決定）。間柄・見聞きした事実・動かせることを聞く。
      ・起案者が言っていないことを足さない。言っていない数字が文に入ったら、画面に出して確かめてもらう。
-     ・分からないことは「まだ分からない」と文に残す。
+     ・「まだ分からない」と言われたら、あずさが目安を添えた選択肢を出し、起案者に選んでもらう。それでも決まらないことだけを、文に残す（2026-12-30 13:43 の宏史さんの指摘）。
      ・確かめてもらうまで、欄には入れない。AIの返事が届かないときは、黙って別のAIに切り替えず、そのことを伝える。
    ■ 声と帯は TriBanso.js をそのまま使う（共通の部品は直していない）。
    使い方：TriKian.setup({ siryo:function(){ return 起案基礎情報の文; } }) のあと、TriKian.dan() が返す段を TriBanso.tour に入れる。
@@ -19,7 +19,7 @@
 (function(){
   "use strict";
   var B = window.TriBanso; if(!B || window.TriKian) return;
-  var SAIDAI = 4;            /* 1つの欄で聞くのは、最初の質問を入れて4問まで */
+  var SAIDAI = 5;            /* 1つの欄で聞くのは、最初の質問を入れて5問まで（「まだ分からない」の後の聞き直しは、2回まで数えない） */
   var MACHI = 60000;         /* 返事を待つ長さ */
   var cfg = { siryo: null };
   function id(x){ return document.getElementById(x); }
@@ -28,32 +28,43 @@
   var RAN = {
     purpose: { na: "目的", midashi: "達成したい目的",
       saisho: { q: "いま、いちばん困っていること、または、こうなってほしいと思うことを、ひと言で教えてください。", rei: ["職員がすぐに辞めてしまう", "新しい利用者さんが増えない"] },
-      kimari: "仕上げるのは「達成したい目的」の文です。目的とは、問題の当事者（クライアント。自社の起案なら自社）にとって、何がどうなれば終わりかという、決着のつく地点です。起案者のやること（提案する・改善する・取り組む）は目的ではありません。\n"
-        + "確かめること：(1)誰の・どこの問題か (2)いま何が起きているか（数・時期） (3)どうなれば終わったと言えるか（数・状態・期限） (4)終わったかどうかを、誰が決めるか・何で確かめるか。" },
+      kimari: "仕上げるのは「達成したい目的」の文です。目的とは、何がどうなれば終わりかという、決着のつく地点です。起案者のやること（提案する・改善する・取り組む）は目的ではありません。\n"
+        + "必ずはっきりさせること：(1)どこの、何の問題か (2)いまの数や状態 (3)どうなれば終わりか（数か、見て分かる状態） (4)いつまでか。\n"
+        + "聞かないこと：自社かお客様か、起案者の役目、原因、誰がどう確かめるか（次の欄や、施策を考えるときに扱う）。これらは「分からないこと」にも入れない。\n"
+        + "文の形：1文目に「いつまでに、どこの、何が、どうなっている」と、終わりの姿を書く。2文目に、いまの数や状態を書く。" },
     situation: { na: "立ち位置", midashi: "起案者の立ち位置",
       saisho: { q: "この問題が起きている会社や部署と、あなたは、どういう間柄ですか。", rei: ["そこの社長です", "そこの管理者です", "相談を受けている外部のコンサルタントです"] },
       yobi: [ { q: "この問題について、ご自分の目で見たこと、直接聞いたことを教えてください。", rei: ["辞めた職員から、直接理由を聞いた", "会議で管理者から報告を受けた"] },
               { q: "この問題について、あなたが自分で決められること、動かせることは何ですか。", rei: ["勤務の組み方は変えられる", "お金のことは社長の了解がいる"] } ],
       kimari: "仕上げるのは、起案者がこの問題に対してどこにいるかを書いた文です。起案者とは、いまあなたと話している本人です。\n"
-        + "確かめること：(1)問題の起きている会社・部署との間柄と役目 (2)自分の目で見た事実・直接聞いた事実と、人づてに聞いた話の区別 (3)自分で決められること・動かせることと、できないこと。\n"
-        + "質問に「立ち位置」という言葉を使わない。能力や性格の評価を書かない。" },
+        + "必ずはっきりさせること：(1)問題の起きている会社・部署との間柄と役目 (2)この問題の原因や様子について、起案者が知っている事実と、それを自分で見たのか、誰かから聞いたのか (3)自分で決められることと、その限り（お金・人）。\n"
+        + "目的の欄にある数や期限を、確かめ直さない。目的の欄で決まっていないことを、ここの「分からないこと」に入れない。「決められないこと」だけを聞く質問はしない。\n"
+        + "質問に「立ち位置」という言葉を使わない。能力や性格の評価を書かない。\n"
+        + "文の形：「私は」で始め、間柄と役目、知っている事実（見た・聞いたの別）、決められることと限り、の順に短く書く。" },
     input: { na: "インプット", midashi: "起案者インプット",
       saisho: { q: "この問題について、何を考えてほしいですか。すでに試したことや、避けたいことがあれば、一緒に教えてください。", rei: ["辞めない職場にする施策がほしい。給料を上げるのは難しい", "面談は試したが、効き目が無かった"] },
       kimari: "仕上げるのは「起案者インプット」、つまり、このあと施策を考えるAIへの頼みの文です。\n"
-        + "確かめること：(1)何を考えてほしいか（施策・手順・比較・報告書など） (2)すでに試したことと、その結果 (3)使えるお金・人・時期の限り、避けたいこと。\n"
-        + "目的と立ち位置の欄に書いてあることは繰り返さない。施策の中身を、あなたが先に提案しない。" }
+        + "必ずはっきりさせること：(1)何を考えてほしいか（施策・手順・比較・報告書など） (2)すでに試したことの中身（誰に、何をしたか）と、その結果 (3)使えるお金・人・時期の限り、避けたいこと。\n"
+        + "目的と立ち位置の欄に書いてあることは繰り返さず、聞き直さない。施策の中身を、あなたが先に提案しない。\n"
+        + "いちばん先に見ること：起案者の頼みが、目的の欄と別の問題になっていないか、立ち位置の欄に書いた限りを超えていないか。ずれていたら、ほかのことより先に、そのことを聞く。選択肢には、「目的のとおり、〜を考えてほしい」と「目的のほうを、〜に変える」のように、どちらに合わせるかを出す。\n"
+        + "起案者が、目的のほうを変えると答えたときは、\"目的を直す\" を true にする。" }
   };
-  var KATACHI = "\n決まり：起案者が言っていない事実・数字・固有名を作らない。すでに分かっていることは聞かない。一度に聞くのは1つだけ。質問は、専門の言葉を避けた短い話し言葉で1文か2文。答えやすいように、この問題に合った具体的な答えの例を2つか3つ添える（例は、答えの形を見せるためのもので、文に書き入れない）。\n"
-    + "「来年の9月」のような言い方は、今日の日付をもとに年月へ直す。分からないという答えは受け入れ、同じことを聞き直さず、分からないことに入れる。\n"
-    + "文案は、起案者が言ったことだけで書いた、そのまま欄に入れられる文にする。空欄の印（〔　〕や〇〇）は使わない。\n"
-    + '次のJSONだけを出力：{"質問":"（もう聞くことが無ければ空）","例":["…"],"文案":"…","分からないこと":["（短い言葉で）"],"仕上がり":true か false}';
+  var KATACHI = "\n聞き方の決まり：\n"
+    + "・一度に聞くのは1つだけ。専門の言葉を避けた、短い話し言葉で1文か2文。すでに分かっていること、一度聞いたことは聞かない。\n"
+    + "・選んで答えられること（期限、目標の数、限り、どちらかなど）は、これまでの話に合った選択肢を2つか3つ、具体的に出す。選択肢は、そのまま答えになる短い文にする。事実を聞くとき（いまの数、起きたことなど）は、選択肢を空にして、答え方の例を2つか3つ出す。\n"
+    + "・起案者が「分からない」と言ったら、そこであきらめず、流さない。選択肢を出していなかったときは、同じことを、選べる形に変えて聞く。選択肢を出していたときは、これまでの話から無理のない答えをあなたが1つ選び、理由を短く添えて「仮に〜として進めませんか」と勧める。その選択肢は「仮に〜として進める」と「決めずに進める」の2つにする。世間の相場や統計は言わない。\n"
+    + "・「仮に〜」が選ばれたら、仮に決めた言葉のすぐ後ろにだけ「（仮）」と付けて書く（期限だけが仮なら、期限の後ろ。文の終わりには付けない）。「決めずに進める」が選ばれたときと、最後まで決まらなかったときは、必ず「分からないこと」に入れる。黙って落とさない。\n"
+    + "・答えが質問とずれていたら、その答えを受け止めてから、次を聞く。\n"
+    + "文の決まり：起案者が言ったことと、選んだことだけで書く。言っていない事実・数字・固有名を作らない。例は文に入れない。「来年の9月」のような言い方は、今日の日付をもとに年月へ直す。そのまま欄に入れられる、短く自然な文にする。同じ言葉を重ねない。空欄の印（〔　〕や〇〇）は使わない。\n"
+    + "「必ずはっきりさせること」がそろったら、すぐ仕上げる。\n"
+    + '次のJSONだけを出力：{"質問":"（もう聞くことが無ければ空）","選択肢":["…"],"例":["…"],"文案":"…","分からないこと":["（必ずはっきりさせることのうち、決まらなかったもの。短い言葉で）"],"目的を直す":false,"仕上がり":true か false}';
 
   /* ---------- 見た目 ---------- */
   var css = document.createElement("style");
   css.textContent = ".tkn{background:#fff;color:#16213a;border:2px solid #1f5aa6;border-radius:12px;padding:14px 16px;margin:8px 0 10px;font-size:15px;line-height:1.8;text-align:left}"
     + ".tkn .q{font-size:17px;font-weight:bold}.tkn .q b{color:#1f5aa6;margin-right:8px}.tkn .rei{font-size:14px;color:#4a5566;margin:2px 0 8px}"
     + ".tkn textarea{display:block;width:100%;box-sizing:border-box;min-height:62px;font:inherit;font-size:16px;line-height:1.7;padding:9px 11px;border:1px solid #8a97a8;border-radius:8px;background:#fff;color:#16213a}.tkn textarea.bun{min-height:130px}"
-    + ".tkn .gyo{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.tkn button,.tknB{font:inherit;font-size:14px;border:1px solid #1f5aa6;background:#fff;color:#1f5aa6;border-radius:999px;padding:7px 18px;cursor:pointer}"
+    + ".tkn .era{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:6px 0 12px}.tkn .era button{font-size:16px;text-align:left;border-radius:10px;padding:9px 16px}.tkn .gyo{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.tkn button,.tknB{font:inherit;font-size:14px;border:1px solid #1f5aa6;background:#fff;color:#1f5aa6;border-radius:999px;padding:7px 18px;cursor:pointer}"
     + ".tkn button.go{background:#1f5aa6;color:#fff;font-weight:bold}.tkn button:disabled{opacity:.45;cursor:default}.tkn .st{min-height:1.7em;font-size:14px;color:#4a5566;margin-top:4px}"
     + ".tkn .ki{background:#fff6e0;border-left:4px solid #f0a020;padding:6px 12px;margin:8px 0;font-size:14px}.tkn h4{margin:12px 0 2px;font-size:15px;color:#1f5aa6}.tkn li{margin:4px 0}.tkn ul{margin:0;padding-left:1.3em}.tkn li button{font-size:13px;padding:2px 12px;margin-left:8px}"
     + ".tknB{margin:2px 8px 8px 0}@media print{.tkn,.tknB{display:none!important}}";
@@ -89,10 +100,10 @@
   function yomu(t){ var m = String(t || "").match(/\{[\s\S]*\}/), o = null; try{ o = JSON.parse(m[0]); }catch(_){} if(!o || typeof o !== "object") throw new Error("返事の形を読み取れませんでした"); return o; }
   function moji(x){ return typeof x === "string" ? x.trim() : ""; }
   function narabi(x, n){ return (Array.isArray(x) ? x : []).map(moji).filter(Boolean).slice(0, n); }
-  function tanomu(system, hist, kata){
+  function tanomu(system, hist, kata, hayaku){
     function ikkai(){
       var tk, toki = new Promise(function(_, ng){ tk = setTimeout(function(){ ng(new Error("時間がかかりすぎています")); }, MACHI); });
-      var p = B.parts().then(function(){ return window.TriSecretaries.ask("azusa", hist, { system: system, maxTokens: 2000, noFallback: true }); });
+      var p = B.parts().then(function(){ return window.TriSecretaries.ask("azusa", hist, { system: system, maxTokens: 2000, noFallback: true, fast: !!hayaku }); });
       return Promise.race([p, toki]).then(function(t){ clearTimeout(tk); return t; }, function(e){ clearTimeout(tk); throw e; });
     }
     function kakunin(t){ var o = yomu(t); if(!kata(o)) throw new Error("返事の形を読み取れませんでした"); return o; }
@@ -139,7 +150,10 @@
   function toi(x){
     var my = S; my.dan++; my.kaisu++; my.toi = x; my.box.textContent = ""; my.bun = null; my.koe = my.koeE = "";
     var q = el("div", "q"); q.appendChild(el("b", "", "あずさ")); q.appendChild(document.createTextNode(x.q)); my.box.appendChild(q);
-    if(x.rei && x.rei.length) my.box.appendChild(el("div", "rei", "答え方の例：" + x.rei.map(function(r){ return "「" + r + "」"; }).join("　")));
+    if(x.era && x.era.length){
+      my.box.appendChild(el("div", "rei", "近いものを押してください。違うときは、下の枠に書いてください。"));
+      var e = el("div", "era"); x.era.forEach(function(t){ e.appendChild(btn(t, function(){ hush(); my.okuru(t); })); }); my.box.appendChild(e);
+    }else if(x.rei && x.rei.length) my.box.appendChild(el("div", "rei", "答え方の例：" + x.rei.map(function(r){ return "「" + r + "」"; }).join("　")));
     my.inp = el("textarea"); my.inp.id = "tknA"; my.inp.setAttribute("aria-label", x.q); my.box.appendChild(my.inp);
     my.st = el("div", "st"); my.st.setAttribute("role", "status");
     var g = el("div", "gyo");
@@ -155,6 +169,7 @@
       t = String(t || "").trim(); if(!t){ my.st.textContent = "答えを書いてください。"; return; }
       if(kangae || S !== my) return;
       my.inp.value = t;
+      if(t.length <= 16 && /(分か|わか)(ら(ない|ん|ず)|りません)/.test(t)){ if(!my.okutta) my.wa = (my.wa || 0) + 1; my.kari = !!(x.era && x.era.length); }   /* 声や文字で「分からない」と答えたときも同じ */
       if(!my.okutta){ my.hist.push({ role: "assistant", content: "質問：" + x.q }, { role: "user", content: t }); my.moto.push(t); my.okutta = t; }
       else { my.hist[my.hist.length - 1].content = t; my.moto[my.moto.length - 1] = t; }   /* 届かなかった後の送り直し。直した答えに置き換える */
       kangaeru(my);
@@ -167,25 +182,33 @@
   function koeBun(){
     if(!S) return "";
     if(S.koeE || S.koe) return S.koeE || S.koe;
-    var x = S.toi; return x.q + (x.rei && x.rei.length ? "例えば、" + x.rei.join("、または、") + "、などです。" : "");
+    var x = S.toi; return x.q + (x.era && x.era.length ? x.era.map(function(t, i){ return (i + 1) + "つ目、" + t; }).join("。") + "。近いものを押すか、お答えください。" : x.rei && x.rei.length ? "例えば、" + x.rei.join("、または、") + "、などです。" : "");
   }
   function kinshi(my, on){ [].forEach.call(my.box.querySelectorAll("button,textarea"), function(b){ if(b.textContent !== "自分で書く") b.disabled = on; }); }
   function kangaeru(my){
     B.stop(); hush(); kangae = true; my.koeE = ""; kinshi(my, true); my.st.textContent = "あずさが考えています…";
-    var R = RAN[my.k], saigo = my.kaisu >= SAIDAI, zai = zairyo(my.k);
+    var R = RAN[my.k], saigo = my.kaisu - Math.min(my.wa || 0, 2) >= SAIDAI, zai = zairyo(my.k);
     var sys = "あなたはトライサイトのナビゲーター、あずさです。起案者に1問ずつ聞いて、文を一緒に仕上げます。\n" + R.kimari + KATACHI
+      + (my.kari ? "\n起案者は、選択肢を見ても「分からない」と答えました。今回は必ず、仮の答えを1つ勧める質問をして、選択肢は「仮に〜として進める」「決めずに進める」の2つにする。同じ質問や、数を減らしただけの選択肢は出さない。" : "")
       + (saigo ? "\nこれが最後です。質問は空にして、いま分かっていることだけで文案を仕上げる。" : "") + (my.naosu ? "\n起案者が、できた文案の直しを頼んでいます。頼まれた所だけを直し、質問は空にして仕上げる。" : "") + (zai ? "\n\n以下は、すでに分かっていることです。\n" + zai : "");
-    tanomu(sys, my.hist, function(o){ return moji(o["質問"]) || moji(o["文案"]); }).then(function(o){
-      if(S !== my) return; kangae = false;
+    tanomu(sys, my.hist, function(o){ return moji(o["質問"]) || moji(o["文案"]) || o["目的を直す"] === true; }, true).then(function(o){
+      if(S !== my) return; kangae = false; my.kari = false;
+      if(my.k === "input" && o["目的を直す"] === true){ mokutekiE(my.moto.join("\n")); return; }
       var q = moji(o["質問"]), bun = moji(o["文案"]), n = narabi(o["分からないこと"], 5);
       if((q && !saigo && !my.naosu && o["仕上がり"] !== true) || !bun){
         if(!q) throw new Error("返事の形を読み取れませんでした");
-        var x = { q: q, rei: narabi(o["例"], 3) };
+        var x = { q: q, rei: narabi(o["例"], 3), era: narabi(o["選択肢"], 3) };
         if(my.k === "situation" && /立ち位置/.test(q)) x = R.yobi[Math.min(my.kaisu, R.yobi.length) - 1];   /* 直接は聞かない */
         toi(x); return;
       }
       kakuninBun(my, bun, n, zai);
     }).catch(function(e){ todokanai(my, e, function(){ kangaeru(my); }); });
+  }
+  /* インプットの話の中で、目的のほうを変えると決まったとき：目的の欄に戻り、いまの話を土台に直す。終わると、ナビがインプットの欄へ戻す */
+  function mokutekiE(hanashi){
+    var my = mado("purpose"); jibun.purpose = false; my.moto = [hanashi];
+    my.hist = [{ role: "user", content: "目的を変えます。前の目的は、もう使いません。変えたい話だけで書いてください。変えたい話は、次のとおりです。\n" + hanashi }];
+    kangae = true; my.kaisu = 0; toi({ q: "分かりました。目的から直します。", rei: [] }); kangaeru(my);
   }
   function todokanai(my, e, mou){
     if(S !== my) return; kangae = false; kinshi(my, false);
@@ -274,7 +297,7 @@
         text: "実行の前に、3つの欄に食い違いや足りない所が無いかを確かめています。このままお待ちください。" },
       { key: key, when: function(){ return !!S; }, el: function(){ return S.koeE ? S.st.querySelector("button") : S.inp || S.yoi || null; },
         voice: function(){ hanasu(koeBun()); return ""; },   /* 声はここで出す。話し終わりを知って、続けて聞き取るため */
-        text: function(){ return S.koeE || S.koe || (kangae ? "あずさが考えています。このままお待ちください。" : "") || S.toi.q + "光っている枠に、答えを書いてください。"; } }
+        text: function(){ return S.koeE || S.koe || (kangae ? "あずさが考えています。このままお待ちください。" : "") || S.toi.q + (S.toi.era && S.toi.era.length ? "近いものを押すか、光っている枠に、答えを書いてください。" : "光っている枠に、答えを書いてください。"); } }
     ], jido = [];
     Object.keys(RAN).forEach(function(k){
       jido.push({ key: "jibun_" + k, el: function(){ return id(k); },
@@ -290,6 +313,6 @@
   Object.keys(RAN).forEach(function(k){ var e = id(k), b = btn("あずさと一緒に書く", function(){ hajimeru(k); }, "tknB"); b.setAttribute("data-kian", k); e.parentNode.insertBefore(b, e); });
   (function(){ var e = id("btn"), b = btn("実行の前に、3つの欄を確かめる", kakunin, "tknB"); b.setAttribute("data-kian", "kakunin"); e.parentNode.insertBefore(b, e); })();
 
-  window.TriKian = { version: "1.0", setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; }, dan: dan, hajimeru: hajimeru, kakunin: kakunin, tojiru: tojiru, tashita: tashita,
+  window.TriKian = { version: "1.1", setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; }, dan: dan, hajimeru: hajimeru, kakunin: kakunin, tojiru: tojiru, tashita: tashita,
     busy: function(){ return kiiteru || (kangae && !(S && S.machi)); }, hush: hush, hiraite: function(){ return !!S; } };
 })();

@@ -57,6 +57,19 @@ async def test(p):
     assert got == ['2027-01-01', '2026-12-31', '2027-01-05', '2026-12-30', '2027-01-03', '2027-01-11', '', ''], '曜日の日付が違います：' + str(got)
     hi = await pg.evaluate("['年賀状の確認','14時 会議','日報を書く','3時から面談','明日 会議','１月５日 会議','1/8 会議','金曜 会議','来週の会議','十日 会議'].map(ttMyHi)")
     assert hi == [False, False, False, False, True, True, True, True, True, True], '日が書かれているかの見分けが違います：' + str(hi)
+    # ⑦ 予定ごとに内容を書ける。やることは別の枠にたたみ、済みの印を付けられる。重なりの相手にしない（12-30 14:43）
+    await pg.click('[data-mynk] >> nth=0'); await pg.fill('.myNai', '議題：来年度の予算\n持ち物：見積書'); await pg.click('[data-mynk] >> nth=0'); await pg.wait_for_timeout(200)
+    assert await pg.inner_text('[data-mynk] >> nth=0') == '内容を見る' and '議題' not in await pg.inner_text('#my_list'), '内容が出たままです'
+    hs = await pg.evaluate("[...document.querySelectorAll('#my_list > .myRow')].map(e => e.getBoundingClientRect().height)"); assert max(hs) <= 48, '1件が1行に収まっていません（表が間延びします・14:43 の指摘）：' + str(hs)
+    await pg.evaluate("document.getElementById('td_new').open = true"); await pg.fill('#td_text', '年末の書類'); await pg.fill('#td_date', A); await pg.fill('#td_time', '16:00'); await pg.click('#td_save'); await pg.wait_for_timeout(300)
+    assert '年末の書類' not in await pg.evaluate("[...document.querySelectorAll('#my_list > .myRow')].map(e => e.textContent).join()") and 'やること（あと 1 件）' in await pg.inner_text('.myTd summary'), 'やることが予定に混ざっています'
+    assert '予定あり' not in await pg.inner_text('#my_t1 option[value="16:00"]'), 'やることを重なりの相手にしています'
+    assert await pg.evaluate("document.querySelector('[data-npday=\"%s\"] .npCard.todo').getBoundingClientRect().height" % A) <= 24, 'カレンダーのやることが1行に収まっていません'
+    await pg.click('.myTd summary'); await pg.click('[data-mydone]'); await pg.wait_for_timeout(200); assert 'すべて済み' in await pg.inner_text('.myTd summary') and await pg.is_visible('[data-mydone]')
+    if SHOTS: await pg.evaluate("window.scrollTo(0, document.getElementById('cardNgPlan').getBoundingClientRect().top + scrollY - 60)"); await pg.wait_for_timeout(400); await pg.screenshot(path=os.path.join(SHOTS, 'watashi_7.png'))
+    await pg.reload(); await pg.wait_for_selector('#my_list', state='visible', timeout=15000); await pg.fill('#my_pick', A); await pg.dispatch_event('#my_pick', 'change'); await pg.click('[data-mynk] >> nth=0'); assert await pg.input_value('.myNai') == '議題：来年度の予算\n持ち物：見積書', '開き直すと内容が消えます'
+    if SHOTS: await pg.wait_for_timeout(300); await pg.screenshot(path=os.path.join(SHOTS, 'watashi_8.png'))
+    await pg.click('[data-mynk] >> nth=0')
     # ③
     ans['o'] = {'title': '会議', 'fumei': True}; await ireru('そのうち10時 会議'); assert 'はっきりしません' in await pg.inner_text('#my_msg') and await pg.input_value('#my_text') == 'そのうち10時 会議'
     ans['ng'] = 1; await ireru('17時 会議'); assert '入れられませんでした' in await pg.inner_text('#my_msg') and await pg.input_value('#my_text') == '17時 会議'

@@ -384,7 +384,19 @@
   [[2, "two dois duas dos deux due zwei два две"], [3, "three três tres trois tre drei три"], [4, "four quatro cuatro quatre quattro vier четыре"], [5, "five cinco cinq cinque fünf пять"], [6, "six seis sei sechs шесть"], [7, "seven sete siete sept sette sieben семь"], [8, "eight oito ocho huit otto acht восемь"], [9, "nine nove nueve neuf neun девять"], [10, "ten dez diez dix dieci zehn десять"],
     [12, "twelve doze doce douze dodici zwölf двенадцать"], [15, "fifteen quinze quince quindici fünfzehn пятнадцать"], [20, "twenty vinte veinte vingt venti zwanzig двадцать"], [30, "thirty trinta treinta trente trenta dreißig тридцать"], [40, "forty quarenta cuarenta quarante quaranta vierzig сорок"], [50, "fifty cinquenta cincuenta cinquante cinquanta fünfzig пятьдесят"], [60, "sixty sessenta sesenta soixante sessanta sechzig шестьдесят"],
     [70, "seventy setenta settanta siebzig семьдесят"], [80, "eighty oitenta ochenta ottanta achtzig восемьдесят"], [90, "ninety noventa novanta neunzig девяносто"], [100, "hundred cem cien cent cento hundert сто"], [1000, "thousand mil mille tausend тысяч тысяча"]].forEach(function(x){ x[1].split(" ").forEach(function(w){ KAZU[w] = x[0]; }); });
-  function kazuji(t){ return String(t || "").replace(/[A-Za-zÀ-ÿЀ-ӿ]+/g, function(w){ var n = KAZU[w.toLowerCase()]; return n ? " " + n + " " : w; }); }
+  function kazu1(w){
+    w = w.toLowerCase(); if(KAZU[w]) return KAZU[w];
+    var g = w.match(/^(.+)und(.+)$/), n;   /* achtunddreißig */
+    if(g && KAZU[g[2]] >= 20 && (n = g[1] === "ein" ? 1 : KAZU[g[1]])) return KAZU[g[2]] + n;
+    g = w.match(/^(vent|trent|quarant|cinquant|sessant|settant|ottant|novant)[ai]?(uno|due|tr[eé]|quattro|cinque|sei|sette|otto|nove)$/);   /* trentotto */
+    return g ? KAZU[g[1] + (g[1] === "vent" ? "i" : "a")] + (g[2] === "uno" ? 1 : KAZU[g[2].replace("é", "e")]) : 0;
+  }
+  /* 続けて書いた数（thirty-eight・trente-huit・treinta y ocho）は、足した数も加える */
+  function kazuji(t){
+    var tasu = "", o = String(t || "").replace(/[A-Za-zÀ-ÿЀ-ӿ]+/g, function(w){ var n = kazu1(w); return n ? " " + n + " " : w; });
+    o.replace(/\b([2-9]0) +(?:- *|(?:and|e|y|et|и) +)?(\d{1,2}) *(?:- *([1-9])\b)?/g, function(m, x, y, z){ tasu += " " + (+x + +y) + (z ? " " + (+x + +y + +z) : ""); return m; });
+    return o + tasu;
+  }
   function tashita(bun, moto){ var m = suji(kazuji(moto)); return suji(bun).filter(function(x, i, a){ return m.indexOf(x) < 0 && a.indexOf(x) === i; }); }
 
   /* ---------- 実行の前の確かめ ---------- */
@@ -467,6 +479,6 @@
   Object.keys(AITE).forEach(function(k){ var a = AITE[k]; if(!a.e) return; var i = new Image(); i.onload = function(){ a.kao = "url(" + a.e + ") " + a.eKiri; [].forEach.call(document.querySelectorAll('#kianMado .tknK[data-kao="' + k + '"]'), function(e){ e.textContent = ""; e.style.background = a.kao; }); }; i.src = a.e; });
   (function(){ var e = id("btn"), b = btn("実行の前に、3つの欄を確かめる", kakunin, "tknB"); b.setAttribute("data-kian", "kakunin"); e.parentNode.insertBefore(b, e); })();
 
-  window.TriKian = { version: "2.0", setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; }, dan: dan, kakunin: kakunin, tashita: tashita, erabu: erabu, shokika: shokika,
+  window.TriKian = { version: "2.1", setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; }, dan: dan, kakunin: kakunin, tashita: tashita, erabu: erabu, shokika: shokika,
     busy: function(){ return kiiteru || (kangae && !IMA().machi); }, hush: hush };
 })();

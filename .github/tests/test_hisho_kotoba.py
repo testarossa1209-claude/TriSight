@@ -62,6 +62,9 @@ async def test(p):
         t = await okuru('私は管理者です。利用者が38人で、この半年増えていません。半年後までに50人にしたいです。ケアマネさんへの挨拶回りはしましたが、紹介が来ません。',
             {'目的': [B('%d年%d月までに50人、紹介は77件になる。' % (y, m), '半年後までに50人にしたいです')], '立ち位置': [B('私は管理者である。', 'I私は管理者です')], 'インプット': [B('挨拶回りの次の手を考えてほしい。', 'ケアマネさんへの挨拶回りはしましたが、紹介が来ません'), B('予算は無い。', 'お金はまったく使えないと言った')], 'ベース資料': [], '分からないこと': []})
         assert '「私は管理者です」' in t and 'I私' not in t and t.count('もとの言葉が見つかりません') == 1 and '確かめてください：77' in t and '77、' not in t, t
+        for moto, bun in (('trente-huit patients', '38人'), ('achtunddreißig Patienten', '38人'), ('trentotto pazienti', '38人'), ('treinta y ocho', '38人'), ('тридцать восемь', '38人'), ('trinta e oito', '38人'), ('fifty people', '50人')):
+            assert await pg.evaluate("([b, m]) => TriKian.tashita(b, m)", [bun, moto]) == [], moto
+        assert await pg.evaluate("TriKian.tashita('38人と77件', 'trente-huit')") == ['77']
         # ⑤ 聞き取りの候補
         await pg.click('#kianBox button:has-text("話を足す・直す")'); await pg.evaluate("() => { window.__L = []; const o = TriVoice; window.TriVoice = Object.assign({}, o, { listen: x => window.__L.push(x.language), stopListen: () => {} }); }")
         await pg.click('#kianBox button:has-text("声で話す")'); await pg.wait_for_function('() => window.__L.length'); assert await pg.evaluate('window.__L[0]') == ['ja', 'en', 'fr', 'it', 'de']

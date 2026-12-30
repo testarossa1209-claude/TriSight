@@ -31,7 +31,7 @@ async def test(p):
         for f, k in GAMEN:
             koe.clear(); ai.clear(); na = NA[k]; hoka = [x for x in NA.values() if x != na]
             c = await b.new_context(viewport={'width': 1300, 'height': 900}, service_workers='block')
-            await c.route('**/api/*', gate); await c.route('**/api/tts*', tts); await c.route('**/api/openai*', ans); await c.route('**/api/anthropic*', ans); await c.route('**/azusa_aisatsu.wav', rec)
+            await c.route('**/api/*', gate); await c.route('**/api/tts*', tts); await c.route('**/api/openai*', ans); await c.route('**/api/anthropic*', ans); await c.route('**/azusa_nanori.wav', rec)
             await c.add_init_script(FAKE_AUDIO); pg = await c.new_page(); pg.on('pageerror', lambda e: errs.append(f + '：' + str(e)))
             await pg.goto(base() + f); await pg.wait_for_timeout(1000)
             if await pg.query_selector('#ogGo'): await pg.click('#ogGo')

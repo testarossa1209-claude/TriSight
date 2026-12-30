@@ -36,7 +36,7 @@ async def test(p):
         if await pg.query_selector('#ogGo'): await pg.click('#ogGo')
         if f in ('TriPlan.html', 'TriReward.html'): await pg.evaluate("() => TriBanso.hello(function(){})")   # 自分では開かない条件のある画面
         await pg.wait_for_selector('#tgNavi', timeout=25000); return pg
-    async def koe(pg): await pg.wait_for_function("() => window.__koe.log.length && window.__koe.log[0] !== '?'", timeout=15000); return await pg.evaluate("window.__koe.log[0]")
+    async def koe(pg): await pg.wait_for_function("() => window.__koe.log.length > 2 && window.__koe.log.slice(0, 3).indexOf('?') < 0", timeout=15000); return await pg.evaluate("window.__koe.log.slice(0, 3).join('')")   # 2026-12-31：挨拶・名乗り・日付と時候を分けて流す
     async def shot(pg, f):
         if SHOTS: os.makedirs(SHOTS, exist_ok=True); await pg.wait_for_timeout(500); await pg.screenshot(path=os.path.join(SHOTS, f))
     try:

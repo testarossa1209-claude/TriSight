@@ -45,7 +45,7 @@ async def test(p):
         async def nai(route): await route.fulfill(status=404, body='')
         await pg.context.route('**/erisa.png*', nai)   # 絵が読めないときの控え（「え」の丸い印）を見る。絵が出ることは test_hisho_kotoba で見る
         await pg.evaluate("localStorage.setItem('trisight_banso_koe','0')"); await pg.reload(); await pg.wait_for_timeout(800); await s.unlock()
-        await pg.click('#tgNaviGo', timeout=15000); await pg.wait_for_function("() => document.getElementById('tgNaviMsg').innerText === 'ご案内は、必要ですか？'", timeout=5000); await pg.click('#tgNaviGo')
+        await pg.click('#tgNaviGo', timeout=15000);
         await pg.wait_for_selector('.launch-btn.tgGlow', timeout=8000); await pg.click('.launch-btn')
         await pg.wait_for_selector('#kianHanashi.tgGlow', timeout=8000); assert '起案作成窓' in await pg.evaluate(MSG)
         assert not await pg.query_selector('#tkn') and await pg.locator('text=あずさと一緒に書く').count() == 0, '欄ごとの質問が残っています'

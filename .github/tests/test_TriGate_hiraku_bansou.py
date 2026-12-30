@@ -50,7 +50,7 @@ async def test(p):
         if SHOTS: os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'bansou_0_aisatsu.png'))
         nv = await pg.inner_text('#tgNavi'); assert '曜日です。' in nv and not await pg.is_visible('#tgBanso'), '最初のナビゲーターの画面が違います：' + nv
         assert await pg.evaluate("fetch('nagisa.png').then(r => r.ok)"), 'なぎさの絵がありません'
-        await said(pg, 'シートから読み込む'); assert '曜日です。' in await pg.evaluate("window.__koe.log[0]"), '最初の声がご挨拶ではありません'; await glow(pg, '#digSheetWrap'); await shot(pg, 'bansou_1_touroku.png')
+        await said(pg, 'シートから読み込む'); assert '曜日です。' in await pg.evaluate("window.__koe.log.slice(0, 3).join('')"), '最初の声がご挨拶ではありません'; await glow(pg, '#digSheetWrap'); await shot(pg, 'bansou_1_touroku.png')
         await pg.context.close()
         # ① 会社がある
         init = "try{localStorage.setItem('trisight_dig_company'," + json.dumps(json.dumps(CO)) + ");localStorage.setItem('trisight_dig_company_lib'," + json.dumps(json.dumps({"試験交通株式会社": CO})) + ");}catch(_){}"

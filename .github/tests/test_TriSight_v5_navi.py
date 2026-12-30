@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """トライサイトを開いたときのナビゲーター（2026-12-29-01）の試験
-① 自己紹介の画面に「必要」「不必要」が出て、押すまで勝手に進まない
-② 「不必要」なら帯も案内も出ない
-③ 「必要」なら、ワークフロー開始 → 起案作成窓（自分で書くときは、目的 → 立ち位置 → インプット） → 確かめ → 実行、の順に進む。書いている途中では次へ進まない
+① 「ご案内は、必要ですか？」は聞かず、挨拶のあとそのまま案内に入る（2026-12-31 8:11・宏史さんの指示）
+② 要らないときは「案内なしで使う」を押すと、帯も案内も出ない
+③ 案内は、ワークフロー開始 → 起案作成窓（自分で書くときは、目的 → 立ち位置 → インプット） → 確かめ → 実行、の順に進む。書いている途中では次へ進まない
 ④ 受け渡しのボタンが出たら光り、段が変わるたびに案内する。3人の答えが出たら終わりの案内
 ⑤ あずさの絵を押すと「秘書と話す」があずさで開き、会話が始まる。帯や絵に重ならない"""
 import sys, os, json
@@ -21,13 +21,10 @@ async def test(p):
         await pg.context.route('**/api/gate*', gate)
         await pg.evaluate("localStorage.setItem('trisight_banso_koe','0')")
         await pg.reload(); await pg.wait_for_timeout(800); await s.unlock(); await pg.wait_for_selector('#tgNavi', timeout=15000)
-        await pg.click('#tgNaviGo'); await pg.wait_for_function("() => document.getElementById('tgNaviMsg').innerText === 'ご案内は、必要ですか？'", timeout=5000)
-        assert await pg.inner_text('#tgNaviGo') == '必要' and await pg.inner_text('#tgNaviNo') == '不必要', 'ボタンが「必要」「不必要」ではありません'
-        await shot(pg, 'navi_trisight_1.png'); await pg.wait_for_timeout(6500)
-        assert await pg.query_selector('#tgNavi'), '選んでいないのに、画面が閉じました'
+        assert await pg.inner_text('#tgNaviNo') == '案内なしで使う', '案内をやめるボタンがありません'; await shot(pg, 'navi_trisight_1.png')
         await pg.click('#tgNaviNo'); await pg.wait_for_timeout(1500)
-        assert not await pg.is_visible('#tgBanso') and not await pg.query_selector('.tgGlow'), '「不必要」なのに案内が出ています'
-        await pg.reload(); await pg.click('#tgNaviGo', timeout=15000); await pg.wait_for_function("() => document.getElementById('tgNaviMsg').innerText === 'ご案内は、必要ですか？'", timeout=5000); await pg.click('#tgNaviGo')
+        assert not await pg.is_visible('#tgBanso') and not await pg.query_selector('.tgGlow'), '「案内なしで使う」なのに案内が出ています'
+        await pg.reload(); await pg.click('#tgNaviGo', timeout=15000); await pg.wait_for_timeout(300); assert '必要ですか' not in await pg.inner_text('body'), '「ご案内は、必要ですか？」が残っています'
         await step('.launch-btn', 'ワークフロー開始'); await pg.click('.launch-btn')
         # 2026-12-31-02：先に起案作成窓へ案内する。4つの窓に自分で書き始めると、欄そのものを案内する（起案作成窓の中身は test_TriSight_v5_kian_mado.py）
         await step('#kianHanashi', '起案作成窓'); await pg.click('#purpose')

@@ -38,6 +38,8 @@ async def test(p):
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True); await pg.evaluate("window.scrollTo(0, document.getElementById('cardNgPlan').getBoundingClientRect().top + scrollY - 20)"); await pg.wait_for_timeout(500); await pg.screenshot(path=os.path.join(SHOTS, 'watashi_1.png'))
     await pg.click('#my_msg button:has-text("取り消す")'); assert '年賀状' not in await pg.inner_text('#my_list'), '取り消せません'
+    got = await pg.evaluate("['金曜 渋谷さん来社','木曜9時 Zoom','来週火曜の3時に市役所','水曜 会議','今週の日曜','再来週の月曜 会議','1月5日火曜 会議','毎週月曜 朝礼'].map(function(t){ return ttMyYoubi(t, '2026-12-30'); })")
+    assert got == ['2027-01-01', '2026-12-31', '2027-01-05', '2026-12-30', '2027-01-03', '2027-01-11', '', ''], '曜日の日付が違います：' + str(got)
     # ③
     ans['o'] = {'title': '会議', 'fumei': True}; await ireru('そのうち会議'); assert 'はっきりしません' in await pg.inner_text('#my_msg') and await pg.input_value('#my_text') == 'そのうち会議'
     ans['ng'] = 1; await ireru('会議'); assert '入れられませんでした' in await pg.inner_text('#my_msg') and await pg.input_value('#my_text') == '会議'

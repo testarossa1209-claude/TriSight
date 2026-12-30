@@ -9606,13 +9606,22 @@ function myMsg(t, undo){
 function myPrompt(text){
   var d0 = new Date(), t = []; for(var i = 0; i < 35; i++){ var d = addDays(d0, i); t.push(ymd(d) + '（' + '日月火水木金土'[d.getDay()] + '）' + (i === 0 ? '今日' : i === 1 ? '明日' : i === 2 ? 'あさって' : '') + (ymd(mondayOf(d)) === ymd(mondayOf(d0)) ? '［今週］' : ymd(mondayOf(d)) === ymd(addDays(mondayOf(d0), 7)) ? '［来週］' : '')); }
   return 'あなたは予定表の係です。1行の言葉を、予定の日付・時刻・内容に分けます。\n【決まり】\n・出力はJSONオブジェクトだけ。前置き・説明・コードフェンスは付けない。\n' +
-    '・キー：date（YYYY-MM-DD。日が書かれていなければ空）、end_date（何日も続くときだけ、終わりの日。なければ空）、time（HH:MM。時刻が書かれていなければ空）、end（終わりの時刻。なければ空）、title（日付と時刻を除いた用件。言葉はなるべくそのまま）、kind（go＝相手先や役所などへ出かける／guest＝来客／web＝オンライン／noa＝ノアの社内／tri＝トライサイトの社内。分からなければ空）、place（住所や場所が書かれているときだけ。なければ空）、fumei（日付や時刻を言おうとしているのに、どの日・何時か決められないときだけ true）\n' +
+    '・キー：date（YYYY-MM-DD。日が書かれていなければ空）、end_date（何日も続くときだけ、終わりの日。なければ空）、time（HH:MM。時刻が書かれていなければ空）、end（終わりの時刻。なければ空）、title（日付と時刻を除いた用件。言葉はなるべくそのまま。「夕方」「午前中」のように何時か決まらない言葉は、time を空にして title に残す）、kind（go＝相手先や役所などへ出かける／guest＝来客／web＝オンライン／noa＝ノアの社内／tri＝トライサイトの社内。分からなければ空）、place（住所や場所が書かれているときだけ。なければ空）、fumei（日付や時刻を言おうとしているのに、どの日・何時か決められないときだけ true）\n' +
     '・日付は下の表から選ぶ。表より先の日は暦どおり。月日だけなら、今日以降でいちばん近いその日。曜日だけなら、今日以降でいちばん近いその曜日。週は月曜始まり。\n' +
     '・午前・午後を言わない1〜6時は午後とする。\n・書かれていないことを推し量って埋めない。\n【今日】' + ymd(d0) + '\n【日付の表】\n' + t.join('\n') + '\n【言葉】\n' + text;
 }
-function myParse(raw, day){
+/* 曜日だけで書かれた日は、AIが取り違えることがある（本物で確かめると「金曜」を土曜の日付にした）ので、暦から決める。月日が書いてあれば触らない */
+function myYoubi(text, today){
+  text = String(text || ''); if(/\d+\s*(月|日|\/)|明日|あした|あさって|明後日|今日|毎週/.test(text)) return '';
+  var m = text.match(/(今週|来週|再来週)?\s*の?\s*([月火水木金土日])曜/g); if(!m || m.length !== 1) return '';
+  var x = /(今週|来週|再来週)?\s*の?\s*([月火水木金土日])曜/.exec(text), w = '月火水木金土日'.indexOf(x[2]), t = parseYmd(today), mon = mondayOf(t), wk = x[1] === '再来週' ? 14 : x[1] === '来週' ? 7 : 0, d = addDays(mon, w + wk);
+  if(!x[1] && d < t) d = addDays(d, 7);
+  return ymd(d);
+}
+function myParse(raw, day, youbi){
   var m = String(raw || '').match(/\{[\s\S]*\}/), o = null; try{ o = m ? JSON.parse(m[0]) : null; }catch(e){}
   if(!o) return { err:'言葉を読み取れませんでした。もう一度「入れる」を押してください。' };
+  if(youbi) o.date = youbi;
   var isD = function(x){ return /^\d{4}-\d{2}-\d{2}$/.test(x) && ymd(parseYmd(x)) === x; }, tm = /^([01]\d|2[0-3]):[0-5]\d$/, date = String(o.date || ''), ed = String(o.end_date || ''), time = String(o.time || ''), end = String(o.end || ''), title = String(o.title || '').trim();
   if(o.fumei === true || (date && !isD(date)) || (time && !tm.test(time))) return { err:'日か時刻がはっきりしません。「1月5日 14時 〇〇」のように入れてください。' };
   if(!title) return { err:'何の予定かが分かりません。用件も入れてください。' };
@@ -9620,6 +9629,7 @@ function myParse(raw, day){
   var kind = NP_KIND[o.kind] && o.kind !== 'in' ? o.kind : 'noa';
   return { rec:{ title:title.slice(0, 100), date:date || day, endDate:ed > (date || day) ? ed : '', appo:time, end:time && tm.test(end) && end > time ? end : '', kind:kind, purpose:'', place:kind === 'go' ? String(o.place || '').trim().slice(0, 200) : '', from:'noa', fromOther:'', mode:'car', move:'', memo:'' } };
 }
+window.ttMyYoubi = myYoubi;
 function myAdd(text){
   text = String(text || '').trim(); if(!text || MY_BUSY) return;
   var day = MY_DAY || ymd(new Date()); MY_BUSY = true; $('my_go').disabled = true; myMsg('入れています…');
@@ -9628,7 +9638,7 @@ function myAdd(text){
     body:JSON.stringify({ model:'claude-sonnet-4-6', max_tokens:400, messages:[{ role:'user', content:myPrompt(text) }] }) })
     .then(function(r){ if(!r.ok) throw new Error('中継の応答 ' + r.status); return r.json(); })
     .then(function(j){
-      done(); var p = myParse((j && j.content && j.content[0] && j.content[0].text) || '', day);
+      done(); var p = myParse((j && j.content && j.content[0] && j.content[0].text) || '', day, myYoubi(text, ymd(new Date())));
       if(p.err){ myMsg(p.err); return; }
       var x = Object.assign({ id:uid(), created:nowLocal() }, p.rec), items = npData().items; items.push(x); npSave({ items:items });
       $('my_text').value = ''; MY_DAY = x.date; var dd = parseYmd(x.date); NP_MON = new Date(dd.getFullYear(), dd.getMonth(), 1); npRender();

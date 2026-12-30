@@ -13,7 +13,7 @@ async def test(p):
     async def tts(r):
         t = json.loads(r.request.post_data or '{}').get('text', '') if r.request.method != 'OPTIONS' else ''
         if t: koe.append(t); await asyncio.sleep(3)
-        await r.fulfill(status=200, content_type='audio/wav', headers=H, body=t)
+        await r.fulfill(status=200, content_type='audio/wav', headers=H, body=t + ' ' * 60)
     try:
         c = await b.new_context(service_workers='block', viewport={'width': 1300, 'height': 850}); await c.route('**/api/*', api); await c.route('**/api/tts*', tts)
         await c.add_init_script(FAKE_AUDIO + JI + "localStorage.setItem('tribanso_yobina', JSON.stringify({ _: { n: '花子', y: 'はなこ' } }));")

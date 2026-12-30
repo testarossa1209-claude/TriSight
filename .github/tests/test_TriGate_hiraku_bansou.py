@@ -133,7 +133,7 @@ async def test(p):
         assert '押すと、あずさが声で' in ti and ti.endswith('／声0'), '声が止められている画面で、その断りが出ていません：' + ti
         assert await pg.evaluate("document.getElementById('tgBansoAsk').style.display") == 'none', '受け口の無い画面に「あずさに聞く」が出ています'
         assert await pg.is_disabled('#tgBansoKao'), '受け口の無い画面で、あずさの絵が押せてしまいます'
-        await pg.click('#tgNaviGo'); await glow(pg, '#a'); await pg.wait_for_function("() => window.__koe.log.length === 2 && window.__koe.now === 0", timeout=10000)
+        await pg.click('#tgNaviGo'); await glow(pg, '#a'); await pg.wait_for_function("() => window.__koe.log.length === 4 && window.__koe.now === 0", timeout=10000)
         await pg.evaluate("window.__koe.log = []"); await pg.click('#a'); await glow(pg, '#c')
         await pg.wait_for_function("() => window.__koe.log.length && window.__koe.log[0] !== '?' && window.__koe.now === 0", timeout=10000)
         assert await pg.evaluate("window.__koe.log") == ['「つぎ」を押してください。'], '声と文字の言い分けができていません：' + str(await pg.evaluate("window.__koe.log"))

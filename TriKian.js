@@ -36,7 +36,7 @@
     azusa:   { kao: "url(azusa.png) 60% 0/167%" },
     nagisa:  { kao: "url(nagisa.png) 60% 0/167%" },
     tsukasa: { kao: "url(tsukasa.png) 50% 0/104%" },
-    erisa:   { mi: "フランス人の秘書", maru: "え", e: "erisa.png", eKiri: "50% 0/104%", kao: "", pro: true, ai: { id: "gemini-std", model: "gemini-3.5-flash" } }
+    erisa:   { mi: "フランス人の秘書", maru: "え", e: "erisa.png", eKiri: "49% 0/125%", kao: "", pro: true, ai: { id: "gemini-std", model: "gemini-3.5-flash" } }
   };
   var TS = window.TriSecretaries;   /* 本体が先に読み込んでいる */
   function hito(k){ var x = TS.SEC[k]; return { name: x.name, soe: x.role, tag: x.tag, okite: x.okite || "", voice: x.voice }; }

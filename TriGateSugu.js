@@ -184,11 +184,12 @@
     }
     var bangai = {}; mine().forEach(function(c){ if(c.tg_sugu.dashita) bangai[c.src_id] = 1; });
     show(2, "<h2>どの制度を申請しますか</h2><p>会社の事業と地域に合う制度だけを出しています。</p>"
+      + (window.__tsJgDown ? '<p class="ng">Jグランツにつながらなかったため、Jグランツの制度は、この中に入っていません。</p>' : "")
       + rows.slice(0, n).map(function(r, i){
         return '<button type="button" class="pick" data-g="sd" data-id="' + esc(r.id) + '">' + (i + 1) + "．" + esc(r.title || r.name || "") + (bangai[r.id] ? '<span style="color:#8a4300">前に申請書を出した制度です</span>' : "")
           + "<span>上限額：" + (window.tgDig.amount(r) || "記載なし") + "</span><span>受付の終わり：" + (window.tgDig.end(r) || "記載なし") + "</span></button>"; }).join("")
       + '<div class="btns">' + (rows.length > n ? '<button type="button" data-g="motto">ほかの制度も見る（あと' + (rows.length - n) + "件）</button>" : "") + '<button type="button" data-g="dig">もう一度探し直す</button></div>' + dashita(),
-      "合う制度が" + rows.length + "件あります。申請したい制度を選んで、押してください。", "button.pick");
+      (window.__tsJgDown ? "Jグランツにつながらなかったため、Jグランツの制度は入っていません。" : "") + "合う制度が" + rows.length + "件あります。申請したい制度を選んで、押してください。", "button.pick");
   }
   function digStart(){
     var b = id("digBtn"), st = id("digStatus"); S.digMsg = "";

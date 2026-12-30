@@ -1747,7 +1747,7 @@ window.tsSyncBanner = function(msg){
     let digRows = [];
     try{
       const sv = JSON.parse(localStorage.getItem("trisight_dig_saved") || "null");
-      if(sv && Array.isArray(sv.rows)) digRows = sv.rows;
+      if(sv && Array.isArray(sv.rows)) digRows = tsDigSavedRows(sv);
     }catch(_){ digRows = []; }
     /* 2026-10-05：併給の相手を「名前」ではなく「一覧の番号」で結び付ける。
        それまでは相手の名前に地域（例：（全国））を付けて渡し、AIが返した名前で一覧を探していたため、
@@ -2095,6 +2095,50 @@ window.tsSyncBanner = function(msg){
   }
   /* Jグランツ以外＝カタログ側の案件か（添付欄や取り寄せボタンの出し分けに使う） */
   function tsIsCatalog(id){ return tsSrcOf(id) !== TS_SOURCE_DEFAULT; }
+
+  /* ===== 2026-12-30-12：Jグランツにつながらないとき =====
+     それまでは、Jグランツへの接続に失敗すると発掘そのものを止め、国土交通省・厚生労働省・自治体へは探しに行っていなかった
+     （12/30 9:48 宏史さんの画面で「取得エラー（500）：リレーエラー: fetch failed」だけが出た）。
+     ほかの発出元の探索は続け、Jグランツの制度が入っていないことを一覧の一番上に出す。止まっている理由は分からないので、言わない。 */
+  const TS_JG_DOWN = "Jグランツは、いまつながりません。";
+  const TS_JG_DOWN_LIST = TS_JG_DOWN + "Jグランツの制度は、この結果に入っていません。";
+  function tsJgErr(msg){ const er = new Error(msg); er.jgDown = true; return er; }
+  /* Jグランツの中継を呼び、中身を返す。つながらない（通信の失敗・500番台・待っても返事が無い）ときは jgDown の印の付いた誤りを投げる */
+  async function tsJgFetch(code, body, ms, msg){
+    const ac = window.AbortController ? new AbortController() : null;
+    const tm = ac ? setTimeout(function(){ ac.abort(); }, Number(window.__tsJgLimitMs) > 0 ? Number(window.__tsJgLimitMs) : ms) : 0;
+    try{
+      let res = null;
+      try{
+        res = await fetch(JG_RELAY, { method: "POST", headers: { "Content-Type": "application/json", "x-trisight-code": code },
+                                      body: JSON.stringify(body), signal: ac ? ac.signal : undefined });
+      }catch(_){ throw tsJgErr(msg); }
+      if(tsAuthFail(res.status)) throw new Error("認証エラー（401）：認証コードを確認してください。");
+      if(res.status >= 500) throw tsJgErr(msg);
+      let data = null;
+      try{ data = await res.json(); }catch(_){ if(res.ok) throw tsJgErr(msg); }
+      return { ok: res.ok, status: res.status, data: data || {} };
+    }finally{ clearTimeout(tm); }
+  }
+  function tsJgBox(past){
+    return '<div class="tgJgDown" role="alert" style="margin:0 0 10px;padding:10px 14px;border:2px solid #b4452f;border-radius:8px;background:#fdeeea;color:#7a2412;font-size:15px;font-weight:700;line-height:1.7">'
+      + (past ? "この一覧を作ったとき、Jグランツにつながりませんでした。Jグランツの制度は、この結果に入っていません。" : TS_JG_DOWN_LIST)
+      + '<div style="font-weight:400;font-size:13px">国土交通省・厚生労働省・自治体など、ほかの発出元は探しています。時間を置いて、もう一度「新着探索」を押すと、Jグランツも探します。</div></div>';
+  }
+  /* 控え（trisight_dig_saved）から、前回までに見つかっていたJグランツの制度を取り出す。
+     つながらない回の一覧で上書きして失わないよう、別に持ち続け、次につながった回に外す */
+  function tsJgKeep(prev, company){
+    if(!prev || String(prev.company || "") !== String(company || "") || !Array.isArray(prev.rows)) return null;
+    const rows = prev.rows.filter(function(r){ return r && r.id && !tsIsCatalog(r.id) && !r.__ownerOff; });
+    if(!prev.jgDown && rows.length) return { at: prev.savedAt || "", keyword: prev.keyword || "", area: String(prev.pref || "") + String(prev.city || ""), rows: rows };
+    return prev.jgKeep && Array.isArray(prev.jgKeep.rows) && prev.jgKeep.rows.length ? prev.jgKeep : null;
+  }
+  /* 控えの制度を、別に持っているJグランツの分も合わせて返す（公募要領の在りか・締切・併給の相手を控えから引く所で使う） */
+  function tsDigSavedRows(sv){
+    const r = sv && Array.isArray(sv.rows) ? sv.rows : [], k = sv && sv.jgDown && sv.jgKeep && Array.isArray(sv.jgKeep.rows) ? sv.jgKeep.rows : [];
+    return r.concat(k);
+  }
+  window.tsJgKeep = tsJgKeep; window.tsDigSavedRows = tsDigSavedRows;
   function tsSrcBadge(id){
     const s = tsSrcOf(id);
     return ' <span style="font-size:.8em;padding:1px 5px;border-radius:3px;background:'
@@ -3702,16 +3746,10 @@ window.tsSyncBanner = function(msg){
       return tsB64ToFile(d.base64, d.name || opt.name);
     }
     /* Jグランツ＝詳細をもう一度、公募要領の本体つきで取り直す */
-    const res = await fetch(JG_RELAY, {
-      method: "POST",
-      headers: {"Content-Type": "application/json", "x-trisight-code": code},
-      body: JSON.stringify({ action: "detail", params: { id: opt.id, includeFiles: "guidelines" } })
-    });
-    if(!res.ok){
-      let m = ""; try{ m = (await res.json()).error || ""; }catch(_){}
-      throw new Error("取り寄せに失敗しました（" + res.status + "）" + (m ? "：" + m : ""));
-    }
-    const data = await res.json();
+    const res = await tsJgFetch(code, { action: "detail", params: { id: opt.id, includeFiles: "guidelines" } }, 120000,
+      TS_JG_DOWN + "公募要領を取り寄せられませんでした。");
+    const data = res.data;
+    if(!res.ok) throw new Error("取り寄せに失敗しました（" + res.status + "）" + (data.error ? "：" + data.error : ""));
     const d0 = (Array.isArray(data.result) ? data.result : [])[0] || {};
     const field = (opt && opt.field) || "application_guidelines";
     const fallback = { application_guidelines: "公募要領.pdf", outline_of_grant: "交付要綱.pdf", application_form: "申請様式.pdf" };
@@ -4981,6 +5019,18 @@ window.tsSyncBanner = function(msg){
       });
     })();
 
+    /* 前回までに見つかっていたJグランツの制度（今回は確かめられていないもの）を、畳んで出す */
+    function jgKeepHtml(keep, pref, city){
+      if(!keep || !Array.isArray(keep.rows)) return "";
+      const rows = keep.rows.filter(function(it){ return !tsIsHidden(it.id) && tsAreaOk(it, pref, city); });
+      if(!rows.length) return "";
+      const d = new Date(keep.at), when = isNaN(d) ? "前回" : (d.getMonth() + 1) + "月" + d.getDate() + "日";
+      return '<details class="tgJgKeep" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:13px">'
+        + e(when) + "の探索で見つかっていた、Jグランツの制度　" + rows.length + "件</summary>"
+        + '<div style="font-size:12px;color:var(--muted);margin:6px 0">今回はJグランツにつながらず、受付中かどうかを確かめられていません。上の件数には入れていません。</div>'
+        + digRowsHtml(rows).split("<div class='digNote'>")[0] + "</details>";
+    }
+
     function saveDigResult(kw, statusText, rows){
       try{
         /* 2026-09-04：印（事業外・規模大）を控えていなかったため、
@@ -5028,6 +5078,11 @@ window.tsSyncBanner = function(msg){
         localStorage.setItem(DIG_SAVE_KEY, JSON.stringify({
           company: (typeof tsCompanyKey === "function" ? tsCompanyKey() : ""),
           keyword: kw,
+          /* 2026-12-30-12：探した地域と、Jグランツにつながったかを控える。つながらなかった回は、前回までのJグランツの制度を別に残す */
+          pref: prefSel ? prefSel.value : "",
+          city: (citySel && !citySel.disabled) ? citySel.value : "",
+          jgDown: !!window.__tsJgDown,
+          jgKeep: window.__tsJgDown ? tsJgKeep(prevSv, typeof tsCompanyKey === "function" ? tsCompanyKey() : "") : null,
           status: statusText,
           savedAt: nowIso,
           night: nightNow,
@@ -5070,7 +5125,8 @@ window.tsSyncBanner = function(msg){
         if(fb) fb.addEventListener("click", function(){ restoreDigResult(true); });
         return false;
       }
-      out.innerHTML = digRowsHtml(sv.rows);
+      window.__tsJgDown = !!sv.jgDown;
+      out.innerHTML = (sv.jgDown ? tsJgBox(true) : "") + digRowsHtml(sv.rows) + (sv.jgDown ? jgKeepHtml(sv.jgKeep, sv.pref || "", sv.city || "") : "");
       lastShow = sv.rows.filter(function(x){ return !(x && x.__ownerOff); });
       /* 2026-12-15-04：呼び戻した結果（夜の自動発掘の結果など）にも、見込みで組んだ制度の今年度の公募が出ていれば、あずさが知らせる */
       try{ window.__tgDigShown = lastShow; if(window.tgMikomi && !window.__tgSuguOn) window.tgMikomi.check(lastShow); }catch(_){}
@@ -5094,7 +5150,7 @@ window.tsSyncBanner = function(msg){
     window.tsDigViewReset = function(){
       let sv = null;
       try{ sv = JSON.parse(localStorage.getItem(DIG_SAVE_KEY) || "null"); }catch(_){ sv = null; }
-      out.innerHTML = ""; lastShow = [];
+      out.innerHTML = ""; lastShow = []; window.__tsJgDown = false;
       if(fullGateBtn) fullGateBtn.style.display = "none";
       ["digPlanBtn", "digClearBtn"].forEach(function(x){ const b = document.getElementById(x); if(b) b.style.display = "none"; });
       if(sv && sv.company && sv.company === tsCompanyKey()) restoreDigResult();
@@ -5176,6 +5232,7 @@ window.tsSyncBanner = function(msg){
       const __dg = await tsDigStart(!!window.__tsNightRun);
       if(!__dg.ok){ st.textContent = __dg.why; btn.disabled = false; return; }
       window.__tsDigInfo = __dg.dig || null;
+      window.__tsJgDown = false;
       window.__tsLedgerFresh = {};
       window.__tsLedgerNew = {};
       /* 2026-09-16：掘る前に、保管庫から最新（判定の記憶・消した印など）を取りに行く。
@@ -5222,22 +5279,26 @@ window.tsSyncBanner = function(msg){
         let list = [];
         let mlNote = "";
         if(!__tlOnly){
-        let res = null, data = { result: [] };
         if(!__tsMlitOnly){
-        res = await fetch(JG_RELAY, {
-          method:"POST",
-          headers:{"Content-Type":"application/json","x-trisight-code":code},
-          body: JSON.stringify({ action:"list", params:{ keyword: kw } })
-        });
-        if(tsAuthFail(res.status)) throw new Error("認証エラー（401）：認証コードを確認してください。");
-        if(!res.ok){
-          let detail = "";
-          try{ detail = (await res.json()).error || ""; }catch(_){}
-          throw new Error("取得エラー（"+res.status+"）"+(detail ? "："+detail : ""));
-        }
-        data = await res.json();
-        list = Array.isArray(data.result) ? data.result : [];
-        srcTally.push({ label: "Jグランツ", n: list.length, ok: true });
+          /* 2026-12-30-12：Jグランツにつながらなくても止めず、ほかの発出元と同じ「取れなかった出所」として数えて先へ進む（認証エラーは止める） */
+          try{
+            const jr = await tsJgFetch(code, { action: "list", params: { keyword: kw } }, 90000, TS_JG_DOWN);
+            if(!jr.ok) throw tsJgErr(TS_JG_DOWN);
+            list = Array.isArray(jr.data.result) ? jr.data.result : [];
+            srcTally.push({ label: "Jグランツ", n: list.length, ok: true });
+          }catch(err){
+            if(!err || !err.jgDown) throw err;
+            window.__tsJgDown = true;
+            srcTally.push({ label: "Jグランツ", n: null, ok: false, why: "つながりません" });
+            if(checkMode){
+              const cbx = document.getElementById("tsCheckBox");
+              if(cbx) cbx.textContent = TS_JG_DOWN + "前回と同じ条件で比べられないため、検査を止めました。";
+              st.textContent = TS_JG_DOWN + "前回と同じ条件で比べられないため、検査を止めました。";
+              return;
+            }
+            /* 夜の自動発掘では、朝の知らせにも出す */
+            if(window.__tsNightRun) window.__tsNightNote = TS_JG_DOWN_LIST.replace("いまつながりません", "つながりませんでした") + String(window.__tsNightNote || "");
+          }
         }
         /* 国土交通省の制度を合流させる（2026-08-22）。
            キーワードでは絞らない。業種による絞り込みは機械足切りの役目であり、
@@ -5375,6 +5436,15 @@ window.tsSyncBanner = function(msg){
           }
           webNote += ledgerNote;
         }
+        /* 2026-12-30-12：どの発出元からも取れず、手元にも出せるものが無いときだけ、エラーとして止める */
+        if(srcTally.length && !list.length && !srcTally.some(t => t.ok)){
+          throw new Error("取得エラー：" + srcTally.map(t => t.label).join("・") + "のどこにもつながりませんでした。時間を置いて、もう一度「新着探索」を押してください。");
+        }
+        const jgMsg = window.__tsJgDown ? "【" + TS_JG_DOWN_LIST + "】" : "";
+        let jgPrev = null;
+        if(window.__tsJgDown){ try{ jgPrev = tsJgKeep(JSON.parse(localStorage.getItem(DIG_SAVE_KEY) || "null"), tsCompanyKey()); }catch(_){} }
+        /* 一覧に出す制度が無かったときも、Jグランツが入っていないことと、前回のJグランツの制度は出す */
+        const jgOnly = function(){ if(window.__tsJgDown) out.innerHTML = tsJgBox(false) + jgKeepHtml(jgPrev, selPref, selCity); };
         /* 2026-09-16：利用者が「一覧から外す」を押した案件は、一覧を組む前に除く。
            これまでは表を組んだ後に除いていたため、外した案件が表に出ていた。 */
         list = list.filter(it => !(it && it.id && tsIsHidden(it.id)));
@@ -5439,7 +5509,8 @@ window.tsSyncBanner = function(msg){
           cutByClosed = before2 - list.length;
         }
         if(list.length === 0){
-          st.textContent = "「"+kw+"」で受付中の補助金は見つかりませんでした。ここは業種名や団体名を入れる欄ではなく、制度そのものの名前に出てくる語を入れる欄です（例：事業、雇用、人材、賃上げ）。業種による絞り込みは、読み込んだ企業基礎情報の側で自動的に行われます。";
+          jgOnly();
+          st.textContent = jgMsg + "「"+kw+"」で受付中の補助金は見つかりませんでした。ここは業種名や団体名を入れる欄ではなく、制度そのものの名前に出てくる語を入れる欄です（例：事業、雇用、人材、賃上げ）。業種による絞り込みは、読み込んだ企業基礎情報の側で自動的に行われます。";
           return;
         }
         let show = list;
@@ -5452,7 +5523,8 @@ window.tsSyncBanner = function(msg){
              受け取るのが会社ではないので、地域・業種・規模で判定すると必ず落ちる。 */
           show = list.filter(it => { if(it.__shunushi) return true; const m = mechCheck(it); return m ? m.pass : true; });
           if(show.length === 0){
-            st.textContent = "受付中 "+list.length+" 件　※全件が地域・業種・従業員規模の条件で除外されました。"+mechAlert();
+            jgOnly();
+            st.textContent = jgMsg + "受付中 "+list.length+" 件　※全件が地域・業種・従業員規模の条件で除外されました。"+mechAlert();
             return;
           }
           /* 第2段：案件名の一括AI仕分け（API1回・明らかな無関係を落とす） */
@@ -5549,17 +5621,18 @@ window.tsSyncBanner = function(msg){
           }
           show = show.filter(it => it.__shunushi || !it.id || passIds[it.id]);
           if(show.length === 0){
-            st.textContent = "受付中 "+list.length+" 件　※精密足切りで全件が除外されました。"+mechAlert();
+            jgOnly();
+            st.textContent = jgMsg + "受付中 "+list.length+" 件　※精密足切りで全件が除外されました。"+mechAlert();
             return;
           }
           /* 2026-09-08：内訳（AIに送った件数・対象・除外・前回の判定）は選定条件であって
              利用者には意味がないため画面から落とす。仕事量が見える前段だけを残す。 */
-          st.textContent = "受付中 "+list.length+" 件 → 事業に照らして仕分け "+aiCount+" 件"
+          st.textContent = jgMsg + "受付中 "+list.length+" 件 → 事業に照らして仕分け "+aiCount+" 件"
               + " → 掲載内容と突き合わせて "+show.length+" 件を表示"+sortNote+"（キーワード："+kw+"）"+mechAlert()
               + (detailNg ? "　※掲載内容を取れなかった " + detailNg + " 件は、突き合わせずに残しています（行に印があります）。" : "");
           window.__tsStages = { total: list.length, ai: aiCount, show: show.length, detailNg: detailNg };
         }else{
-          st.textContent = "受付中 "+list.length+" 件（キーワード："+kw+"）※基礎情報が未読み込みのため全件表示";
+          st.textContent = jgMsg + "受付中 "+list.length+" 件（キーワード："+kw+"）※基礎情報が未読み込みのため全件表示";
         }
         /* 業界固有のものを先に並べる（2026-08-22）。
            どこでも手に入る全業種向けの制度と、その業界にしか当たらない制度を分けて見せる。
@@ -5713,7 +5786,7 @@ window.tsSyncBanner = function(msg){
         };
         const okCount = srcTally.filter(t => t.ok).length;
         const sumCount = srcTally.filter(t => t.ok).reduce((a, t) => a + t.n, 0);
-        let html = '';
+        let html = window.__tsJgDown ? tsJgBox(false) : '';
         if(srcTally.length){
           html += '<div style="margin:0 0 10px 0;padding:10px 12px;border:1px solid var(--line,#dee2e6);border-radius:8px;background:#fbfcfe">'
                 + '<div style="font-weight:700;font-size:13px;margin-bottom:6px">調べた発出元　'
@@ -5776,6 +5849,7 @@ window.tsSyncBanner = function(msg){
                    return row;
                  }).join("") + "</tbody></table>";
         };
+        if(window.__tsJgDown) html += jgKeepHtml(jgPrev, selPref, selCity);
         if(carriedList.length){
           html += '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:13px">'
                 + '前回までに拾った案件（今回の検索では返ってこなかったもの）　' + carriedList.length + '件</summary>'
@@ -5851,7 +5925,7 @@ window.tsSyncBanner = function(msg){
         try{
           const snap = await tsSnapMake(kw, selPref, selCity, show, extIds);
           if(checkMode){ tsCheckReport(snap); }
-          else { localStorage.setItem("trisight_check_snap", JSON.stringify(snap)); }
+          else if(!window.__tsJgDown){ localStorage.setItem("trisight_check_snap", JSON.stringify(snap)); }   /* 2026-12-30-12：Jグランツの抜けた結果を、検査の基準にしない */
         }catch(_){}
       }catch(err){
         st.textContent = String(err && err.message ? err.message : err);
@@ -6457,6 +6531,13 @@ window.tsSyncBanner = function(msg){
       }
       const code = tsCode();
       if(!code) throw new Error("認証コードが未入力です。");
+      if(!tsIsCatalog(id)){
+        const jr = await tsJgFetch(code, { action: "detail", params: { id: id } }, 60000, TS_JG_DOWN + "この制度の詳細は、時間を置いて、もう一度お試しください。");
+        if(!jr.ok) throw new Error("詳細取得エラー（"+jr.status+"）"+(jr.data.error ? "："+jr.data.error : ""));
+        const ja = Array.isArray(jr.data.result) ? jr.data.result : [];
+        if(ja.length === 0) throw new Error("この案件の詳細が見つかりませんでした。");
+        return ja[0];
+      }
       const res = await fetch(tsRelayFor(id), {
         method:"POST",
         headers:{"Content-Type":"application/json","x-trisight-code":code},
@@ -9688,7 +9769,7 @@ window.tsSyncBanner = function(msg){
       let lastShow = [];
       try{
         const sv = JSON.parse(localStorage.getItem("trisight_dig_saved") || "null");
-        if(sv && Array.isArray(sv.rows)) lastShow = sv.rows;
+        if(sv && Array.isArray(sv.rows)) lastShow = tsDigSavedRows(sv);
       }catch(_){ lastShow = []; }
       if(!programName || !Array.isArray(lastShow) || !lastShow.length) return "";
       const key = pjNormTitle(programName);
@@ -10045,7 +10126,7 @@ window.tsSyncBanner = function(msg){
   //     顧客のPCを覗かずに原因の切り分けができる（保守範囲A/B/Cの判定に使う）。
   //   ②version.json を定期的に見に行き、新版が出ていたら画面下部に案内を出す。
   //     自動では読み込み直さない（作業中の内容が消えるため）。押すのは利用者。
-  const TRIGATE_VERSION = '2026-12-30-11';   /* 2026-12-30-11（宏史さんの指示 9:26）：ご挨拶の呼び名の後に「トライゲイトナビゲーターのなぎさです。」と名乗る。続けて（同 9:30）、画面の紹介を、目的の分かるシステム名から始める形に替えた。 2026-12-30-10（宏史さんの指示 9:04）：トライゲイトのナビゲーターをなぎさに替えた（名前・絵・声・質問の相手。仕事は同じ）。 2026-12-30-09：案内を「操作をお願いします。まず、〜」で結び、30秒操作が無いときは、あずさから声をかける。挨拶で同じ言葉を繰り返さない。 2026-12-30-08：案内の最初に、画面の名前を名乗る。 2026-12-30-07：挨拶に返事が無いときは、つなぎの一言を話してから案内に入る。 2026-12-30-06：挨拶から案内までの間を詰めた。 2026-12-30-05：ご挨拶に日付と時候、返事の窓（2〜3回で申請の話に戻す・担当外は受け持ちの画面を案内）。 2026-12-30-04：あずさは、まず自己紹介をしてから呼び名を聞く。聞き逃したら「自己紹介をもう一度聞く」。 2026-12-30-03：あずさが使う人を呼び名で呼ぶ（初めて開いたときに聞く）。 2026-12-30-02：近道のボタン「申請書をすぐ出す」と「返還防止」（TriGateSugu.js）。 2026-12-30-01：新しく開いたら、前に調べた会社の名前と一覧を画面にも声にも出さない／あずさの声に音量のボタン（帯とご挨拶の画面）。 2026-12-29-02（宏史さんの指示「最初は機能の紹介よりもナビゲーターとして、あずさが自己紹介が最初」）：開いたら、まずあずさが名乗ってご挨拶をし、そのあとで押す所を案内する。続けて（同 17:40）「開くとナビゲーターのあずさの画面が出て自己紹介を始める」「伴走中はあずさのイラストが常に横に出ていて、押すとすぐあずさにつながり質問できる」も入れた。2026-12-29-01（宏史さんの決定「すべてのシステムを音声による伴走をつけます」）：①トライゲイトの伴走を共通部品 TriBanso.js に切り出した（ほかの画面でも使う）②開いた時から、会社を選ぶ → 新着探索 → 詳細 → この補助金を取る、をあずさが声・帯・光る枠で案内する ③帯に「声を切る／声を入れる」。2026-12-16-10（宏史さんの指摘 22:06「申請のそと言っています」）：あずさの声が「申請の素」を「しんせいのそ」と読んでいた。声にする前に「申請のもと」に置き換える（画面の文字はそのまま）。2026-12-16-09（宏史さんの指摘 21:38〜40「一覧を作るを押すとしばらく黙ると不安」「ご本人がご記入くださいに→が移動していない」「止めた音声を再開するには」）：①一覧ができた後の読み上げで、読んでいる欄（①の表の赤字の行）・書類・手順・注意の1つずつに「→」と光る枠を移す（段の中は声が終わると自動で次へ、段の終わりで「次へ」）。②帯に「もう一度読む」を足し、いまの案内を最初から読み直せるようにする。③「申請書を作る」（様式を探す）と「この内容で…一覧を作る」の待ち時間に、帯の下の1行へ進み具合と経過の秒数を毎秒出し、あずさが今していることを順に話す。でき上がったら（止まったら）すぐやめる。2026-12-16-08（宏史さんの指摘 21:17「読み上げが早い」「説明している箇所は→をつけるとか、光らせるとかしてどこの説明をしているかを明確に」）：あずさの声を0.85倍の速さにする（高さは変えない）。光らせる所の前に赤い「→」を付ける。計画書作成窓の案内は、①計画 → ②金額 → 緑のボタン、と声に合わせて光らせる場所を順に移す。2026-12-16-07（なぎさの本番の通し 20:50・久富交通株式会社・バリアフリー化設備等整備事業）：Web申請の一覧ができた後のあずさの読み上げで、③手順をもとの番号と重ねて「1、1.」と読み、アドレス（https://…）をそのまま読み、前年度（令和8年度）の過ぎた日付をそのまま読んでいた。番号の重なりを外し、アドレスは帯と声から外し（一覧には残す）、過ぎた日付があれば「前年度の公募要領の日付で、来年度は変わる」と断ってから読む。2026-12-16-06（なぎさの本番の通し 20:37・久富交通株式会社・バリアフリー化設備等整備事業）：見積りはユニバーサルドライバー研修（車両1両につき2名以上）などの事前準備を拾っていたが、会社の基礎情報からは要否が決まらない（check）ため「事前準備の要否を確かめる（5点）」の1行だけになり、締切の約3週間前に置かれて研修の日程が予定表に並ばなかった。check のものも、要った場合の準備を逆算して「事前準備（要るか確かめてから）：〇〇（〇月〇日までに済ませる）」として置き、「要否を確かめる」はその中でいちばん早く始める日に置く（間に合う・間に合わないの判定には数えない）。2026-12-16-05（宏史さんの指摘 19:50〜51「この辺の面倒なところでなぜ、あずさがだまってんの？」「エンドユーザーがわかると思いますか」）：伴走が読み取りと予定表で止まり、その先の「申請書を作る」の段階の案内は左下の「あずさに聞く」の窓を開いている間だけだった。予定表の見積りの後、帯に「次へ：申請書を作る」を出し、押すとこの制度の詳細を開いて緑の「申請書を作る」を光らせる。計画書作成窓が出たら「この内容で…一覧を作る」を、一覧ができたら、その場で自動で申請の素に預け（「申請の素として預ける」のボタンはやめた。同じ会社・同じ制度は置き換え）、続けて、ご本人が書く欄・②添付する書類・③申請の手順・注意を、その部分を光らせて帯と声で一つずつ読み上げ（「次へ」で進む）、最後に左の「申請の素」のつまみを光らせる（窓を開いていなくても）。帯にはいつも「あずさに聞く（声で聞けます）」を出し、押すと窓を開いてすぐ声で聞ける。2026-12-16-04（宏史さんの指摘「トライゲイトであずさの声が全く出ない」「UDタクシーのドライバー研修の予定が入らない」）：①2026-12-16-01 の声の順番待ちで、鳴っている声を「読み上げを止める」・伴走の「閉じる」・🎤などで止めると、止めた声が終わったことにならず列が詰まり、その後あずさの声が一切出なくなっていた（画面を開き直すまで）。止めるときは鳴っている声を終わったことにし、列を空から始め直す。②公募要領が複数の事業を1冊にまとめているとき、見積りが申請する事業を会社の基礎情報から決めていたため、発掘一覧で選んだ事業（バリアフリー化設備等整備事業など）の事前準備（研修など）を拾わなかった。選んだ制度の名前を「申請する事業」として見積りへ渡す。2026-12-16-03（宏史さんの本番の試験 2026-12-16 11:31 で見つかった不具合の直し）：公募要領の読み取りの後、作業ごとの日数の見積りの最中に予定表へ移ると、この画面が閉じて見積りの答えを受け取れず、しかも途中で切れたことを失敗として「見積り待ち」の印を消していたため、次に開いても頼み直さず、予定表に事前準備が入らなかった。①画面を閉じる・移る途中で切れたときは印を消さず、次にトライゲイトを開いたときに頼み直す ②見積りの最中に「カレンダーで見る（予定表）」を押したら、予定表を別のタブで開き、この画面は開いたまま見積りを待つ（帯の下の1行で知らせる。予定表は見積りが届くと描き直される）。2026-12-16-02（宏史さんの指摘「カレンダーの作成中に案内が無いと、動いているかどうかで不安になる」）：公募要領を読み取った後の、作業ごとの日数の見積り（予定表づくり）の間、伴走の帯の下の1行に経過の秒数を毎秒出し、あずさが今していること・よもやま話を、前の声が終わってから少し間を置いて順に話す。見積りが届いたら（届かなかったら）すぐやめる。2026-12-16-01（宏史さんの指摘「声がかぶる」）：発掘が終わった読み上げの途中で「この補助金を取る」を押すと、あずさの声が2つ重なっていた。あずさの声（発掘の読み上げ・伴走の案内・あずさに聞くの返答）を1本の列に並べ、押した順に、前の声が終わってから次を流す。「読み上げを止める」・伴走の「閉じる」などで止めたときは、待っている声もまとめて取り消す。2026-12-15-13（宏史さんの指摘 22:05）：予定表で「特設Webサイトからアカウント ID登録（参加申込）を行う」が【当社】になっていた。申請者の名義で行う手続き（アカウント・参加申込・提出・送信・誓約・同意・押印・署名・届出・受講・登録・申請・取得・依頼）は、AI・読み取りが当社と返しても御社に直す（見積りの段・事前準備・仮の工程とも）。申請書の作成・内容を作る・下書き・確認は当社のまま。2026-12-15-12（なぎさの点検）：事前準備で標準の期間が今日から入らないとき、最短の日数で今日から詰めていた（来期の実車研修が「12月15日から1月13日まで」になり、申請の日よりずっと前に終わる予定で必要以上に急がせていた）。始めを今日、終わりを申請の日のままにして「（標準より短い期間で組んでいます）」と出す。最短でも入らないときだけ誓約・間に合わないの判断にする。申請書類の段の詰め方は変えない。2026-12-15-11（宏史さんの指摘 2026-12-15 21:32〜33「事前の準備とか何もないのですか？」「それをあらかじめ予定にいれるのは最初から言っていたことじゃないか」・19:24 の指摘の抜け）：事前準備（研修・認証・計画など。中継の見積りの prep）を予定に入れる。申請の日までに満たすよう標準の期間で逆算して準備を始める日に置く（来期の見込みは何か月も前）。今期で入らないときは最短で、それでも入らず誓約で代えられるものは「誓約で申請し、〇月〇日までに満たす」として誓約の期限の日に置き、誓約でも代えられないものがあれば「今期は間に合わない見込み」と助言する。要否を確かめる準備は1つにまとめる。獲得スケジュール・予定表に事前準備を出す。あわせて、読み取り直後の伴走の帯で、見積りの最中に「カレンダーで見るで確かめてください」と出ていた（ボタンは見積りの後に出る）のを、見積りの最中の文にした。2026-12-15-10（宏史さんの本番の試験 2026-12-15 で見つかった不具合の直し）：①予定表が獲得スケジュールと食い違っていた（予定表は見積りが届く前の仮の工程のまま）。見積りは数十秒かかり、届く前に予定表を開く・画面を閉じると答えを受け取れず、開いている予定表も描き直さなかった。見積りを頼んだカードに印と読み取り結果を残し、受け取れなかった見積りはトライゲイトを次に開いたときに頼み直す。伴走の帯の「カレンダーで見る」は見積りが届いてから出す。予定表は、ほかの画面で工程が変わったら描き直す（TriTimeCal 2026-12-15-05）。予定表が読む取ると決まった印を、獲得スケジュールと同じ（トライタイムの印も合わせる）にした。②着手可能日（「令和7年12月16日以降」など）と、締切でない交付決定より後の作業の日を、作業の期日にしない。③提出の時期の提案の文の日付を、組んだ提出の日（見込みなら・見込み）に差し替える。2026-12-15-09（なぎさの点検）：締切7日の制度で取ると決めた直後の獲得スケジュールに、公募要領を読み取る前の仮の予定（締切の14日前・7日前の行）が「2026年12月8日（過ぎています）」と赤字で出ていた。仮の予定の日が今日より前なら今日（休みの日でも今日のまま。締切を越えるなら締切の日）にして「（最短で組んでいます）」を添え、「過ぎています」の赤字は締切そのものが過ぎたときだけにした。予定表（TriTimeCal）には仮の予定の行は出ない（取ると決めた直後のカードに日付の入った工程は無く、締切の札だけ）ため変えていない。2026-12-15-08（宏史さんの決定 2026-12-15 20:25）：締切が7日以内の補助金・助成金で「この補助金を取る」を押したときは、AIの見積りで間に合うと出ても、必ず注意書き（「申請期間が短い補助・助成金を選択しました。」「申請に間に合わない可能性があることを理解しております。」「申請書が不受理または未完成となっても結果を了解し、システムの問題ではないことを理解しています。」の3つのチェックボックス）を出し、3つ全部に印が付くまで先へ進めない（押した時は印・伴走を始めない。「やめる」で何も付けない）。押した時点の締切が読めない制度は、公募要領の読み取りで締切が分かって7日以内ならその時点で出し、印が付くまで助言を出さない（「やめる」なら取ると決まった印を外して決裁待ちへ）。前年度の見込みの公募には出さない。印の日時と認証コードをカード（tg_tanki）に記録し、獲得スケジュールに「短期の申請の確認：済（日時）」と出す。あずさは「締切まで〇日の短い申請です。確認の印を付けてください。」と言う。2026-12-15-07（宏史さんの決定 2026-12-15 19:40〜19:43）：予定表がスケジュールとして成り立っていなかった（準備の作業が入らない・必要書類34件を同じ日に並べ業種に関係ない書類まで出す・交付決定より後の作業を申請締切の前に置く）のを、組み方から作り直した。公募要領を読み取ったら、続けて中継の nissu で作業ごとの所要日数（標準・最短・根拠）と提出のしかた、この会社に要る／要らない／要否を確かめる書類、交付決定より後の段を見積り、締切から標準の日数で逆算して工程を組む。今日より前になる段は今日から最短の日数で詰め、札に（最短で組んでいます）を付ける。必要書類は要るものだけを「必要書類をそろえる（〇点）」の1段に、要否を確かめるものは「要否を確かめる書類（〇点）」の1段にまとめる。交付決定より後の段は、公募要領に日付があるものだけ日付を付ける。締切までの残りと標準・最短の合計を比べ、あずさが「今期に間に合う見込みです」／「急げば間に合う見込みです。決め手は『〇〇を〇月〇日までに』です」／「申請書の提出まで最短で〇日かかります。締切まで〇日なので、頑張らなければ取れない日程です。当社はサポートを続けます」を声と文字で伝え、獲得スケジュールに助言と日数の内訳・根拠・書類の仕分けを出す。締切を過ぎた（前年度の）公募は1年後ろの見込みで、標準の日数で組む。見積りが届かないとき（古い中継など）は、これまでの組み方のまま、届かなかった理由を出す。あわせて（同日 19:19 の宏史さんの指摘）：予定表で、交付決定の後にしか起きない作業〔変更交付申請・補助金請求など〕が申請締切より前の日に置かれていた）：公募要領から工程を作るとき、交付決定の後の作業で期日が年まで読めないものは、締切の前の決まった日を入れず日付を空にする（予定表には出さず、獲得スケジュール・トライタスクの一覧には期日未定で残る）。申請前の作業はこれまでどおり。2026-12-15-06（宏史さんの実地の試験 2026-12-15 11:45 で見つかった不具合の直し）：締切を過ぎた公募の公募要領を読み取ったとき、読み取った締切のうちいちばん遅い日（事業完了の実績報告の期限など）が今日より後にあると「今年度の公募」と取り違え、見込みを外して元の日付のまま組んでいた（2026-12-15-05 の③「読み取り直せば1年後ろの見込みの工程が作り直される」は、この取り違えのため成り立っていなかった）。今年度か前年度かは、読み取った申請締切（受付の始まりを除いた、いちばん早い締切）で決める。過ぎていれば見込みのまま、工程を1年後ろ・全部見込みで作り直し、締切は読み取った申請締切の1年後ろ（見込み）にする。見込みを外して本当の日付に置き換えるのは、読み取った申請締切が今日以降のときだけ。読み取りの後、あずさが「前年度の公募なので、1年後ろの見込みで組みました。」と伝える。同じ制度のカード（前の版で押し直してできた工程の無いカードなど）は、「この補助金を取る」と読み取りのときに1枚にまとめ、予定表に二重に出さない（取ると決まった印と支給決定通知書の受領日は残すカードへ移す。作業の始まったカードはまとめない）。2026-12-15-05（宏史さんの実地の試験で見つかった不具合の直し）：①「この補助金を取る」を押し直したとき、同じ制度のカードを発掘の制度のid（src_id）でしか探さず、受給計画書で作ったカードや別のidで出ていた同じ制度のカードを見落として、工程の無い新しいカードに見込みの印を付けていた（予定表には締切だけが出た）。受給計画書のカード・制度名がぴったり同じカードも引き当て、工程の入ったカードを先に使う。工程は公募要領から作ったものに限らず、日付の入った工程を全部1年後ろの見込みにする。②締切を過ぎたかの判断と見込みの締切は、公募要領を読み取ったカードならカードの申請締切を使い、無いときだけ詳細の受付期間の終わりを使う。読み取った日付のうち受付の始まり（名前に「開始」「始ま」が入るもの）は申請締切に数えない（前の版は読み取った日付のいちばん早い日＝受付の始まりを締切にしていた）。③壊れたカード（見込みの印が付き工程が無いもの）は、同じ制度の公募要領を読み取り直すと、1年後ろの見込みの工程が作り直される。2026-12-15-04（宏史さんの決定）：締切を過ぎた（前年度の）公募で「この補助金を取る」を押すと、あずさが「これは前年度の公募で、締切は過ぎています。今年度の予定は見込みで組みます」と伝え、公募要領を読み取って作る工程の日付を1年後ろへずらし、全部を見込み（est:true・予定表は（見込み）を付けて出す）にする。申請締切も1年後ろの見込みにする。締切の日付が読めないときは、ずらさず「締切の日付が読めませんでした。日付を確かめてください」と伝える。
+  const TRIGATE_VERSION = '2026-12-30-12';   /* 2026-12-30-12：「なぎさに聞く」の窓を画面の中に収め、「閉じる」を大きくした（宏史さんの指摘 9:53）。Jグランツにつながらなくても、国土交通省・厚生労働省・自治体の探索を続ける。Jグランツの制度が入っていないことを一覧の一番上に出し、前回のJグランツの制度は消さずに残す。 2026-12-30-11（宏史さんの指示 9:26）：ご挨拶の呼び名の後に「トライゲイトナビゲーターのなぎさです。」と名乗る。続けて（同 9:30）、画面の紹介を、目的の分かるシステム名から始める形に替えた。 2026-12-30-10（宏史さんの指示 9:04）：トライゲイトのナビゲーターをなぎさに替えた（名前・絵・声・質問の相手。仕事は同じ）。 2026-12-30-09：案内を「操作をお願いします。まず、〜」で結び、30秒操作が無いときは、あずさから声をかける。挨拶で同じ言葉を繰り返さない。 2026-12-30-08：案内の最初に、画面の名前を名乗る。 2026-12-30-07：挨拶に返事が無いときは、つなぎの一言を話してから案内に入る。 2026-12-30-06：挨拶から案内までの間を詰めた。 2026-12-30-05：ご挨拶に日付と時候、返事の窓（2〜3回で申請の話に戻す・担当外は受け持ちの画面を案内）。 2026-12-30-04：あずさは、まず自己紹介をしてから呼び名を聞く。聞き逃したら「自己紹介をもう一度聞く」。 2026-12-30-03：あずさが使う人を呼び名で呼ぶ（初めて開いたときに聞く）。 2026-12-30-02：近道のボタン「申請書をすぐ出す」と「返還防止」（TriGateSugu.js）。 2026-12-30-01：新しく開いたら、前に調べた会社の名前と一覧を画面にも声にも出さない／あずさの声に音量のボタン（帯とご挨拶の画面）。 2026-12-29-02（宏史さんの指示「最初は機能の紹介よりもナビゲーターとして、あずさが自己紹介が最初」）：開いたら、まずあずさが名乗ってご挨拶をし、そのあとで押す所を案内する。続けて（同 17:40）「開くとナビゲーターのあずさの画面が出て自己紹介を始める」「伴走中はあずさのイラストが常に横に出ていて、押すとすぐあずさにつながり質問できる」も入れた。2026-12-29-01（宏史さんの決定「すべてのシステムを音声による伴走をつけます」）：①トライゲイトの伴走を共通部品 TriBanso.js に切り出した（ほかの画面でも使う）②開いた時から、会社を選ぶ → 新着探索 → 詳細 → この補助金を取る、をあずさが声・帯・光る枠で案内する ③帯に「声を切る／声を入れる」。2026-12-16-10（宏史さんの指摘 22:06「申請のそと言っています」）：あずさの声が「申請の素」を「しんせいのそ」と読んでいた。声にする前に「申請のもと」に置き換える（画面の文字はそのまま）。2026-12-16-09（宏史さんの指摘 21:38〜40「一覧を作るを押すとしばらく黙ると不安」「ご本人がご記入くださいに→が移動していない」「止めた音声を再開するには」）：①一覧ができた後の読み上げで、読んでいる欄（①の表の赤字の行）・書類・手順・注意の1つずつに「→」と光る枠を移す（段の中は声が終わると自動で次へ、段の終わりで「次へ」）。②帯に「もう一度読む」を足し、いまの案内を最初から読み直せるようにする。③「申請書を作る」（様式を探す）と「この内容で…一覧を作る」の待ち時間に、帯の下の1行へ進み具合と経過の秒数を毎秒出し、あずさが今していることを順に話す。でき上がったら（止まったら）すぐやめる。2026-12-16-08（宏史さんの指摘 21:17「読み上げが早い」「説明している箇所は→をつけるとか、光らせるとかしてどこの説明をしているかを明確に」）：あずさの声を0.85倍の速さにする（高さは変えない）。光らせる所の前に赤い「→」を付ける。計画書作成窓の案内は、①計画 → ②金額 → 緑のボタン、と声に合わせて光らせる場所を順に移す。2026-12-16-07（なぎさの本番の通し 20:50・久富交通株式会社・バリアフリー化設備等整備事業）：Web申請の一覧ができた後のあずさの読み上げで、③手順をもとの番号と重ねて「1、1.」と読み、アドレス（https://…）をそのまま読み、前年度（令和8年度）の過ぎた日付をそのまま読んでいた。番号の重なりを外し、アドレスは帯と声から外し（一覧には残す）、過ぎた日付があれば「前年度の公募要領の日付で、来年度は変わる」と断ってから読む。2026-12-16-06（なぎさの本番の通し 20:37・久富交通株式会社・バリアフリー化設備等整備事業）：見積りはユニバーサルドライバー研修（車両1両につき2名以上）などの事前準備を拾っていたが、会社の基礎情報からは要否が決まらない（check）ため「事前準備の要否を確かめる（5点）」の1行だけになり、締切の約3週間前に置かれて研修の日程が予定表に並ばなかった。check のものも、要った場合の準備を逆算して「事前準備（要るか確かめてから）：〇〇（〇月〇日までに済ませる）」として置き、「要否を確かめる」はその中でいちばん早く始める日に置く（間に合う・間に合わないの判定には数えない）。2026-12-16-05（宏史さんの指摘 19:50〜51「この辺の面倒なところでなぜ、あずさがだまってんの？」「エンドユーザーがわかると思いますか」）：伴走が読み取りと予定表で止まり、その先の「申請書を作る」の段階の案内は左下の「あずさに聞く」の窓を開いている間だけだった。予定表の見積りの後、帯に「次へ：申請書を作る」を出し、押すとこの制度の詳細を開いて緑の「申請書を作る」を光らせる。計画書作成窓が出たら「この内容で…一覧を作る」を、一覧ができたら、その場で自動で申請の素に預け（「申請の素として預ける」のボタンはやめた。同じ会社・同じ制度は置き換え）、続けて、ご本人が書く欄・②添付する書類・③申請の手順・注意を、その部分を光らせて帯と声で一つずつ読み上げ（「次へ」で進む）、最後に左の「申請の素」のつまみを光らせる（窓を開いていなくても）。帯にはいつも「あずさに聞く（声で聞けます）」を出し、押すと窓を開いてすぐ声で聞ける。2026-12-16-04（宏史さんの指摘「トライゲイトであずさの声が全く出ない」「UDタクシーのドライバー研修の予定が入らない」）：①2026-12-16-01 の声の順番待ちで、鳴っている声を「読み上げを止める」・伴走の「閉じる」・🎤などで止めると、止めた声が終わったことにならず列が詰まり、その後あずさの声が一切出なくなっていた（画面を開き直すまで）。止めるときは鳴っている声を終わったことにし、列を空から始め直す。②公募要領が複数の事業を1冊にまとめているとき、見積りが申請する事業を会社の基礎情報から決めていたため、発掘一覧で選んだ事業（バリアフリー化設備等整備事業など）の事前準備（研修など）を拾わなかった。選んだ制度の名前を「申請する事業」として見積りへ渡す。2026-12-16-03（宏史さんの本番の試験 2026-12-16 11:31 で見つかった不具合の直し）：公募要領の読み取りの後、作業ごとの日数の見積りの最中に予定表へ移ると、この画面が閉じて見積りの答えを受け取れず、しかも途中で切れたことを失敗として「見積り待ち」の印を消していたため、次に開いても頼み直さず、予定表に事前準備が入らなかった。①画面を閉じる・移る途中で切れたときは印を消さず、次にトライゲイトを開いたときに頼み直す ②見積りの最中に「カレンダーで見る（予定表）」を押したら、予定表を別のタブで開き、この画面は開いたまま見積りを待つ（帯の下の1行で知らせる。予定表は見積りが届くと描き直される）。2026-12-16-02（宏史さんの指摘「カレンダーの作成中に案内が無いと、動いているかどうかで不安になる」）：公募要領を読み取った後の、作業ごとの日数の見積り（予定表づくり）の間、伴走の帯の下の1行に経過の秒数を毎秒出し、あずさが今していること・よもやま話を、前の声が終わってから少し間を置いて順に話す。見積りが届いたら（届かなかったら）すぐやめる。2026-12-16-01（宏史さんの指摘「声がかぶる」）：発掘が終わった読み上げの途中で「この補助金を取る」を押すと、あずさの声が2つ重なっていた。あずさの声（発掘の読み上げ・伴走の案内・あずさに聞くの返答）を1本の列に並べ、押した順に、前の声が終わってから次を流す。「読み上げを止める」・伴走の「閉じる」などで止めたときは、待っている声もまとめて取り消す。2026-12-15-13（宏史さんの指摘 22:05）：予定表で「特設Webサイトからアカウント ID登録（参加申込）を行う」が【当社】になっていた。申請者の名義で行う手続き（アカウント・参加申込・提出・送信・誓約・同意・押印・署名・届出・受講・登録・申請・取得・依頼）は、AI・読み取りが当社と返しても御社に直す（見積りの段・事前準備・仮の工程とも）。申請書の作成・内容を作る・下書き・確認は当社のまま。2026-12-15-12（なぎさの点検）：事前準備で標準の期間が今日から入らないとき、最短の日数で今日から詰めていた（来期の実車研修が「12月15日から1月13日まで」になり、申請の日よりずっと前に終わる予定で必要以上に急がせていた）。始めを今日、終わりを申請の日のままにして「（標準より短い期間で組んでいます）」と出す。最短でも入らないときだけ誓約・間に合わないの判断にする。申請書類の段の詰め方は変えない。2026-12-15-11（宏史さんの指摘 2026-12-15 21:32〜33「事前の準備とか何もないのですか？」「それをあらかじめ予定にいれるのは最初から言っていたことじゃないか」・19:24 の指摘の抜け）：事前準備（研修・認証・計画など。中継の見積りの prep）を予定に入れる。申請の日までに満たすよう標準の期間で逆算して準備を始める日に置く（来期の見込みは何か月も前）。今期で入らないときは最短で、それでも入らず誓約で代えられるものは「誓約で申請し、〇月〇日までに満たす」として誓約の期限の日に置き、誓約でも代えられないものがあれば「今期は間に合わない見込み」と助言する。要否を確かめる準備は1つにまとめる。獲得スケジュール・予定表に事前準備を出す。あわせて、読み取り直後の伴走の帯で、見積りの最中に「カレンダーで見るで確かめてください」と出ていた（ボタンは見積りの後に出る）のを、見積りの最中の文にした。2026-12-15-10（宏史さんの本番の試験 2026-12-15 で見つかった不具合の直し）：①予定表が獲得スケジュールと食い違っていた（予定表は見積りが届く前の仮の工程のまま）。見積りは数十秒かかり、届く前に予定表を開く・画面を閉じると答えを受け取れず、開いている予定表も描き直さなかった。見積りを頼んだカードに印と読み取り結果を残し、受け取れなかった見積りはトライゲイトを次に開いたときに頼み直す。伴走の帯の「カレンダーで見る」は見積りが届いてから出す。予定表は、ほかの画面で工程が変わったら描き直す（TriTimeCal 2026-12-15-05）。予定表が読む取ると決まった印を、獲得スケジュールと同じ（トライタイムの印も合わせる）にした。②着手可能日（「令和7年12月16日以降」など）と、締切でない交付決定より後の作業の日を、作業の期日にしない。③提出の時期の提案の文の日付を、組んだ提出の日（見込みなら・見込み）に差し替える。2026-12-15-09（なぎさの点検）：締切7日の制度で取ると決めた直後の獲得スケジュールに、公募要領を読み取る前の仮の予定（締切の14日前・7日前の行）が「2026年12月8日（過ぎています）」と赤字で出ていた。仮の予定の日が今日より前なら今日（休みの日でも今日のまま。締切を越えるなら締切の日）にして「（最短で組んでいます）」を添え、「過ぎています」の赤字は締切そのものが過ぎたときだけにした。予定表（TriTimeCal）には仮の予定の行は出ない（取ると決めた直後のカードに日付の入った工程は無く、締切の札だけ）ため変えていない。2026-12-15-08（宏史さんの決定 2026-12-15 20:25）：締切が7日以内の補助金・助成金で「この補助金を取る」を押したときは、AIの見積りで間に合うと出ても、必ず注意書き（「申請期間が短い補助・助成金を選択しました。」「申請に間に合わない可能性があることを理解しております。」「申請書が不受理または未完成となっても結果を了解し、システムの問題ではないことを理解しています。」の3つのチェックボックス）を出し、3つ全部に印が付くまで先へ進めない（押した時は印・伴走を始めない。「やめる」で何も付けない）。押した時点の締切が読めない制度は、公募要領の読み取りで締切が分かって7日以内ならその時点で出し、印が付くまで助言を出さない（「やめる」なら取ると決まった印を外して決裁待ちへ）。前年度の見込みの公募には出さない。印の日時と認証コードをカード（tg_tanki）に記録し、獲得スケジュールに「短期の申請の確認：済（日時）」と出す。あずさは「締切まで〇日の短い申請です。確認の印を付けてください。」と言う。2026-12-15-07（宏史さんの決定 2026-12-15 19:40〜19:43）：予定表がスケジュールとして成り立っていなかった（準備の作業が入らない・必要書類34件を同じ日に並べ業種に関係ない書類まで出す・交付決定より後の作業を申請締切の前に置く）のを、組み方から作り直した。公募要領を読み取ったら、続けて中継の nissu で作業ごとの所要日数（標準・最短・根拠）と提出のしかた、この会社に要る／要らない／要否を確かめる書類、交付決定より後の段を見積り、締切から標準の日数で逆算して工程を組む。今日より前になる段は今日から最短の日数で詰め、札に（最短で組んでいます）を付ける。必要書類は要るものだけを「必要書類をそろえる（〇点）」の1段に、要否を確かめるものは「要否を確かめる書類（〇点）」の1段にまとめる。交付決定より後の段は、公募要領に日付があるものだけ日付を付ける。締切までの残りと標準・最短の合計を比べ、あずさが「今期に間に合う見込みです」／「急げば間に合う見込みです。決め手は『〇〇を〇月〇日までに』です」／「申請書の提出まで最短で〇日かかります。締切まで〇日なので、頑張らなければ取れない日程です。当社はサポートを続けます」を声と文字で伝え、獲得スケジュールに助言と日数の内訳・根拠・書類の仕分けを出す。締切を過ぎた（前年度の）公募は1年後ろの見込みで、標準の日数で組む。見積りが届かないとき（古い中継など）は、これまでの組み方のまま、届かなかった理由を出す。あわせて（同日 19:19 の宏史さんの指摘）：予定表で、交付決定の後にしか起きない作業〔変更交付申請・補助金請求など〕が申請締切より前の日に置かれていた）：公募要領から工程を作るとき、交付決定の後の作業で期日が年まで読めないものは、締切の前の決まった日を入れず日付を空にする（予定表には出さず、獲得スケジュール・トライタスクの一覧には期日未定で残る）。申請前の作業はこれまでどおり。2026-12-15-06（宏史さんの実地の試験 2026-12-15 11:45 で見つかった不具合の直し）：締切を過ぎた公募の公募要領を読み取ったとき、読み取った締切のうちいちばん遅い日（事業完了の実績報告の期限など）が今日より後にあると「今年度の公募」と取り違え、見込みを外して元の日付のまま組んでいた（2026-12-15-05 の③「読み取り直せば1年後ろの見込みの工程が作り直される」は、この取り違えのため成り立っていなかった）。今年度か前年度かは、読み取った申請締切（受付の始まりを除いた、いちばん早い締切）で決める。過ぎていれば見込みのまま、工程を1年後ろ・全部見込みで作り直し、締切は読み取った申請締切の1年後ろ（見込み）にする。見込みを外して本当の日付に置き換えるのは、読み取った申請締切が今日以降のときだけ。読み取りの後、あずさが「前年度の公募なので、1年後ろの見込みで組みました。」と伝える。同じ制度のカード（前の版で押し直してできた工程の無いカードなど）は、「この補助金を取る」と読み取りのときに1枚にまとめ、予定表に二重に出さない（取ると決まった印と支給決定通知書の受領日は残すカードへ移す。作業の始まったカードはまとめない）。2026-12-15-05（宏史さんの実地の試験で見つかった不具合の直し）：①「この補助金を取る」を押し直したとき、同じ制度のカードを発掘の制度のid（src_id）でしか探さず、受給計画書で作ったカードや別のidで出ていた同じ制度のカードを見落として、工程の無い新しいカードに見込みの印を付けていた（予定表には締切だけが出た）。受給計画書のカード・制度名がぴったり同じカードも引き当て、工程の入ったカードを先に使う。工程は公募要領から作ったものに限らず、日付の入った工程を全部1年後ろの見込みにする。②締切を過ぎたかの判断と見込みの締切は、公募要領を読み取ったカードならカードの申請締切を使い、無いときだけ詳細の受付期間の終わりを使う。読み取った日付のうち受付の始まり（名前に「開始」「始ま」が入るもの）は申請締切に数えない（前の版は読み取った日付のいちばん早い日＝受付の始まりを締切にしていた）。③壊れたカード（見込みの印が付き工程が無いもの）は、同じ制度の公募要領を読み取り直すと、1年後ろの見込みの工程が作り直される。2026-12-15-04（宏史さんの決定）：締切を過ぎた（前年度の）公募で「この補助金を取る」を押すと、あずさが「これは前年度の公募で、締切は過ぎています。今年度の予定は見込みで組みます」と伝え、公募要領を読み取って作る工程の日付を1年後ろへずらし、全部を見込み（est:true・予定表は（見込み）を付けて出す）にする。申請締切も1年後ろの見込みにする。締切の日付が読めないときは、ずらさず「締切の日付が読めませんでした。日付を確かめてください」と伝える。
      見込みで組んだ制度に今年度の公募要領を読み取ると、同じカードのまま本当の日付の工程に置き換える（決裁の印・受領日は残る）。今年度の公募が別の制度のidで出たときは、制度名から年度の部分を除いた名前がぴったり一致する見込みのカードにだけ結び付ける。
      見込みで組んだ制度の今年度の公募が発掘の結果（手で押す発掘・呼び戻した夜の自動発掘の結果）に出たら、あずさが「〇〇の今年度の公募が出ました。公募要領を読み取ってください」と知らせ、その制度の詳細を開いて公募要領のボタンを光らせる。
      2026-12-15-03（宏史さんの決定）：左の端の引き出しの名前を「その他の機能」にした（2026-12-15 宏史さんの決定で『その他の機能』に）。中の使い方のリンクの名前を「トライゲイトの使い方」にした（開く先は TriRobo.html?s=trigate のまま）。右の端にあった「自動発掘登録会社一覧」のつまみを無くし、「その他の機能」の中のボタン「自動発掘登録会社一覧」から、これまでの一覧の窓（登録会社の一覧と登録・解除の画面）を開く形にした。宏史さんの画面とコンサル会社のためのもので、エンドユーザーは使わないため。出す端末はこれまでどおり（中継がプロ版と答える端末・自動発掘に登録がある端末だけ）。発掘のあとの案内の文も新しい場所に合わせた。
@@ -10452,13 +10533,13 @@ window.tsSyncBanner = function(msg){
           rows = rows.filter(function(r){ return String(r.id || "").indexOf(tsrc + "-") === 0; });
           closedN = rows.filter(function(r){ return !!r.ts_closed_note; }).length;
         }
-        send({ ok:true, n: rows.length, all: all, nOther: oth.length, closedN: closedN, titlesOther: oth.slice(0, 3).map(function(r){ return String(r.title || ""); }), src: tsrc, area: areaTxt, ind: indShown, titles: rows.slice(0, 3).map(function(r){ return String(r.title || ""); }), titlesAll: rows.slice(0, 20).map(function(r){ return String(r.title || ""); }), status: String(sv.status || "") });
+        send({ ok:true, jgDown: !!sv.jgDown, n: rows.length, all: all, nOther: oth.length, closedN: closedN, titlesOther: oth.slice(0, 3).map(function(r){ return String(r.title || ""); }), src: tsrc, area: areaTxt, ind: indShown, titles: rows.slice(0, 3).map(function(r){ return String(r.title || ""); }), titlesAll: rows.slice(0, 20).map(function(r){ return String(r.title || ""); }), status: String(sv.status || "") });
         return;
       }
       if(btn.disabled){ started = true; continue; }
       if(started || Date.now() - t1 > 20000){
         var s = stText();
-        if(/除外されました/.test(s)) send({ ok:true, n:0, titles:[], status:s });
+        if(/除外されました/.test(s)) send({ ok:true, jgDown: !!window.__tsJgDown, n:0, titles:[], status:s });
         else send({ ok:false, why: s || "発掘が始まりませんでした。" });
         return;
       }
@@ -10476,7 +10557,7 @@ window.tsSyncBanner = function(msg){
 </script>
 
 <!-- 2026-12-29-01：声の伴走の共通部品（声の順番待ち・帯・光る枠・段の進め方）。ここから下には、トライゲイトの案内の順番と言葉だけを書く -->
-<script src="TriBanso.js?v=2.1"></script>
+<script src="TriBanso.js?v=2.2"></script>
 <script>
 /* ===== 2026-12-03：発掘が終わったら、あずさが件数と上位3件を読み上げる（12/2 宏史さんの決定・12/3 着手） =====
    声は、この画面のナビゲーターの担当（2026-12-30-10 からなぎさ・TriSecretaries.js の声の設定）。声を作るのは中継の /api/tts（TriVoiceEngine.js）。
@@ -10508,12 +10589,14 @@ window.tsSyncBanner = function(msg){
     var co = "";
     try{ co = String(localStorage.getItem("trisight_dig_company_name") || ""); }catch(_){}
     var nth = ["1つ目", "2つ目", "3つ目"];
+    /* 2026-12-30-12：Jグランツにつながらなかった回は、件数の前にそのことを言う */
+    var jg = window.__tsJgDown ? "Jグランツは、いまつながらないため、Jグランツの制度は入っていません。" : "";
     var text = list.length
-      ? "発掘が終わりました。" + (co ? co + "に合う制度が、" : "条件に合う制度が、") + list.length + "件見つかりました。"
+      ? "発掘が終わりました。" + jg + (co ? co + "に合う制度が、" : "条件に合う制度が、") + list.length + "件見つかりました。"
         + "上位" + Math.min(3, list.length) + "件をお知らせします。"
         + list.slice(0, 3).map(function(r, i){ return nth[i] + "、" + short(r.title || r.name) + "。"; }).join("")
         + "詳しくは画面の一覧をご覧ください。"
-      : "発掘が終わりました。今回の条件に合う制度は見つかりませんでした。";
+      : "発掘が終わりました。" + jg + "今回の条件に合う制度は見つかりませんでした。";
     B.enqueue(text).catch(function(err){
       var m = document.getElementById("digPlanMsg");
       if(m && !m.textContent) m.textContent = "読み上げができませんでした（" + String(err && err.message ? err.message : err) + "）。一覧はそのままお使いいただけます。";
@@ -10558,10 +10641,11 @@ window.tsSyncBanner = function(msg){
   /* 2026-12-29-02：帯が出ているときは、「あずさに聞く」の窓を帯のすぐ上に置く（窓の下が帯に隠れて、入力欄が押せないため） */
   function placeAsk(){
     var bx = document.getElementById('tgAzBox'); if(!bx) return;
-    var r = B.el.bar.getBoundingClientRect();
     bx.style.zIndex = '10003';
-    bx.style.bottom = r.height ? Math.round(window.innerHeight - r.top + 30) + 'px' : '';
+    /* 2026-12-30-12：置き場所と高さは、共通部品の osameru が画面の中に収める（会話が増えても、上の「閉じる」が隠れない） */
+    if(!bx.__osameru) bx.__osameru = B.osameru(bx, document.getElementById('tgAzLog'));
   }
+  window.tgAzOku = placeAsk;
   document.addEventListener('click', function(ev){ if(ev.target && ev.target.closest && ev.target.closest('#tgAzBtn')) setTimeout(placeAsk, 0); });
   /* 詳細の「公募要領」の欄（dt の次の dd） */
   function guideDd(box){
@@ -11742,7 +11826,7 @@ window.TSB_HOST = "gate";
 
 <!-- 2026-10-15：共通の音声入力（右下のマイク。押した欄へ話した文字を入れる） -->
 <!-- 2026-10-19：まとめて探す・手元の助成金一覧（トライグラントの働きを移したもの） -->
-<script src="TriGateBulk.js"></script>
+<script src="TriGateBulk.js?v=1.1"></script>
 <!-- 2026-10-19：印の付いた案件を隠す・目安の効き方の説明・規模大の額を確かめる -->
 <script src="TriGateMarks.js"></script>
 <script src="TriVoiceEngine.js"></script>
@@ -11951,7 +12035,7 @@ window.tsOpenYoteihyo = function(){
   }
   /* 発掘結果の控えから、この制度の公募要領の在りかを探す（受給計画書のカードのidは「TP-計画番号-発掘した制度のid」） */
   function yrSrc(card){
-    var sv = lj('trisight_dig_saved', null), rows = (sv && Array.isArray(sv.rows)) ? sv.rows : [], cid = String(card.id || '');
+    var sv = lj('trisight_dig_saved', null), rows = window.tsDigSavedRows ? window.tsDigSavedRows(sv) : ((sv && Array.isArray(sv.rows)) ? sv.rows : []), cid = String(card.id || '');
     var nm = function(t){ try{ if(typeof pjNormTitle === 'function') return pjNormTitle(t); }catch(e){} return yrNorm(t); };
     var key = nm(card.program_name);
     var hit = rows.filter(function(r){ return r && r.id && cid.slice(-(String(r.id).length + 1)) === '-' + r.id; })[0]
@@ -13108,15 +13192,23 @@ window.tsOpenYoteihyo = function(){
       status("");
       var sec = window.TriSecretaries.SEC && window.TriSecretaries.SEC[NAVK];
       /* 2026-12-16-01：ほかのあずさの声と重ならないよう、同じ列に並べる */
-      if(voiceOn() && window.tsAzusaQueue) window.tsAzusaQueue(ans).catch(function(){});
+      if(box.style.display !== "block"){ /* 閉じた後に届いた返事は、文字だけ残して読み上げない */ }
+      else if(voiceOn() && window.tsAzusaQueue) window.tsAzusaQueue(ans).catch(function(){});
       else if(voiceOn() && window.TriVoice && window.TriVoice.speak && sec) window.TriVoice.speak(ans, sec.voice).catch(function(){});
     }catch(err){
       hist.pop();
       status(NAV + "に届きませんでした：" + (err && err.message ? err.message : err), true);
     }finally{ busy = false; }
   }
+  /* 窓を閉じる：聞き取りと、この窓の返事の読み上げも止める（2026-12-30-12） */
+  function tojiru(){
+    box.style.display = "none"; askFocus = ""; lisGen++; status("");
+    try{ if(window.TriVoice && window.TriVoice.stopListen) window.TriVoice.stopListen(true); }catch(_){}
+    try{ if(window.tsAzusaStop) window.tsAzusaStop(); else if(window.TriVoice) window.TriVoice.stopSpeak(); }catch(_){}
+  }
   function listen(){
     parts().then(function(){
+      if(!box || box.style.display !== "block") return;
       if(!window.TriVoice || !window.TriVoice.listen){ status("この端末は声の会話に未対応です（文字で入力してください）。", true); return; }
       try{ if(window.tsAzusaStop) window.tsAzusaStop(); else window.TriVoice.stopSpeak(); }catch(_){}
       var g = ++lisGen;
@@ -13175,7 +13267,7 @@ window.tsOpenYoteihyo = function(){
     css.textContent = "#tgAzBtn{position:fixed;left:12px;bottom:14px;z-index:9997;background:#1f5aa6;color:#fff;border:0;border-radius:22px;padding:10px 16px;font-size:14px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.2);cursor:pointer;font-family:inherit}"
       + "#tgAzBox{position:fixed;left:12px;bottom:64px;z-index:9997;width:360px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #c9d6ea;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:none;font-size:13.5px;color:#1f2328}"
       + "#tgAzBox .hd{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#eef4fc;border-bottom:1px solid #d8e3f2;border-radius:12px 12px 0 0;font-weight:700}"
-      + "#tgAzBox .hd .x{margin-left:auto;border:0;background:none;font-size:18px;cursor:pointer;color:#555}"
+      + "#tgAzBox .hd .x{margin-left:auto;min-height:36px;padding:6px 16px;border:1px solid #1f5aa6;border-radius:8px;background:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;color:#1f5aa6}"
       + "#tgAzLog{max-height:40vh;overflow:auto;padding:8px 12px;line-height:1.7}"
       + "#tgAzBox .tgaz-msg{margin:6px 0}#tgAzBox .tgaz-msg.user{color:#444}#tgAzBox .tgaz-msg.azusa b{color:#1f5aa6}"
       + "#tgAzBox .ft{display:flex;gap:6px;padding:8px 12px;border-top:1px solid #eee;flex-wrap:wrap;align-items:center}"
@@ -13188,7 +13280,7 @@ window.tsOpenYoteihyo = function(){
     var b = document.createElement("button");
     b.id = "tgAzBtn"; b.type = "button"; b.textContent = "🙋 " + NAV + "に聞く";
     box = document.createElement("div"); box.id = "tgAzBox";
-    box.innerHTML = '<div class="hd">' + NAV + '（申請の伴走）<button type="button" class="x" title="閉じる">×</button></div>'
+    box.innerHTML = '<div class="hd">' + NAV + '（申請の伴走）<button type="button" class="x">閉じる</button></div>'
       + '<div id="tgAzLog"><div class="tgaz-msg azusa"><b>' + NAV + '</b>　画面の横でご案内します。「次は何をすれば？」を押すか、🎤で話しかけてください。</div></div>'
       + '<div class="ft"><button type="button" class="tgazNext">次は何をすれば？</button>'
       + '<label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="tgAzVoice">声で答える</label></div>'
@@ -13202,9 +13294,9 @@ window.tsOpenYoteihyo = function(){
       var open = box.style.display !== "block";
       box.style.display = open ? "block" : "none";
       if(open){ parts().catch(function(){}); watch(); inEl.focus(); }
-      else{ askFocus = ""; try{ if(window.tsAzusaStop) window.tsAzusaStop(); else if(window.TriVoice) window.TriVoice.stopSpeak(); }catch(_){} }
+      else tojiru();
     });
-    box.querySelector(".x").addEventListener("click", function(){ box.style.display = "none"; askFocus = ""; try{ if(window.tsAzusaStop) window.tsAzusaStop(); else if(window.TriVoice) window.TriVoice.stopSpeak(); }catch(_){} });
+    box.querySelector(".x").addEventListener("click", tojiru);
     box.querySelector(".tgazNext").addEventListener("click", function(){ send("次は何をすればいいですか？"); });
     box.querySelector(".tgazSend").addEventListener("click", function(){ var t = inEl.value; inEl.value = ""; send(t); });
     inEl.addEventListener("keydown", function(ev){ if(ev.key === "Enter" && !ev.isComposing){ ev.preventDefault(); var t = inEl.value; inEl.value = ""; send(t); } });
@@ -13216,13 +13308,13 @@ window.tsOpenYoteihyo = function(){
   window.tgAzusaAsk = function(text, focus){
     if(!box) return;
     askFocus = String(focus || "");
-    box.style.display = "block"; parts().catch(function(){}); watch();
+    box.style.display = "block"; parts().catch(function(){}); watch(); if(window.tgAzOku) window.tgAzOku();
     send(text);
   };
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
 })();
 </script>
-<script src="TriGateSugu.js?v=1.1"></script>
+<script src="TriGateSugu.js?v=1.2"></script>
 <script src="TriVersions.js"></script>
 </body>
 </html>

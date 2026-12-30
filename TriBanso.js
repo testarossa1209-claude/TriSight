@@ -261,7 +261,7 @@
     + "#tgNavi button.go{background:#1f5aa6;border-color:#1f5aa6;color:#fff;font-weight:bold}"
     /* 共通の「あずさに聞く」の窓 */
     + "#tgKiku{position:fixed;left:50%;transform:translateX(-50%);z-index:10003;width:min(680px,94vw);box-sizing:border-box;background:#fff;color:#16213a;border:1px solid #1f5aa6;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px;line-height:1.7;overflow:hidden}"
-    + "#tgKiku .hd{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#eef4fc;font-weight:bold}#tgKikuLog{max-height:min(38vh,320px);overflow:auto;padding:8px 14px}"
+    + "#tgKiku .hd{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#eef4fc;font-weight:bold}#tgKiku .hd button{min-height:36px;padding:6px 16px;font-size:15px;font-weight:bold;border:1px solid #1f5aa6;color:#1f5aa6}#tgKikuLog{max-height:min(38vh,320px);overflow:auto;padding:8px 14px}"
     + "#tgKikuLog p{margin:6px 0}#tgKikuLog b{color:#1f5aa6;margin-right:6px}#tgKikuSt{min-height:1.6em;padding:0 14px;font-size:12.5px;color:#5f6b7a}"
     + "#tgKiku .ft{display:flex;gap:6px;padding:8px 14px 12px}#tgKiku input{flex:1;min-width:0;font:inherit;font-size:16px;padding:7px 10px;border:1px solid #c9d1dc;border-radius:8px;background:#fff;color:#16213a}"
     + "#tgKiku button{font:inherit;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:8px;padding:6px 12px;cursor:pointer}"
@@ -739,14 +739,36 @@
     });
   }
 
+  /* 質問の窓を、画面の中に収める（2026-12-30 9:53 の宏史さんの指摘「窓の一番上が消えており、ラップトップでは見えません」）。
+     帯のすぐ上に置き、上端は画面から8以上あける。高さの余りは会話の欄（log）だけで吸収し、見出し（閉じる）と入力欄は縮めない。
+     帯の下が狭すぎるときは、帯に重ねて置く。会話が増えたとき・帯の高さや画面の大きさが変わったときも置き直す。やめる関数を返す */
+  function osameru(box, log){
+    var raf = 0, ro = null, mo = null, UE = 8;
+    function oku(){
+      raf = 0; if(!box.isConnected || !box.getClientRects().length) return;
+      var H = window.innerHeight, r = bar.getBoundingClientRect(), hoka = box.offsetHeight - log.offsetHeight, sita = r.height ? Math.round(H - r.top + 30) : 14;   /* 30＝帯の上に出ている絵に重ねない */
+      if(r.height && H - sita - UE - hoka < 120) sita -= 18;   /* 低い画面では、すき間を詰める */
+      if(H - sita - UE - hoka < 90) sita = 8;
+      box.style.bottom = sita + "px";
+      var was = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+      log.style.maxHeight = Math.max(40, Math.min(H - sita - UE - hoka, Math.max(320, Math.round(H * 0.4)))) + "px";
+      if(was) log.scrollTop = log.scrollHeight;
+    }
+    function yobu(){ if(!raf) raf = requestAnimationFrame(oku); }
+    if(window.ResizeObserver){ ro = new ResizeObserver(yobu); ro.observe(bar); ro.observe(box); }
+    mo = new MutationObserver(yobu); mo.observe(box, { childList: true, subtree: true, characterData: true });
+    window.addEventListener("resize", yobu); oku();
+    return function(){ if(ro) ro.disconnect(); mo.disconnect(); window.removeEventListener("resize", yobu); if(raf) cancelAnimationFrame(raf); };
+  }
+
   /* 共通の「あずさに聞く」の窓。開く関数を返す（onAsk に渡す）。開くと、すぐ声を聞き取り始める。
      o＝{ rule:その画面での答え方の決まり, context:毎回渡す説明を返す, note:窓に出しておく断り }。
      画面の中身（お名前など）は渡さない。渡すのは context が返したものと、ご本人が話した言葉だけ */
   function askBox(o){
-    var box = null, log, st, inp, hist = [], busy = false, gen = 0;
+    var box = null, log, st, inp, hist = [], busy = false, gen = 0, yameru = null;
     function line(who, t){ var p = document.createElement("p"), b = document.createElement("b"); b.textContent = who; p.appendChild(b); p.appendChild(document.createTextNode(t)); log.appendChild(p); log.scrollTop = log.scrollHeight; }
     function hush(){ gen++; try{ if(window.TriVoice && window.TriVoice.stopListen) window.TriVoice.stopListen(); }catch(_){} }
-    function close(){ hush(); stop(); if(box){ box.remove(); box = null; } }
+    function close(){ hush(); stop(); if(yameru){ yameru(); yameru = null; } if(box){ box.remove(); box = null; } }
     function send(t){
       t = String(t || "").trim(); if(!t || busy || !box) return;
       busy = true; line("あなた", t); st.textContent = na("{名}が考えています…");
@@ -785,8 +807,7 @@
         });
         inp.addEventListener("keydown", function(ev){ if(ev.key === "Enter" && !ev.isComposing){ hush(); var v = inp.value; inp.value = ""; send(v); } });
       }
-      var r = bar.getBoundingClientRect();
-      box.style.bottom = (r.height ? Math.round(window.innerHeight - r.top + 30) : 14) + "px";
+      if(!yameru) yameru = osameru(box, log);
       listen();
     };
   }
@@ -811,7 +832,7 @@
   });
 
   window.TriBanso = {
-    version: "2.1",
+    version: "2.2",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,
@@ -822,7 +843,7 @@
     /* 呼び名（{ n, y }／{ no:1 }／null） */
     yobi: yobi,
     /* 案内 */
-    show: show, guide: guide, seq: seq, walk: walk, waitTalk: waitTalk, tour: tour, hello: hello, askBox: askBox, end: end,
+    show: show, guide: guide, seq: seq, walk: walk, waitTalk: waitTalk, tour: tour, hello: hello, askBox: askBox, osameru: osameru, end: end,
     glow: glow, note: note, text: text,
     /* 帯の中の部品（ボタンを足す・文字を書くため） */
     el: { bar: bar, msg: msg, next: nx, sub: sub, end: part("tgBansoEnd") }

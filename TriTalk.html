@@ -368,7 +368,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-25-04</span></span><span id="spd" style="flex-basis:100%;text-align:right" title="当社の管理用の端末にだけ出ます。この端末の中で測っているだけで、記録には残しません"></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-30-01</span></span><span id="spd" style="flex-basis:100%;text-align:right" title="当社の管理用の端末にだけ出ます。この端末の中で測っているだけで、記録には残しません"></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -1059,6 +1059,7 @@ function tsGoBack(){
     return '\n\n【トライゲイトの発掘結果（この画面のシステムが実際に出した事実。' + lastDig.at + '）】\n'
       + '探した条件：' + [lastDig.area, lastDig.src, lastDig.ind].filter(Boolean).join('・') + (lastDig.kw && lastDig.kw !== '事業' ? '（検索する語「' + lastDig.kw + '」）' : '') + '\n'
       + (lastDig.src ? '国土交通省の制度：' + lastDig.n + '件（一覧全体では' + lastDig.all + '件）' : '見つかった制度：' + lastDig.n + '件') + '\n'
+      + (lastDig.jgDown ? 'Jグランツにつながらなかったため、Jグランツの制度は入っていない。\n' : '')
       + (lastDig.titles.length ? '制度名（上から）：' + lastDig.titles.map(function(x, i){ return (i + 1) + '. ' + x; }).join('／') + '\n' : '')
       + 'これはトライゲイトが実際に探した結果であり、あずさが声でお伝えした内容も事実です。この結果を疑ったり、取り消したり、「確認できていない」「誤った案内」と言ったりしないでください。結果について聞かれたら、この材料をもとに答えてください。';
   }
@@ -1068,7 +1069,9 @@ function tsGoBack(){
   if(digCh) digCh.onmessage = function(ev){ var d = ev && ev.data; if(!(d && digWait && d.id === digWait.id)) return;
     if(d.stage){ if(d.stage === 'open') digWait.opened = true; return; }
     var w = digWait; if(w.done(d) !== false && digWait === w) digWait = null; };
-  function digSay(d){
+  /* 2026-12-30-01：トライゲイトがJグランツにつながらなかった回は、件数と一緒にそのことも言う */
+  function digSay(d){ return digSay0(d) + (d.ok && d.jgDown ? 'なお、Jグランツにつながらなかったため、Jグランツの制度は入っていません。' : ''); }
+  function digSay0(d){
     if(!d.ok) return 'トライゲイトで探せませんでした。' + (d.why ? '画面には「' + String(d.why).slice(0, 80) + '」と出ています。' : '');
     var what = d.label ? d.label : '「' + d.kw + '」';
     var mlit = !!SRC_NAME[d.src], sn = srcName(d.src);
@@ -1153,7 +1156,7 @@ function tsGoBack(){
     d.label = opt.label || (what + '補助金・助成金'); d.src = d.src || src;
     var a2 = digSay(d);
     if(d.ok){
-      lastDig = { at: new Date().toLocaleString('ja-JP'), what: (d.label || what), area: d.area || pref || '', src: srcName(d.src), ind: ind || d.ind || '', kw: d.kw || kw, n: d.n || 0, all: d.all || d.n || 0, titles: (d.titlesAll && d.titlesAll.length ? d.titlesAll : d.titles || []).slice(0, 20) };
+      lastDig = { jgDown: !!d.jgDown, at: new Date().toLocaleString('ja-JP'), what: (d.label || what), area: d.area || pref || '', src: srcName(d.src), ind: ind || d.ind || '', kw: d.kw || kw, n: d.n || 0, all: d.all || d.n || 0, titles: (d.titlesAll && d.titlesAll.length ? d.titlesAll : d.titles || []).slice(0, 20) };
       try{ localStorage.setItem('tritalk_last_dig', JSON.stringify(lastDig)); }catch(_){}
     }
     /* 2026-11-30（宏史さんの至急の指示）：発掘が終わったら、ボタンを押さなくても、あずさが件数と上の3件を自動で読み上げる

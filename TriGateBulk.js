@@ -282,7 +282,10 @@
           var g = await pressAndWait(fg, 30000, 120 * 60000);
           gateNote = g.started ? (g.done ? '詳細AI判定まで通しました' : '詳細AI判定が時間内に終わりませんでした（途中までの判定は残っています）') : '詳細AI判定に回す案件がありませんでした';
         }
-        all[nm] = { at: new Date().toISOString(), area: area, source: srcMode(), rows: rows,
+        /* 2026-12-30：Jグランツにつながらなかった回は、前にまとめて探したときのJグランツの制度を失わないよう、別に残す */
+        var old = all[nm], jgDown = !!(rows.length ? sv.jgDown : (r.started && window.__tsJgDown)), keep = null;
+        if (jgDown && window.tsJgKeep) keep = (rows.length && sv.jgKeep) || (old ? window.tsJgKeep({ company: nm, savedAt: old.at, pref: old.area, rows: old.rows, jgDown: old.jgDown, jgKeep: old.jgKeep }, nm) : null);
+        all[nm] = { at: new Date().toISOString(), area: area, source: srcMode(), rows: rows, jgDown: jgDown, jgKeep: keep,
           status: r.started ? String((st && st.textContent) || '').slice(0, 300) : '「新着探索」が始まりませんでした',
           ok: r.started && r.done, gate: gateNote };
         lsSet(K_RUNS, JSON.stringify(all));
@@ -350,6 +353,7 @@
       var r = T.R[n], ok = r.rows.length, follow = r.rows.filter(function (it) { return verdictOf(n, it.id) === '追う'; }).length;
       h += '<div class="tgb-co"><b>' + esc(n) + '</b><span>' + esc(industryOf(T.L[n])) + '・' + day(r.at) + ' 探索' + (r.area ? '・' + esc(r.area) : '') + '</span>'
         + '<span>一覧 ' + ok + '件' + (follow ? '・追う ' + follow + '件' : '') + (r.gate ? '（' + esc(r.gate) + '）' : '') + '</span>'
+        + (r.jgDown ? '<span class="ng">Jグランツにつながらず、Jグランツの制度は入っていません</span>' : '')
         + (!r.ok ? '<span class="ng">' + esc(r.status || '探し終えていません') + '</span>' : '')
         + (ok ? '<button type="button" class="rc-toggle" data-open="' + esc(n) + '">この会社の一覧を開く</button>' : '') + '</div>';
     });
@@ -397,7 +401,7 @@
     if (!r || !sel || !lib()[n]) { alert('この会社の登録か、探した結果が見つかりませんでした。'); return; }
     sel.value = n; sel.dispatchEvent(new Event('change'));
     var sv = lj(K_SAVED, {}) || {};
-    lsSet(K_SAVED, JSON.stringify({ company: n, keyword: sv.keyword || '', status: r.status || '', savedAt: r.at, night: false, nightAt: sv.nightAt || null, nightNote: sv.nightNote || '', rows: r.rows }));
+    lsSet(K_SAVED, JSON.stringify({ company: n, keyword: sv.keyword || '', status: r.status || '', savedAt: r.at, night: false, nightAt: sv.nightAt || null, nightNote: sv.nightNote || '', jgDown: !!r.jgDown, jgKeep: r.jgKeep || null, rows: r.rows }));
     try { if (typeof window.tsDigRestore === 'function') window.tsDigRestore(); } catch (e) {}
     var o = $('digOut'); if (o) o.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }

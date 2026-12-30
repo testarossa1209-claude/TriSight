@@ -32,10 +32,23 @@ async def test(p):
     ans['o'] = {'date': A, 'end_date': '', 'time': '14:00', 'end': '', 'title': '今井タクシーと打ち合わせ', 'kind': 'go', 'place': '', 'shurui': '打ち合わせ', 'fumei': False}
     await ireru('6日後の14時 今井タクシーと打ち合わせ')
     assert await pg.input_value('#my_pick') == A and '14:00' in await pg.inner_text('#my_list') and '今井タクシーと打ち合わせ' in await pg.inner_text('#my_list'), await pg.inner_text('#my_list')
-    assert await pg.inner_text('#my_list .mySh') == '打ち合わせ' and '訪問' not in await pg.inner_text('#cardNgPlan'), '用件の種類が出ないか、「訪問」と書いてあります'
+    assert await pg.inner_text('#my_list .mySh >> nth=0') == '打ち合わせ' and '訪問' not in await pg.inner_text('#cardNgPlan'), '用件の種類が出ないか、「訪問」と書いてあります'
     assert '今井タクシー' in await pg.inner_text('[data-npday="%s"]' % A) and await pg.input_value('#my_text') == '', '月の表に出ません'
     ans['o'] = {'date': T.isoformat(), 'time': '', 'title': '年賀状の確認', 'kind': ''}   # 日が書かれていないのに、AIが今日を入れて返したとき（12-30 13:55 の指摘）
-    assert await pg.inner_text('#my_go') == '%d月%d日に入れる' % (int(A[5:7]), int(A[8:])), '入れる先の日がボタンに出ていません'
+    assert '%d月%d日' % (int(A[5:7]), int(A[8:])) in await pg.inner_text('#my_saki'), '入れる先の日が出ていません'
+    # 日を選び、時刻を選んで、用件だけ書く（12-30 14:36・14:39 の指摘）。AIは使わない
+    n = len(sent); assert '月' not in await pg.get_attribute('#my_text', 'placeholder'), '入力例に日付を書かせています'
+    assert await pg.is_disabled('#my_t2'); await pg.select_option('#my_t1', '10:30'); assert await pg.input_value('#my_t2') == '11:30', '終わりが1時間後になりません'; await pg.select_option('#my_t2', '12:00'); await ireru('渋谷さんと面談')
+    t = await pg.inner_text('#my_list'); assert '10:30〜12:00' in t and '渋谷さんと面談' in t and len(sent) == n and await pg.input_value('#my_pick') == A and await pg.input_value('#my_t1') == '', t
+    # 重なり（12-30 14:40 の要望）：予定のある時刻に印が出て、重なるときは入れる前に知らせる
+    assert '予定あり' in await pg.inner_text('#my_t1 option[value="11:30"]') and '予定あり' not in await pg.inner_text('#my_t1 option[value="12:00"]'), '予定のある時刻の印が違います'
+    await pg.select_option('#my_t1', '11:30'); await pg.fill('#my_text', '役員会'); await pg.click('#my_go'); await pg.wait_for_timeout(200)
+    t = await pg.inner_text('#my_msg'); assert 'まだ入れていません' in t and '10:30〜12:00 渋谷さんと面談' in t and '役員会' not in await pg.inner_text('#my_list'), t
+    if SHOTS: await pg.evaluate("window.scrollTo(0, document.getElementById('cardNgPlan').getBoundingClientRect().top + scrollY - 60)"); await pg.wait_for_timeout(400); await pg.screenshot(path=os.path.join(SHOTS, 'watashi_6.png'))
+    await pg.click('#my_msg button:has-text("重なったまま入れる")'); assert '役員会' in await pg.inner_text('#my_list'); await pg.click('#my_msg button:has-text("取り消す")')
+    await pg.select_option('#my_t1', '12:00'); await ireru('昼の会議'); assert '昼の会議' in await pg.inner_text('#my_list'), '続きの時刻なのに重なりと言っています'; await pg.click('#my_msg button:has-text("取り消す")')
+    assert await pg.evaluate("['今井タクシーと打合せ','役員会','トライゲイトの商談','介護セミナー','大阪出張','年賀状'].map(ttMyShurui)") == ['打ち合わせ', '会議', '営業', '研修・セミナー', '出張', '']
+    await ireru('12時 会議'); assert len(sent) == n + 1, '用件に時刻を書いたときに、AIへ聞いていません'; await pg.click('#my_msg button:has-text("取り消す")')
     await ireru('年賀状の確認'); t = await pg.inner_text('#my_list'); assert '年賀状の確認' in t and '時刻なし' in t and await pg.input_value('#my_pick') == A, t
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True); await pg.evaluate("window.scrollTo(0, document.getElementById('cardNgPlan').getBoundingClientRect().top + scrollY - 20)"); await pg.wait_for_timeout(500); await pg.screenshot(path=os.path.join(SHOTS, 'watashi_1.png'))
@@ -45,11 +58,11 @@ async def test(p):
     hi = await pg.evaluate("['年賀状の確認','14時 会議','日報を書く','3時から面談','明日 会議','１月５日 会議','1/8 会議','金曜 会議','来週の会議','十日 会議'].map(ttMyHi)")
     assert hi == [False, False, False, False, True, True, True, True, True, True], '日が書かれているかの見分けが違います：' + str(hi)
     # ③
-    ans['o'] = {'title': '会議', 'fumei': True}; await ireru('そのうち会議'); assert 'はっきりしません' in await pg.inner_text('#my_msg') and await pg.input_value('#my_text') == 'そのうち会議'
-    ans['ng'] = 1; await ireru('会議'); assert '入れられませんでした' in await pg.inner_text('#my_msg') and await pg.input_value('#my_text') == '会議'
+    ans['o'] = {'title': '会議', 'fumei': True}; await ireru('そのうち10時 会議'); assert 'はっきりしません' in await pg.inner_text('#my_msg') and await pg.input_value('#my_text') == 'そのうち10時 会議'
+    ans['ng'] = 1; await ireru('17時 会議'); assert '入れられませんでした' in await pg.inner_text('#my_msg') and await pg.input_value('#my_text') == '17時 会議'
     assert '会議' not in await pg.inner_text('#my_list')
     # ④
-    await pg.click('[data-myed]'); await pg.wait_for_timeout(300); assert await pg.input_value('#np_title') == '今井タクシーと打ち合わせ' and await pg.is_visible('#np_title')
+    await pg.click('[data-myed]'); await pg.wait_for_timeout(300); assert await pg.input_value('#np_title') == '渋谷さんと面談' and await pg.is_visible('#np_title')
     await pg.set_viewport_size({'width': 390, 'height': 780}); await pg.wait_for_timeout(300)
     assert await pg.evaluate("[...document.querySelectorAll('#my_box *')].every(e => { const r = e.getBoundingClientRect(); return !r.width || r.right <= 391; })"), 'iPhoneの幅ではみ出しています'
     if SHOTS: await pg.evaluate("document.getElementById('my_box').scrollIntoView()"); await pg.screenshot(path=os.path.join(SHOTS, 'watashi_2.png'))

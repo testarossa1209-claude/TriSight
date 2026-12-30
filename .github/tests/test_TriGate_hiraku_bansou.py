@@ -61,7 +61,7 @@ async def test(p):
         await pg.evaluate("() => { window.__mic = 0; window.TriVoice.listen = function(){ window.__mic++; }; }")
         assert await pg.is_visible('#tgBansoKao'), '伴走中にあずさの絵が出ていません'
         await pg.click('#tgBansoKao'); await pg.wait_for_function("() => window.__mic === 1", timeout=8000); await shot(pg, 'bansou_5_shitsumon.png')
-        assert await pg.evaluate("() => { const a = document.getElementById('tgAzBox').getBoundingClientRect(), b = document.getElementById('tgBansoKao').getBoundingClientRect(); return a.height > 0 && a.top >= 0 && a.bottom <= b.top; }"), '質問の窓が帯か絵に重なっています'
+        assert await pg.evaluate("() => { const a = document.getElementById('tgAzBox').getBoundingClientRect(), b = document.getElementById('tgBansoKao').getBoundingClientRect(); return a.height > 0 && a.top >= 0 && a.left >= b.right; }"), '質問の窓が帯か絵に重なっています'
         await pg.click('#tgAzBox .x')
         # ② 新着探索の間 → 一覧 → 詳細（発掘そのものは試験の側で置き換える）
         await pg.evaluate("() => { const b = document.getElementById('digBtn'); b.disabled = true; }")
@@ -83,23 +83,23 @@ async def test(p):
         assert await pg.evaluate("document.querySelectorAll('.tgArrow').length") == 1, '赤い「→」が残っています'
         assert await pg.evaluate("window.__koe.max") == 1, '声が重なっています'
         # ③ 声の入・切
-        await pg.click('#tgBansoVoice')
-        assert not await pg.is_checked('#digSpeakOn') and await pg.inner_text('#tgBansoVoice') == '声を入れる', '「声を切る」で、画面のスイッチが切になっていません'
+        await pg.click('#tgBansoSet'); await pg.click('#tgBansoVoice')
+        assert not await pg.is_checked('#digSpeakOn') and await pg.text_content('#tgBansoVoice') == '声を入れる', '「声を切る」で、画面のスイッチが切になっていません'
         await pg.evaluate(DET); await glow(pg, '#digOut [data-act="take"]'); await pg.wait_for_timeout(1000)
         assert await pg.evaluate("window.__koe.log.length") == n, '声を切ったのに話しています'
-        await pg.evaluate("window.__koe.log = []"); await pg.click('#tgBansoVoice')
+        await pg.evaluate("window.__koe.log = []"); await pg.click('#tgBansoSet'); await pg.click('#tgBansoVoice')
         await said(pg, 'この補助金を取る')
         assert await pg.is_checked('#digSpeakOn'), '「声を入れる」で、画面のスイッチが入になっていません'
         # ④ 伴走が始まったら退く
         await pg.evaluate("() => window.tgBanso.start({ cardId:'c1', srcId:'t1', name:'試験の補助金', box:null })")
         await pg.evaluate("() => document.querySelector('#digOut tr.digdetail').remove()"); await pg.wait_for_timeout(1500)
         assert '公募要領' in await pg.evaluate(MSG), '伴走が始まった後に、開いた時からの案内が割り込んでいます'
-        await pg.click('#tgBansoEnd'); await pg.wait_for_timeout(1500)
+        await pg.click('#tgBansoSet'); await pg.click('#tgBansoEnd'); await pg.wait_for_timeout(1500)
         assert not await pg.is_visible('#tgBanso') and not await pg.query_selector('.tgGlow'), '閉じたのに帯か光が残っています'
         await pg.context.close()
         # ④ 開いた時からの案内を閉じたら、段が進んでも出てこない
         pg = await page('TriGate.html', init); await said(pg, '調べる会社は')
-        await pg.click('#tgBansoEnd'); await pg.evaluate("h => { document.getElementById('digOut').innerHTML = h; }", ROW); await pg.wait_for_timeout(1500)
+        await pg.click('#tgBansoSet'); await pg.click('#tgBansoEnd'); await pg.evaluate("h => { document.getElementById('digOut').innerHTML = h; }", ROW); await pg.wait_for_timeout(1500)
         assert not await pg.is_visible('#tgBanso'), '閉じたのに、また出ています'
         await pg.context.close()
         # 「すぐに始める」で自己紹介を切り上げる／「案内なしで使う」で帯も出ない
@@ -131,7 +131,7 @@ async def test(p):
         await pg.goto(base() + 'shiken.html'); await pg.wait_for_timeout(1500)
         ti = await pg.title()
         assert '押すと、あずさが声で' in ti and ti.endswith('／声0'), '声が止められている画面で、その断りが出ていません：' + ti
-        assert not await pg.query_selector('#tgBansoNext [data-bs="ask"]'), '受け口の無い画面に「あずさに聞く」が出ています'
+        assert await pg.evaluate("document.getElementById('tgBansoAsk').style.display") == 'none', '受け口の無い画面に「あずさに聞く」が出ています'
         assert await pg.is_disabled('#tgBansoKao'), '受け口の無い画面で、あずさの絵が押せてしまいます'
         await pg.click('#tgNaviGo'); await glow(pg, '#a'); await pg.wait_for_function("() => window.__koe.log.length === 2 && window.__koe.now === 0", timeout=10000)
         await pg.evaluate("window.__koe.log = []"); await pg.click('#a'); await glow(pg, '#c')

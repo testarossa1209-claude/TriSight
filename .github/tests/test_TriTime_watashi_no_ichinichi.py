@@ -29,9 +29,10 @@ async def test(p):
     assert not await pg.evaluate("document.getElementById('np_new').open || document.getElementById('td_new').open"), '細かい欄が開いています'
     await pg.click('#my_next'); assert await pg.input_value('#my_pick') == (T + datetime.timedelta(days=1)).isoformat(); await pg.click('#my_today')
     # ②
-    ans['o'] = {'date': A, 'end_date': '', 'time': '14:00', 'end': '', 'title': '今井タクシーと打ち合わせ', 'kind': 'go', 'place': '', 'fumei': False}
+    ans['o'] = {'date': A, 'end_date': '', 'time': '14:00', 'end': '', 'title': '今井タクシーと打ち合わせ', 'kind': 'go', 'place': '', 'shurui': '打ち合わせ', 'fumei': False}
     await ireru('6日後の14時 今井タクシーと打ち合わせ')
     assert await pg.input_value('#my_pick') == A and '14:00' in await pg.inner_text('#my_list') and '今井タクシーと打ち合わせ' in await pg.inner_text('#my_list'), await pg.inner_text('#my_list')
+    assert await pg.inner_text('#my_list .mySh') == '打ち合わせ' and '訪問' not in await pg.inner_text('#cardNgPlan'), '用件の種類が出ないか、「訪問」と書いてあります'
     assert '今井タクシー' in await pg.inner_text('[data-npday="%s"]' % A) and await pg.input_value('#my_text') == '', '月の表に出ません'
     ans['o'] = {'date': '', 'time': '', 'title': '年賀状の確認', 'kind': ''}
     await ireru('年賀状の確認'); t = await pg.inner_text('#my_list'); assert '年賀状の確認' in t and '時刻なし' in t and await pg.input_value('#my_pick') == A, t
@@ -54,14 +55,14 @@ async def test(p):
     # ⑤
     s = Screen(); pg = await s.open(p, 'TriTime.html', w=1300, h=850)
     assert await pg.evaluate("[...document.querySelectorAll('[id=tdy_date],[id=td_date]')].length") == 2
-    await pg.evaluate("localStorage.setItem('tritime_dept','office'); localStorage.setItem('tritime_staff', JSON.stringify([{id:'n1', name:'野木　宏史', emp:'常勤', job:'代表社員', dept:'経営企画事務職', mgr:true, upd:Date.now()}])); localStorage.setItem('tritime_device', JSON.stringify({share:true, me:'n1'})); localStorage.setItem('tritime_zreg','1')")
+    await pg.evaluate("localStorage.setItem('tritime_dept','office'); localStorage.setItem('tritime_staff', JSON.stringify([{id:'n1', name:'野木　宏史', emp:'常勤', job:'代表社員', dept:'経営企画事務職', mgr:true, upd:Date.now()}])); localStorage.setItem('tritime_device', JSON.stringify({share:true, me:'n1'}))")
     await pg.reload(); await pg.wait_for_timeout(2000)
     assert await pg.input_value('#tdy_date') == T.isoformat(), '1日の予定の日付が空です'
     await pg.fill('#tdy_date', A); await pg.dispatch_event('#tdy_date', 'change'); await pg.wait_for_timeout(300)
     assert '%d月%d日' % (int(A[5:7]), int(A[8:])) in await pg.evaluate("document.getElementById('td_list').textContent + document.getElementById('td_week').textContent"), '日付を変えても表が動きません'
+    await pg.evaluate("localStorage.setItem('tritime_zreg','1')"); await pg.reload(); await pg.wait_for_timeout(2000)
     if SHOTS: await pg.evaluate("document.getElementById('cardToday').scrollIntoView()"); await pg.screenshot(path=os.path.join(SHOTS, 'watashi_3.png'))
-    assert await pg.is_visible('#my_open'), '「私の1日を開く」がありません'
-    assert '利用者さんへの訪問の予定です' in await pg.inner_text('#td_week'), await pg.inner_text('#td_week')
+    t = await pg.inner_text('#cardToday'); assert await pg.is_visible('#my_open') and '私の予定' in t and '訪問' not in t, '宏史さんの画面に「訪問」が出ています：' + t
     await s.close()
 
 if __name__ == '__main__':

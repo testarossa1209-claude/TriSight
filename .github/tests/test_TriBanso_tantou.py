@@ -48,7 +48,7 @@ async def test(p):
             if k == 'nagisa': assert q['messages'][0]['role'] == 'user' and q['messages'][-1]['content'] == '寒いですね' and q['messages'][1]['role'] == 'assistant', q['messages']
             # ① 名乗りと帯
             await pg.evaluate("() => { TriBanso.end(); TriBanso.tour([{ key: 'x', when: () => true, el: () => document.body.firstElementChild, text: '「開く」を押してください。' }], { hello: false }); }")
-            await pg.wait_for_timeout(800); t = await pg.inner_text('#tgBanso'); assert na in t and na + 'に聞く（声で聞けます）' in t and not any(x in t for x in hoka), f + ' の帯が違います：' + t
+            await pg.wait_for_timeout(800); t = await pg.text_content('#tgBanso'); assert na in t and na + 'に聞く' in t and not any(x in t for x in hoka), f + ' の帯が違います：' + t
             assert k + '.png' in await pg.evaluate("getComputedStyle(document.querySelector('#tgBansoKao .tgKao')).backgroundImage") and await pg.evaluate("document.querySelector('#tgBansoKao .tgKao').getAttribute('aria-label')") == na
             if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, 'tantou_%s_2.png' % f[:-5]))
             # ③ 質問

@@ -45,7 +45,7 @@ async def test(p):
         await shot(pg, 'navi_tritime_3.png')
         sy = await pg.evaluate("window.__sys")
         assert sy.startswith('tsukasa') and '【使い方】' in sy and '登録の順番' in sy and '試験 太郎' not in sy and '9001' not in sy, 'あずさに渡す中身が違います：' + str(['【使い方】' in sy, '登録の順番' in sy, '試験 太郎' in sy, '9001' in sy]) + sy[:300]
-        assert await pg.evaluate("() => { const a = document.getElementById('tgKiku').getBoundingClientRect(), b = document.getElementById('tgBansoKao').getBoundingClientRect(); return a.top >= 0 && a.bottom <= b.top; }"), '質問の窓が絵に重なっています'
+        assert await pg.evaluate("() => { const a = document.getElementById('tgKiku').getBoundingClientRect(), b = document.getElementById('tgBansoKao').getBoundingClientRect(); return a.top >= 0 && a.left >= b.right; }"), '質問の窓が絵に重なっています'
         await pg.click('#tgKiku [data-k="x"]')
         await pg.set_viewport_size({'width': 390, 'height': 780}); await pg.wait_for_timeout(500); await shot(pg, 'navi_tritime_4.png')
         assert await pg.evaluate("() => [...document.querySelectorAll('#tgBanso, #tgBansoKao, #tgBanso button')].every(e => { const r = e.getBoundingClientRect(); return !r.width || (r.left >= 0 && r.right <= 390 && r.bottom <= 780); })"), 'iPhoneの幅で帯がはみ出しています'

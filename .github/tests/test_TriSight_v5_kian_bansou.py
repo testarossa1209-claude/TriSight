@@ -71,7 +71,7 @@ async def test(p):
         assert await pg.is_enabled('#btn') and not await pg.query_selector('#tkn'), '実行へ進めません'
         assert not kotae, '使われなかった返事があります'
         # ⑥ ナビ無し
-        await pg.click('#tgBansoEnd'); await pg.fill('#purpose', '書いてある目的'); kotae += [A('誰が決めますか。')]
+        await pg.click('#tgBansoSet'); await pg.click('#tgBansoEnd'); await pg.fill('#purpose', '書いてある目的'); kotae += [A('誰が決めますか。')]
         await pg.click('[data-kian="purpose"]'); await q('誰が決めますか'); assert '書いてある目的' in json.dumps(okutta[-1], ensure_ascii=False), '書いてある文を土台にしていません'
         await pg.click('#tkn button:has-text("自分で書く")'); assert await val('purpose') == '書いてある目的'
         assert await pg.evaluate("TriKian.tashita('二十三人と一緒に3年で5割', '23人、三年')") == ['5'], '数字の拾い方が違います'

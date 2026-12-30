@@ -2,14 +2,14 @@
    TriGateSugu.js — 「申請書をすぐ出す」と「返還防止」（2026-12-30・宏史さんの決定）
 
    大半の方は「面倒なく取れるなら使いたい」。いつもの画面のボタンを見せず、1画面ずつ、次に押す所だけを出す近道。
-     ① 会社を選ぶ → ② 制度を選ぶ → ③ 返還防止（あずさの説明と3つの質問） → ④ 1枚で確かめて印刷
+     ① 会社を選ぶ → ② 制度を選ぶ → ③ 返還防止（なぎさの説明と3つの質問） → ④ 1枚で確かめて印刷
    ・制度を探す・様式を取り寄せる・計画と金額を考える・書き込む・印刷する、は、いつもの画面と同じ処理（window.tgDig）を使う。
    ・返還防止：中身を知らないまま出した申請は、電話や訪問の調査で答えられず、不支給や返還につながる。
      止めるのではなく、申請する方が答えられるようになって出せる形にする。
        - 何のためのお金か・何に使うか・取った後に何をするかを、要領と制度の情報に書かれた中身だけで説明する
        - 3つの質問に自分の言葉で答えてもらい、申請書と食い違う所だけを、正しい中身と一緒に知らせる（進むのは止めない）
        - 予定がまだ無いときは断らず、準備の案内に回す。前に出した制度と費用が重なりそうなら知らせる
-       - 「電話調査の備え」を1枚、申請書と一緒に印刷する。あずさが調査員役になって、いつでも電話の練習ができる
+       - 「電話調査の備え」を1枚、申請書と一緒に印刷する。なぎさが調査員役になって、いつでも電話の練習ができる
        - 会社ごとに、出した制度と「電話に答えられる／まだ」の印を出す
    ・答え・印・日時は、その制度のカード（tritask_inbox）の tg_sugu に残す。
    ・声には、会社の名前と個人の名前を出さない。
@@ -47,13 +47,13 @@
     return now;
   }
 
-  /* ---------- あずさに考えてもらう（あずさに聞く、と同じ口。答えはデータで受け取る） ---------- */
-  var KIMARI = "あなたは補助金・助成金の申請に付き添うあずさです。渡された【制度】に書かれている中身だけで答えてください。書かれていないことは推測で書かず、「記載が見当たりません」としてください。"
+  /* ---------- なぎさに考えてもらう（なぎさに聞く、と同じ口。答えはデータで受け取る） ---------- */
+  var KIMARI = "あなたは補助金・助成金の申請に付き添う" + B.na("{名}") + "です。渡された【制度】に書かれている中身だけで答えてください。書かれていないことは推測で書かず、「記載が見当たりません」としてください。"
     + "金額・期限・要件を作らないでください。相手は専門の言葉を知りません。短い、やさしい言葉で書いてください。会社の名前と個人の名前は書かないでください。出力はJSONだけにし、前置きやコードブロックは付けないでください。";
   async function think(sys, text){
     await B.parts();
     if(!window.TriSecretaries || !window.TriSecretaries.ask) throw new Error("秘書の部品を読み込めませんでした。");
-    return window.tgDig.json(await window.TriSecretaries.ask("azusa", [{ role: "user", content: text }], { system: KIMARI + sys }));
+    return window.tgDig.json(await window.TriSecretaries.ask(B.tantou(), [{ role: "user", content: text }], { system: KIMARI + sys, maxTokens: 4000 }));
   }
   function seido(){ return "【制度】\n" + S.source + (S.yoryo ? "\n公募要領（抜粋）：" + S.yoryo.slice(0, 9000) : ""); }
 
@@ -83,7 +83,7 @@
     document.body.appendChild(root); body = root.querySelector(".bd");
     root.addEventListener("click", function(ev){ var b = ev.target.closest && ev.target.closest("button[data-g]"); if(b) act(b.getAttribute("data-g"), b); });
   }
-  /* あずさの言葉を出して光らせる。光った所が帯に隠れないよう、下に帯の分の余白を取り、帯の上に見える所まで送る */
+  /* なぎさの言葉を出して光らせる。光った所が帯に隠れないよう、下に帯の分の余白を取り、帯の上に見える所まで送る */
   function guide(t, el){
     B.guide(t, el);
     var g = gen, h = B.el.bar.offsetHeight;
@@ -95,7 +95,7 @@
       if(over > 0) root.scrollTop += over;
     }, 600);
   }
-  /* 1画面を出す。say＝あずさの言葉（会社名を入れない）、el＝光らせる所 */
+  /* 1画面を出す。say＝なぎさの言葉（会社名を入れない）、el＝光らせる所 */
   function show(dan, html, say, el){
     gen++;
     [].forEach.call(root.querySelectorAll(".dan li"), function(li, i){ li.className = i + 1 === dan ? "on" : ""; });
@@ -368,14 +368,14 @@
     await window.tgDig.print(html);
   }
 
-  /* ---------- 電話の練習（あずさが調査員役） ---------- */
+  /* ---------- 電話の練習（なぎさが調査員役） ---------- */
   function renshu(cardId){
     var c = inbox().filter(function(x){ return x && x.id === cardId; })[0], g = c && c.tg_sugu; if(!g) return;
     var l = [{ t: "今回の申請は、何のためのものですか。", n: "目的：" + ((g.setsumei || {})["目的"] || "") + "／計画：" + arr((g.shinseisho || {}).keikaku).join("、") },
       { t: "いくらの申請で、何を、いつ買いますか。", n: "申請額：" + ((g.shinseisho || {}).shinsei || "未記入") + "／総額：" + ((g.shinseisho || {}).sougaku || "未記入") + "／時期と買う物：" + (arr(g.kotae)[1] || "") }];
     var k = arr(g.kikareru).filter(function(x){ return x["中身"] && !/見当たりません/.test(x["中身"]); }), x = k.length ? k[Math.floor(Math.random() * k.length)] : { "問": "お金を受け取った後、何を報告しますか。", "中身": (g.setsumei || {})["取った後"] };
     l.push({ t: x["問"], n: x["中身"] });
-    show(4, '<h2>電話の練習</h2><p class="mt">' + esc(g.seido) + '</p><p>申請書に書いた担当者の方が答えてください。あずさが調査員の役をして、3つ聞きます。「電話調査の備え」を見ながら答えて構いません。</p><div class="btns"><button type="button" class="go" data-g="denwa">電話に出る</button><button type="button" data-g="seido">やめる</button></div>',
+    show(4, '<h2>電話の練習</h2><p class="mt">' + esc(g.seido) + '</p><p>申請書に書いた担当者の方が答えてください。' + B.na("{名}") + 'が調査員の役をして、3つ聞きます。「電話調査の備え」を見ながら答えて構いません。</p><div class="btns"><button type="button" class="go" data-g="denwa">電話に出る</button><button type="button" data-g="seido">やめる</button></div>',
       "電話の練習です。申請書に書いた担当者の方が答えてください。私が調査員の役をして、3つ聞きます。備えの紙を見ながらで構いません。用意ができたら、電話に出る、を押してください。", "button.go");
     S.denwa = { id: cardId, l: l, seido: g.seido };
   }

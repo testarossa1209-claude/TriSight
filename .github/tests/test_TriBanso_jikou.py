@@ -46,7 +46,7 @@ async def test(p):
         # ② 何もしなければ、つなぎの一言を話してから進む
         await msg(pg, '今年の締めくくりに、助成金の申請を始めたいと思います。'); assert await pg.query_selector('#tgNavi'), 'つなぎを話す前に画面が変わっています'
         # 画面が変わったら、名乗り → あずさがナビをすること → いらないときのボタン。押せば案内は終わる
-        await pg.wait_for_function("() => { const t = document.getElementById('tgBansoMsg').innerText; return /^こちらは、トライゲイト。/.test(t) && /あずさがナビゲートします/.test(t) && /「ナビはいらない」/.test(t); }", timeout=15000)
+        await pg.wait_for_function("() => { const t = document.getElementById('tgBansoMsg').innerText; return /^こちらは、トライゲイト。/.test(t) && /なぎさがナビゲートします/.test(t) && /「ナビはいらない」/.test(t); }", timeout=15000)
         assert await pg.inner_text('#tgBansoEnd') == 'ナビはいらない' and await pg.evaluate("document.querySelector('.tgGlow').id") == 'tgBansoEnd', '「ナビはいらない」が光っていません'; await shot(pg, 'jikou_8_nanori.png')
         await pg.click('#tgBansoEnd'); await pg.wait_for_timeout(6500); assert not await pg.is_visible('#tgBanso'), '「ナビはいらない」を押したのに、案内が続いています'
         await pg.close()

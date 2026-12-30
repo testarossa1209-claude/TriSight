@@ -112,7 +112,7 @@ async def test(p):
                 await route.fulfill(status=200, headers=CORS, body=''); return
             q = json.loads(route.request.post_data or '{}'); ASKED['az'].append(q)
             await route.fulfill(status=200, content_type='application/json', headers=CORS,
-                body=json.dumps({'choices': [{'message': {'content': '試験の答えです。「この内容で申請書類（データ）とWeb申請の一覧を作る」を押してください。'}}]}, ensure_ascii=False))
+                body=json.dumps({'content': [{'type': 'text', 'text': '試験の答えです。「この内容で申請書類（データ）とWeb申請の一覧を作る」を押してください。'}]}, ensure_ascii=False))
         await pg.route('**/api/openai*', ai)
         await pg.route('**/api/anthropic*', ai)
         await pg.route('**/api/gate*', gate)
@@ -135,12 +135,12 @@ async def test(p):
             if ASKED['az']: break
             await pg.wait_for_timeout(250)
         assert ASKED['az'], '計画書作成窓が出ても、あずさから自動の案内が出ません'
-        sysmsg = ASKED['az'][0]['messages'][0]['content']
+        sysmsg = ASKED['az'][0]['system']   # 2026-12-30-10：担当はなぎさ（クロードの口）
         user0 = ASKED['az'][0]['messages'][-1]['content']
         assert '計画書作成窓が出ました' in user0, '自動の案内の頼みが違います：' + user0
         assert 'この内容で申請書類（データ）とWeb申請の一覧を作る' in sysmsg and '案内してよいのはこれだけ' in sysmsg, 'あずさに画面のボタンの名前が渡っていません'
         assert 'バリアフリー化設備等整備事業' in sysmsg, 'あずさに開いている制度の名前が渡っていません'
-        assert '「あずさに聞く」' not in sysmsg and '次は何をすれば？' not in sysmsg.split('【画面に出ているボタンの名前')[1], 'あずさの窓自身のボタンを画面のボタンとして渡しています'
+        assert '「なぎさに聞く」' not in sysmsg and '次は何をすれば？' not in sysmsg.split('【画面に出ているボタンの名前')[1], 'あずさの窓自身のボタンを画面のボタンとして渡しています'
         await pg.wait_for_function("() => document.querySelectorAll('#tgAzLog .tgaz-msg.azusa').length >= 2", timeout=10000)
         n = len(ASKED['az'])
         await pg.click('#tgAzBox .tgazNext')

@@ -497,7 +497,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-30-08</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-30-09</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -11372,12 +11372,12 @@ if('serviceWorker' in navigator){
 </script>
 
 <!-- 2026-12-29-01（宏史さんの指示「トライゲイトとトライタイムは同じナビゲーターのテイストでファーストインプレッション」）：
-     開くとナビゲーターの画面であずさが自己紹介し、よく使う所をひと回り案内する。伴走中は、帯のあずさの絵を押すと質問できる。
+     ナビゲーターはつかさ（2026-12-30-09・宏史さんの指示）。開くとナビゲーターの画面で自己紹介し、よく使う所をひと回り案内する。伴走中は、帯のつかさの絵を押すと質問できる。
      ・出すのは、その端末でその日はじめて開いたときだけ（訪問の合間に何度も開くため）
      ・認証コード・使う人を選ぶ画面・スタートの窓・野木画面の鍵の窓が出ている間は待つ
      ・案内するのは、その人の端末に出ているボタンだけ（職員に見せない所は案内しない）
-     ・あずさには、「使い方」の中身とタブの名前だけを渡す。利用者さんのお名前・記録は渡さない -->
-<script src="TriBanso.js?v=1.9"></script>
+     ・つかさには、「使い方」の中身とタブの名前だけを渡す。利用者さんのお名前・記録は渡さない -->
+<script src="TriBanso.js?v=2.0"></script>
 <script>
 (function(){
   "use strict";
@@ -11386,7 +11386,7 @@ if('serviceWorker' in navigator){
   function seen(el){ return !!(el && el.getClientRects().length); }
   function id(x){ return document.getElementById(x); }
   function tab(k){ return document.querySelector('#tabs button[data-tab="' + k + '"]'); }
-  B.setup({ voiceKey: "tritime_banso_koe", who: window.ttMe,
+  B.setup({ tantou: "tsukasa", voiceKey: "tritime_banso_koe", who: window.ttMe,
     henji: { namae: "訪問の予定と記録", honrai: "訪問・勤務の予定を見る、入れる、直す、キャンセルを受ける", hajime: "今日の予定を見ていきましょう。", hajimetai: "今日の予定をご案内したいと思います。", chui: "利用者さんのお名前は、入れないでください。", hoka: {
       trigate: ["トライゲイト", "TriGate.html", "補助金・助成金を探す、申請する"],
       trisight: ["トライサイト", "TriSight_v5.html", "経営や業務の問題、施策の相談"],
@@ -11409,7 +11409,7 @@ if('serviceWorker' in navigator){
     add("仮スケジュール表", id("ssTab"), "予定を組むときは、右の端の「仮スケジュール表」を押します。");
     add("使い方", id("mnTab"), "使い方を調べるときは、左の端の「使い方」を押します。分からない言葉を打って、探すこともできます。");
     st.push({ name: "おわり", last: true, subs: [{ el: null, text: "ご案内は以上です{呼}。分からないことがあったら、私の絵を押して、いつでも聞いてください。" }] });
-    st[0].subs.unshift({ el: B.el.end, text: "こちらは、トライタイム。訪問の予定と記録のシステムです。ここからは、私、あずさがナビゲートします。ナビがいらない場合は、「ナビはいらない」を押してください。それでは、今日の予定に参りましょう。" });
+    st[0].subs.unshift({ el: B.el.end, text: "こちらは、トライタイム。訪問の予定と記録のシステムです。ここからは、私、{名}がナビゲートします。ナビがいらない場合は、「ナビはいらない」を押してください。それでは、今日の予定に参りましょう。" });
     B.walk(st);
   }
   try{ if(localStorage.getItem(DAY) === today) return; }catch(_){}

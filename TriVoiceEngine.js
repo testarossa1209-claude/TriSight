@@ -861,9 +861,16 @@
     t = t.replace(new RegExp(N, 'g'), function(m, i, all){ return /[一-龠々]/.test(all.charAt(i - 1)) ? m : me; });
     return t.trim() || 'はい。';
   }
+  /* 2026-12-30（宏史さんの指摘 11:25「自分の名前が表示されているのに言ってません」）：新しいモデル（gemini-3.8-flash-tts）に、ひらがなの「あずさ」で渡すと正しく読む。
+     宏史さんのChromeで声を作って文字起こしに掛け、挨拶・名乗りの文で確かめた。漢字の梓は「あさみ」と読み違えるので、ひらがなに直して渡す。ほかの声・前のモデルでは、これまでどおり名前を外す */
+  function namae(text, v){
+    var own = !!v && v.voice === 'Sulafat';
+    if(own && v.model === 'gemini-3.8-flash-tts') return String(text || '').replace(/アズサ|梓(?![一-龠々])/g, function(m, i, all){ return /[一-龠々]/.test(all.charAt(i - 1)) ? m : 'あずさ'; });
+    return nameOff(text, own);
+  }
   function synth(text, v, opts){
     opts = opts || {};
-    if(!opts.raw) text = nameOff(text, !!v && v.voice === 'Sulafat');
+    if(!opts.raw) text = namae(text, v);
     var c = merge(opts);
     return fetch(c.relay + (opts.ttsPath || '/api/tts'), {
       method: 'POST',
@@ -901,6 +908,7 @@
     listen:    listen,      // ⑥ 声の会話：話の区切りで自動で止めて文字にする（2026-11-26）
     stopListen: function(){ stopListen(true); },
     endListen: function(){ if(lis) stopListen(false); },   // 2026-11-30（v2.9）：聞き取りをここで締めて、ここまでの声を文字にして送る（トライトークの「✅ 依頼終了」）
+    namae:     namae,       // 声に合わせて「あずさ」の名前を整える（読める声はひらがなで、読めない声は外す）
     nameOff:   nameOff,     // 声にする文から「あずさ」の名前を外す（2026-12-30・読み違い対策）
     speak:     speak,       // ⑥ 声の会話：返答を声で読み上げる（リレーの /api/tts）
     synth:     synth,       // ⑥ 声を作るだけ（保存用）。{ blob, route } を返す（2026-11-26）

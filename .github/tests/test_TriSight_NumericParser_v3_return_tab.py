@@ -16,7 +16,7 @@ async def test(p):
     ctx = pg.context
     async def gate(route):
         await route.fulfill(status=200, content_type='application/json', body=json.dumps({'portal': True, 'ok': True}))
-    await ctx.route('**/api/gate', gate)
+    await ctx.route('**/api/gate*', gate)
     async def v5(route):
         await route.fulfill(status=200, content_type='text/html', body='<html><body>本体の代わり</body></html>')
     await ctx.route('**/TriSight_v5.html', v5)

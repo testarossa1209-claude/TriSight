@@ -41,7 +41,7 @@ async def test(p):
                     'fields': {'em1Kind': '相談支援・地域包括', 'em1Org': '試験包括支援センター', 'em1Name': '試験', 'em1Rel': '相談員'}}))
             else:
                 await route.fallback()
-        await pg.route('**/api/gate', doc)
+        await pg.route('**/api/gate*', doc)
         await pg.set_input_files('#rd_file', files=[{'name': 'face.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4 test'}])
         await pg.click('#rd_go'); await pg.wait_for_timeout(800)
         v = await pg.evaluate(VIS, 1)

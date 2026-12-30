@@ -1,6 +1,11 @@
 <!DOCTYPE html><html lang="ja"><head>
 <script src="TriDevice.js"></script>
 <script>
+/* 中継へ送るときに、この画面の製品の名前（?p=）を付ける（ほかの画面と同じ）。
+   2026-12-30（宏史さんの指摘 11:30「トライタイムでは声すら出ていません」）：この画面には無かったため、声と答えを作る中継に断られていた */
+(function(){var P="trisheet",f=window.fetch;if(!f)return;window.fetch=function(u,o){try{var s=typeof u==="string"?u:(u&&u.url)||"";if(s.indexOf("trisight-relay.vercel.app/api/")>=0&&!/[?&]p=/.test(s)){var n=s+(s.indexOf("?")>=0?"&":"?")+"p="+P;u=(typeof u==="string")?n:new Request(n,u);}}catch(e){}return f.call(this,u,o);};})();
+</script>
+<script>
 /* 2026-10-30：開くときの関所（宏史さんの指示「住所を打てば誰でも開ける仕様はなくしてください。最初に開くときだけで問題ありません」）。
    この端末で一度、契約に基本情報シートが含まれる認証コードを確かめるまでは、画面の中身を出さない。
    確かめた後は、開くたびに裏で同じコードを中継に聞き直し、契約が止まっていれば次からまた聞く。 */
@@ -100,7 +105,7 @@ pre.out{white-space:pre-wrap;font-size:12px;font-family:var(--font-mono);backgro
     <div style="font-size:20px;font-weight:500">基本情報シート</div>
   </div>
   <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">発行：合同会社トライサイト</div>
-  <div style="font-size:11px;color:var(--text-muted);margin-top:2px"><span data-tv-row>版 <span id="verLabel">2026-12-30-07</span></span> <span id="verMsg"></span></div>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:2px"><span data-tv-row>版 <span id="verLabel">2026-12-30-08</span></span> <span id="verMsg"></span></div>
   <div style="border-top:1px solid var(--border-strong);margin:8px 0 12px"></div>
   <!-- 2026-10-19：認証コードで端末どうし共有する（宏史さんの指示）。印を付けた端末だけが共有する。部品は TriSheetSync.js -->
   <div id="tssBox" style="margin:0 0 12px;padding:10px 12px;border:0.5px solid var(--border-accent);border-radius:var(--radius);background:var(--surface-1);font-size:13px">
@@ -1808,7 +1813,7 @@ window.addEventListener('storage',e=>{
 })();
 </script>
 <!-- 2026-12-30：声の伴走（あずさ）。この画面の案内の順番・言葉・使い方だけを書く。声・帯は TriBanso.js、始め方と守りは TriBansoHajime.js -->
-<script src="TriBanso.js?v=2.4"></script>
+<script src="TriBanso.js?v=2.5"></script>
 <script src="TriBansoHajime.js?v=1.1"></script>
 <script>
 (function(){

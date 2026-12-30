@@ -36,7 +36,7 @@ class Screen:
         async def gate(route):
             await route.fulfill(status=200, content_type='application/json',
                                 body=json.dumps({'portal': True, 'ok': True, 'items': [], 'records': []}))
-        await pg.route('**/api/gate', gate)
+        await pg.route('**/api/gate*', gate)
         await pg.add_init_script("localStorage.setItem('trisight_access_code','TEST');window.prompt=()=>'TEST';")
         await pg.goto(base() + name); await pg.wait_for_timeout(800)
         await self.unlock()

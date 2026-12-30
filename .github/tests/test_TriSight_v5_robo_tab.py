@@ -21,7 +21,7 @@ def make(name, shot):
         async def gate(route):
             await route.fulfill(status=200, content_type='application/json',
                                 body=json.dumps({'portal': True, 'ok': True, 'items': [], 'records': []}))
-        await ctx.route('**/api/gate', gate)
+        await ctx.route('**/api/gate*', gate)
         await ctx.add_init_script("localStorage.setItem('trisight_access_code','TEST');window.prompt=()=>'TEST';")
         try:
             base = 'http://127.0.0.1:%d/' % port

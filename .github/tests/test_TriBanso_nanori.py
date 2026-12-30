@@ -42,7 +42,7 @@ async def test(p):
         for f, ga, na in GAMEN:
             pg = await open_(f, {'n': '花子', 'y': 'はなこ'}); t = await pg.evaluate(MSG); s = 'おはようございます、花子さん。%sナビゲーターの%sです。12月30日、水曜日です。' % (ga, na)
             assert t.startswith(s), f + ' のご挨拶が違います：' + t; print('文字', t)
-            k = await koe(pg); ks = s.replace('花子', 'はなこ').replace('ナビゲーターのあずさです', 'ナビゲーターです'); assert k.startswith(ks), f + ' の声が違います：' + k
+            k = await koe(pg); ks = s.replace('花子', 'はなこ'); assert k.startswith(ks), f + ' の声が違います：' + k
             if f in ('TriGate.html', 'TriSight_v5.html', 'TriTime.html'): await shot(pg, 'nanori_%s.png' % f[:-5])
             if f == 'TriGate.html':   # ④
                 await pg.fill('#tgHjT', '寒いですね'); await pg.click('#tgHjS'); await pg.wait_for_function("() => /そうですね/.test(" + MSG + ")", timeout=9000)
@@ -55,7 +55,7 @@ async def test(p):
                 await pg.wait_for_function("w => document.getElementById('tgBansoMsg').innerText.indexOf(w) === 0", arg=sh + 'ここからは、私、' + na + 'がナビゲートします。', timeout=15000)
                 await shot(pg, 'shokai_%s.png' % f[:-5])
             await pg.context.close()
-        pg = await open_('TriSight_v5.html', {'n': 'あずさ', 'y': 'あずさ'}); k = await koe(pg); assert k.startswith('おはようございます、あずささん。トライサイトナビゲーターです。'), '呼び名が「あずさ」の方の声が違います：' + k; await pg.context.close()
+        pg = await open_('TriSight_v5.html', {'n': 'あずさ', 'y': 'あずさ'}); k = await koe(pg); assert k.startswith('おはようございます、あずささん。トライサイトナビゲーターのあずさです。'), '呼び名が「あずさ」の方の声が違います：' + k; await pg.context.close()
         # ③
         pg = await open_('TriGate.html', {'no': 1}); t = await pg.evaluate(MSG); assert t.startswith('おはようございます。トライゲイトナビゲーターのなぎさです。12月30日'), t
         await pg.click('#tgYbKae'); await pg.click('#tgYbMou'); await pg.wait_for_function("() => /アテンドして/.test(" + MSG + ")", timeout=5000)

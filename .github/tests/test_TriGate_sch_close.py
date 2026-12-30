@@ -18,7 +18,7 @@ async def test(p):
         pg = await ctx.new_page()
         async def gate(route):  # 手元の http から中継へは別の場所への問い合わせになるため、許可の印を付けて答える
             await route.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS'}, body=json.dumps({'portal': True, 'ok': True, 'items': [], 'records': []}))
-        await pg.route('**/api/gate', gate)
+        await pg.route('**/api/gate*', gate)
         # 入口は「この端末で確かめ済み」の印を置いて通す（製品の画面は変えない）
         await pg.add_init_script("localStorage.setItem('trisight_access_code','TEST');localStorage.setItem('trisight_open_trigate','1');localStorage.setItem('trisight_open_trigate_code','TEST');window.prompt=()=>'TEST';")
         await pg.goto('http://127.0.0.1:%d/TriGate.html' % port); await pg.wait_for_timeout(1500)

@@ -46,7 +46,7 @@ def ev(pg, code):
 async def start(p):
     s = Screen(); pg = await s.open(p, 'TriTime.html', w=1300)
     await pg.route('**/TriTime.html', page)
-    await pg.unroute('**/api/gate'); await pg.route('**/api/gate', gate)
+    await pg.unroute('**/api/gate*'); await pg.route('**/api/gate*', gate)
     await pg.add_init_script(BASE + 'window.confirm=function(){return true;};'); await pg.reload(); await pg.wait_for_timeout(2000)
     if await pg.is_visible('#ogGo'): await pg.click('#ogGo'); await pg.wait_for_timeout(2000)
     return s, pg

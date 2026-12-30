@@ -87,7 +87,7 @@
   var ready = null;
   function parts(){
     if(!ready){
-      ready = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.12"))
+      ready = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.13"))
         .then(function(){ return window.TriSecretaries ? null : load("TriSecretaries.js"); });
       ready.catch(function(){ ready = null; });
     }
@@ -170,7 +170,7 @@
     }); });
   }
   /* 声で読み違える言葉を、読み方に置き換えてから声にする（画面の文字はそのまま） */
-  /* 「あずさ」の名前は、漢字の梓でも「あさみ」と読み違えたので、声を作る側（TriVoiceEngine.js の nameOff）で声からだけ外す（2026-12-30） */
+  /* 「あずさ」の名前は、声を作る側（TriVoiceEngine.js の namae）で整える。読み違える声のときだけ、名前を外す（2026-12-30） */
   var YOMI = [[/申請の素/g, "申請のもと"], [/素情報/g, "もと情報"]];
   function yomi(t){ t = String(t || ""); YOMI.forEach(function(r){ t = t.replace(r[0], r[1]); }); return t; }
   /* ご挨拶は、宏史さんが耳で確かめて選んだ録音を鳴らす（作り直さないので、名前の読みが揺れない・2026-12-30）。
@@ -185,14 +185,14 @@
   function tsukuru(moto, o){
     moto = na(moto);
     /* 呼び名を入れて読む文は、ご本人の呼び名があずさの名前と同じ字でも外さない（raw）。
-       そのため、文の中のあずさの名乗りは、呼び名を入れる前に外しておく（2026-12-30：ご挨拶に名乗りが入ったため） */
+       そのため、文の中のあずさの名乗りは、呼び名を入れる前に整えておく（2026-12-30：ご挨拶に名乗りが入ったため） */
     var raw = !!(o && o.raw), yobu = /\{呼\}/.test(moto);
     return rokuon(moto).then(function(o){ return o || parts().then(function(){
-      var bun = moto;
-      if(yobu && !raw){ if(window.TriVoice && window.TriVoice.nameOff) bun = window.TriVoice.nameOff(bun, cfg.tantou === "azusa"); raw = true; }
-      var text = yomi(voc(bun));
       var sec = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC[cfg.tantou];
       if(!window.TriVoice || !window.TriVoice.synth || !sec) return null;
+      var bun = moto;
+      if(yobu && !raw){ if(window.TriVoice && window.TriVoice.namae) bun = window.TriVoice.namae(bun, sec.voice); raw = true; }
+      var text = yomi(voc(bun));
       return window.TriVoice.synth(text, sec.voice, raw ? { raw: true } : undefined);
     }); });
   }
@@ -867,7 +867,7 @@
   });
 
   window.TriBanso = {
-    version: "2.4",
+    version: "2.5",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,

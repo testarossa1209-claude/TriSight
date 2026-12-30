@@ -39,7 +39,7 @@ class MicScreen(Screen):
             await route.fulfill(status=200, content_type='application/json', body=json.dumps({'text': SAID}))
         async def ai(route):
             await route.fulfill(status=200, content_type='application/json', body=json.dumps({'content': [{'type': 'text', 'text': json.dumps(AI, ensure_ascii=False)}]}))
-        await pg.route('**/api/gate', gate); await pg.route('**/api/transcribe', stt); await pg.route('**/api/anthropic', ai)
+        await pg.route('**/api/gate*', gate); await pg.route('**/api/transcribe', stt); await pg.route('**/api/anthropic', ai)
         await pg.add_init_script("localStorage.setItem('trisight_access_code','TEST');window.prompt=()=>'TEST';")
         await pg.goto('file://' + os.path.join(ROOT, name)); await pg.wait_for_timeout(800)
         if await pg.query_selector('#ogGo'):

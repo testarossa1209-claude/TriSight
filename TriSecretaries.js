@@ -33,7 +33,7 @@
   };
   var SEC = {
     azusa:   { name:'あずさ', role:'構想', tag:'自由な発想で、これからの姿を描く',
-               voice:{ vendor:'google', voice:'Sulafat',  model:'gemini-3.1-flash-tts-preview', instructions:'柔らかく明るい口調で、親しみを込めて話す。' } },
+               voice:{ vendor:'google', voice:'Sulafat',  model:'gemini-3.8-flash-tts', instructions:'柔らかく明るい口調で、親しみを込めて話す。' } },
     nagisa:  { name:'なぎさ', role:'検証', tag:'現実の手順に落とし込み、再現性を確かめる',
                voice:{ vendor:'google', voice:'Achernar', model:'gemini-3.1-flash-tts-preview', instructions:'温かく、迎え入れるような口調で、落ち着いて丁寧に話す。' } },
     tsukasa: { name:'つかさ', role:'評価', tag:'忖度せず、現実に照らして評価する',

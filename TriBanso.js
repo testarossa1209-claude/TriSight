@@ -266,6 +266,9 @@
     + "#tgKiku .ft{display:flex;gap:6px;padding:8px 14px 12px}#tgKiku input{flex:1;min-width:0;font:inherit;font-size:16px;padding:7px 10px;border:1px solid #c9d1dc;border-radius:8px;background:#fff;color:#16213a}"
     + "#tgKiku button{font:inherit;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:8px;padding:6px 12px;cursor:pointer}"
     + "@media (max-width:560px){#tgBanso{padding-left:86px;min-height:92px}#tgBanso #tgBansoKao{left:10px;width:68px}#tgBansoKao .tgKao{width:68px;height:68px}#tgNavi .tgKao{width:150px;height:150px}}"
+    /* 聞いている間の合図（2026-12-30 11:03 の宏史さんの指摘「絵を押して、マイクボタンを押さないと声では入力できません」：聞き取りは始まっていたが、合図が小さな灰色の文字だけだった） */
+    + ".tgKiiteru{background:#d62828!important;border-color:#d62828!important;color:#fff!important;animation:tgKikiA 1.1s ease-in-out infinite}@keyframes tgKikiA{0%,100%{box-shadow:0 0 0 0 rgba(214,40,40,.55)}50%{box-shadow:0 0 0 9px rgba(214,40,40,0)}}"
+    + ".tgKikuBun{color:#b42318!important;font-size:15px!important;font-weight:bold}"
     + "@media print{#tgKiku,#tgNavi{display:none!important}#tgBanso{display:none!important}.tgGlow{outline:none!important;animation:none!important}.tgArrow{display:none!important}}";
   document.head.appendChild(css);
   var bar = document.createElement("div");
@@ -684,13 +687,31 @@
       var t = moji(s), el = pickEl(s.el);
       var key = val(s.key); my.step = s;
       if(my.cur !== key){
-        cutTour(); my.cur = key; text(t); nx.innerHTML = askb(); glow(el); my.el = el;
+        cutTour(); my.cur = key; if(my.machi){ my.machi = null; note(""); } text(t); nx.innerHTML = askb(); glow(el); my.el = el;
         RP = function(){ speak(true); };
         speak();
+        if(s.talk || /お待ちください/.test(t)) my.machi = { t0: Date.now(), last: Date.now(), n: 0, bun: t };
+      }else if(my.machi){ matsu(s);
       }else{
         if(msg.textContent !== dsp(t)) msg.textContent = dsp(t);   /* 会社を切り替えたとき等 */
         if(el !== my.el || (el && !el.classList.contains("tgGlow"))){ glow(el); my.el = el; }   /* 描き直されて光が消えたとき */
       }
+    }
+    /* 待っていただく段（「お待ちください」の段）では黙らない（2026-12-30 10:59 の宏史さんの指摘「発掘中も黙ってますね」）。
+       下の1行に、今の進み具合（s.line）と経過の秒数を出し、前の声が終わって少し間を置いてから、今していることを話す。
+       s.talk は、話す文の並び、または (何番目か) を受けて次の文を返す関数（"" なら、いつもの「まだ続いています」）。段が終われば、look が次の段へ移す */
+    function matsu(s){
+      var w = my.machi, now = Date.now(), l = "", x = "";
+      try{ l = String(s.line ? s.line() : "").replace(/\s+/g, " ").trim(); }catch(_){}
+      if(l.length > 80) l = l.slice(0, 80) + "…";
+      note((l ? l + "　" : "") + "（" + Math.round((now - w.t0) / 1000) + "秒）");
+      if(!my.unlock || qWait > 0 || kikichu() || document.hidden || (cfg.busy && cfg.busy())){ w.last = now; return; }
+      if(now - w.last < (w.hoka ? 20000 : 7000)) return;
+      try{ x = typeof s.talk === "function" ? s.talk(w.n) : (s.talk || [])[w.n]; }catch(_){}
+      w.n++; w.hoka = !x; w.last = now;
+      x = x || "まだ続いています。止まってはいませんので、このままお待ちください。";
+      text(x); my.talking = say(x);
+      var p = my.talking; if(p) p.then(function(){ if(my.talking === p) my.talking = null; });
     }
     my.iv = setInterval(look, 500);
     look();
@@ -769,13 +790,19 @@
     return function(){ if(ro) ro.disconnect(); mo.disconnect(); window.removeEventListener("resize", yobu); if(raf) cancelAnimationFrame(raf); };
   }
 
+  /* 聞いている間：🎤を赤く光らせ、「聞いています」を大きく出す。聞き終わったら戻す */
+  var KIKU = "🔴 聞いています。そのままお話しください（話し終えると、自動で送ります）", KIKENAI = "声が聞こえなかったので、聞き取りを止めました。話すときは、🎤を押してください。";
+  function kikiHyouji(btn, line, on){ if(btn) btn.classList.toggle("tgKiiteru", !!on); if(line) line.classList.toggle("tgKikuBun", !!on); }
+
   /* 共通の「あずさに聞く」の窓。開く関数を返す（onAsk に渡す）。開くと、すぐ声を聞き取り始める。
      o＝{ rule:その画面での答え方の決まり, context:毎回渡す説明を返す, note:窓に出しておく断り }。
      画面の中身（お名前など）は渡さない。渡すのは context が返したものと、ご本人が話した言葉だけ */
   function askBox(o){
+    var kaiwa = false;   /* 声で聞かれたら、答えを読み終えた後に続けて聞く（続けて質問するたびに🎤を押さなくてよいように） */
+    function hyouji(v){ if(box) kikiHyouji(box.querySelector('[data-k="mic"]'), st, v); }
     var box = null, log, st, inp, hist = [], busy = false, gen = 0, yameru = null;
     function line(who, t){ var p = document.createElement("p"), b = document.createElement("b"); b.textContent = who; p.appendChild(b); p.appendChild(document.createTextNode(t)); log.appendChild(p); log.scrollTop = log.scrollHeight; }
-    function hush(){ gen++; try{ if(window.TriVoice && window.TriVoice.stopListen) window.TriVoice.stopListen(); }catch(_){} }
+    function hush(){ gen++; hyouji(false); try{ if(window.TriVoice && window.TriVoice.stopListen) window.TriVoice.stopListen(); }catch(_){} }
     function close(){ hush(); stop(); if(yameru){ yameru(); yameru = null; } if(box){ box.remove(); box = null; } }
     function send(t){
       t = String(t || "").trim(); if(!t || busy || !box) return;
@@ -786,7 +813,7 @@
       }).then(function(a){
         a = String(a || "").replace(new RegExp("^\\s*" + na("{名}") + "[：:]\\s*"), "").trim();
         hist.push({ role: "assistant", content: a }); hist = hist.slice(-20);
-        if(box){ line(na("{名}"), a); st.textContent = ""; say(a); }
+        if(box){ line(na("{名}"), a); st.textContent = ""; var g = gen; Promise.resolve(say(a)).then(function(){ if(kaiwa && box && g === gen) listen(); }); }
       }).catch(function(e){ hist.pop(); if(box) st.textContent = na("{名}に届きませんでした：") + (e && e.message ? e.message : e); })
       .then(function(){ busy = false; });
     }
@@ -795,10 +822,10 @@
       parts().then(function(){
         if(g !== gen || !box) return;
         if(!window.TriVoice || !window.TriVoice.listen){ st.textContent = "この端末は声の会話に未対応です（文字で入力してください）。"; return; }
-        window.TriVoice.listen({ language: "ja", endSilenceMs: 1300, listeningMessage: "聞いています…（話し終えると自動で送ります）",
-          status: function(t){ if(g === gen && t && box) st.textContent = t; },
-          onText: function(t){ if(g !== gen) return; gen++; if(box) st.textContent = ""; send(t); },
-          onEnd: function(why){ if(g === gen && why === "nospeech" && box) st.textContent = "声が聞こえませんでした。もう一度🎤を押してください。"; } });
+        window.TriVoice.listen({ language: "ja", endSilenceMs: 1300, noSpeechMs: 30000, listeningMessage: KIKU,
+          status: function(t){ if(g === gen && t && box){ st.textContent = t; hyouji(t === KIKU); } },
+          onText: function(t){ if(g !== gen) return; gen++; hyouji(false); if(box) st.textContent = ""; kaiwa = true; send(t); },
+          onEnd: function(why){ if(g !== gen || !box) return; hyouji(false); if(why === "nospeech"){ kaiwa = false; st.textContent = KIKENAI; } } });
       }).catch(function(e){ if(box) st.textContent = String(e && e.message || e); });
     }
     return function(){
@@ -811,9 +838,9 @@
         line(na("{名}"), "何でもお聞きください。" + (o.note || ""));
         box.addEventListener("click", function(ev){
           var k = ev.target.getAttribute && ev.target.getAttribute("data-k");
-          if(k === "x") close(); else if(k === "mic") listen(); else if(k === "send"){ hush(); var v = inp.value; inp.value = ""; send(v); }
+          if(k === "x") close(); else if(k === "mic") listen(); else if(k === "send"){ kaiwa = false; hush(); var v = inp.value; inp.value = ""; send(v); }
         });
-        inp.addEventListener("keydown", function(ev){ if(ev.key === "Enter" && !ev.isComposing){ hush(); var v = inp.value; inp.value = ""; send(v); } });
+        inp.addEventListener("keydown", function(ev){ if(ev.key === "Enter" && !ev.isComposing){ kaiwa = false; hush(); var v = inp.value; inp.value = ""; send(v); } });
       }
       if(!yameru) yameru = osameru(box, log);
       listen();
@@ -840,7 +867,7 @@
   });
 
   window.TriBanso = {
-    version: "2.3",
+    version: "2.4",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,
@@ -854,6 +881,10 @@
     show: show, guide: guide, seq: seq, walk: walk, waitTalk: waitTalk, tour: tour, hello: hello, askBox: askBox, osameru: osameru, end: end,
     glow: glow, note: note, text: text,
     /* 帯の中の部品（ボタンを足す・文字を書くため） */
+    /* 聞いている間の合図 */
+    KIKU: KIKU, KIKENAI: KIKENAI, kikiHyouji: kikiHyouji,
+    /* 段の案内（tour）が出ているか */
+    touring: function(){ return !!T; },
     el: { bar: bar, msg: msg, next: nx, sub: sub, end: part("tgBansoEnd") }
   };
   drawTantou(); drawVoice();

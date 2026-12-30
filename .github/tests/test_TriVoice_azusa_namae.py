@@ -48,7 +48,7 @@ async def test(p):
         for a, z in (('秘書の梓です。', '秘書のあずさです。'), ('アズサです。', 'あずさです。'), ('梓川の事業所です。', '梓川の事業所です。')): assert await pg.evaluate("t => TriVoice.namae(t, " + V + ")", a) == z, a
         assert await pg.evaluate("TriVoice.namae('あずさです。', { voice: 'Sulafat', model: 'gemini-3.1-flash-tts-preview' })") == 'はい。', '読めないモデルで名前を外していません'
         words = await pg.evaluate("[].map.call(document.querySelectorAll('#aisatsu .read'), e => e.textContent)")
-        src = open(os.path.join(os.path.dirname(__file__), '..', '..', 'TriBanso.js'), encoding='utf-8').read().replace('{名}', 'あずさ')   # 2026-12-30-10：ご挨拶の名前は、担当の名前が入る
+        src = open(os.path.join(os.path.dirname(__file__), '..', '..', 'TriBanso.js'), encoding='utf-8').read().replace('{係}', 'トライサイトシステムメインナビゲーター').replace('{名}', 'あずさ')   # 2026-12-30-10：ご挨拶の名前は、担当の名前が入る
         assert len(words) == 1 and all('"' + w + '"' in src for w in words), '③選ぶ画面の言葉が、TriBanso.js のご挨拶と違います：%s' % words
         row = '#aisatsu [data-ai="0"] '
         assert await pg.is_disabled(row + '[data-ai-do="save"]'), '③聞く前に保存できてしまいます'

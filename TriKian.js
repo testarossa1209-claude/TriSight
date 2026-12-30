@@ -159,7 +159,7 @@
     var g = el("div", "gyo");
     my.okuruB = btn("答える", function(){ koeDe = false; hush(); my.okuru(my.inp.value); }, "go");
     my.mic = btn("🎤 声で答える", listen);
-    my.wakaran = btn("まだ分からない", function(){ hush(); my.wa = (my.wa || 0) + 1; my.kari = !!(x.era && x.era.length); my.okuru("まだ分かりません。"); });
+    my.wakaran = btn("まだ分からない", function(){ hush(); my.okuru("まだ分かりません。"); });
     g.appendChild(my.okuruB); g.appendChild(my.mic);
     if(my.kaisu > 1 || my.kai) g.appendChild(my.wakaran);
     g.appendChild(btn("自分で書く", function(){ var k = my.k; jibun[k] = true; tojiru(); id(k).focus(); }));
@@ -169,6 +169,7 @@
       t = String(t || "").trim(); if(!t){ my.st.textContent = "答えを書いてください。"; return; }
       if(kangae || S !== my) return;
       my.inp.value = t;
+      if(t.length <= 16 && /(分か|わか)(ら(ない|ん|ず)|りません)/.test(t)){ if(!my.okutta) my.wa = (my.wa || 0) + 1; my.kari = !!(x.era && x.era.length); }   /* 声や文字で「分からない」と答えたときも同じ */
       if(!my.okutta){ my.hist.push({ role: "assistant", content: "質問：" + x.q }, { role: "user", content: t }); my.moto.push(t); my.okutta = t; }
       else { my.hist[my.hist.length - 1].content = t; my.moto[my.moto.length - 1] = t; }   /* 届かなかった後の送り直し。直した答えに置き換える */
       kangaeru(my);

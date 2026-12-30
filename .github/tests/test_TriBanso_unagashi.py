@@ -44,7 +44,7 @@ async def test(p):
             await pg.context.close()
         # ② 会社を選ぶ段
         pg = await open_('TriGate.html', 0, LIB, 4000); await pg.wait_for_selector('#tgNavi', timeout=20000); await pg.click('#tgNaviGo')
-        await bar(pg, 'はじめに、調べる会社を決めます'); t = await pg.evaluate(MSG)
+        await bar(pg, '調べる前に要るのは'); t = await pg.evaluate(MSG)
         assert t.endswith('それでは、操作をお願いします。まず、光っている「診断する会社」の欄で、会社を選んでください。'), t
         assert WAKARU not in await pg.evaluate(SUB); await shot(pg, 'unagashi_2_onegai.png')
         # ③ 声かけ。1回だけ

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """トライゲイトを開いた時からの伴走と、声の伴走の共通部品 TriBanso.js の試験（2026-12-29-01）
-① 会社が無い → 「シートから読み込む」が光る／会社がある → 会社の名前を言い「新着探索」が光る
+① 会社が無い → 基本情報の登録を先に案内し「基本情報シート」の所が光る／会社がある → 会社の名前を言い「新着探索」が光る
 ② 新着探索の間は待つ案内 → 一覧が出たら「詳細」 → 詳細を開いたら「この補助金を取る」が光る。声は重ならず、同じ段は二度話さない
 ③ 帯の「声を切る」で声が止まり、画面のスイッチも切になる。「声を入れる」で今の案内を読む
 ④ 帯の「閉じる」の後は、段が進んでも出てこない。伴走（tgBanso）が始まったら、開いた時からの案内は退く
@@ -50,7 +50,7 @@ async def test(p):
         if SHOTS: os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'bansou_0_aisatsu.png'))
         nv = await pg.inner_text('#tgNavi'); assert '曜日です。' in nv and not await pg.is_visible('#tgBanso'), '最初のナビゲーターの画面が違います：' + nv
         assert await pg.evaluate("fetch('nagisa.png').then(r => r.ok)"), 'なぎさの絵がありません'
-        await said(pg, 'シートから読み込む'); assert '曜日です。' in await pg.evaluate("window.__koe.log[0]"), '最初の声がご挨拶ではありません'; await glow(pg, '#digFromSheet'); await shot(pg, 'bansou_1_touroku.png')
+        await said(pg, 'シートから読み込む'); assert '曜日です。' in await pg.evaluate("window.__koe.log[0]"), '最初の声がご挨拶ではありません'; await glow(pg, '#digSheetWrap'); await shot(pg, 'bansou_1_touroku.png')
         await pg.context.close()
         # ① 会社がある
         init = "try{localStorage.setItem('trisight_dig_company'," + json.dumps(json.dumps(CO)) + ");localStorage.setItem('trisight_dig_company_lib'," + json.dumps(json.dumps({"試験交通株式会社": CO})) + ");}catch(_){}"

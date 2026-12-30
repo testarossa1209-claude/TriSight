@@ -1,5 +1,5 @@
 /*! ===========================================================================
- *  TriVoiceEngine.js  —  TriSight® 横串・共通音声エンジン（正）  v2.10（2026-12-25：会話で先に文字にし始める early／2026-11-30：会議室向けの聞き取り room／2026-11-26：声の保存用 synth／声の会話 listen・speak／2026-11-15：録音の取り消し・元に戻す・今入れた分を取り消す／2026-10-28：欄ごとの「話して入力」fieldMics／2026-10-15：小さいマイク small）
+ *  TriVoiceEngine.js  —  TriSight® 横串・共通音声エンジン（正）  v2.14（2026-12-30：右下のマイクの言葉を先に画面へ渡す before・1回押すだけの auto／2026-12-25：会話で先に文字にし始める early／2026-11-30：会議室向けの聞き取り room／2026-11-26：声の保存用 synth／声の会話 listen・speak／2026-11-15：録音の取り消し・元に戻す・今入れた分を取り消す／2026-10-28：欄ごとの「話して入力」fieldMics／2026-10-15：小さいマイク small）
  *  ---------------------------------------------------------------------------
  *  役割：録音 → リレー → 文字起こし(OpenAI) → ［任意］AI構造化(Claude) → 落とし込み
  *  構成：iPad Safari でも確実に動く MediaRecorder 方式。
@@ -463,6 +463,8 @@
       var n = dict.last;
       /* 2026-10-27：ボタンを1つに。文字の欄を押した直後でなければ「声で操作」として聞く（command を一緒に使っているときだけ） */
       var fresh = n && document.body.contains(n) && (document.activeElement === n || (Date.now() - (dict.blurAt || 0)) < 2000);
+      /* 2026-12-30：携帯では、1回押して話せば、話し終わりで自動で止める（もう一度押さなくてよい） */
+      if(!fresh && cmd && cmd.merged && cmd.auto && cmd.auto()){ autoListen(btn); return; }
       if(!fresh && cmd && cmd.merged){ cmd.owner.button = btn; startRec(cmd.owner); return; }
       if(!n && dict.lastEx){
         dictTip('この欄は音声入力の対象外です（個人の情報を外へ送らない欄のため）。手で入力してください。', 'warn'); return;
@@ -551,6 +553,22 @@
     if(cl[0].sc < 0.6){ cmdTip('「' + cl[0].t + '」でよければ押してください（聞き取った言葉：「' + txt + '」）', '', cl.slice(0, 3)); return; }
     setTimeout(function(){ doAct(cl[0]); }, sets.length ? 300 : 0);
   }
+  /* 2026-12-30（宏史さんの承認 15:07「予定の声入力をトライタイム1つにまとめる」）：
+     before(言葉) … ボタンを探す前に画面側へ渡す。画面が引き受けたら、知らせる文（または true）を返す。返さなければ、これまでどおりボタンを探す
+     auto() … true を返す端末では、1回押すだけで聞き取り、話し終わりで自動で止める */
+  function cmdText(txt){
+    var r = null; try{ r = cmd.before ? cmd.before(txt) : null; }catch(e){ r = null; }
+    if(r){ cmdTip(r === true ? '' : r, 'done'); return; }
+    runCommand(txt);
+  }
+  function autoListen(btn){
+    if(lis){ stopListen(false); btn.classList.remove('listening'); return; }
+    btn.classList.add('listening');
+    listen({ sttPath: cmd.owner.conf.sttPath, relay: cmd.owner.conf.relay, endSilenceMs: 2500, hint: cmd.sttPrompt || '', status: function(t){ cmdTip(t, /失敗|エラー|できません|未対応|不一致|認識できません/.test(t) ? 'warn' : ''); },
+      listeningMessage: cmd.listeningMessage || '聞いています… 話し終えると自動で入ります。',
+      onText: function(t){ btn.classList.remove('listening'); cmdText(t); },
+      onEnd: function(why){ btn.classList.remove('listening'); if(why === 'nospeech' || why === 'noise') cmdTip('声が聞こえませんでした。もう一度マイクを押して話してください。', 'warn'); } });
+  }
   function command(opts){
     opts = opts || {};
     if(cmd) return;
@@ -569,10 +587,10 @@
     btn.title = '押してから「予定タブ」「組み方を出す」「11月2日」「看護一郎さん」のように、押したいボタンや選びたいものの名前を話し、もう一度押します';
     var tip = document.createElement('div'); tip.className = 'tv-cmd-tip'; tip.setAttribute('role', 'status');
     document.body.appendChild(tip); document.body.appendChild(btn);
-    cmd = { btn:btn, tip:tip, exclude:opts.exclude || '', merged:merged };
+    cmd = { btn:btn, tip:tip, exclude:opts.exclude || '', merged:merged, before:opts.before || null, auto:opts.auto || null, sttPrompt:opts.sttPrompt || '', listeningMessage:opts.listeningMessage || '' };
     if(merged) tip.style.right = '16px';
     cmd.owner = { button:btn, conf:cfg, recordingMessage:merged ? '聞いています… 押したいボタンやタブの名前を話し、もう一度マイクを押してください。（文字を入れたいときは、先に欄を押してからマイクを押します）' : '聞いています… 押したいボタンや選びたいものの名前を話し、もう一度「声で操作」を押してください。',
-      status:function(t){ cmdTip(t, /失敗|エラー|できません|未対応|不一致|認識できません/.test(t) ? 'warn' : ''); }, onText:runCommand };
+      status:function(t){ cmdTip(t, /失敗|エラー|できません|未対応|不一致|認識できません/.test(t) ? 'warn' : ''); }, onText:cmdText };
     btn.addEventListener('click', function(){ if(rec.owner === cmd.owner && isRecording()){ stopRec(); return; } startRec(cmd.owner); });
   }
 
@@ -685,6 +703,7 @@
   function listen(opts){
     opts = opts || {};
     var c = merge(opts), say = opts.status || function(){};
+    if(opts.hint) c.sttPrompt = opts.hint;   /* 2026-12-30：語の手がかり。sttPrompt で渡しても merge で落ちて届いていないため、右下のマイク（auto）はこちらで渡す */
     var endMs = opts.endSilenceMs || 1300, waitMs = opts.noSpeechMs || 12000, maxMs = opts.maxMs || 90000;
     if(!global.MediaRecorder || !navigator.mediaDevices || !(global.AudioContext || global.webkitAudioContext)){
       say('この端末は声の会話に未対応です（文字で入力してください）。'); if(opts.onEnd) opts.onEnd('unsupported'); return;

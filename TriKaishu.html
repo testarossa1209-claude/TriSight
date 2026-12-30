@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>トライタイム 改修画面</title>
+<link rel="icon" type="image/png" href="TriTime_icon_192.png">
+<script src="TriDevice.js"></script>
+<!-- 2026-12-30-01（宏史さんの指示 14:20「改修、アップデート専用の画面を作っておきたい」）
+     職員から不具合の連絡があったとき、その人の画面と引き出しを見て、直した後の画面を確かめてから本番に出すための画面。
+     ・見せるのは、本番の TriTime.html そのもの（写しは持たない。だからいつも今の本番と同じ）。
+     ・枠（iframe）は sandbox で切り離し、記録の入れ物はこの枠の中だけの物に差し替える。この端末の本番の記録・認証コードは読めず、書けない。
+     ・中継（保存・AI・声）への頼みは、枠の中で止めて見本の答えを返す。職員・利用者は見本の名前だけ。
+     ・「直した後」は、GitHub の申請（まだ本番に出ていない直し）の中身を取って、同じ枠で動かす。
+     ・開けるのは、野木画面を開ける端末だけ -->
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:'Noto Sans JP','Hiragino Sans','Yu Gothic UI',Meiryo,sans-serif;color:#16213a;background:#eef1f5;font-size:15px;line-height:1.6}
+  header{background:#10243b;color:#fff;padding:10px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap} header b{font-size:19px} header .v{font-size:12px;opacity:.8}
+  .note{font-size:13px;opacity:.9} button,select,textarea,input{font:inherit}
+  button{border:1px solid #afb8c1;background:#fff;color:#16213a;border-radius:8px;padding:7px 14px;cursor:pointer} button.go{background:#10243b;color:#fff;border-color:#10243b;font-weight:700} button:disabled{opacity:.5;cursor:default}
+  select{padding:7px 10px;border:1px solid #afb8c1;border-radius:8px;background:#fff;max-width:100%}
+  .top{background:#fff;border-bottom:1px solid #d5dce5;padding:10px 18px;display:flex;gap:16px;flex-wrap:wrap;align-items:end} .top label{display:block;font-size:12.5px;font-weight:700;color:#3a4a63}
+  main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;padding:14px 18px;align-items:start} .card{background:#fff;border:1px solid #d5dce5;border-radius:12px;padding:12px 14px;margin-bottom:12px} h2{font-size:16px;margin:0 0 6px}
+  .dw{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin:5px 0;padding:8px 10px} .dw.on{border-color:#1f5aa6;background:#eaf2fc;font-weight:700} .dw .m{margin-left:auto;font-size:12.5px;white-space:nowrap} .dw .ok{color:#1f7a4a;font-weight:700} .dw .ng{color:#b42318;font-weight:700} .dw small{color:#69748a;font-weight:400}
+  #waku{position:relative;overflow:hidden;background:#fff;border:1px solid #afb8c1;border-radius:12px} #waku iframe{border:0;transform-origin:0 0;display:block;background:#fff}
+  #jotai{font-size:13.5px;margin:0 0 8px;min-height:1.6em} #jotai.ng{color:#b42318;font-weight:700} textarea{width:100%;min-height:90px;border:1px solid #afb8c1;border-radius:8px;padding:8px}
+  #tojiru{position:fixed;inset:0;background:#10243b;color:#fff;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;font-size:17px;z-index:9} [hidden]{display:none!important}
+  code{display:block;background:#f3f5f8;border:1px solid #d5dce5;border-radius:8px;padding:8px;font-size:12.5px;word-break:break-all;user-select:all}
+  @media (max-width:900px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="tojiru" hidden><div>この画面は、野木画面を開ける端末だけで使えます。<br><br><a href="TriTime.html" style="color:#ffd27a">トライタイムを開く</a></div></div>
+<header><b>トライタイム 改修画面</b><span class="v">版 <span id="verLabel">2026-12-30-01</span></span><span class="note">見本の職員と利用者で動いています。ここで何を押しても、本番の記録は変わりません。</span><span style="flex:1"></span><div id="tsBackBar"><button type="button" id="modoru">‹ 前のページに戻る</button></div></header>
+<div class="top">
+  <div><label for="dare">だれの画面で見るか</label><select id="dare"></select></div>
+  <div><label for="oki">端末</label><select id="oki"><option value="1300x850">パソコン</option><option value="820x1100">iPad（縦）</option><option value="390x780">iPhone</option></select></div>
+  <div><label for="ban">どちらの画面を見るか</label><select id="ban"><option value="">いまの本番</option></select></div>
+  <div><button type="button" class="go" id="hiraku">この条件で開き直す</button></div>
+</div>
+<main>
+  <div>
+    <div class="card"><h2>引き出し</h2>
+      <p style="margin:0 0 6px;font-size:13px;color:#3a4a63">押すと右の画面で開きます。その人の画面に出ない引き出しも、ここでは開けます。</p>
+      <div id="dws"></div>
+      <button type="button" class="go" id="zenbu" style="width:100%;margin-top:8px">全部の引き出しを点検する</button></div>
+    <div class="card"><h2>不具合をなぎさに渡す</h2>
+      <p style="margin:0 0 6px;font-size:13px;color:#3a4a63">職員から聞いたことを書いて写すと、いま見ている画面・版・引き出し・点検の結果が付きます。なぎさとの会話に貼ってください。</p>
+      <textarea id="kiita" placeholder="例：島さん。お知らせを開くと、送るボタンが出ない"></textarea>
+      <button type="button" class="go" id="utsusu" style="width:100%;margin-top:6px">渡す文を写す</button><div id="utsushi" style="font-size:13px"></div></div>
+    <div class="card" id="dasu" hidden><h2>直しを本番に出す</h2>
+      <p style="margin:0 0 6px;font-size:13px;color:#3a4a63">右の画面でよければ、下の住所をChromeのアドレス欄に貼って開き、印3つとマージを押してください。マージすると、職員の画面も新しくなります。</p>
+      <code id="url"></code><button type="button" id="urlc" style="margin-top:6px">住所を写す</button></div>
+  </div>
+  <div><p id="jotai">開いています…</p><div id="waku"></div></div>
+</main>
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var reg = ""; try{ reg = localStorage.getItem("tritime_zreg"); }catch(e){}
+if(reg !== "1"){ $("tojiru").hidden = false; return; }
+var REPO = "testarossa1209-claude/TriSight", BASE = location.href.replace(/[^\/]*([?#].*)?$/, "");
+
+/* だれの画面で見るか。dept＝使う部署、me＝この端末を使う人 */
+var DARE = [
+  { k:"kango", t:"訪問看護部の職員", dept:"nurse", me:"s1" },
+  { k:"kangoM", t:"訪問看護部の管理者", dept:"nurse", me:"s2" },
+  { k:"kaigoM", t:"訪問介護部の管理者", dept:"care", me:"s3" },
+  { k:"jimu", t:"事務局", dept:"office", me:"s4" },
+  { k:"nogi", t:"宏史さん", dept:"office", me:"s5", zreg:1 }
+];
+$("dare").innerHTML = DARE.map(function(d){ return '<option value="' + d.k + '">' + d.t + '</option>'; }).join("");
+
+/* 見本の記録（実在の人・利用者さんは入れない） */
+function mihon(d){
+  var up = Date.now(), J = JSON.stringify, W = [], n = 0;
+  ["1", "2", "3", "4", "5"].forEach(function(dow){ [["09:15", "9001"], ["10:15", "9002"], ["13:15", "9003"]].forEach(function(x, i){ W.push({ id:"w" + (++n), dow:dow, time:x[0], min:30, no:"2010-01-看-" + x[1], staffId:i % 2 ? "s2" : "s1", withId:i === 2 ? "s1" : "", upd:up }); }); });
+  var o = {
+    trisight_access_code:"MIHON", trisight_open_tritime:"1", tribanso_yobina:J({ _:{ no:1 } }), tribanso_tritime_iranai:new Date().toDateString(),
+    tritime_staff:J([
+      { id:"s1", name:"見本 花子", emp:"常勤", job:"看護師（正看）", dept:"訪問看護部", off:["4", "0"], upd:up }, { id:"s2", name:"見本 一郎", emp:"常勤", job:"看護師（正看）", dept:"訪問看護部", mgr:true, off:["6", "0"], upd:up },
+      { id:"s3", name:"見本 次郎", emp:"常勤", job:"介護福祉士", dept:"訪問介護部", mgr:true, upd:up }, { id:"s4", name:"見本 事務", emp:"常勤", job:"事務局", dept:"経営企画事務職", upd:up }, { id:"s5", name:"見本 代表", emp:"常勤", job:"代表社員", dept:"経営企画事務職", mgr:true, upd:up }]),
+    tritime_patients:J([["9001", "見本 太郎", "東町"], ["9002", "見本 桜", "東町"], ["9003", "見本 梅", "西町"]].map(function(x){ return { no:"2010-01-看-" + x[0], name:x[1], area:x[2], status:"利用中", ins:"精神科訪問看護（医療）", freq:"週2回", sys:x[0] === "9003" ? "2名" : "", upd:up }; })),
+    tritime_weekly:J(W), tritime_events:"[]", tritime_settings:J({ work:{} }), tritime_device:J({ me:d.me, share:false }), tritime_dept:d.dept
+  };
+  if(d.zreg) o.tritime_zreg = "1";
+  return o;
+}
+
+/* 枠の中で最初に動く物：記録の入れ物を差し替え、中継への頼みを止める */
+function kiriwake(seed, tok){
+  function Box(o){ Object.defineProperty(this, "_m", { value:new Map(Object.entries(o || {})) }); }
+  Box.prototype = { constructor:Box, getItem:function(k){ k = String(k); return this._m.has(k) ? this._m.get(k) : null; }, setItem:function(k, v){ this._m.set(String(k), String(v)); }, removeItem:function(k){ this._m.delete(String(k)); }, clear:function(){ this._m.clear(); }, key:function(i){ var a = Array.from(this._m.keys()); return i < a.length ? a[i] : null; } };
+  Object.defineProperty(Box.prototype, "length", { configurable:true, get:function(){ return this._m.size; } });
+  var L = new Box(seed), S = new Box({}), def = function(o, k, v){ try{ Object.defineProperty(o, k, { configurable:true, get:function(){ return v; } }); }catch(e){} };
+  window.Storage = Box; def(window, "localStorage", L); def(window, "sessionStorage", S); def(window, "indexedDB", undefined); def(window, "caches", undefined); def(document, "cookie", "");
+  def(navigator, "serviceWorker", { register:function(){ return new Promise(function(){}); }, ready:new Promise(function(){}), controller:null, addEventListener:function(){}, removeEventListener:function(){}, getRegistration:function(){ return Promise.resolve(); }, getRegistrations:function(){ return Promise.resolve([]); } }); def(navigator, "sendBeacon", function(){ return true; });
+  var say = function(m){ m.tok = tok; parent.postMessage(m, "*"); };
+  window.addEventListener("error", function(e){ if(e.message) say({ op:"err", t:String(e.message) + (e.lineno ? "（" + e.lineno + "行目）" : "") }); });
+  window.addEventListener("unhandledrejection", function(e){ say({ op:"err", t:String(e.reason && e.reason.message || e.reason) }); });
+  var ko = function(o, s){ return Promise.resolve(new Response(JSON.stringify(o), { status:s || 200, headers:{ "Content-Type":"application/json" } })); }, org = window.fetch.bind(window);
+  window.fetch = function(u, o){
+    var a = String(u && u.url || u);
+    if(/\/api\/gate/.test(a)) return ko({ portal:true, ok:true, items:[], records:[] });
+    if(/\/api\//.test(a)) return ko({ error:"改修画面では、AI・声・保存は動きません" }, 503);
+    if(o && o.method && !/^(GET|HEAD)$/i.test(o.method)) return Promise.reject(new Error("改修画面では、外への送信はしません"));
+    return org(u, o);
+  };
+  window.XMLHttpRequest = function(){ throw new Error("改修画面では使いません"); };
+  window.open = function(){ return null; };
+  var tabs = function(){ return [].slice.call(document.querySelectorAll(".ssTab")).filter(function(b){ return b.id && b.id.slice(-3) === "Tab"; }); };
+  var list = function(){ return tabs().map(function(b){ return { id:b.id, t:(b.getAttribute("aria-label") || b.textContent).trim() + (b.id === "jlTab" ? "（左）" : b.id === "jmTab" ? "（右）" : ""), v:b.getClientRects().length > 0 }; }); };
+  var panel = function(id){ return document.getElementById(id.replace(/Tab$/, "Panel")); };
+  var tojiru = function(){ document.body.classList.forEach(function(c){ var m = /^([a-z]{2})Open$/.exec(c); if(m) document.body.classList.remove(c); }); };
+  var miru = function(id){ var p = panel(id); if(!p) return "引き出しの中身が見つかりません"; var r = p.getBoundingClientRect(); if(!r.width || r.left >= innerWidth - 5 || r.right <= 5) return "押しても開きません"; var h = p.querySelector(".ssHead"), n = p.innerText.replace(/\s/g, "").length - (h ? h.innerText.replace(/\s/g, "").length : 0), b = document.getElementById(id); return n < 4 && b && b.getClientRects().length ? "中身が空です" : ""; };
+  window.addEventListener("message", function(e){
+    var m = e.data || {}; if(m.tok !== tok) return;
+    if(m.op === "list") say({ op:"list", l:list() });
+    if(m.op === "open"){ tojiru(); setTimeout(function(){ var b = document.getElementById(m.id); if(b) b.click(); setTimeout(function(){ say({ op:"mita", id:m.id, ng:miru(m.id), n:m.n }); }, 700); }, 250); }
+    if(m.op === "close") tojiru();
+  });
+  window.addEventListener("load", function(){ setTimeout(function(){ say({ op:"list", l:list() }); }, 900); });
+}
+
+/* 画面のもと（HTML）を取り、部品（.js）も同じ版のものを中に入れる */
+var sha = "", MOTO = {};
+function toru(f, s){ var u = s ? "https://raw.githubusercontent.com/" + REPO + "/" + s + "/" + f : BASE + f + "?k=" + Date.now(); return MOTO[(s || "") + f] ? Promise.resolve(MOTO[s + f]) : fetch(u, { cache:"no-store" }).then(function(r){ if(!r.ok) throw new Error(f + " を取れませんでした（" + r.status + "）"); return r.text(); }).then(function(t){ if(s) MOTO[s + f] = t; return t; }); }
+function kumu(s, d, tok){
+  return toru("TriTime.html", s).then(function(h){
+    var P = []; h.replace(/<script src="([A-Za-z0-9_]+\.js)(?:\?[^"]*)?"><\/script>/g, function(_, f){ if(P.indexOf(f) < 0) P.push(f); });
+    return Promise.all(P.map(function(f){ return toru(f, s); })).then(function(js){
+      h = h.replace(/<script src="([A-Za-z0-9_]+\.js)(?:\?[^"]*)?"><\/script>/g, function(_, f){ return "<script>" + js[P.indexOf(f)].replace(/<\/script/gi, "<\\/script") + "<\/script>"; });
+      var ver = (/id="verLabel">([^<]+)</.exec(h) || [])[1] || "";
+      var atama = '<base href="' + BASE + '"><script>(' + kiriwake.toString() + ")(" + JSON.stringify(mihon(d)).replace(/</g, "\\u003c") + ',"' + tok + '");<\/script>';
+      return { ver:ver, html:h.replace(/<head>/i, function(x){ return x + atama; }) };
+    });
+  });
+}
+
+var F = null, TOK = "", D = DARE[0], VER = "", IMA = "", ERR = [], KEKKA = {}, LIST = [], machi = null;
+function jotai(t, ng){ $("jotai").textContent = t; $("jotai").className = ng ? "ng" : ""; }
+function ookisa(){ if(!F) return; var a = $("oki").value.split("x"), w = +a[0], h = +a[1], z = Math.min(1, $("waku").clientWidth / w); F.style.width = w + "px"; F.style.height = h + "px"; F.style.transform = "scale(" + z + ")"; $("waku").style.height = Math.round(h * z) + "px"; }
+function hiraku(){
+  D = DARE.filter(function(x){ return x.k === $("dare").value; })[0]; sha = $("ban").value; TOK = "k" + Math.random().toString(36).slice(2); ERR = []; KEKKA = {}; LIST = []; IMA = ""; kaku();
+  jotai("開いています…"); $("zenbu").disabled = true;
+  var o = $("ban").selectedOptions[0], url = o && o.getAttribute("data-url"); $("dasu").hidden = !url; if(url) $("url").textContent = url;
+  var tok = TOK;
+  return kumu(sha, D, tok).then(function(x){
+    if(tok !== TOK) return; VER = x.ver; $("waku").innerHTML = "";
+    F = document.createElement("iframe"); F.setAttribute("sandbox", "allow-scripts allow-forms"); F.title = "トライタイム（見本）"; F.srcdoc = x.html; $("waku").appendChild(F); ookisa();
+  }).catch(function(e){ jotai("画面を取れませんでした：" + e.message, true); });
+}
+function kaku(){
+  $("dws").innerHTML = LIST.length ? "" : '<p style="font-size:13px;color:#69748a">読み込んでいます…</p>';
+  LIST.forEach(function(x){
+    var b = document.createElement("button"), k = KEKKA[x.id]; b.type = "button"; b.className = "dw" + (IMA === x.id ? " on" : ""); b.setAttribute("data-id", x.id);
+    var n = document.createElement("span"); n.textContent = x.t; b.appendChild(n); if(!x.v){ var s = document.createElement("small"); s.textContent = "この人には出ません"; b.appendChild(s); }
+    var m = document.createElement("span"); m.className = "m " + (k === "" ? "ok" : k ? "ng" : ""); m.textContent = k === "" ? "○" : k ? "× " + k : ""; b.appendChild(m);
+    b.onclick = function(){ IMA = x.id; kaku(); okuru({ op:"open", id:x.id }); }; $("dws").appendChild(b);
+  });
+}
+function okuru(m){ m.tok = TOK; if(F && F.contentWindow) F.contentWindow.postMessage(m, "*"); }
+function namae(id){ var x = LIST.filter(function(y){ return y.id === id; })[0]; return x ? x.t : id; }
+function midashi(){ return D.t + "の画面・" + (sha ? "直した後" : "いまの本番") + "（版 " + VER + "）"; }
+window.addEventListener("message", function(e){
+  if(!F || e.source !== F.contentWindow) return; var m = e.data || {}; if(m.tok !== TOK) return;
+  if(m.op === "list"){ LIST = Array.isArray(m.l) ? m.l : []; kaku(); $("zenbu").disabled = false; jotai(midashi() + "を開きました。" + (ERR.length ? "開いたときに誤りが " + ERR.length + " 件出ています：" + ERR[0] : ""), ERR.length > 0); }
+  if(m.op === "err"){ ERR.push(String(m.t).slice(0, 200)); if(ERR.length < 30 && IMA) jotai("「" + namae(IMA) + "」で誤りが出ました：" + ERR[ERR.length - 1], true); }
+  if(m.op === "mita"){ var bad = m.ng || (machi && ERR.length > machi.e ? "誤り：" + ERR[ERR.length - 1] : ""); KEKKA[m.id] = bad; kaku(); if(machi && machi.id === m.id) machi.ok(); }
+});
+$("zenbu").onclick = function(){
+  var b = this, i = 0; b.disabled = true; KEKKA = {};
+  (function tsugi(){
+    if(i >= LIST.length){ b.disabled = false; machi = null; okuru({ op:"close" }); IMA = ""; kaku(); var ng = LIST.filter(function(x){ return KEKKA[x.id]; });
+      jotai(midashi() + "：引き出し " + LIST.length + " のうち、" + (ng.length ? ng.length + " つに不具合があります（" + ng.map(function(x){ return x.t; }).join("・") + "）" : "不具合はありません"), ng.length > 0); return; }
+    var x = LIST[i++], t; IMA = x.id; kaku(); jotai("点検しています：" + x.t + "（" + i + "／" + LIST.length + "）");
+    machi = { id:x.id, e:ERR.length, ok:function(){ clearTimeout(t); tsugi(); } }; t = setTimeout(function(){ KEKKA[x.id] = "返事がありません"; tsugi(); }, 6000); okuru({ op:"open", id:x.id });
+  })();
+};
+function watasuBun(){
+  var ng = LIST.filter(function(x){ return KEKKA[x.id]; });
+  return "【トライタイムの不具合】\n・聞いたこと：" + ($("kiita").value.trim() || "（書いていません）") + "\n・見ていた画面：" + midashi() + "・" + $("oki").selectedOptions[0].textContent + (IMA ? "\n・開いていた引き出し：" + namae(IMA) : "") +
+    "\n・引き出しの点検：" + (Object.keys(KEKKA).length ? (ng.length ? ng.map(function(x){ return x.t + "＝" + KEKKA[x.id]; }).join("、") : "見た分に不具合なし") : "していません") + (ERR.length ? "\n・画面の中の誤り：" + ERR.slice(0, 5).join("／") : "") + "\n直したら、改修画面の「直した後」で見られるように申請を出してください。";
+}
+function utsusu(t, el){ (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ el.textContent = "写しました。"; }, function(){ el.textContent = "写せませんでした。"; }); }
+$("utsusu").onclick = function(){ utsusu(watasuBun(), $("utsushi")); };
+$("urlc").onclick = function(){ var b = this; (navigator.clipboard ? navigator.clipboard.writeText($("url").textContent) : Promise.reject()).then(function(){ b.textContent = "写しました"; setTimeout(function(){ b.textContent = "住所を写す"; }, 2500); }, function(){}); };
+$("hiraku").onclick = hiraku; $("dare").onchange = hiraku; $("ban").onchange = hiraku; $("oki").onchange = ookisa; window.addEventListener("resize", ookisa);
+$("modoru").onclick = function(){ if(history.length > 1) history.back(); else location.href = "TriTime.html"; };
+/* 本番に出る前の直し（GitHub の申請のうち、題名に「トライタイム」と付いた、この2週間のもの）を選べるようにする。取れないときは「いまの本番」だけ */
+fetch("https://api.github.com/repos/" + REPO + "/pulls?state=open&per_page=30").then(function(r){ return r.ok ? r.json() : []; }).then(function(L){
+  L.filter(function(p){ return /トライタイム|TriTime/.test(p.title) && Date.now() - Date.parse(p.updated_at) < 14 * 86400000; }).forEach(function(p){ var o = document.createElement("option"); o.value = p.head.sha; o.textContent = "直した後（申請 " + p.number + "）" + p.title.slice(0, 40); o.setAttribute("data-url", p.html_url); $("ban").appendChild(o); });
+}).catch(function(){});
+window.TK = { bun:watasuBun };
+hiraku();
+})();
+</script>
+</body>
+</html>

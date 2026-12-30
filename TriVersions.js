@@ -22,6 +22,7 @@
     tritime: ['トライタイム', 'TriTime.html'],
     tritimecal: ['トライタイム 予定表', 'TriTimeCal.html'],
     tritimevoice: ['トライタイム 声で予定を入れる', 'TriTimeVoice.html'],   /* 2026-12-16 */
+    trikaishu: ['トライタイム 改修画面', 'TriKaishu.html'],   /* 2026-12-30：野木画面を開ける端末だけに出す（下の table） */
     tritalk: ['トライトーク', 'TriTalk.html'],
     tritask: ['トライタスク', 'TriTask.html'],
     triform: ['トライフォーム', 'TriForm.html'],
@@ -44,9 +45,10 @@
     return fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) { if (j) { data = j; at = new Date(); } render(); return data; }, function () { render(); return data; });
   }
+  function nogi() { try { return localStorage.getItem('tritime_zreg') === '1'; } catch (e) { return false; } }
   function table() {
     if (!data) return '<p style="margin:6px 0;color:#b42318">版の一覧を読み込めませんでした。通信を確かめてください。</p>';
-    var keys = Object.keys(data).filter(function (k) { return typeof data[k] === 'string'; });
+    var keys = Object.keys(data).filter(function (k) { return typeof data[k] === 'string' && (k !== 'trikaishu' || nogi()); });
     keys.sort(function (a, b) { return (a === myKey ? -1 : b === myKey ? 1 : 0) || String(data[b]).localeCompare(String(data[a])); });
     var mv = myVer();
     var rows = keys.map(function (k) {

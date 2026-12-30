@@ -819,6 +819,9 @@
 
   /* 共通の「あずさに聞く」の窓。開く関数を返す（onAsk に渡す）。開くと、すぐ声を聞き取り始める。
      o＝{ rule:その画面での答え方の決まり, context:毎回渡す説明を返す, note:窓に出しておく断り }。
+     sugu:(言葉) を受けて、すぐ画面を動かせるときは動かし、言う文を返す（AIを待たない。返さなければ AI に聞く）。
+     sousa:画面を動かす操作の並び [{ id, t:いつ使うか, run:(中身) を受けて動かし、うまくいかないときだけ言う文を返す }]。AIは答えの最後に <<id|中身>> と書いて頼む
+     （2026-12-30 14:56 の宏史さんの指摘「自分でボタンを押さなければ予定表が出ないのであれば、なんのための音声装置なんですか」）。
      画面の中身（お名前など）は渡さない。渡すのは context が返したものと、ご本人が話した言葉だけ */
   function askBox(o){
     var kaiwa = false;   /* 声で聞かれたら、答えを読み終えた後に続けて聞く（続けて質問するたびに🎤を押さなくてよいように） */
@@ -829,16 +832,35 @@
     function close(){ hush(); stop(); if(yameru){ yameru(); yameru = null; } if(box){ box.remove(); box = null; } }
     function send(t){
       t = String(t || "").trim(); if(!t || busy || !box) return;
+      var kotae = o.sugu ? o.sugu(t) : "";
+      if(kotae){
+        line("あなた", t); line(na("{名}"), kotae); st.textContent = ""; hist.push({ role: "user", content: t }, { role: "assistant", content: kotae }); hist = hist.slice(-20);
+        var g0 = gen; Promise.resolve(say(kotae)).then(function(){ if(kaiwa && box && g0 === gen) listen(); }); return;
+      }
       busy = true; line("あなた", t); st.textContent = na("{名}が考えています…");
       hist.push({ role: "user", content: t });
       parts().then(function(){
-        return window.TriSecretaries.ask(cfg.tantou, hist, { fast: true, extra: "\n\n【この会話の決まり】" + (o.rule || "") + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。\n\n" + (o.context ? o.context() : "") });
+        return window.TriSecretaries.ask(cfg.tantou, hist, { fast: true, extra: "\n\n【この会話の決まり】" + (o.rule || "") + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。" + sousaBun() + "\n\n" + (o.context ? o.context() : "") });
       }).then(function(a){
         a = String(a || "").replace(new RegExp("^\\s*" + na("{名}") + "[：:]\\s*"), "").trim();
+        a = ugokasu(a);
         hist.push({ role: "assistant", content: a }); hist = hist.slice(-20);
         if(box){ line(na("{名}"), a); st.textContent = ""; var g = gen; Promise.resolve(say(a)).then(function(){ if(kaiwa && box && g === gen) listen(); }); }
       }).catch(function(e){ hist.pop(); if(box) st.textContent = na("{名}に届きませんでした：") + (e && e.message ? e.message : e); })
       .then(function(){ busy = false; });
+    }
+    /* 画面を動かす操作を AI に教える文と、答えの中の頼み（<<id|中身>>）を実行して取り除くところ */
+    function sousaL(){ return (o.sousa ? o.sousa() : []) || []; }
+    function sousaBun(){
+      var L = sousaL(); if(!L.length) return "";
+      return "\n\n【あなたは画面を動かせます】見せて・出して・開いて・入れて、と頼まれたら、押す場所を教えるのではなく、次の操作で、あなたが画面を動かしてください。「画面を操作できません」とは言わないでください。操作するときは、短い返事の最後に <<操作の名前|中身>> を1つだけ付けます（声には出ません）。中身の要らない操作は <<操作の名前|>> と書きます。ここに無い操作は、できないと正直に言ってください。\n"
+        + L.map(function(x){ return "・" + x.id + "：" + x.t; }).join("\n");
+    }
+    function ugokasu(a){
+      var m = /<<\s*([a-z]+)\s*\|([^>]*)>>/.exec(a), b = a.replace(/<<[^>]*>>/g, "").trim(); if(!m) return b || a;
+      var x = sousaL().filter(function(y){ return y.id === m[1]; })[0], e = "";
+      try{ e = x ? x.run(m[2].trim()) || "" : "その操作は、この画面ではできませんでした。"; }catch(_){ e = "画面を動かせませんでした。"; }
+      return e || b || "はい、出しました。";
     }
     function listen(){
       stop(); var g = ++gen;
@@ -896,7 +918,7 @@
   }
 
   window.TriBanso = {
-    version: "2.6",
+    version: "2.7",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,

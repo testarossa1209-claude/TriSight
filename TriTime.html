@@ -509,7 +509,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-30-18</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-30-19</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -9591,7 +9591,7 @@ function myMove(n){ myShow(ymd(addDays(parseYmd(MY_DAY || ymd(new Date())), n)))
 function myRender(){
   var box = $('my_list'); if(!box || !NP_ON) return;
   var today = ymd(new Date()), k = MY_DAY || (MY_DAY = today), D0 = npData(), hol = holidayName(k);
-  $('my_date').textContent = jpDate(k) + (k === today ? ' 今日' : '') + (hol ? ' ' + hol : ''); $('my_pick').value = k;
+  $('my_date').textContent = jpDate(k) + (k === today ? ' 今日' : '') + (hol ? ' ' + hol : ''); $('my_pick').value = k; $('my_go').textContent = k === today ? '入れる' : parseInt(k.slice(5, 7), 10) + '月' + parseInt(k.slice(8), 10) + '日に入れる';
   var r = D0.skip.indexOf(k) < 0 ? npRuleOf(k, D0.rules) : null, h = '';
   if(r) h += '<div class="myRow rule"><span class="t">' + (r.st === 'off' ? '公休' : esc((r.from || '') + (r.to ? '〜' + r.to : ''))) + '</span><span class="w">' + (r.st === 'off' ? 'お休みの日です' : esc((NP_KIND[r.kind] || '') + ' ' + (r.purpose || ''))) + '</span></div>';
   var its = D0.items.filter(function(x){ return npOnDay(x, k); }).sort(function(a, b){ return npSortKey(a) - npSortKey(b); });
@@ -9630,10 +9630,16 @@ function myYoubi(text, today){
   if(!x[1] && d < t) d = addDays(d, 7);
   return ymd(d);
 }
-function myParse(raw, day, youbi){
+/* 2026-12-30-19（宏史さんの指摘 13:55「カレンダーで指定している日に入れても本日の予定に入ってしまう」）：言葉に日が書かれていないのに、AIが今日の日付を入れて返していた。
+   日を表す言葉があるかは画面側で見て、無ければAIの日付は使わず、出している日に入れる */
+function myHiAri(text){
+  var t = String(text || '').replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 65248); });
+  return /(\d|[一二三四五六七八九十])+\s*(月|日)|\d+\s*\/\s*\d+|[月火水木金土日]曜|(今|来|再来|先)(日|週|月|年)|本日|きょう|明日|あした|あす|明後日|あさって|明朝|明晩|今朝|今晩|今夜|翌|元日|元旦|大晦日|月末|週末/.test(t);
+}
+function myParse(raw, day, youbi, hi){
   var m = String(raw || '').match(/\{[\s\S]*\}/), o = null; try{ o = m ? JSON.parse(m[0]) : null; }catch(e){}
   if(!o) return { err:'言葉を読み取れませんでした。もう一度「入れる」を押してください。' };
-  if(youbi) o.date = youbi;
+  if(youbi) o.date = youbi; else if(hi === false){ o.date = ''; o.end_date = ''; }
   var isD = function(x){ return /^\d{4}-\d{2}-\d{2}$/.test(x) && ymd(parseYmd(x)) === x; }, tm = /^([01]\d|2[0-3]):[0-5]\d$/, date = String(o.date || ''), ed = String(o.end_date || ''), time = String(o.time || ''), end = String(o.end || ''), title = String(o.title || '').trim();
   if(o.fumei === true || (date && !isD(date)) || (time && !tm.test(time))) return { err:'日か時刻がはっきりしません。「1月5日 14時 〇〇」のように入れてください。' };
   if(!title) return { err:'何の予定かが分かりません。用件も入れてください。' };
@@ -9641,7 +9647,7 @@ function myParse(raw, day, youbi){
   var kind = NP_KIND[o.kind] && o.kind !== 'in' ? o.kind : 'noa';
   return { rec:{ title:title.slice(0, 100), date:date || day, endDate:ed > (date || day) ? ed : '', appo:time, end:time && tm.test(end) && end > time ? end : '', kind:kind, purpose:MY_SHURUI.indexOf(o.shurui) >= 0 ? o.shurui : '', place:kind === 'go' ? String(o.place || '').trim().slice(0, 200) : '', from:'noa', fromOther:'', mode:'car', move:'', memo:'' } };
 }
-window.ttMyYoubi = myYoubi;
+window.ttMyYoubi = myYoubi; window.ttMyHi = myHiAri;
 function myAdd(text){
   text = String(text || '').trim(); if(!text || MY_BUSY) return;
   var day = MY_DAY || ymd(new Date()); MY_BUSY = true; $('my_go').disabled = true; myMsg('入れています…');
@@ -9650,7 +9656,7 @@ function myAdd(text){
     body:JSON.stringify({ model:'claude-sonnet-4-6', max_tokens:400, messages:[{ role:'user', content:myPrompt(text) }] }) })
     .then(function(r){ if(!r.ok) throw new Error('中継の応答 ' + r.status); return r.json(); })
     .then(function(j){
-      done(); var p = myParse((j && j.content && j.content[0] && j.content[0].text) || '', day, myYoubi(text, ymd(new Date())));
+      done(); var p = myParse((j && j.content && j.content[0] && j.content[0].text) || '', day, myYoubi(text, ymd(new Date())), myHiAri(text));
       if(p.err){ myMsg(p.err); return; }
       var x = Object.assign({ id:uid(), created:nowLocal() }, p.rec), items = npData().items; items.push(x); npSave({ items:items });
       $('my_text').value = ''; MY_DAY = x.date; var dd = parseYmd(x.date); NP_MON = new Date(dd.getFullYear(), dd.getMonth(), 1); npRender();

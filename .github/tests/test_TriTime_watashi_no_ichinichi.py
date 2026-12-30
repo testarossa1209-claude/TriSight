@@ -34,13 +34,16 @@ async def test(p):
     assert await pg.input_value('#my_pick') == A and '14:00' in await pg.inner_text('#my_list') and '今井タクシーと打ち合わせ' in await pg.inner_text('#my_list'), await pg.inner_text('#my_list')
     assert await pg.inner_text('#my_list .mySh') == '打ち合わせ' and '訪問' not in await pg.inner_text('#cardNgPlan'), '用件の種類が出ないか、「訪問」と書いてあります'
     assert '今井タクシー' in await pg.inner_text('[data-npday="%s"]' % A) and await pg.input_value('#my_text') == '', '月の表に出ません'
-    ans['o'] = {'date': '', 'time': '', 'title': '年賀状の確認', 'kind': ''}
+    ans['o'] = {'date': T.isoformat(), 'time': '', 'title': '年賀状の確認', 'kind': ''}   # 日が書かれていないのに、AIが今日を入れて返したとき（12-30 13:55 の指摘）
+    assert await pg.inner_text('#my_go') == '%d月%d日に入れる' % (int(A[5:7]), int(A[8:])), '入れる先の日がボタンに出ていません'
     await ireru('年賀状の確認'); t = await pg.inner_text('#my_list'); assert '年賀状の確認' in t and '時刻なし' in t and await pg.input_value('#my_pick') == A, t
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True); await pg.evaluate("window.scrollTo(0, document.getElementById('cardNgPlan').getBoundingClientRect().top + scrollY - 20)"); await pg.wait_for_timeout(500); await pg.screenshot(path=os.path.join(SHOTS, 'watashi_1.png'))
     await pg.click('#my_msg button:has-text("取り消す")'); assert '年賀状' not in await pg.inner_text('#my_list'), '取り消せません'
     got = await pg.evaluate("['金曜 渋谷さん来社','木曜9時 Zoom','来週火曜の3時に市役所','水曜 会議','今週の日曜','再来週の月曜 会議','1月5日火曜 会議','毎週月曜 朝礼'].map(function(t){ return ttMyYoubi(t, '2026-12-30'); })")
     assert got == ['2027-01-01', '2026-12-31', '2027-01-05', '2026-12-30', '2027-01-03', '2027-01-11', '', ''], '曜日の日付が違います：' + str(got)
+    hi = await pg.evaluate("['年賀状の確認','14時 会議','日報を書く','3時から面談','明日 会議','１月５日 会議','1/8 会議','金曜 会議','来週の会議','十日 会議'].map(ttMyHi)")
+    assert hi == [False, False, False, False, True, True, True, True, True, True], '日が書かれているかの見分けが違います：' + str(hi)
     # ③
     ans['o'] = {'title': '会議', 'fumei': True}; await ireru('そのうち会議'); assert 'はっきりしません' in await pg.inner_text('#my_msg') and await pg.input_value('#my_text') == 'そのうち会議'
     ans['ng'] = 1; await ireru('会議'); assert '入れられませんでした' in await pg.inner_text('#my_msg') and await pg.input_value('#my_text') == '会議'

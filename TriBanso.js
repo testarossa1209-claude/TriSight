@@ -254,7 +254,7 @@
     + "#tgNavi .mt{font-size:12.5px;color:#5f6b7a;margin-top:4px}#tgNavi button.mini{font-size:13px;padding:5px 14px;color:#1f5aa6}"
     + "#tgHenji{margin:6px 0 0;max-width:640px}#tgHenji .gyo{display:flex;gap:6px;margin-top:4px}#tgHjT{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 12px;border:1px solid #afb8c1;border-radius:10px;background:#fff;color:#16213a}#tgNavi #tgHjS{margin:0;padding:8px 18px}#tgHjL{display:block;width:max-content;max-width:100%;box-sizing:border-box;margin:4px 0 8px;padding:9px 22px;border-radius:999px;background:#1f7a4a;color:#fff;font-weight:bold;text-decoration:none}"
     + "#tgNavi .tgVol{margin:4px 0 0}#tgNavi .tgVol+.ft{display:none}#tgNavi .tgVol{margin-right:12px}"
-    + "#tgNavi .mid{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}#tgNavi .mid #tgHenji{order:-1;flex:1 1 560px;max-width:760px;margin:0}#tgNavi .mid button.mini{margin:0}"
+    + "#tgNavi .mid{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}#tgNavi .mid #tgHenji{order:-1;flex:1 1 560px;min-width:0;max-width:760px;margin:0}#tgNavi .mid button.mini{margin:0}"
     /* あずさの絵（帯の左・いつも出ている）と、ナビゲーターの画面 */
     + ".tgKao{background:#e9eef6 var(--tgKaoE) no-repeat;border-radius:50%;border:3px solid #1f5aa6;box-sizing:border-box;display:block}"
     + "#tgBanso #tgBansoKao{flex:0 0 auto;width:84px;border:0;background:none;padding:0;border-radius:12px;text-align:center;font-size:11px;font-weight:bold;color:#1f5aa6;line-height:1.3}"

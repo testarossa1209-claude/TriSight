@@ -610,7 +610,7 @@ function tsGoBack(){
 <!-- 2026-12-15-03（宏史さんの決定「いま見ているものが何版かは知らないとならない」）：版の行と「版の一覧」（ボタンは TriVersions.js が版の横に付ける）を、
      画面のいちばん下から、上の「この画面は本体（基本）です」の帯のすぐ下へ移した。入口の画面でもワークフローの画面でも同じ場所に見える。
      2026-10-27 に入れた「開いた時点で画面のいちばん下へ移す」処理は、置き場所が入口・ワークフローの区画の外になったので外した -->
-<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-31-02</span></div>
+<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-31-03</span></div>
 <div id="launcher">
   <div class="launcher-header">
     <img class="launcher-logo" src="TriSight_icon_512.png" alt="TriSight®"
@@ -2280,7 +2280,7 @@ function tsApplyParserOutput() {
 </script>
       
       <!-- ===== ② TriVoice 音声入力（本体あずさ欄・素通しモード）ここから ===== -->
-<script src="TriVoiceEngine.js"></script>
+<script src="TriVoiceEngine.js?v=2.15"></script>
 <style>
   #tvMic{
     position:fixed; right:20px; bottom:20px; z-index:99999;
@@ -2415,7 +2415,7 @@ function tsApplyParserOutput() {
   .tk-title button{background:transparent;border:1px solid #c9a84c;color:#f5f0e8;border-radius:6px;font:inherit;font-size:13px;padding:3px 10px;cursor:pointer}
   .tk-sec{display:flex;gap:6px;margin-top:8px}
   .tk-sec button{flex:1;font:inherit;font-size:14px;padding:6px 4px;border-radius:8px;border:1px solid #c9a84c;background:transparent;color:#f5f0e8;cursor:pointer;line-height:1.3}
-  .tk-sec button small{display:block;font-size:11px;opacity:.8}
+  .tk-sec button small{display:block;font-size:12px;opacity:.9;word-break:keep-all}
   .tk-sec button.on{background:#c9a84c;color:#0f1d3a;font-weight:700}
   #tkLog{flex:1;overflow-y:auto;padding:12px;background:#f7f5ef;font-size:15px;line-height:1.7}
   .tk-msg{margin:0 0 10px;max-width:88%;padding:8px 12px;border-radius:12px;white-space:pre-wrap;word-break:break-word}
@@ -2448,9 +2448,9 @@ function tsApplyParserOutput() {
   <div class="tk-head">
     <div class="tk-title"><span id="tkTitle">秘書と話す</span><span id="tkTools"><a id="tkToTalk" href="TriTalk.html" target="_blank" rel="noopener" title="トライトーク（別のシステム）を別の画面で開きます。ここで話した中身は引き継がれません" style="color:#c9a84c;font-size:13px;margin-right:10px;text-decoration:underline">トライトークで開く</a><button type="button" id="tkClose">閉じる</button></span></div>
     <div class="tk-sec" id="tkSec">
-      <button type="button" data-s="azusa">あずさ<small>構想</small></button>
-      <button type="button" data-s="nagisa">なぎさ<small>検証</small></button>
-      <button type="button" data-s="tsukasa">つかさ<small>評価</small></button>
+      <button type="button" data-s="azusa">あずさ<small>構想</small><small class="kt"></small></button>
+      <button type="button" data-s="nagisa">なぎさ<small>検証</small><small class="kt"></small></button>
+      <button type="button" data-s="tsukasa">つかさ<small>評価</small><small class="kt"></small></button>
     </div>
   </div>
   <div id="tkLog"><div class="tk-note">秘書を選んで、下の赤い「🎙 会話を始める」を押してください。話の頭に「なぎさ、」のように名前を言っても指名できます。</div></div>
@@ -2463,10 +2463,10 @@ function tsApplyParserOutput() {
     <button type="button" id="tkTalk">🎙 会話を始める</button>
   </div>
 </div>
-<script src="TriSecretaries.js"></script>
+<script src="TriSecretaries.js?v=1.9"></script>
 <script src="TriTalkKnowledge.js"></script>
 <script src="TriLearn.js"></script>
-<script src="TriAgora.js"></script>
+<script src="TriAgora.js?v=1.12"></script>
 <script>
 (function(){
   var TSX = window.TriSecretaries, SEC = TSX.SEC;   /* 秘書の役割・声・指名・返答の取り方は TriSecretaries.js（よろず相談の舞台と共通） */
@@ -2614,7 +2614,7 @@ function tsApplyParserOutput() {
   }
   function next(){
     if(!talking || busy) return;
-    TriVoice.listen({ status: status,
+    TriVoice.listen({ language: TSX.kikitori(AG && AG.active() ? 'all' : cur), status: status,
       listeningMessage: (AG && AG.active() ? 'アゴラで聞いています。' : SEC[cur].name + 'が聞いています。') + '話し終えると自動で送ります。',
       onText: function(t){ handle(t); },
       onEnd: function(why){
@@ -2633,7 +2633,8 @@ function tsApplyParserOutput() {
     if(AG) AG.hush();
     if(!busy) status('');
   }
-  Array.prototype.forEach.call($('tkSec').querySelectorAll('button'), function(b){ b.addEventListener('click', function(){ pick(b.getAttribute('data-s')); }); });
+  Array.prototype.forEach.call($('tkSec').querySelectorAll('button'), function(b){ var k = b.getAttribute('data-s'); b.querySelector('.kt').textContent = TSX.kotobaFuda(k); b.title = '話せる言葉：' + TSX.kotobaMei(k);
+    b.addEventListener('click', function(){ pick(k); if(!busy) status(TSX.shokai(k)); }); });   /* 2026-12-31-03：話せる言葉（宏史さんの指摘 7:36） */
   $('tkOpen').addEventListener('click', openPanel);
   $('tkClose').addEventListener('click', function(){ stop(); panel.classList.remove('open'); $('tkOpen').style.display = ''; });
   talkBtn.addEventListener('click', function(){ talking ? stop() : start(); });
@@ -2679,9 +2680,9 @@ fetch('version.json', {cache:'no-store'}).then(function(r){ return r.ok ? r.json
      開くとナビゲーターの画面であずさが自己紹介し、「必要」「不必要」を聞く。「必要」のときだけ、書く欄と押すボタンを順に案内する。
      ・質問しながら起案の文を一緒に作る「起案の伴走」は TriKian.js（2026-12-30-16）
      ・アゴラへ掛けて開いたとき（#agora）は出さない -->
-<script src="TriBanso.js?v=2.10"></script>
+<script src="TriBanso.js?v=2.11"></script>
 <!-- 2026-12-30-16：起案の伴走（2026-12-31-02 から起案作成窓。まとめて話すと、選んだ相手が4つの窓に入れる文を作る。自分で書いたときは、実行の前に食い違いを見せる）。作りの説明は TriKian.js の冒頭 -->
-<script src="TriKian.js?v=2.0"></script>
+<script src="TriKian.js?v=2.1"></script>
 <script>
 TriKian.setup({ siryo: function(){ var f = kbActive(); return f ? kbSummary(f, kbProfile(f)) : ""; } });
 TriBanso.setup({ busy: TriKian.busy });

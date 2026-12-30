@@ -88,8 +88,8 @@
   var ready = null;
   function parts(){
     if(!ready){
-      ready = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.13"))
-        .then(function(){ return window.TriSecretaries ? null : load("TriSecretaries.js"); });
+      ready = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.15"))
+        .then(function(){ return window.TriSecretaries ? null : load("TriSecretaries.js?v=1.9"); });
       ready.catch(function(){ ready = null; });
     }
     return ready;
@@ -918,7 +918,7 @@
       parts().then(function(){
         if(g !== gen || !box) return;
         if(!window.TriVoice || !window.TriVoice.listen){ st.textContent = "この端末は声の会話に未対応です（文字で入力してください）。"; return; }
-        window.TriVoice.listen({ language: "ja", endSilenceMs: 1300, noSpeechMs: 30000, listeningMessage: KIKU,
+        window.TriVoice.listen({ language: window.TriSecretaries.kikitori ? window.TriSecretaries.kikitori(cfg.tantou) : "ja", endSilenceMs: 1300, noSpeechMs: 30000, listeningMessage: KIKU,
           status: function(t){ if(g === gen && t && box){ st.textContent = t; hyouji(t === KIKU); } },
           onText: function(t){ if(g !== gen) return; gen++; hyouji(false); if(box) st.textContent = ""; kaiwa = true; send(t); },
           onEnd: function(why){ if(g !== gen || !box) return; hyouji(false); if(why === "nospeech"){ kaiwa = false; st.textContent = KIKENAI; } } });

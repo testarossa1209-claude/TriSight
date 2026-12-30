@@ -22,6 +22,8 @@
      ・2026-12-21 v1.8（アゴラ）：ask・askStream の opts.system（声の会話の決まりの代わりに使う役目の文）・opts.maxTokens（文字で書く長めの答え）、
        namesIn（文の中に出てくる秘書を全部拾う）を足した。渡さなければ動きは今までと同じ。
        ask・askStream の opts.noFallback … 前のモデルへ黙って切り替えず、失敗をそのまま返す（2026-12-20 本体の決まり）。
+     ・2026-12-31 v1.9（宏史さんの指示 12/31 7:33・7:36・7:37）：秘書ごとに話せる言葉を付けた。表は下の KOTOBA・HANASU だけ（札の表示・紹介の文・答え方・聞き取りの候補は、全部ここから作る）。
+       えりさ（国際）の名前・役目・声もここに置いた。えりさが居るのは起案作成窓（TriKian.js）だけなので、ORDER には入れない。AIの呼び先は TriKian.js にある。
    ============================================================ */
 (function(global){
   'use strict';
@@ -37,12 +39,36 @@
     nagisa:  { name:'なぎさ', role:'検証', tag:'現実の手順に落とし込み、再現性を確かめる',
                voice:{ vendor:'google', voice:'Achernar', model:'gemini-3.1-flash-tts-preview', instructions:'温かく、迎え入れるような口調で、落ち着いて丁寧に話す。' } },
     tsukasa: { name:'つかさ', role:'評価', tag:'忖度せず、現実に照らして評価する',
-               voice:{ vendor:'google', voice:'Zephyr',   model:'gemini-3.8-flash-tts', instructions:'大人の女性らしい、澄んだ明るめの声で、はっきりと、感じよく話す。' } }
+               voice:{ vendor:'google', voice:'Zephyr',   model:'gemini-3.8-flash-tts', instructions:'大人の女性らしい、澄んだ明るめの声で、はっきりと、感じよく話す。' } },
+    erisa:   { name:'えりさ', role:'国際', tag:'言葉の橋渡しをし、海外の目で、当たり前を問い直す',
+               okite:'海外の制度・事例・数字は、確かめていないものを本当のことのように話さない。話すときは「確かめていませんが」と先に断る。',
+               voice:{ vendor:'google', voice:'Leda',     model:'gemini-3.8-flash-tts', instructions:'明るく落ち着いた口調で、丁寧に話す。' } }
   };
+  /* 話せる言葉（2026-12-31 7:33 の宏史さんの指示）。左＝札に出す短い名前、右＝略さない名前。順は、全員に共通の日本語・英語が先 */
+  var KOTOBA = { ja: ['日', '日本語'], en: ['英', '英語'], zh: ['中', '中国語'], pt: ['ポルトガル', 'ポルトガル語'], ru: ['ロシア', 'ロシア語'], es: ['スペイン', 'スペイン語'],
+    fr: ['仏', 'フランス語'], it: ['伊', 'イタリア語'], de: ['独', 'ドイツ語'] };
+  var HANASU = { azusa: ['ja', 'en', 'zh'], nagisa: ['ja', 'en', 'pt', 'ru'], tsukasa: ['ja', 'en', 'es'], erisa: ['ja', 'en', 'fr', 'it', 'de'] };
+  function narabe(k, i, a){ return (a || HANASU[k] || ['ja']).map(function(c){ return KOTOBA[c][i]; }).join('・'); }
+  function kotobaFuda(k){ return narabe(k, 0); }                                  /* 札：日・英・中 */
+  function kotobaMei(k){ return narabe(k, 1); }                                   /* 日本語・英語・中国語 */
+  function shokai(k){ return SEC[k].name + 'です。日本語のほか、' + narabe(k, 1, HANASU[k].slice(1)) + 'でもお話しいただけます。'; }
+  function kikitori(k){                                                            /* 聞き取りに渡す言葉の候補。日本語を先頭にする。何人かで聞くときは配列で渡す */
+    var out = []; [].concat(k === 'all' ? ORDER : k).forEach(function(x){ (HANASU[x] || ['ja']).forEach(function(c){ if(out.indexOf(c) < 0) out.push(c); }); }); return out; }
+  function kotobaHyou(){ return Object.keys(HANASU).map(function(k){ return SEC[k].name + '＝' + kotobaMei(k); }).join('／') + '。えりさは、トライサイトの「起案作成窓」にいる'; }
+  function kotobaKimari(k){
+    var hoka = narabe(k, 1, HANASU[k].slice(1));
+    return '\n【話せる言葉】\n'
+      + '・あなたが話せるのは、' + kotobaMei(k) + 'だけ。ふだんは日本語で話す。相手が' + hoka + 'のどれかで話しかけてきたとき、またはその言葉で話すように頼まれたときは、その言葉で答える。相手が日本語に戻ったら、日本語に戻る。話せる言葉どうしの通訳・翻訳も引き受ける。丁寧さ・短さ・記号を使わない決まりは、どの言葉でも同じ。\n'
+      + '・それ以外の言葉は、通訳・翻訳も含めて引き受けない。その言葉では一言も答えず、頼まれた中身にも答えない。自分はその言葉を話せないことを、日本語で（相手が英語なら英語で）短く伝え、話せる秘書がいれば名前を挙げる。勝手に替わらない。\n'
+      + '・秘書4人の話せる言葉：' + kotobaHyou() + '。誰が何語を話せるかを聞かれたら、このとおりに答える。\n'
+      + '・これより後に、答える言葉や出力の形を決めた指示があるときは、そちらに従う。';
+  }
+  var ORDER = ['azusa', 'nagisa', 'tsukasa'];
   var ROLE_TEXT = {
     azusa:   '担当は「構想」。いまの状況から、これからの姿を一緒に描く。思いつきの段階の話も否定せず、枠にとらわれない自由な発想で案を広げる。実行の細部や評価は、なぎさ・つかさに任せてよい。',
     nagisa:  '担当は「検証」。相手が考えていることを、現実の手順に落とし込む。誰がやっても同じ結果になるか（再現性）を確かめ、確かめられていること・確かめていないこと・抜けている前提を見分けて、実際に動ける形に整える。',
-    tsukasa: '担当は「評価」。考えた施策や理屈が、現実に照らして本当に通用するかを評価する。忖度はしない。相手に合わせて甘くせず、良いところも足りないところもはっきり言い、実行してよいか・条件は何か・どう測るかを結論から伝える。'
+    tsukasa: '担当は「評価」。考えた施策や理屈が、現実に照らして本当に通用するかを評価する。忖度はしない。相手に合わせて甘くせず、良いところも足りないところもはっきり言い、実行してよいか・条件は何か・どう測るかを結論から伝える。',
+    erisa:   '担当は「国際」。三つの働きをする。一つ目は言葉の橋渡し：通訳・翻訳をし、言い回しが相手の国でどう受け取られるかまで伝える。二つ目は海外の目：日本の業界の外の見方、海外の考え方を持ち込む。三つ目は、当たり前を疑うこと：日本ではなぜそうするのかを、外からの目で聞く。'
   };
   function sysPrompt(k){
     return 'あなたはTriSight®の秘書「' + SEC[k].name + '」です。' + ROLE_TEXT[k] + '\n'
@@ -52,7 +78,8 @@
       + '・確かめていないことは「確かめていません」と言い、推測を断定で言わない。\n'
       + '・最後に決めるのは相手（人間）。結論を押し付けず、判断の材料を渡す。\n'
       + '・相手の聞き取り間違いと思われる言葉は、文脈から正しく受け取る。意味が取れないときは聞き返す。\n'
-      + '・相手が「野木」とだけ、または「野木宏史」と名乗ったら、「宏史さん」と呼ぶ。「野木さん」とは呼ばない。';   /* 2026-12-25 宏史さんの指示 */
+      + '・相手が「野木」とだけ、または「野木宏史」と名乗ったら、「宏史さん」と呼ぶ。「野木さん」とは呼ばない。'   /* 2026-12-25 宏史さんの指示 */
+      + (SEC[k].okite ? '\n・' + SEC[k].okite : '') + kotobaKimari(k);
   }
   /* 名前で指名（2026-11-26 宏史さん「秘書を指名すると名前を呼ぶすべての機能を装備」）
      ・ひらがな・カタカナ・漢字の聞き取り揺れを受ける（漢字は後ろに敬称か区切りがあるときだけ）
@@ -245,6 +272,13 @@
        「はい。」の声は秘書ごとに一度だけ作り、画面を開いている間は使い回す。 */
   var ACK_SAY = 'はい。', ackCache = {};
   var EXTRA_SHORT = '\n\n【声の会話の答え方】最初の一文で結論を言ってください。全体は2〜3文に収め、続きは相手に聞かれたら話してください。';
+  /* 声にする文の切れ目。書きかけの全文のうち、まだ話していない所（rest）を渡すと、いま話してよい長さを返す（無ければ -1）。
+     2026-12-31：英語などは「。」で終わらないので、「語＋.＋空白」も切れ目にする（3.5 や Dr. では切らない） */
+  function kugiri(rest, first){
+    var cut = -1, m, re = /[。！？!?\n]|[^\s.\d]{3}\.(?=\s)/g;
+    while((m = re.exec(rest))){ cut = m.index + m[0].length; if(first) break; }
+    return cut;
+  }
   function forSpeech(t){ return String(t).replace(/https?:\/\/\S+/g, '').replace(/[#＃*＊`>|]/g, '').replace(/^\s*[-・]\s*/gm, '').trim(); }
   function streamVoice(k, opts){
     var TV = global.TriVoice, v = SEC[k].voice, said = 0, first = true, dead = false, cur = null, failed = '';
@@ -277,8 +311,7 @@
     return {
       feed: function(full, done){
         if(!alive || dead) return;
-        var rest = String(full).slice(said), cut = -1, m, re = /[。！？!?\n]/g;
-        while((m = re.exec(rest))){ cut = m.index + 1; if(first) break; }
+        var rest = String(full).slice(said), cut = kugiri(rest, first);
         if(done) cut = rest.length;
         if(cut <= 0) return;
         if(!first && !done && cut < 60) return;
@@ -292,5 +325,5 @@
   function failSay(k){
     return (SEC[k] ? SEC[k].name : '秘書') + 'です。新しいAIでの処理に失敗したため、前のAIには切り替えずに、ここで止めました。時間をおいて、もう一度お試しください。';
   }
-  global.TriSecretaries = { SEC: SEC, ROLE_TEXT: ROLE_TEXT, sysPrompt: sysPrompt, takeName: takeName, namesIn: namesIn, LEAD: LEAD, ask: ask, askStream: askStream, streamVoice: streamVoice, failSay: failSay, EXTRA_SHORT: EXTRA_SHORT, ACK_SAY: ACK_SAY, ORDER: ['azusa','nagisa','tsukasa'], version: '1.8' };
+  global.TriSecretaries = { SEC: SEC, ROLE_TEXT: ROLE_TEXT, kotobaFuda: kotobaFuda, kotobaMei: kotobaMei, shokai: shokai, kikitori: kikitori, kotobaHyou: kotobaHyou, kugiri: kugiri, sysPrompt: sysPrompt, takeName: takeName, namesIn: namesIn, LEAD: LEAD, ask: ask, askStream: askStream, streamVoice: streamVoice, failSay: failSay, EXTRA_SHORT: EXTRA_SHORT, ACK_SAY: ACK_SAY, ORDER: ORDER, version: '1.9' };
 })(typeof window !== 'undefined' ? window : this);

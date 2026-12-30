@@ -30,15 +30,16 @@
   function v(k){ return id(k).value.trim(); }
 
   /* 相手。soe＝名前の横の小さな字。maru＝絵が無い間、顔の代わりに出す字。e＝絵のファイル（置いてあれば自動で出る。切り方は eKiri）。
+     名前・得意分野・声・話せる言葉は、4人とも TriSecretaries.js（2026-12-31-03）。
      えりさは外国人の秘書（2026-12-31 7:05・7:22 の宏史さんの指示。フランス人）。mi を替えれば国を替えられる。出身地や経歴は決めていないので、作らせない */
   var AITE = {
     azusa:   { kao: "url(azusa.png) 60% 0/167%" },
     nagisa:  { kao: "url(nagisa.png) 60% 0/167%" },
     tsukasa: { kao: "url(tsukasa.png) 50% 0/104%" },
-    erisa:   { name: "えりさ", soe: "Gemini", mi: "フランス人の秘書", maru: "え", e: "erisa.png", eKiri: "50% 0/104%", kao: "", pro: true, ai: { id: "gemini-std", model: "gemini-3.5-flash" },
-               voice: { vendor: "google", voice: "Leda", model: "gemini-3.8-flash-tts", instructions: "明るく落ち着いた口調で、丁寧に話す。" } }
+    erisa:   { mi: "フランス人の秘書", maru: "え", e: "erisa.png", eKiri: "50% 0/104%", kao: "", pro: true, ai: { id: "gemini-std", model: "gemini-3.5-flash" } }
   };
-  function hito(k){ var s = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC[k], a = AITE[k]; return { name: a.name || (s && s.name) || { azusa: "あずさ", nagisa: "なぎさ", tsukasa: "つかさ" }[k], soe: a.soe || (s && s.role) || "", tag: (s && s.tag) || "", voice: a.voice || (s && s.voice) || null }; }
+  var TS = window.TriSecretaries;   /* 本体が先に読み込んでいる */
+  function hito(k){ var x = TS.SEC[k]; return { name: x.name, soe: x.role, tag: x.tag, okite: x.okite || "", voice: x.voice }; }
 
   var RAN = {
     purpose:   { na: "目的", midashi: "達成したい目的" },
@@ -56,11 +57,12 @@
     + "・話の全体を先に読む。書いてあること、読み取れること、一度聞いたことは聞かない。【聞いて答えてもらったこと】の「問」は、あなたが前に言ったことで、起案者の言葉ではない。\n"
     + "・食い違いとは、両方が本当ではありえないこと。言い方の違い、合計と内訳、話に出ていないだけのことは、食い違いではない。\n"
     + "・聞くのは、いちばん大事なこと1つだけ。大事な順は、(1)話の中や起案基礎情報との食い違い、頼みと目的のずれ、動かせるお金や人の限りを超える頼み (2)それが無いと施策が一般論や的外れになること（いつまでに何がどうなればよいか、起案者が自分で決められることと限り、など）。細かいことは聞かない。\n"
-    + "・専門の言葉を避けた、短い話し言葉で1文か2文。「立ち位置」という言葉を使わない。間柄、見聞きした事実、自分で決められることとして聞く。\n"
+    + "・専門の言葉を避けた、短い話し言葉で1文か2文。質問・選択肢・例は、起案者がいちばん新しく使った言葉が、あなたの話せる言葉なら、その言葉で書く。それ以外は日本語で書く。話の肝心な所が、あなたの話せない言葉で書かれていて分からないときは、中身を読み解いたふりをせず、その言葉は話せないことと、話せる秘書の名前を、質問として日本語で伝える。「立ち位置」という言葉を使わない。間柄、見聞きした事実、自分で決められることとして聞く。\n"
     + "・選んで答えられること（期限、目標の数、限り、どちらかなど）は、話に合った選択肢を2つか3つ出す。選択肢は、そのまま答えになる短い文にする。事実を聞くときは選択肢を空にし、答え方の例を2つか3つ出す。例に、話に無い固有名は使わない。\n"
     + "・聞かなくても4つに分けられるなら、質問を空にして、仕上がりを true にする。全部がそろわなくても、施策を考えるのに困らなければ、そこで終える。\n"
     + '次のJSONだけを出力：{"質問":"（もう聞くことが無ければ空）","選択肢":["…"],"例":["…"],"仕上がり":true か false}';
   var MATOME = "書き方の決まり：\n"
+    + "・起案者が何語で話しても、「文」と「分からないこと」は必ず日本語で書く。「もと」だけは、訳さずに、起案者が話した言葉のまま抜き出す。\n"
     + "・起案者が言ったこと、選んだこと、材料にあることだけで書く。言っていない事実・数・固有名・理由を足さない。言葉は整えてよいが、意味を変えない。期限の言い方は、今日の日付をもとに年月へ直す。\n"
     + "・1つの「文」は、1つの文だけにする。「もと」には、その文のもとになった言葉を、起案者の言葉か材料から、一字も変えずに短く抜き出して入れる（1つか2つ、それぞれ40字まで）。言い換えたものを「もと」に入れない。もとが無い文は書かない。\n"
     + "・「仮に〜」と選ばれたことは、その言葉のすぐ後ろにだけ「（仮）」と付ける。\n"
@@ -81,12 +83,12 @@
     + ".tkn button.go{background:#1f5aa6;color:#fff;font-weight:bold}.tkn button:disabled{opacity:.45;cursor:default}.tkn .st{min-height:1.7em;font-size:14px;color:#4a5566;margin-top:4px}"
     + ".tkn .ki{background:#fff6e0;border-left:4px solid #f0a020;padding:6px 12px;margin:8px 0;font-size:14px}.tkn h4{margin:12px 0 2px;font-size:15px;color:#1f5aa6}.tkn li{margin:4px 0}.tkn ul{margin:0;padding-left:1.3em}.tkn li button{font-size:13px;padding:2px 12px;margin-left:8px}"
     + "#kianMado{scroll-margin-top:130px}#kianMado .aite{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px}#kianMado .aite button{display:flex;align-items:center;gap:8px;font:inherit;font-size:15px;border:2px solid #c9d1dc;background:#fff;color:#16213a;border-radius:999px;padding:4px 16px 4px 5px;cursor:pointer}#kianMado .aite button[aria-checked=true]{border-color:#c9a84c;background:#fdf3d6;font-weight:bold}#kianMado .aite button:disabled{opacity:.5;cursor:default}"
-    + ".tknK{display:inline-flex;flex:none;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background-color:#44546a;color:#fff;font-weight:bold;font-size:18px}#kianMado .aite small{font-size:12px;color:#4a5566;font-weight:normal}"
+    + "#kianMado .sho{font-size:14px;line-height:1.6;color:#f5f0e8;margin:6px 2px 0}.tknK{display:inline-flex;flex:none;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background-color:#44546a;color:#fff;font-weight:bold;font-size:18px}#kianMado .aite button>span:last-child{text-align:left;min-width:0;overflow-wrap:anywhere}#kianMado .aite i{font-style:normal}#kianMado .aite .kt{word-break:keep-all}#kianMado .aite small{font-size:12px;color:#4a5566;font-weight:normal}"
     + ".tkn textarea.hanashi{min-height:150px}.tkn .hai{display:flex;gap:10px;align-items:flex-start}.tkn .hai .q{min-width:0;overflow-wrap:anywhere}"
     + ".tkn .maiR{border:1px solid #c9d1dc;border-radius:10px;padding:8px 12px;margin:10px 0}.tkn .maiR h4{margin:0 0 4px;display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;align-items:center}.tkn .maiR h4 button{font-size:13px;padding:3px 14px}"
     + ".tkn .mb{border-left:4px solid #1f5aa6;padding:1px 0 1px 10px;margin:7px 0;overflow-wrap:anywhere}.tkn .mt1,.tkn .mt2,.tkn .mt0{display:block;font-size:13px;line-height:1.6}.tkn .mt1{color:#1f6b43}.tkn .mt2{color:#4a5566}.tkn .mt0{color:#8a4b00;background:#fff6e0;padding:0 6px}"
     + ".tkn .waka{background:#fff6e0;border-color:#f0a020}.tkn .waka li{overflow-wrap:anywhere}.tkn .hanrei{font-size:13px;color:#4a5566}.tkn .hanrei i{font-style:normal;color:#1f6b43}"
-    + "@media (max-width:640px){.tkn{padding:12px}#kianMado .aite button{flex:1 1 40%;min-width:0;padding-right:8px}}"
+    + "@media (max-width:640px){.tkn{padding:12px}#kianMado .aite button{flex:1 1 40%;min-width:0;padding-right:8px}#kianMado .aite .kt{display:block}#kianMado .aite i{display:none}}"
     + ".tknB{margin:2px 8px 8px 0}@media print{.tkn,.tknB{display:none!important}}";
   document.head.appendChild(css);
   function el(tag, cls, t){ var e = document.createElement(tag); if(cls) e.className = cls; if(t) e.textContent = t; return e; }
@@ -116,7 +118,7 @@
       if(!window.TriVoice || !window.TriVoice.listen){ my.st.textContent = "この端末は声の聞き取りに未対応です。文字で書いてください。"; return; }
       kiiteru = true; if(nagai) my.mic.textContent = "■ 話すのをやめる";
       var kiku = nagai ? "🔴 聞いています。続けてお話しください（少し黙ると、そこまでが上の枠に入ります）" : B.KIKU;
-      window.TriVoice.listen({ language: "ja", endSilenceMs: nagai ? 3000 : 1800, noSpeechMs: 30000, maxMs: nagai ? 170000 : 90000, listeningMessage: kiku,
+      window.TriVoice.listen({ language: TS.kikitori(my === M ? M.aite : "azusa"), endSilenceMs: nagai ? 3000 : 1800, noSpeechMs: 30000, maxMs: nagai ? 170000 : 90000, listeningMessage: kiku,
         status: function(t){ if(g === kiki && t && !M.yame){ my.st.textContent = t; B.kikiHyouji(my.mic, my.st, t === kiku); } },
         onText: function(t){ if(g !== kiki) return;
           if(nagai){ my.inp.value += (my.inp.value.trim() ? "\n" : "") + t; my.inp.dispatchEvent(new Event("input", { bubbles: true })); my.inp.scrollTop = my.inp.scrollHeight; if(M.yame) owaru(); else listen(); return; }
@@ -173,16 +175,25 @@
     var h = id("kianMado"), w = el("div", "aite");
     w.setAttribute("role", "radiogroup"); w.setAttribute("aria-label", "一緒に作る相手"); M.aiteE = w;
     Object.keys(AITE).forEach(function(k){ var x = hito(k), b = el("button"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("data-aite", k); b.appendChild(kao(k));
-      var s = el("span", "", x.name); if(x.soe) s.appendChild(el("small", "", "　" + x.soe)); b.appendChild(s); b.addEventListener("click", function(){ erabu(k); }); w.appendChild(b); });
-    M.box = el("div", "tkn"); M.box.id = "kianBox"; h.appendChild(w); h.appendChild(M.box); aiteE(); hajime();
+      var s = el("span", "", x.name); if(x.soe) var ro = el("small", "", "　" + x.soe); ro.appendChild(el("i", "", "｜")); s.appendChild(ro); s.appendChild(el("small", "kt", TS.kotobaFuda(k))); b.title = "話せる言葉：" + TS.kotobaMei(k); b.appendChild(s); b.addEventListener("click", function(){ erabu(k); }); w.appendChild(b); });
+    M.shoE = el("div", "sho"); M.shoE.id = "kianSho"; M.shoE.setAttribute("role", "status");
+    M.box = el("div", "tkn"); M.box.id = "kianBox"; h.appendChild(w); h.appendChild(M.shoE); h.appendChild(M.box); aiteE(); hajime();
   }
-  function aiteE(){ [].forEach.call(M.aiteE.children, function(b){ b.setAttribute("aria-checked", b.getAttribute("data-aite") === M.aite ? "true" : "false"); b.disabled = kangae; }); }
+  function aiteE(){ [].forEach.call(M.aiteE.children, function(b){ b.setAttribute("aria-checked", b.getAttribute("data-aite") === M.aite ? "true" : "false"); b.disabled = kangae; }); if(M.shoE.textContent !== TS.shokai(M.aite)) M.shoE.textContent = TS.shokai(M.aite); }
+  /* 声での自己紹介は、同じ日に同じ相手なら1回だけ（2026-12-31 7:36 の宏史さんの指摘「誰が何語を話せるかは起案者側はわかりません」）。文字はいつも札の下に出ている */
+  function shokaiKoe(k){
+    var KEY = "trikian_shokai", d = new Date(), hi = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(), o = M.shoK; try{ o = JSON.parse(localStorage.getItem(KEY)) || o; }catch(_){}
+    if(!o || o.hi !== hi) o = { hi: hi, k: [] };
+    if(o.k.indexOf(k) >= 0) return hito(k).name + "です。";
+    o.k.push(k); M.shoK = o; try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(_){}
+    return TS.shokai(k);
+  }
   function erabu(k){
     if(kangae || M.yame || k === M.aite) return;
     if(AITE[k].pro && !(window.tsAiPick && window.tsAiPick.isPro())){ M.st.textContent = hito(k).name + "は、プロバージョンのご契約で使えます。この端末の認証コードでは使えないため、相手は" + hito(M.aite).name + "のままです。"; return; }
     hush(); B.stop(); M.aite = k; aiteE(); var n = hito(k).name;
     if(M.jotai === "hajime"){ M.okuruB.textContent = n + "に渡す"; M.st.textContent = ""; } else M.st.textContent = "ここからは、" + n + "が続けます。";
-    hanasu(n + "です。" + (M.jotai === "hajime" ? "お話を、そのままお聞かせください。" : "ここからは、私が続けます。"));
+    hanasu(shokaiKoe(k) + (M.jotai === "hajime" ? "お話を、そのままお聞かせください。" : "ここからは、私が続けます。"));
   }
   function kara(j){ M.dan++; M.jotai = j; M.box.textContent = ""; M.inp = M.mic = M.mou = M.yoi = null; M.micN = ""; M.koe = M.koeE = ""; }
   function iu(t){ var w = el("div", "hai"), q = el("div", "q"); w.appendChild(kao(M.aite)); q.appendChild(el("b", "", hito(M.aite).name)); q.appendChild(document.createTextNode(t)); w.appendChild(q); M.box.appendChild(w); }
@@ -213,7 +224,9 @@
       + (M.shiryo.trim() ? "\n\n【貼られた資料】\n" + M.shiryo.trim().slice(0, 20000) : "") + (z ? "\n\n【起案基礎情報】\n" + z : "")
       + (m || r ? "\n\n【いま窓に書いてある文】\n" + m + (r ? "\n\n【ベース資料】\n" + r.slice(0, 12000) : "") : "");
   }
-  function watashi(){ var x = hito(M.aite); return "あなたはトライサイトの「" + x.name + "」です。" + (x.tag ? "持ち味は「" + x.tag + "」。聞くときの目の付け所に生かしてください。" : "") + (AITE[M.aite].mi ? AITE[M.aite].mi + "という設定です。話す言葉は、聞き取りやすい、自然で丁寧な日本語。片言や、なまりをまねた話し方はしない。身の上の話を作らない。" : "") + "起案者がまとめて話したことを読み、施策を考えるAIに渡すプロンプトを、起案者に代わって作ります。\n"; }
+  function watashi(){ var x = hito(M.aite); return "あなたはトライサイトの「" + x.name + "」です。" + (x.tag ? "持ち味は「" + x.tag + "」。聞くときの目の付け所に生かしてください。" : "") + (AITE[M.aite].mi ? AITE[M.aite].mi + "という設定です。日本語は、聞き取りやすい、自然で丁寧な日本語。片言や、なまりをまねた話し方はしない。身の上の話を作らない。" : "")
+    + (x.okite ? x.okite + "起案者が言っていない海外の話を、4つに分けた文に足さない。" : "")
+    + "あなたが話せる言葉は、" + TS.kotobaMei(M.aite) + "だけです（ほかの秘書は、" + TS.kotobaHyou() + "）。" + "起案者がまとめて話したことを読み、施策を考えるAIに渡すプロンプトを、起案者に代わって作ります。\n"; }
   function kangaeru(t, nagai){ B.stop(); hush(); kangae = true; M.machi = !!nagai; M.dan++; M.koe = M.koeE = ""; kinshi(M, true); aiteE(); M.st.textContent = t; }
   function todokanaiM(e, mou){ todokanai(M, e, mou); aiteE(); }
   /* 読んで、足りない所を1つ聞く。無ければまとめる */
@@ -248,7 +261,7 @@
     M.okuru = function(t){
       t = String(t || "").trim(); if(!t){ M.st.textContent = "答えを書いてください。"; return; }
       if(kangae || M.toi !== x) return; M.inp.value = t;
-      if(!x.naosu && t.length <= 16 && /(分か|わか)(ら(ない|ん|ず)|りません)/.test(t)){ if(!okutta) M.wa++; M.wakaran = true; M.kari = !!(x.era && x.era.length); }   /* 声や文字で「分からない」と答えたときも同じ */
+      if(!x.naosu && t.length <= 24 && /(分か|わか)(ら(ない|ん|ず)|りません)|^(i )?(don.?t|do not) know|not sure|不知道|n[aã]o sei|^no (lo )?s[eé]\b|sais pas|^non (lo )?so\b|wei(ß|ss) (ich |es )?nicht|не знаю/i.test(t)){ if(!okutta) M.wa++; M.wakaran = true; M.kari = !!(x.era && x.era.length); }   /* 声や文字で「分からない」と答えたときも同じ */
       if(!okutta) M.yari.push(okutta = { q: x.q, a: t }); else okutta.a = t;   /* 届かなかった後の送り直しは、答えを置き換える */
       if(x.naosu) matomeru(x.naosu); else yomitoru();
     };
@@ -270,10 +283,31 @@
   }
   function kata4(a){ return (Array.isArray(a) ? a : []).map(function(x){ return typeof x === "string" ? { bun: x.trim(), moto: [] } : { bun: moji(x && x["文"]), moto: narabi(x && (Array.isArray(x["もと"]) ? x["もと"] : [x["もと"]]), 3) }; }).filter(function(x){ return x.bun; }); }
   /* もとの言葉が、本当にあるか（空白・句読点・全角半角の違いは見ない）。1＝ご本人の言葉、2＝材料、0＝無い */
-  function narasu(t){ return String(t || "").normalize("NFKC").replace(/[\s、。，．・,.「」『』()!?…:]/g, ""); }
-  function doko(m){ var a = narasu(m); if(a.length < 2) return 0; if(narasu(M.hanashi + "\n" + M.yari.map(function(x){ return x.a; }).join("\n")).indexOf(a) >= 0) return 1; return narasu(M.shiryo + "\n" + kiso() + "\n" + mado3() + "\n" + v(REF)).indexOf(a) >= 0 ? 2 : 0; }
-  /* 「来年」「去年」などを年に直した数字は、言っていない数字に数えない */
-  function nen(t){ var y = new Date().getFullYear(), m = ""; [["一昨年|おととし", -2], ["去年|昨年", -1], ["今年|本年|今月|来月|先月", 0], ["来年|年明け", 1], ["再来年", 2]].forEach(function(x){ if(new RegExp(x[0]).test(t)) m += " " + (y + x[1]); }); return m; }
+  function narasu(t){ return String(t || "").normalize("NFKC").toLowerCase().replace(/[\s、。，．・,.「」『』()!?…:;¿¡'"’‘“”«»„\-–—]/g, ""); }
+  function honnin(){ return M.hanashi + "\n" + M.yari.map(function(x){ return x.a; }).join("\n"); }
+  /* 戻り値 { d: 1＝ご本人の言葉・2＝材料・0＝無い, t: 画面に出す言葉 }。
+     2026-12-31-03：AIが抜き出した言葉に余計な1字が付く・1字欠けることがある（実例「I私は管理者です」）ため、ご本人の一文とほぼ同じ（2字ずつの重なりが8割以上で、数字も同じ）なら、AIの写しではなく、ご本人の元の文を出す */
+  function doko(m){
+    var a = narasu(m); if(a.length < 2) return { d: 0 }; if(narasu(honnin()).indexOf(a) >= 0) return { d: 1, t: m };
+    if(narasu(M.shiryo + "\n" + kiso() + "\n" + mado3() + "\n" + v(REF)).indexOf(a) >= 0) return { d: 2, t: m };
+    if(a.length < 6) return { d: 0 };
+    var ii = null, best = 0.8;
+    honnin().split(/[。！？!?\n]|\.\s/).forEach(function(b){ var n = narasu(b), h = 0, i; for(i = 0; i < a.length - 1; i++) if(n.indexOf(a.substr(i, 2)) >= 0) h++;
+      if(h / (a.length - 1) >= best && !tashita(m, b).length){ best = h / (a.length - 1); ii = b.trim(); } });
+    return ii ? { d: 1, t: ii.length > 60 ? ii.slice(0, 60) + "…" : ii } : { d: 0 };
+  }
+  /* 「来年」「半年後」などを年月に直した数字は、言っていない数字に数えない（足すのは、その言い方から出る年と月だけ） */
+  var TANI = [["か月|ヶ月|カ月|ヵ月|ケ月|箇月|个月|個月|months?|mes(?:es)?|mês|mois|mes[ei]|monat(?:en?|s)?|месяц(?:а|ев)?", 1], ["年(?!度|\\d)|years?|años?|anos?|ans?|anni|anno|jahr(?:en?|es)?|год(?:а)?|лет", 12]];
+  function nen(t){
+    var n = new Date(), y = n.getFullYear(), m = ""; t = kazuji(t);
+    function tsuki(k){ var d = new Date(y, n.getMonth() + k, 1); m += " " + d.getFullYear() + " " + (d.getMonth() + 1); }
+    [["一昨年|おととし", -2], ["去年|昨年", -1], ["今年|本年|年内|年末", 0], ["来年|年明け|next year|明年|ano que vem|próximo ano|próximo año|l.an(née)? prochain|prossimo anno|nächste[ns]? jahr|следующ\\S+ год", 1], ["再来年", 2]].forEach(function(x){ if(new RegExp(x[0], "i").test(t)) m += " " + (y + x[1]); });
+    [["先月", -1], ["今月|this month", 0], ["来月|next month|下个月", 1], ["再来月", 2], ["半年|half a year|half year|six months|medio año|meio ano|semestre|halbe[sn]? jahr|полгода", 6], ["1年半", 18]].forEach(function(x){ if(new RegExp(x[0], "i").test(t)) tsuki(x[1]); });
+    if(/年内|年末/.test(t)) m += " 12"; if(/半年前/.test(t)) tsuki(-6);
+    if(/年度(内|末)/.test(t)){ m += " 3 " + (n.getMonth() < 3 ? y : y + 1); } if(/来年度/.test(t)) m += " 4 3 " + (n.getMonth() < 3 ? y + " " + (y + 1) : (y + 1) + " " + (y + 2));
+    TANI.forEach(function(x){ var g, re = new RegExp("(\\d{1,2})\\s*(?:" + x[0] + ")(\\s*前|\\s+ago)?", "gi"); while((g = re.exec(t))) tsuki(+g[1] * x[1] * (g[2] ? -1 : 1)); });
+    return m;
+  }
   /* 窓に入れる文 */
   function iremono(k){
     var a = M.mai[k].map(function(x){ return x.bun; });
@@ -290,7 +324,7 @@
       if(x[k].length) t.appendChild(btn("ここは違う", function(){ hush(); toi({ q: "「" + y[2] + "」は、どこが違いますか。正しくは、どうですか。", naosu: k }); })); r.appendChild(t);
       x[k].forEach(function(o){
         var b = el("div", "mb", o.bun), ari = 0; zen += o.bun + "\n";
-        o.moto.forEach(function(m){ var d = doko(m); if(!d) return; ari++; b.appendChild(el("span", "mt" + d, (d === 1 ? "ご本人の言葉：「" : "資料などにある言葉：「") + m + "」")); });
+        o.moto.forEach(function(m){ var x = doko(m); if(!x.d) return; ari++; b.appendChild(el("span", "mt" + x.d, (x.d === 1 ? "ご本人の言葉：「" : "資料などにある言葉：「") + x.t + "」")); });
         if(!ari){ nashi++; b.appendChild(el("span", "mt0", "もとの言葉が見つかりません。合っているか、確かめてください。")); }
         r.appendChild(b);
       });
@@ -332,19 +366,26 @@
   function koeBun(){
     var my = IMA(); if(my.koeE || my.koe) return my.koeE || my.koe;
     if(my !== M || M.jotai !== "toi" || kangae) return "";
-    var x = M.toi; return x.q + (x.era && x.era.length ? x.era.map(function(t, i){ return (i + 1) + "つ目、" + t; }).join("。") + "。近いものを押すか、お答えください。" : x.rei && x.rei.length ? "例えば、" + x.rei.join("、または、") + "、などです。" : "");
+    var x = M.toi; if(!/[ぁ-んァ-ヶ]/.test(x.q)) return [x.q].concat(x.era && x.era.length ? x.era : x.rei || []).join(" ");   /* 日本語でない質問に、日本語のつなぎを混ぜない */
+    return x.q + (x.era && x.era.length ? x.era.map(function(t, i){ return (i + 1) + "つ目、" + t; }).join("。") + "。近いものを押すか、お答えください。" : x.rei && x.rei.length ? "例えば、" + x.rei.join("、または、") + "、などです。" : "");
   }
 
   /* 起案者が言っていない数字を拾う（全角・半角、漢数字は人・年などが続くときだけ、そろえて比べる） */
   function suji(t){
     t = String(t || "").replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 65248); }).replace(/(\d),(?=\d{3})/g, "$1")
       .replace(/ひとり/g, "1人").replace(/ふたり/g, "2人")
-      .replace(/[一二三四五六七八九十]+(?=[人名件回年月日か割倍つ円万千百社店歳時週点])/g, function(k){
+      .replace(/[一二三四五六七八九十]+(?=[人名件回年月日か割倍つ円万千百社店歳時週点个個])/g, function(k){
         var K = "一二三四五六七八九", i = k.indexOf("十"); if(i < 0) return k.split("").map(function(c){ return K.indexOf(c) + 1; }).join("");
         return String((i ? K.indexOf(k.charAt(i - 1)) + 1 : 1) * 10 + (k.length > i + 1 ? K.indexOf(k.charAt(i + 1)) + 1 : 0)); });
     return t.match(/\d+(?:\.\d+)?/g) || [];
   }
-  function tashita(bun, moto){ var m = suji(moto); return suji(bun).filter(function(x, i, a){ return m.indexOf(x) < 0 && a.indexOf(x) === i; }); }
+  /* ほかの言葉で書かれた数（fifty・cincuenta など）を、数字に直す。1は、数でない使い方が多いので見ない */
+  var KAZU = {}, KAZUR = null;
+  [[2, "two dois duas dos deux due zwei два две"], [3, "three três tres trois tre drei три"], [4, "four quatro cuatro quatre quattro vier четыре"], [5, "five cinco cinq cinque fünf пять"], [6, "six seis sei sechs шесть"], [7, "seven sete siete sept sette sieben семь"], [8, "eight oito ocho huit otto acht восемь"], [9, "nine nove nueve neuf neun девять"], [10, "ten dez diez dix dieci zehn десять"],
+    [12, "twelve doze doce douze dodici zwölf двенадцать"], [15, "fifteen quinze quince quindici fünfzehn пятнадцать"], [20, "twenty vinte veinte vingt venti zwanzig двадцать"], [30, "thirty trinta treinta trente trenta dreißig тридцать"], [40, "forty quarenta cuarenta quarante quaranta vierzig сорок"], [50, "fifty cinquenta cincuenta cinquante cinquanta fünfzig пятьдесят"], [60, "sixty sessenta sesenta soixante sessanta sechzig шестьдесят"],
+    [70, "seventy setenta settanta siebzig семьдесят"], [80, "eighty oitenta ochenta ottanta achtzig восемьдесят"], [90, "ninety noventa novanta neunzig девяносто"], [100, "hundred cem cien cent cento hundert сто"], [1000, "thousand mil mille tausend тысяч тысяча"]].forEach(function(x){ x[1].split(" ").forEach(function(w){ KAZU[w] = x[0]; }); });
+  function kazuji(t){ return String(t || "").replace(/[A-Za-zÀ-ÿЀ-ӿ]+/g, function(w){ var n = KAZU[w.toLowerCase()]; return n ? " " + n + " " : w; }); }
+  function tashita(bun, moto){ var m = suji(kazuji(moto)); return suji(bun).filter(function(x, i, a){ return m.indexOf(x) < 0 && a.indexOf(x) === i; }); }
 
   /* ---------- 実行の前の確かめ ---------- */
   var sumi = "", susumu = false;       /* sumi＝確かめた時の3つの欄。susumu＝「このまま進む」を押した */

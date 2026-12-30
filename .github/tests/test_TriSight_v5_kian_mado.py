@@ -105,7 +105,7 @@ async def test(p):
         if await pg.is_visible('.launch-btn'): await pg.click('.launch-btn')
         await pg.click('[data-aite=erisa]'); assert await pg.inner_text('.aite [aria-checked=true] .tknK') == 'え'
         await pg.fill('#kianHanashi', '人が辞める'); kotae += [403]; await osu('えりさに渡す'); await pg.wait_for_selector('#kianBox button:has-text("もう一度頼む")', timeout=8000)
-        assert okutta[-1][0] == 'gemini' and 'プロバージョンでご利用' in await pg.inner_text('#kianBox .st') and 'イタリア人の秘書' in zen() and okutta[-1][1]['model'] == 'gemini-3.5-flash', 'えりさの断られ方が違います'
+        assert okutta[-1][0] == 'gemini' and 'プロバージョンでご利用' in await pg.inner_text('#kianBox .st') and 'フランス人の秘書' in zen() and okutta[-1][1]['model'] == 'gemini-3.5-flash', 'えりさの断られ方が違います'
         kotae += [Q('何人ですか。', era=['1人', '2人'])]; await osu('もう一度頼む'); await q('何人ですか'); await shot('mado_6.png')
         # ⑧ 声
         await osu('話に戻る'); await pg.fill('#kianHanashi', '')

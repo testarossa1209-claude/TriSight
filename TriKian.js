@@ -30,12 +30,12 @@
   function v(k){ return id(k).value.trim(); }
 
   /* 相手。soe＝名前の横の小さな字。maru＝絵が無い間、顔の代わりに出す字。e＝絵のファイル（置いてあれば自動で出る。切り方は eKiri）。
-     えりさは外国人の秘書（2026-12-31 7:05・7:06 の宏史さんの指示。国は仮にイタリア）。mi を替えれば国を替えられる。出身地や経歴は決めていないので、作らせない */
+     えりさは外国人の秘書（2026-12-31 7:05・7:22 の宏史さんの指示。フランス人）。mi を替えれば国を替えられる。出身地や経歴は決めていないので、作らせない */
   var AITE = {
     azusa:   { kao: "url(azusa.png) 60% 0/167%" },
     nagisa:  { kao: "url(nagisa.png) 60% 0/167%" },
     tsukasa: { kao: "url(tsukasa.png) 50% 0/104%" },
-    erisa:   { name: "えりさ", soe: "Gemini", mi: "イタリア人の秘書", maru: "え", e: "erisa.png", eKiri: "50% 0/104%", kao: "", pro: true, ai: { id: "gemini-std", model: "gemini-3.5-flash" },
+    erisa:   { name: "えりさ", soe: "Gemini", mi: "フランス人の秘書", maru: "え", e: "erisa.png", eKiri: "50% 0/104%", kao: "", pro: true, ai: { id: "gemini-std", model: "gemini-3.5-flash" },
                voice: { vendor: "google", voice: "Leda", model: "gemini-3.8-flash-tts", instructions: "明るく落ち着いた口調で、丁寧に話す。" } }
   };
   function hito(k){ var s = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC[k], a = AITE[k]; return { name: a.name || (s && s.name) || { azusa: "あずさ", nagisa: "なぎさ", tsukasa: "つかさ" }[k], soe: a.soe || (s && s.role) || "", tag: (s && s.tag) || "", voice: a.voice || (s && s.voice) || null }; }

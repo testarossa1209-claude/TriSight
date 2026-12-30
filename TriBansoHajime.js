@@ -2,7 +2,7 @@
    TriBansoHajime.js — 声の伴走の始め方の共通部品（2026-12-30・宏史さんの指示「この仕様はトライサイトシリーズすべてに付ける」）
 
    TriBanso.js（帯・光る枠・声・ご挨拶）の後に読み込む。画面の側は、名前と案内の順番と使い方だけを渡す。
-       TriBansoHajime({ nanori:"こちらは、〇〇。△△のシステムです。", saki:"それでは、□□に参りましょう。", id:"tritask", namae:…, honrai:…, hajime:…, hajimetai:…, chui:…, note:…, kimari:…, tsukaikata:"…",
+       TriBansoHajime({ nanori:"こちらは、（目的の分かるシステム名）、〇〇です。", saki:"それでは、□□に参りましょう。", id:"tritask", namae:…, honrai:…, hajime:…, hajimetai:…, chui:…, note:…, kimari:…, tsukaikata:"…",
                         steps:[…]（tour の段） または walk:function(){ return […]; }（ひと回り）,
                         kagi:true（認証コードの入口が無い画面）, modori:/…/（ここから来たら「戻り」とみなす画面） });
 

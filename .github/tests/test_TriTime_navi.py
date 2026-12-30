@@ -24,7 +24,7 @@ async def test(p):
         nv = await pg.inner_text('#tgNavi'); assert 'ナビゲーターのつかさです' in nv and '不必要' not in nv, '自己紹介の画面が違います：' + nv
         await pg.wait_for_selector('#tgYbNo', timeout=9000); nv = await pg.inner_text('#tgNavi'); assert 'とお呼びしてよいですか' in nv, '自己紹介のあと、呼び名を確かめていません：' + nv
         await shot(pg, 'navi_tritime_1.png'); await pg.click('#tgYbNo')
-        await pg.wait_for_function("() => /^こちらは、トライタイム。.*つかさがナビゲートします.*「ナビはいらない」/.test(" + MSG + ")", timeout=12000)
+        await pg.wait_for_function("() => /^こちらは、訪問・勤務スケジュール管理システム、トライタイムです。.*つかさがナビゲートします.*「ナビはいらない」/.test(" + MSG + ")", timeout=12000)
         await pg.wait_for_function("() => /使う部署/.test(" + MSG + ")", timeout=15000)
         assert not await pg.query_selector('#tgNavi'), '自己紹介の画面が残っています'
         seen = []

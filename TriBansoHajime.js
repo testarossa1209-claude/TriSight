@@ -39,7 +39,7 @@
     B.setup({ voiceKey: o.id + "_banso_koe", nanori: nanori,
       henji: { namae: o.namae, honrai: o.honrai, hajime: o.hajime, hajimetai: o.hajimetai, chui: o.chui || "", hoka: hoka },
       onAsk: B.askBox({
-        note: o.note || "",
+        note: o.note || "", kata: true,
         rule: "あなたは今、「" + o.namae + "」の画面の横で、お使いの方に使い方だけを案内しています。下の【使い方】に書かれていることだけで答え、書かれていないことは推測で言わず、この画面のご案内では分からないと正直に伝えてください。"
           + "押す場所を案内するときは、【使い方】にあるボタンの名前だけを「」で示してください。会社名・人の名前・金額を聞いても、答えの中で繰り返さないでください。" + (o.kimari || ""),
         context: function(){ return "【使い方】\n" + o.tsukaikata; }

@@ -144,6 +144,7 @@
       var model = tries[i], r, url, body;
       if(cfg.vendor === 'anthropic'){
         url = RELAY + '/api/anthropic';
+        if(msgs[0] && msgs[0].role === 'assistant') msgs.unshift({ role: 'user', content: '（会話の続きです）' });   /* 2026-12-30：クロードへは、利用者の言葉から始まる形で渡す（ナビゲーターの挨拶から始まる会話のため） */
         body = { model: model, max_tokens: (opts && opts.maxTokens) || 1200, system: system, messages: msgs };
       } else {
         url = RELAY + '/api/openai';

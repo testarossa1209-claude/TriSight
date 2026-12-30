@@ -21,10 +21,10 @@ async def test(p):
         assert not await pg.query_selector('#tgNavi'), '使う人を選ぶ画面の上に、ナビゲーターの画面が重なっています'
         await pg.click('#lgLater') if await pg.query_selector('#lgLater') else await pg.click('#lgOpen')
         await pg.wait_for_selector('#tgNavi', timeout=15000)
-        nv = await pg.inner_text('#tgNavi'); assert 'ナビゲーターのあずさです' in nv and '不必要' not in nv, '自己紹介の画面が違います：' + nv
+        nv = await pg.inner_text('#tgNavi'); assert 'ナビゲーターのつかさです' in nv and '不必要' not in nv, '自己紹介の画面が違います：' + nv
         await pg.wait_for_selector('#tgYbNo', timeout=9000); nv = await pg.inner_text('#tgNavi'); assert 'とお呼びしてよいですか' in nv, '自己紹介のあと、呼び名を確かめていません：' + nv
         await shot(pg, 'navi_tritime_1.png'); await pg.click('#tgYbNo')
-        await pg.wait_for_function("() => /^こちらは、トライタイム。.*あずさがナビゲートします.*「ナビはいらない」/.test(" + MSG + ")", timeout=12000)
+        await pg.wait_for_function("() => /^こちらは、トライタイム。.*つかさがナビゲートします.*「ナビはいらない」/.test(" + MSG + ")", timeout=12000)
         await pg.wait_for_function("() => /使う部署/.test(" + MSG + ")", timeout=15000)
         assert not await pg.query_selector('#tgNavi'), '自己紹介の画面が残っています'
         seen = []
@@ -38,13 +38,13 @@ async def test(p):
         assert '「予定」' in t and '「キャンセル受付」' in t and '「使い方」' in t and 'ご案内は以上です' in seen[-1], 'ひと回りの案内が違います：' + t
         assert '仮スケジュール表' not in t, '職員の端末に出ていない「仮スケジュール表」を案内しています'
         await pg.evaluate("""() => { window.__sys = ''; window.TriVoice = window.TriVoice || {}; window.TriVoice.listen = function(o){ window.__lis = o; };
-          window.TriSecretaries = { SEC: { azusa: { voice: {} } }, ask: function(k, h, o){ window.__sys = k + JSON.stringify(h) + o.extra; return Promise.resolve('あずさ：「キャンセル受付」を押してください。'); } }; }""")
+          window.TriSecretaries = { SEC: { tsukasa: { voice: {} } }, ask: function(k, h, o){ window.__sys = k + JSON.stringify(h) + o.extra; return Promise.resolve('つかさ：「キャンセル受付」を押してください。'); } }; }""")
         await pg.click('#tgBansoKao'); await pg.wait_for_function("() => !!window.__lis", timeout=8000)
         await pg.evaluate("() => window.__lis.onText('キャンセルはどこで入れますか')")
         await pg.wait_for_function("() => /「キャンセル受付」を押してください/.test(document.getElementById('tgKikuLog').innerText)", timeout=8000)
         await shot(pg, 'navi_tritime_3.png')
         sy = await pg.evaluate("window.__sys")
-        assert sy.startswith('azusa') and '【使い方】' in sy and '登録の順番' in sy and '試験 太郎' not in sy and '9001' not in sy, 'あずさに渡す中身が違います：' + str(['【使い方】' in sy, '登録の順番' in sy, '試験 太郎' in sy, '9001' in sy]) + sy[:300]
+        assert sy.startswith('tsukasa') and '【使い方】' in sy and '登録の順番' in sy and '試験 太郎' not in sy and '9001' not in sy, 'あずさに渡す中身が違います：' + str(['【使い方】' in sy, '登録の順番' in sy, '試験 太郎' in sy, '9001' in sy]) + sy[:300]
         assert await pg.evaluate("() => { const a = document.getElementById('tgKiku').getBoundingClientRect(), b = document.getElementById('tgBansoKao').getBoundingClientRect(); return a.top >= 0 && a.bottom <= b.top; }"), '質問の窓が絵に重なっています'
         await pg.click('#tgKiku [data-k="x"]')
         await pg.set_viewport_size({'width': 390, 'height': 780}); await pg.wait_for_timeout(500); await shot(pg, 'navi_tritime_4.png')

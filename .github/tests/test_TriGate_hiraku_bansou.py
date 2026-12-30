@@ -49,7 +49,7 @@ async def test(p):
         await pg.wait_for_selector('#tgNavi', timeout=15000); await pg.wait_for_timeout(500)
         if SHOTS: os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'bansou_0_aisatsu.png'))
         nv = await pg.inner_text('#tgNavi'); assert '曜日です。' in nv and not await pg.is_visible('#tgBanso'), '最初のナビゲーターの画面が違います：' + nv
-        assert await pg.evaluate("fetch('azusa.png').then(r => r.ok)"), 'あずさの絵がありません'
+        assert await pg.evaluate("fetch('nagisa.png').then(r => r.ok)"), 'なぎさの絵がありません'
         await said(pg, 'シートから読み込む'); assert '曜日です。' in await pg.evaluate("window.__koe.log[0]"), '最初の声がご挨拶ではありません'; await glow(pg, '#digFromSheet'); await shot(pg, 'bansou_1_touroku.png')
         await pg.context.close()
         # ① 会社がある

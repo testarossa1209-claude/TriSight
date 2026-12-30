@@ -47,7 +47,8 @@ async def test(p):
         u = q.get('url', ''); d = PAGE.encode() if u.endswith('page.html') else docx if u.endswith('youshiki1.docx') else b''
         return {'base64': base64.b64encode(d).decode(), 'name': u.split('/')[-1]}
     def ai(q):
-        m = q.get('messages', []); return {'choices': [{'message': {'content': json.dumps(azusa(m[0]['content'], m[-1]['content']), ensure_ascii=False)}}]} if m else {}
+        m = q.get('messages', [])   # 2026-12-30-10：トライゲイトの担当はなぎさ（クロード＝anthropic の口）
+        return {'content': [{'type': 'text', 'text': json.dumps(azusa(q.get('system', ''), m[-1]['content']), ensure_ascii=False)}]} if m else {}
     async def tts(r):
         q = json.loads(r.request.post_data or '{}') if r.request.method != 'OPTIONS' else {}
         await r.fulfill(status=200, content_type='audio/wav', headers=H, body=q.get('text', ''))
@@ -55,7 +56,7 @@ async def test(p):
     seed = "window.print=()=>{window.__p=(window.__p||0)+1;};if(!localStorage.getItem('__s')){localStorage.setItem('__s','1');" + "".join("localStorage.setItem(%s,%s);" % (json.dumps(k), json.dumps(json.dumps(v, ensure_ascii=False))) for k, v in LS.items()) + "}"
     async def page(w, h):
         c = await b.new_context(viewport={'width': w, 'height': h}, service_workers='block')
-        for u, f in [('gate', gate), ('mlit', lambda q: {'result': [D]}), ('fetchdoc', doc), ('openai', ai)]: await c.route('**/api/%s*' % u, js(f))
+        for u, f in [('gate', gate), ('mlit', lambda q: {'result': [D]}), ('fetchdoc', doc), ('anthropic', ai)]: await c.route('**/api/%s*' % u, js(f))
         await c.route('**/api/tts*', tts); await c.add_init_script(FAKE_AUDIO + seed)
         pg = await c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: d.accept())
         await pg.goto(base() + 'TriGate.html'); await pg.wait_for_timeout(1000)

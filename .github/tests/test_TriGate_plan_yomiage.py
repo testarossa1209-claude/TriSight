@@ -3,7 +3,7 @@
 ・発掘結果があると「受給計画書を作る」が出る。押すと、一覧を3件ずつ（2026-12-11-01で6件から変更）に分けて判定エンジン（plan_make）へ頼み、
   答えを1つの計画データに合わせて端末に置く（triplan_last）。宛先は選んでいる会社。確認待ちは同じ項目を1つにまとめる
 ・「できた計画書を開く」で計画書の画面が開き、補足資料（レーダーチャート）まで出る
-・読み上げ：件数と上位3件の文を、あずさの声（Google Sulafat）で中継の /api/tts に頼む。スイッチを切ると頼まない
+・読み上げ：件数と上位3件の文を、なぎさの声（Google Achernar・2026-12-30-10 から）で中継の /api/tts に頼む。スイッチを切ると頼まない
 中継（判定エンジン・声）は試験の側で答える。製品の画面は変えない。試験の会社は架空。"""
 import sys, os, json, threading, http.server, socketserver, functools, io, wave
 sys.path.insert(0, os.path.dirname(__file__))
@@ -119,14 +119,14 @@ async def test(p):
         # 2026-12-29-01：開いた時からの伴走の声は、この試験では見ない（test_TriGate_hiraku_bansou.py が見る）。帯を閉じておく
         await pg.evaluate("() => { window.TriBanso.end(); }")
         await pg.wait_for_timeout(1000); CALLS['tts'].clear()   # 閉じる直前に頼んだ声が届き終わるのを待つ
-        # 読み上げ：件数と上位3件を、あずさの声で頼む
+        # 読み上げ：件数と上位3件を、なぎさの声で頼む
         await pg.evaluate("rows => window.tsDigSpeak(rows)", ROWS[:5])
         for _ in range(30):
             if CALLS['tts']: break
             await pg.wait_for_timeout(300)
         assert CALLS['tts'], '読み上げを中継の声の窓口に頼んでいません'
         t = CALLS['tts'][0]
-        assert t.get('voice') == 'Sulafat' and t.get('vendor') == 'google', 'あずさの声になっていません：' + json.dumps(t, ensure_ascii=False)[:200]
+        assert t.get('voice') == 'Achernar' and t.get('vendor') == 'google', 'なぎさの声になっていません：' + json.dumps(t, ensure_ascii=False)[:200]
         assert '5件見つかりました' in t['text'] and '1つ目、試験の補助金1' in t['text'] and '3つ目、試験の補助金3' in t['text'] and '試験の補助金4' not in t['text'], '読み上げの文が違います：' + t['text']
         assert CO in t['text'], '会社名が読み上げの文に入っていません'
         # スイッチを切ると頼まない（端末に覚える）

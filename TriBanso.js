@@ -17,7 +17,7 @@
        ]);
      最初に、あずさが名乗ってご挨拶をする（2026-12-29・宏史さんの指示「機能の紹介よりもナビゲーターとして、あずさが自己紹介が最初」）。
      ご挨拶は、あずさの絵を大きく出した「ナビゲーターの画面」で行い（言葉は全部の画面で共通＝下の hello）、終わると閉じて段の案内に入る。初めてのときは呼び名を聞き、2回目からは名前でご挨拶をする。
-     案内の間は、帯の左にいつもあずさの絵が出ていて、絵を押すとすぐ質問できる（onAsk を渡した画面だけ）。絵は azusa.png。
+     案内の間は、帯の左にいつもあずさの絵が出ていて、絵を押すとすぐ質問できる（onAsk を渡した画面だけ）。絵・名前・声は担当（tantou）ごとに変わる。この説明で「あずさ」と書いている所は、担当の秘書のこと。
      必要な方だけを案内する画面では TriBanso.tour(steps, { ask:true })。ナビゲーターの画面に「必要」「不必要」のボタンが出て、
      「必要」を押したときだけ案内する（トライサイト・2026-12-29 17:47 の宏史さんの指示）。
      段を画面の状態で決めないとき（使い方をひと回り案内するだけなど）は TriBanso.hello(function(){ TriBanso.walk([…]); })。
@@ -39,8 +39,18 @@
   "use strict";
   if(window.TriBanso) return;
 
+  /* 担当（2026-12-30 9:04 の宏史さんの指示「トライサイトはあずさ、トライゲイトはなぎさ、トライタイムはつかさ、その他はすべてあずさ。仕事はすべて同じで、ナビゲーターだけ担当を変える」）。
+     画面の側は TriBanso.setup({ tantou:"nagisa" }) と書くだけ。名前・絵・声・返事をする秘書が、ここから決まる。文の中の {名} は担当の名前になる。kao＝絵と、顔の写る所の切り方 */
+  var TANTOU = {
+    azusa:   { name: "あずさ", kao: "url(azusa.png) 60% 0/167%" },
+    nagisa:  { name: "なぎさ", kao: "url(nagisa.png) 60% 0/167%" },
+    tsukasa: { name: "つかさ", kao: "url(tsukasa.png) 50% 0/104%" }   /* もとの絵で顔が大きく写っているため、拡大しない */
+  };
+  function na(t){ return String(t || "").replace(/\{名\}/g, TANTOU[cfg.tantou].name); }
+
   var cfg = {
-    hello: "こんにちは。ナビゲーターのあずさです。ここからは、あずさがアテンドしていきますので、安心してついてきてくださいね。",   /* 最初のご挨拶（"" なら無し） */
+    tantou: "azusa",            /* 案内の担当：azusa／nagisa／tsukasa */
+    hello: "こんにちは。ナビゲーターの{名}です。ここからは、{名}がアテンドしていきますので、安心してついてきてくださいね。",   /* 最初のご挨拶（"" なら無し） */
     who: null,                  /* 使う人が分かる画面だけ：{ id, name } を返す（呼び名を人ごとに分ける） */
     busy: null,                 /* true を返す間は案内の声を出さない（ご本人があずさと話している最中など） */
     voiceKey: "tribanso_koe",   /* 声の入・切を端末に覚える名前（"0" が切。初めは入） */
@@ -161,17 +171,18 @@
   /* ご挨拶は、宏史さんが耳で確かめて選んだ録音を鳴らす（作り直さないので、名前の読みが揺れない・2026-12-30）。
      録音は TriVoiceSample.html の「あずさのご挨拶の声を選ぶ」で作る。ファイルがまだ無い間と、ご挨拶の言葉を変えたときは、名前を外した声になる */
   var ROKUON = {};
-  ROKUON[cfg.hello] = "azusa_aisatsu.wav";
+  ROKUON[na(cfg.hello)] = "azusa_aisatsu.wav";   /* あずさの録音。ほかの担当は、ご挨拶の言葉が違うので当たらず、声を作る */
   function rokuon(text){
-    var f = ROKUON[text]; if(!f) return Promise.resolve(null);
+    var f = ROKUON[na(text)]; if(!f) return Promise.resolve(null);
     return fetch(f, { cache: "no-cache" }).then(function(r){ return r.ok ? r.blob() : null; }).then(function(b){ return b && b.size > 44 ? { blob: b } : null; }).catch(function(){ return null; });
   }
   /* 声を作る（鳴らさない）。raw＝あずさの名前を外さない */
   function tsukuru(moto, o){
+    moto = na(moto);
     /* 呼び名を入れて読む文は、ご本人の呼び名があずさの名前と同じ字でも外さない（raw）。あずさの名前が入る文では、これまでどおり外す */
     var raw = !!(o && o.raw) || (/\{呼\}/.test(moto) && !/あずさ|アズサ|梓/.test(moto)), text = yomi(voc(moto));
     return rokuon(moto).then(function(o){ return o || parts().then(function(){
-      var sec = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC.azusa;
+      var sec = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC[cfg.tantou];
       if(!window.TriVoice || !window.TriVoice.synth || !sec) return null;
       return window.TriVoice.synth(text, sec.voice, raw ? { raw: true } : undefined);
     }); });
@@ -229,7 +240,7 @@
     + "#tgNavi .tgVol{margin:6px 0 2px}#tgNavi .ft{display:block}"
     /* あずさの絵（帯の左・いつも出ている）と、ナビゲーターの画面 */
     + "#tgBanso{padding-left:132px;min-height:124px}"
-    + ".tgKao{background:#e9eef6 url(azusa.png) 60% 0/167% no-repeat;border-radius:50%;border:3px solid #1f5aa6;box-sizing:border-box;display:block}"
+    + ".tgKao{background:#e9eef6 var(--tgKaoE) no-repeat;border-radius:50%;border:3px solid #1f5aa6;box-sizing:border-box;display:block}"
     + "#tgBanso #tgBansoKao{position:absolute;left:14px;top:-22px;width:104px;border:0;background:none;padding:0;border-radius:12px;text-align:center;font-size:11.5px;font-weight:bold;color:#1f5aa6;line-height:1.4}"
     + "#tgBansoKao .tgKao{width:104px;height:104px;margin-bottom:4px;box-shadow:0 4px 14px rgba(22,33,58,.25)}"
     + "#tgBansoKao:not(:disabled):hover .tgKao{border-color:#f0a020}#tgBanso #tgBansoKao:disabled{cursor:default}"
@@ -250,17 +261,19 @@
   document.head.appendChild(css);
   var bar = document.createElement("div");
   bar.id = "tgBanso"; bar.setAttribute("role", "status"); bar.setAttribute("aria-live", "polite"); bar.style.display = "none";
-  bar.innerHTML = '<button type="button" id="tgBansoKao"><span class="tgKao" role="img" aria-label="あずさ"></span><span id="tgBansoKaoT"></span></button><span class="who">あずさ</span><span id="tgBansoMsg"></span><div id="tgBansoSub" style="display:none"></div>'
+  bar.innerHTML = '<button type="button" id="tgBansoKao"><span class="tgKao" role="img"></span><span id="tgBansoKaoT"></span></button><span class="who"></span><span id="tgBansoMsg"></span><div id="tgBansoSub" style="display:none"></div>'
     + '<div class="btns"><span id="tgBansoNext"></span><button type="button" id="tgBansoStop">読み上げを止める</button>'
     + '<button type="button" id="tgBansoVoice"></button>' + volHtml() + '<button type="button" id="tgBansoEnd">ナビはいらない</button></div>';
   (document.body || document.documentElement).appendChild(bar);
   function part(id){ return bar.querySelector("#" + id); }
   var msg = part("tgBansoMsg"), nx = part("tgBansoNext"), sub = part("tgBansoSub"), vb = part("tgBansoVoice"), kao = part("tgBansoKao"), kaoT = part("tgBansoKaoT");
+  function drawTantou(){ var t = TANTOU[cfg.tantou]; document.documentElement.style.setProperty("--tgKaoE", t.kao);
+    bar.querySelector(".who").textContent = t.name; bar.querySelector(".tgKao").setAttribute("aria-label", t.name); }
   function drawVoice(){ vb.textContent = on() ? "声を切る" : "声を入れる"; vb.style.display = cfg.quiet ? "none" : "";
-    kao.disabled = !cfg.onAsk; kaoT.textContent = cfg.onAsk ? "押すと質問できます" : ""; kao.title = cfg.onAsk ? "あずさに、声で質問します" : ""; }
+    kao.disabled = !cfg.onAsk; kaoT.textContent = cfg.onAsk ? "押すと質問できます" : ""; kao.title = cfg.onAsk ? na("{名}に、声で質問します") : ""; }
 
   var SQ = null, WT = null, RP = null, W = null, T = null;   /* 順に光らせる案内・待ち時間の話・「もう一度読む」・段ごとの読み上げ・tour */
-  function askb(){ return '<button type="button" data-bs="again">もう一度読む</button>' + (cfg.onAsk ? '<button type="button" data-bs="ask">あずさに聞く（声で聞けます）</button>' : ""); }
+  function askb(){ return '<button type="button" data-bs="again">もう一度読む</button>' + (cfg.onAsk ? '<button type="button" data-bs="ask">' + na("{名}に聞く（声で聞けます）") + '</button>' : ""); }
   function note(t){ if(!t) sub.removeAttribute("data-note"); sub.textContent = t || ""; sub.style.display = t ? "" : "none"; }
   function text(t){ msg.textContent = dsp(t); bar.style.display = ""; }
   /* 帯が出ている間は、画面のいちばん下に帯の分の余白を足す（下の端のボタンが帯に隠れて押せなくならないように） */
@@ -407,8 +420,8 @@
   function clean(t){ return String(t || "").replace(/[\x00-\x1f<>{}（）()「」。、,.]/g, "").trim().slice(0, 20); }
   function sama(n){ return /(さん|さま|様|ちゃん|くん|君|せんせい|先生|社長|しゃちょう)$/.test(n) ? n : n + "さん"; }
   function kanaOnly(t){ return /^[ぁ-んァ-ヶー・\s　]+$/.test(t); }
-  function dsp(t){ var v = yobi(); return String(t || "").replace(/\{呼\}/g, v && v.n ? "、" + sama(v.n) : ""); }
-  function voc(t){ var v = yobi(); return String(t || "").replace(/\{呼\}/g, v && v.n ? "、" + sama(v.y || v.n) : ""); }
+  function dsp(t){ var v = yobi(); return na(t).replace(/\{呼\}/g, v && v.n ? "、" + sama(v.n) : ""); }
+  function voc(t){ var v = yobi(); return na(t).replace(/\{呼\}/g, v && v.n ? "、" + sama(v.y || v.n) : ""); }
   function jikan(){ var h = new Date().getHours(); return h >= 3 && h < 11 ? "おはようございます" : h >= 11 && h < 18 ? "こんにちは" : "こんばんは"; }
 
   /* 日付と、時候のひと言（2026-12-30・宏史さんの指示）。その日の天気や気温は分からないので、季節のこととして言う。
@@ -501,8 +514,8 @@
         if(T !== my || me !== turn) return;
         if(ok || !on() || cfg.quiet){ run(); return; }
         wait = run;
-        var b = my.askUi ? null : q("#tgNaviGo"); if(b) b.textContent = "あずさの案内をはじめる";
-        q("#tgNaviSub").textContent = b ? "押すと、あずさが声でお話しします。" : "あずさの絵を押すと、声でお話しします。";
+        var b = my.askUi ? null : q("#tgNaviGo"); if(b) b.textContent = na("{名}の案内をはじめる");
+        q("#tgNaviSub").textContent = na(b ? "押すと、{名}が声でお話しします。" : "{名}の絵を押すと、声でお話しします。");
       });
     }
     function open(words, mid, btns){
@@ -516,7 +529,7 @@
     function aisatsu(next){
       my.men = "aisatsu"; my.kai = null;
       my.askUi = false;
-      open(cfg.hello, "", '<button type="button" class="go" id="tgNaviGo">次へ</button>' + NO);
+      open(na(cfg.hello), "", '<button type="button" class="go" id="tgNaviGo">次へ</button>' + NO);
       function susumu(){ if(T === my && my.men === "aisatsu"){ stop(); next(); } }
       on1("#tgNaviGo", function(){ if(wait){ this.textContent = "次へ"; wait(); return; } susumu(); }); on1("#tgNaviNo", no);
       talk([cfg.hello], function(ms){ setTimeout(susumu, Math.max(600, 5000 - ms)); });
@@ -541,7 +554,7 @@
     function kaiwa(aisatsuBun){
       var h = cfg.henji, n = 0, busy = false, hist = [{ role: "assistant", content: aisatsuBun }], toku = {};
       my.sawatta = false;
-      q(".mid").insertAdjacentHTML("beforeend", '<div id="tgHenji"><div class="mt">よろしければ、お返事をどうぞ。何もしなくても始まります。' + (h.chui || "") + '</div><div class="gyo"><input type="text" id="tgHjT" maxlength="200" autocomplete="off" aria-label="あずさへの返事"><button type="button" id="tgHjS">送る</button></div><button type="button" class="mini" id="tgHjM">🎤 声で答える</button></div>');
+      q(".mid").insertAdjacentHTML("beforeend", '<div id="tgHenji"><div class="mt">よろしければ、お返事をどうぞ。何もしなくても始まります。' + (h.chui || "") + '</div><div class="gyo"><input type="text" id="tgHjT" maxlength="200" autocomplete="off" aria-label="' + na("{名}への返事") + '"><button type="button" id="tgHjS">送る</button></div><button type="button" class="mini" id="tgHjM">🎤 声で答える</button></div>');
       function ima(){ return T === my && my.kai === toku && navi; }
       my.kai = toku;
       function sawaru(){ my.sawatta = true; }
@@ -557,11 +570,11 @@
         t = String(t || "").trim(); if(!t || busy || !ima()) return;
         q("#tgHenji .mt").textContent = "";
         sawaru(); mimi(); busy = true; n++; var saigo = n >= 3, kai = n;
-        q("#tgHjT").value = ""; q("#tgHjS").disabled = true; st("あずさが考えています…"); stop();
+        q("#tgHjT").value = ""; q("#tgHjS").disabled = true; st(na("{名}が考えています…")); stop();
         var old = q("#tgHjL"); if(old) old.remove();
         hist.push({ role: "user", content: t });
         var toki = new Promise(function(_, ng){ setTimeout(function(){ ng(new Error("時間切れ")); }, 15000); });
-        Promise.race([toki, parts().then(function(){ return window.TriSecretaries.ask("azusa", hist, { fast: true, system: henjiKimari(saigo) }); }).then(henjiYomu)]).then(function(r){
+        Promise.race([toki, parts().then(function(){ return window.TriSecretaries.ask(cfg.tantou, hist, { fast: true, system: henjiKimari(saigo) }); }).then(henjiYomu)]).then(function(r){
           if(!ima()) return; busy = false; q("#tgHjS").disabled = false;
           hist.push({ role: "assistant", content: r.t });
           if(r.k === "本題"){ tojiru("はい。では、" + h.hajime); return; }
@@ -638,7 +651,7 @@
     audioOk().then(function(ok){
       if(T !== my) return;
       if(ok || !on() || cfg.quiet){ my.unlock = true; speak(); return; }
-      note("画面のどこかを一度押すと、あずさの声が出ます。");
+      note(na("画面のどこかを一度押すと、{名}の声が出ます。"));
       var h = function(){
         document.removeEventListener("pointerdown", h, true); document.removeEventListener("keydown", h, true);
         if(T !== my) return;
@@ -699,7 +712,7 @@
   function naviOpen(words, mid, btns){
     naviClose();
     navi = document.createElement("div"); navi.id = "tgNavi"; navi.setAttribute("role", "dialog"); navi.setAttribute("aria-modal", "true"); navi.setAttribute("aria-labelledby", "tgNaviMsg");
-    navi.innerHTML = '<div><span class="tgKao" role="img" aria-label="あずさ"></span><div class="nm">ナビゲーター　あずさ</div><div id="tgNaviMsg"></div><div class="mid">' + mid + '</div><div id="tgNaviSub"></div>' + volHtml() + '<span class="ft"></span>' + btns + '</div>';
+    navi.innerHTML = '<div><span class="tgKao" role="img" aria-label="' + na("{名}") + '"></span><div class="nm">' + na("ナビゲーター　{名}") + '</div><div id="tgNaviMsg"></div><div class="mid">' + mid + '</div><div id="tgNaviSub"></div>' + volHtml() + '<span class="ft"></span>' + btns + '</div>';
     navi.querySelector("#tgNaviMsg").textContent = words;
     document.body.appendChild(navi); wireVol(navi);
     try{ (navi.querySelector("#tgYbN") || navi.querySelector("button.go")).focus({ preventScroll: true }); }catch(_){}
@@ -727,15 +740,15 @@
     function close(){ hush(); stop(); if(box){ box.remove(); box = null; } }
     function send(t){
       t = String(t || "").trim(); if(!t || busy || !box) return;
-      busy = true; line("あなた", t); st.textContent = "あずさが考えています…";
+      busy = true; line("あなた", t); st.textContent = na("{名}が考えています…");
       hist.push({ role: "user", content: t });
       parts().then(function(){
-        return window.TriSecretaries.ask("azusa", hist, { fast: true, extra: "\n\n【この会話の決まり】" + (o.rule || "") + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。\n\n" + (o.context ? o.context() : "") });
+        return window.TriSecretaries.ask(cfg.tantou, hist, { fast: true, extra: "\n\n【この会話の決まり】" + (o.rule || "") + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。\n\n" + (o.context ? o.context() : "") });
       }).then(function(a){
-        a = String(a || "").replace(/^\s*あずさ[：:]\s*/, "").trim();
+        a = String(a || "").replace(new RegExp("^\\s*" + na("{名}") + "[：:]\\s*"), "").trim();
         hist.push({ role: "assistant", content: a }); hist = hist.slice(-20);
-        if(box){ line("あずさ", a); st.textContent = ""; say(a); }
-      }).catch(function(e){ hist.pop(); if(box) st.textContent = "あずさに届きませんでした：" + (e && e.message ? e.message : e); })
+        if(box){ line(na("{名}"), a); st.textContent = ""; say(a); }
+      }).catch(function(e){ hist.pop(); if(box) st.textContent = na("{名}に届きませんでした：") + (e && e.message ? e.message : e); })
       .then(function(){ busy = false; });
     }
     function listen(){
@@ -752,11 +765,11 @@
     return function(){
       if(!box){
         box = document.createElement("div"); box.id = "tgKiku";
-        box.innerHTML = '<div class="hd"><span>あずさに聞く</span><button type="button" data-k="x">閉じる</button></div><div id="tgKikuLog"></div><div id="tgKikuSt"></div>'
+        box.innerHTML = '<div class="hd"><span>' + na("{名}に聞く") + '</span><button type="button" data-k="x">閉じる</button></div><div id="tgKikuLog"></div><div id="tgKikuSt"></div>'
           + '<div class="ft"><input type="text" placeholder="文字で聞くときはここに"><button type="button" data-k="mic" title="話して聞く">🎤</button><button type="button" data-k="send">送る</button></div>';
         document.body.appendChild(box);
         log = box.querySelector("#tgKikuLog"); st = box.querySelector("#tgKikuSt"); inp = box.querySelector("input");
-        line("あずさ", "何でもお聞きください。" + (o.note || ""));
+        line(na("{名}"), "何でもお聞きください。" + (o.note || ""));
         box.addEventListener("click", function(ev){
           var k = ev.target.getAttribute && ev.target.getAttribute("data-k");
           if(k === "x") close(); else if(k === "mic") listen(); else if(k === "send"){ hush(); var v = inp.value; inp.value = ""; send(v); }
@@ -789,8 +802,10 @@
   });
 
   window.TriBanso = {
-    version: "1.9",
-    setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawVoice(); drawVol(); },
+    version: "2.0",
+    setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
+    /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
+    tantou: function(){ return cfg.tantou; }, na: na,
     /* 声 */
     voiceOn: on, setVoice: setVoice, enqueue: enqueue, say: say, stop: stop, yomi: yomi, short: short, parts: parts,
     /* 音量（tune＝鳴らす音に今の音量を付ける・fit＝iPhoneなどのために声のデータを小さくする） */
@@ -803,5 +818,5 @@
     /* 帯の中の部品（ボタンを足す・文字を書くため） */
     el: { bar: bar, msg: msg, next: nx, sub: sub, end: part("tgBansoEnd") }
   };
-  drawVoice();
+  drawTantou(); drawVoice();
 })();

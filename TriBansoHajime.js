@@ -35,7 +35,7 @@
     var B = window.TriBanso; if(!B || window.self !== window.top) return;
     var hoka = {}; Object.keys(HOKA).forEach(function(k){ if(k !== o.id) hoka[k] = HOKA[k]; });
     /* 名乗り：画面の名前 → あずさがナビをすること・いらないときに押すボタン → 最初にすること（言葉はトライゲイト・トライタイムと同じ） */
-    var nanori = o.nanori + "ここからは、私、あずさがナビゲートします。ナビがいらない場合は、「ナビはいらない」を押してください。" + o.saki;
+    var nanori = o.nanori + "ここからは、私、{名}がナビゲートします。ナビがいらない場合は、「ナビはいらない」を押してください。" + o.saki;
     B.setup({ voiceKey: o.id + "_banso_koe", nanori: nanori,
       henji: { namae: o.namae, honrai: o.honrai, hajime: o.hajime, hajimetai: o.hajimetai, chui: o.chui || "", hoka: hoka },
       onAsk: B.askBox({

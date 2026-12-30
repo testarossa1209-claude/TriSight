@@ -132,7 +132,7 @@
   var CSS = '#agBar{display:none;background:#f0e7cd;border-bottom:1px solid #c9a84c;padding:7px 10px;font-size:13px;color:#0f1d3a;line-height:1.7}'
     + '.ag-on #agBar{display:block}.ag-on #tkSec{display:none}.ag-on #tkLog{display:none}#agLog{display:none;position:relative;flex:1;overflow-y:auto;padding:14px 16px;background:#fbf8ef;font-size:16px;line-height:1.8}#agLog .tk-msg{max-width:96%}.ag-on #agLog{display:block}'
     + '.ag-btn{font:inherit;font-size:13px;padding:4px 10px;margin:3px 6px 0 0;border:1px solid #c9a84c;border-radius:7px;background:#fff;color:#0f1d3a;cursor:pointer}'
-    + '.ag-seat{font:inherit;font-size:13px;padding:3px 9px;margin:0 4px 0 0;border-radius:999px;border:1px dashed #8a93a6;background:transparent;color:#5b6680;cursor:pointer}.ag-seat.on{border:1px solid #0f1d3a;background:#0f1d3a;color:#f5f0e8;font-weight:700}.ag-seat.ob{border:1px solid #8a6d1f;background:#fff;color:#8a6d1f}'
+    + '.ag-kt{font-size:12px;font-weight:400;margin-left:5px}.ag-seat{font:inherit;font-size:13px;padding:3px 9px;margin:0 4px 0 0;border-radius:999px;border:1px dashed #8a93a6;background:transparent;color:#5b6680;cursor:pointer}.ag-seat.on{border:1px solid #0f1d3a;background:#0f1d3a;color:#f5f0e8;font-weight:700}.ag-seat.ob{border:1px solid #8a6d1f;background:#fff;color:#8a6d1f}'
     + '.ag-box{background:#fff;border:1px solid #c9a84c;border-radius:10px;padding:10px 12px;margin:0 0 12px;white-space:pre-wrap;word-break:break-word}.ag-box>b{display:block;color:#8a6d1f;font-size:13px;margin-bottom:4px}.ag-dan{background:#f4f1e6;border:1px dashed #8a6d1f;border-radius:10px;padding:8px 12px;margin:0 0 12px}.ag-dan summary{cursor:pointer;color:#8a6d1f;font-size:14px}.ag-dan .ag-box{margin:10px 0 0}.ag-third{border:2px solid #993c1d}.ag-third>b{color:#993c1d}'
     + '.ag-zeus{background:#f4f6fb;border:2px solid #0f1d3a;border-radius:10px;padding:10px 12px;margin:0 0 12px}.ag-zeus>b{display:block;font-size:16px;color:#0f1d3a}.ag-zeus.ok{background:#eef8f0;border-color:#1a7f37}.ag-zeus.ok>b{color:#1a7f37}.ag-zeus.ng{border-color:#993c1d}.ag-zeus.ng>b{color:#993c1d}.ag-zeus small{display:block;font-size:13px;color:#5b6680;white-space:pre-wrap}.ag-zeus input{font:inherit;font-size:15px;width:100%;box-sizing:border-box;padding:7px 9px;margin:6px 0 2px;border:1px solid #afb8c1;border-radius:7px;background:#fff;color:#1f2328}.ag-zeus .zKey{-webkit-text-security:disc}.ag-zeus .ag-btn{font-size:15px;padding:7px 16px}.ag-zeus .warn{color:#b42318;font-size:14px}'
     + '.ag-by{font-size:11px;margin-left:5px;padding:0 5px;border-radius:5px;border:1px solid #c9a84c;background:#fff;color:#8a6d1f;font-weight:400}.ag-guide{text-align:center;color:#0f1d3a;margin:9vh auto 0;max-width:760px;font-size:17px;line-height:2.1}'
@@ -156,7 +156,8 @@
       mb.title = '押すたびに「席に着く（一緒に話す）→席を外す（AIだけで話し合う）」と替わります'; mb.addEventListener('click', mySeat); s.appendChild(mb);
       ORDER.forEach(function(k){
         var on = live.who.indexOf(k) >= 0, ob = live.obs === k, b = el('button', 'ag-seat' + (on ? ' on' : ob ? ' ob' : ''), nm(k) + (ob ? '（聞くだけ）' : '')); b.type = 'button';
-        b.title = '押すたびに「席に着く→オブザーバー（聞くだけ）→席を外す」と替わります';
+        b.appendChild(el('span', 'ag-kt', T.kotobaFuda(k)));   /* 2026-12-31：話せる言葉 */
+        b.title = '話せる言葉：' + T.kotobaMei(k) + '。押すたびに「席に着く→オブザーバー（聞くだけ）→席を外す」と替わります';
         if(live.by === k) b.appendChild(el('span', 'ag-by', '起案')); b.addEventListener('click', function(){ seat(k); }); s.appendChild(b);
       });
       B.appendChild(s);

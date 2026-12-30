@@ -190,7 +190,8 @@
     var fd = new FormData();
     fd.append('file', blob, 'audio.' + ext);
     fd.append('model', c.sttModel);
-    fd.append('languages[]', c.language);   /* 2026-12-25：新しいモデルは、言語をこの欄の名前で受け取る */
+    [].concat(c.language).forEach(function(l){ fd.append('languages[]', l); });   /* 2026-12-31：秘書が話せる言葉（TriSecretaries.kikitori）を、配列で何語でも渡せる。日本語の聞き取りは、候補を足しても変わらないことを確かめた。
+       2026-12-25：新しいモデルは、言語をこの欄の名前で受け取る */
     fd.append('response_format', 'json');
     /* 2026-11-29：聞き取りに使う語のヒント（画面側が sttPrompt で渡す）。「神奈川」が「花川」、「助成金」が「女性菌」と
        文字にされた（宏史さんのラップトップ）ため、よく使う固有の語を先に知らせる */
@@ -659,6 +660,8 @@
   function isNoiseText(t){
     var s = String(t || '').replace(/[\s　。、．，！？!?…・「」]/g, '');
     if(s.length < 2) return true;
+    /* 2026-12-31：ほかの言葉でも、動画の締めの決まり文句は捨てる */
+    if(/thank(s| you)( so much| very much)? for watching|请不吝点赞|谢谢观看|謝謝觀看|obrigad[oa] por assistir|gracias por ver|merci d.avoir regard|sous-titr(es|age)|grazie per (aver guardato|la visione)|sottotitoli|untertitel|спасибо за просмотр|субтитр/i.test(String(t))) return true;
     for(var i = 0; i < NOISE_PHRASES.length; i++){ if(s === NOISE_PHRASES[i].replace(/[\s　。、]/g, '')) return true; }
     /* 2026-11-28：話していないのに「最後までご視聴いただきありがとうございます」が送られ、秘書が会話を終わらせた（宏史さんのラップトップ）。
        動画の締めの決まり文句は、言い回しが少し違っても雑音として捨てる。人がトライサイトに話しかけるときには使わない言葉のため */
@@ -932,7 +935,7 @@
     speak:     speak,       // ⑥ 声の会話：返答を声で読み上げる（リレーの /api/tts）
     synth:     synth,       // ⑥ 声を作るだけ（保存用）。{ blob, route } を返す（2026-11-26）
     stopSpeak: stopSpeak,
-    version:   '2.10'
+    version:   '2.15'
   };
 
 })(window);

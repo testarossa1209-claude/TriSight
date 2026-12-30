@@ -169,6 +169,7 @@
   .sec .nm{font-size:18px;font-weight:700;color:var(--navy)}
   .sec .rl{display:inline-block;margin-left:8px;font-size:12px;color:var(--navy);background:#efe4c2;border-radius:999px;padding:1px 10px;vertical-align:2px}
   .sec .tg{font-size:12px;color:var(--soft);margin-top:3px;line-height:1.5}
+  .sec .kt{font-size:13px;color:var(--navy);margin-top:3px;line-height:1.5;word-break:keep-all}.sec.act .kt{color:#fff}
   .sec.on{border:2px solid var(--gold);padding:7px 11px;background:#fffbef;box-shadow:0 0 0 3px rgba(201,168,76,.25)}
   .sec.talk{animation:glow 1s infinite}
   /* 2026-12-25：選ぶ札ではなく、押すと動くボタン */
@@ -368,7 +369,7 @@ function tsGoBack(){
   <button class="btn" id="stopAll" type="button" title="秘書の読み上げ・聞き取り・作っている途中の答えを、すぐに止めます（会話の記録と発掘の一覧は残ります）">⏹ 応答ストップ</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-30-02</span></span><span id="spd" style="flex-basis:100%;text-align:right" title="当社の管理用の端末にだけ出ます。この端末の中で測っているだけで、記録には残しません"></span></div>
+<div class="foot"><span>会話はこの端末の中にだけ残ります（当社のサーバーには残りません）。答えを決めるのは人間です。</span><span>TriTalk　版 <span id="verLabel">2026-12-31-01</span></span><span id="spd" style="flex-basis:100%;text-align:right" title="当社の管理用の端末にだけ出ます。この端末の中で測っているだけで、記録には残しません"></span></div>
 
 <!-- 右の引き出し4つ（2026-11-26 宏史さんの指示「学習窓と学習一覧表とトライサイトシリーズに対する質問と会話の記録の４つは欲しい」） -->
 <div class="gkTabs">
@@ -459,8 +460,8 @@ function tsGoBack(){
 
 <script src="pdf.min.js" defer></script>
 <script src="mammoth.browser.min.js" defer></script>
-<script src="TriVoiceEngine.js?v=2.13"></script>
-<script src="TriSecretaries.js"></script>
+<script src="TriVoiceEngine.js?v=2.15"></script>
+<script src="TriSecretaries.js?v=1.9"></script>
 <script src="TriLearn.js"></script>
 <script src="TriTalkKnowledge.js"></script>
 <script>
@@ -617,8 +618,9 @@ function tsGoBack(){
   ORDER.forEach(function(k){
     var s = SEC[k];
     var b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.id = 'sec_' + k;
-    b.innerHTML = '<span class="nm">' + s.name + '</span><span class="rl">' + s.role + '</span><div class="tg">' + s.tag + '</div>';
-    b.addEventListener('click', function(){ pick(k); });
+    b.innerHTML = '<span class="nm">' + s.name + '</span><span class="rl">' + s.role + '</span><div class="kt">' + T.kotobaFuda(k) + '</div><div class="tg">' + s.tag + '</div>';   /* kt＝話せる言葉（2026-12-31） */
+    b.title = '話せる言葉：' + T.kotobaMei(k);
+    b.addEventListener('click', function(){ pick(k); if(!busy && !talking) status(T.shokai(k)); });
     $('secs').appendChild(b);
   });
   /* 声で「みんな、〜」と呼んだとき（all）は、3人とも選ばれた形にする */
@@ -902,8 +904,7 @@ function tsGoBack(){
     return {
       feed: function(full, done){
         if(!alive || g !== playGen) return;
-        var rest = String(full).slice(said), cut = -1, m, re = /[。！？!?\n]/g;
-        while((m = re.exec(rest))){ cut = m.index + 1; if(first) break; }
+        var rest = String(full).slice(said), cut = T.kugiri(rest, first);
         if(done) cut = rest.length;
         if(cut <= 0) return;
         if(!first && !done && cut < 60) return;   /* 二文目からは、ある程度たまってから声を頼む（呼ぶ回数を増やしすぎない） */
@@ -1299,7 +1300,7 @@ function tsGoBack(){
     warmUp();
     if(manual){
       manualUi('✅ 依頼終了'); manualLis = true;
-      TriVoice.listen({ room: { maxMs: 120000 }, early: false, language: 'ja', endSilenceMs: 600000, noSpeechMs: 60000, sttPrompt: STT_PROMPT,
+      TriVoice.listen({ room: { maxMs: 120000 }, early: false, language: T.kikitori(cur), endSilenceMs: 600000, noSpeechMs: 60000, sttPrompt: STT_PROMPT,
         status: function(t){ if(t && g === lisGen) status(t); },
         listeningMessage: (helpMode ? '宏史さんのお声を待っています' : (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています') + '。黙っても区切りません。話し終えたら「✅ 依頼終了」を押してください。',
         onText: function(t, tm){ if(g !== lisGen || !talking) return; spdStart(tm); lisGen++; manualLis = false; manualArm = false; manualUi('■ 会話を終える'); if(helpMode) return helpGo(); handle(t, true); },
@@ -1315,7 +1316,7 @@ function tsGoBack(){
           var m = $('st').textContent; stop(); if((why === 'error' || why === 'unsupported') && m) status(m + '　もう一度「🎙 話しかける」を押してください。', true); } });
       return;
     }
-    TriVoice.listen({ room: true, early: false, language: isEn() ? 'en' : 'ja', endSilenceMs: 1600,   /* 2026-11-30：会議室向けの聞き取り（-07で1.0秒→1.6秒：息継ぎで頼みが割れないように） */ sttPrompt: isEn() ? '' : STT_PROMPT, status: function(t){ if(t && g === lisGen) status(t); },
+    TriVoice.listen({ room: true, early: false, language: isEn() ? 'en' : T.kikitori(cur), endSilenceMs: 1600,   /* 2026-11-30：会議室向けの聞き取り（-07で1.0秒→1.6秒：息継ぎで頼みが割れないように） */ sttPrompt: isEn() ? '' : STT_PROMPT, status: function(t){ if(t && g === lisGen) status(t); },
       listeningMessage: helpMode ? '宏史さんのお声を待っています。話すと自動発掘を始めます。' : (cur === 'all' ? '三人' : SEC[cur].name) + 'が聞いています' + (isEn() ? '（English）' : '') + '。話し終えると自動で送ります。',
       onText: function(t, tm){ if(g !== lisGen || !talking) return; spdStart(tm); lisGen++; if(helpMode) return helpGo(); handle(t, true); },   /* 古い聞き取り・止めた後の文字は捨てる */
       onEnd: function(why){ if(g !== lisGen) return;

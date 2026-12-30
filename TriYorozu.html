@@ -76,8 +76,8 @@ function tsGoBack(){
   <button class="btn" id="clear" type="button">最初から</button>
   <button class="btn" id="talk" type="button">🎙 話しかける</button>
 </div>
-<script src="TriVoiceEngine.js"></script>
-<script src="TriSecretaries.js"></script>
+<script src="TriVoiceEngine.js?v=2.15"></script>
+<script src="TriSecretaries.js?v=1.9"></script>
 <script src="TriTalkKnowledge.js"></script>
 <script>
 (function(){
@@ -86,8 +86,9 @@ function tsGoBack(){
   function status(t, warn){ $('st').textContent = t || ''; $('st').className = (warn || /失敗|できません|未対応|合いません|まだ用意/.test(t || '')) ? 'warn' : ''; }
   T.ORDER.forEach(function(k){
     var b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.id = 'sec_' + k;
-    b.innerHTML = '<span class="nm">' + SEC[k].name + '</span><span class="rl">' + SEC[k].role + '</span><div class="tg">' + SEC[k].tag + '</div>';
-    b.addEventListener('click', function(){ pick(k); });
+    b.innerHTML = '<span class="nm">' + SEC[k].name + '</span><span class="rl">' + SEC[k].role + '</span><div class="tg">' + SEC[k].tag + '</div><div class="tg">' + T.kotobaFuda(k) + '</div>';   /* 2行目＝話せる言葉（2026-12-31） */
+    b.title = '話せる言葉：' + T.kotobaMei(k);
+    b.addEventListener('click', function(){ pick(k); if(!busy) status(T.shokai(k)); });
     $('secs').appendChild(b);
   });
   function pick(k){ cur = k; T.ORDER.forEach(function(x){ $('sec_' + x).classList.toggle('on', x === k); }); }
@@ -126,7 +127,7 @@ function tsGoBack(){
   }
   function next(){
     if(!talking || busy) return;
-    TriVoice.listen({ status: function(t){ if(t) status(t); },
+    TriVoice.listen({ language: T.kikitori(cur), status: function(t){ if(t) status(t); },
       listeningMessage: SEC[cur].name + 'が聞いています。話し終えると自動で送ります。',
       onText: function(t){ handle(t); },
       onEnd: function(why){ if(why === 'nospeech' || why === 'noise'){ if(talking) next(); return; } stop(); } });

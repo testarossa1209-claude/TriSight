@@ -323,6 +323,13 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   .btn.myAru{background:#eaf2fc;border-color:#1f5aa6;color:#1f5aa6;font-weight:700}.myNai{display:block;width:100%;margin-top:6px;font:inherit;font-size:16px;line-height:1.7}.myTd{margin-top:8px;border:1px solid #d5dce5;border-radius:10px;padding:8px 12px;background:#fafbfc}.myTd summary{font-weight:700;cursor:pointer}.myTd .myRow{font-size:15px;padding:7px 2px}.myTd .done .w{text-decoration:line-through;color:#69748a}.myZumi{flex:0 0 auto;font-size:13px}
   .mySh{display:inline-block;background:#1f4e79;color:#fff;border-radius:6px;font-size:13px;font-weight:700;padding:1px 9px;margin-right:8px}
   .myForm{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.myForm input{flex:1 1 280px;font-size:17px;padding:11px 12px}.myMsg{margin:6px 0 0;font-size:14px;line-height:1.7;color:#3a4a63}
+  /* 2026-12-30-26：自分の予定（職員・宏史さんのiPhone）。html.jyTel＝職員の携帯（自分の予定だけを出す） */
+  #cardJy{scroll-margin-top:64px}#cardJy .myHead{margin-bottom:4px}#jy_date{font-size:18px}
+  .jyHo{background:#eef3f8;color:#3a4a63;border-radius:6px;font-size:13px;font-weight:700;padding:1px 9px;margin-right:8px;display:inline-block}
+  .jySo{background:#fff4e5;color:#8a4b00;border-radius:6px;font-size:13px;font-weight:700;padding:1px 9px;margin-left:8px;display:inline-block}
+  .ssChip.jy{background:#efe9f7;color:#4a2f7a}
+  html.jyTel #tabs,html.jyTel #deptBar,html.jyTel .sideTabs,html.jyTel .ssPanel,html.jyTel section.tab,html.jyTel #presBar,html.jyTel #shareNote,html.jyTel #shWarn,html.jyTel #alGap,html.jyTel #alBoard{display:none !important}
+  html.jyTel.jySet #tab-setup{display:block !important}html.jyTel.jySet #tab-setup>.card{display:none !important}html.jyTel.jySet #tab-setup>#cardDev,html.jyTel.jySet #tab-setup>#cardKey{display:block !important}
   .npCard{display:block;margin:3px 0;padding:4px 6px;border-radius:6px;background:#eef3f8;border:1px solid #c9d6e4;font-size:12px;line-height:1.35;cursor:grab;user-select:none}
   .npCard.go{background:#fff4e2;border-color:#ecd2a2}
   .npCard.todo{background:#eef7ee;border-color:#b9d8b9}   /* 2026-12-15-03：やること（todo）の札 */
@@ -516,7 +523,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-30-25</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-30-26</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -671,6 +678,17 @@ function tsPortalAsk(){
 <div class="note" id="shBar" style="display:none;background:#eef7f0;border-color:#9fd3ad"></div>
 <div class="note" id="stBar" style="display:none;background:#fff4e5;border-color:#f0b35a"></div>
 
+<!-- 2026-12-30-25（宏史さんの承認 15:07「予定の声入力をトライタイム1つにまとめる」）：自分の予定。
+     右下のマイクに「明日10時、会議」と話せば入る。欄に書いても入る。携帯ではいちばん上、タブレットとPCでは「予定」タブの地図の下に出す -->
+<div class="card" id="cardJy" style="display:none">
+  <div class="myHead"><h2 style="margin:0" id="jy_h">自分の予定</h2>
+    <button type="button" class="btn sub small" id="jy_prev">‹ 前の日</button><b id="jy_date"></b><button type="button" class="btn sub small" id="jy_next">次の日 ›</button><button type="button" class="btn sub small" id="jy_today">今日</button></div>
+  <div id="jy_list"></div>
+  <form id="jy_form" class="myForm" autocomplete="off"><input type="text" id="jy_text" maxlength="200" enterkeyhint="send" aria-label="予定を書いて入れる" placeholder="例：明日10時 会議"><button type="submit" class="btn" id="jy_go">入れる</button></form>
+  <p class="myMsg" id="jy_msg" aria-live="polite"></p>
+  <p class="myMsg" id="jy_kagi" style="display:none"><b>この携帯には合言葉が入っていません。</b>入れるまでは、訪問の変更が届かず、入れた予定も管理者に届きません。下の「この端末の設定」の「記録の鍵（合言葉）」で、事務局に入れてもらってください。</p>
+  <div class="btns"><button type="button" class="btn sub small" id="jy_agora" style="display:none">アゴラの知らせをこのiPhoneで受け取る</button><button type="button" class="btn sub small" id="jy_set" style="display:none">この端末の設定</button></div>
+</div>
 <nav class="tabs" id="tabs">
   <button data-tab="plan" class="on">予定</button>
   <button data-tab="pt">利用者登録</button>
@@ -1904,7 +1922,7 @@ function tsPortalAsk(){
 
 </div>
 
-<script src="TriVoiceEngine.js"></script>
+<script src="TriVoiceEngine.js?v=2.14"></script>
 <script src="TriQR.js"></script><!-- 2026-12-16-01：iPhoneで購読するための二次元コードを、端末の中だけで作る -->
 <script>
 (function(){
@@ -4185,6 +4203,7 @@ function clearDirty(items){
 }
 function mergeIncoming(items){
   var me = dev().me, changed = 0, alerts = lj(ALERT_KEY, []), s = lj(SYNC_KEY, {}), dirty = s.dirty || {};
+  if(jyTelOnly()) items = items.map(function(it){ var d = jyKezuru(it.col, it.data); return d ? { col:it.col, id:it.id, data:d } : null; }).filter(Boolean);
   var byCol = {};
   items.forEach(function(it){ (byCol[it.col] = byCol[it.col] || []).push(it); });
   Object.keys(byCol).forEach(function(col){
@@ -4231,7 +4250,7 @@ function renderAlerts(){
   }).join('') + '</ul><div class="btns"><button class="btn small" id="alBoard">連絡板を開く</button></div></div>' : '';
   if(!a.length){ box.innerHTML = nh; wireNoteAlert(); return; }
   box.innerHTML = nh + '<div class="alert"><b>あなたの担当の訪問にキャンセルが入りました</b><ul>' + a.map(function(x){
-    return '<li>' + esc(jpDate(x.date)) + ' ' + esc(x.time) + '　' + esc(dnn(x.no)) + (inDept(x.no) ? '' : '（' + esc((deptOfNo(x.no) || {}).name || '') + '）') + '：「' + esc(x.words) + '」（' + esc(x.cat) + '）' + (x.fee ? '・キャンセル料あり' : '') + (x.fwd ? '・事務局から回されました' : '') + '</li>';
+    return '<li>' + esc(jpDate(x.date)) + ' ' + esc(x.time) + '　' + esc(dnn(x.no)) + (inDept(x.no) ? '' : '（' + esc((deptOfNo(x.no) || {}).name || '') + '）') + (x.words ? '：「' + esc(x.words) + '」' : '') + (x.cat ? '（' + esc(x.cat) + '）' : '') + (x.fee ? '・キャンセル料あり' : '') + (x.fwd ? '・事務局から回されました' : '') + '</li>';
   }).join('') + '</ul><div class="btns"><button class="btn small amber" id="alGap">予定で空いた時間の案を見る</button><button class="btn small sub" id="alOk">確認した</button></div></div>';
   wireNoteAlert();
   $('alOk').onclick = function(){ sj(ALERT_KEY, lj(ALERT_KEY, []).filter(function(y){ return y.k === 'note'; })); renderAlerts(); };
@@ -4951,12 +4970,12 @@ function syncNow(){
   if(nrScanLocal()){ try{ renderPtList(); nrRender(); }catch(e){} }   /* 2026-10-28：トライケアから戻ったとき、共有を切っていても一覧に出す */
   try{ if(hasMgrKey() && !localStorage.getItem('tritime_reseal_1031')){ live('mgmt').forEach(function(x){ var id = String(x.id); if(id === '_chk' || id === '_ochk' || id === '_zl') return; if(isOwnId(id) && !hasOwnKey()) return; markDirty('mgmt', id); }); localStorage.setItem('tritime_reseal_1031', '1'); } }catch(e){}
   if(!dev().share || syncing) return Promise.resolve();
-  syncing = true;
+  syncing = true; jyKiru();   /* 2026-12-30-25：職員の携帯には、患者さんの氏名・住所を置かない */
   var key0 = null, mk0 = null, mgNote = '';
   return loadKey().then(function(key){ key0 = key; return loadOKey(); }).then(function(){ return loadMKey(); }).then(function(mk){
     mk0 = mk;
     var key = key0;
-    var pushed = collectDirty().filter(function(it){ if(it.col === 'mgmt' && String(it.id) === '_zl') return false; return it.col === 'mgmt' ? (isOwnId(it.id) ? !!(mk && ownKey) : !!mk) : (key || !ENC_COLS[it.col]); });
+    var pushed = collectDirty().filter(function(it){ if(it.col === 'mgmt' && String(it.id) === '_zl') return false; if(it.data && it.data.jyCut) return false; return it.col === 'mgmt' ? (isOwnId(it.id) ? !!(mk && ownKey) : !!mk) : (key || !ENC_COLS[it.col]); });
     return Promise.all(pushed.map(function(it){ return sealItem(key, it, mk).then(function(sealed){ return { o:it, s:sealed }; }); })).then(function(pairs){
       var chain = Promise.resolve();
       var main = pairs.filter(function(p){ return p.o.col !== 'mgmt'; }), mg = pairs.filter(function(p){ return p.o.col === 'mgmt'; });
@@ -5509,7 +5528,7 @@ function applyDept(){
   /* 2026-12-30-20（宏史さんの指摘 14:17）：野木画面を開ける端末（宏史さん）では、「ご要望」「使い方」（14:20）は出さない（開発者ご本人のため。職員の要望と修正のお願いは、事務局の端末で受ける）。
      自分の予定のページ（経営企画事務職）では、訪問の道具の「対照表」「2名体制」も出さない。ほかの部署を選んだときは、これまでどおり出る */
   if(zIsReg()) (d.kind === 'office' ? ['rq', 'mn', 'kp', 'nm'] : ['rq', 'mn']).forEach(function(k){ show(k + 'Tab', false); if(document.body.classList.contains(k + 'Open')) sideOpen(k, false); });
-  roleNote(R); sharedBar();
+  roleNote(R); sharedBar(); jyApply();
   if(lgShould()) lgShow(); else { if(dev().share) sharedPick(false); stBar(); stPrompt(); }   /* 2026-11-09：開くたびのログイン画面（出ている間は、共用端末の窓とスタートの窓を出さない） */
 }
 
@@ -6628,7 +6647,7 @@ function refreshAll(){
   if(onT === 'model' && typeof renderModel === 'function' && canMoney()) renderModel();
   var ngs = $('tab-nogi'); if(ngs && ngs.classList.contains('on')) ngRender();
   slpRender();   /* 2026-11-04：伝票タブが開いているときだけ描く */
-  if(typeof jsRender === 'function') jsRender();   /* 2026-11-09：助成金の予定 */
+  jyRender(); if(typeof jsRender === 'function') jsRender();   /* 2026-11-09：助成金の予定 */
 }
 
 /* ============================================================
@@ -8686,7 +8705,7 @@ function ssGridHTML(days, opt){
       var why = r.id === '_none' ? '' : offWhy(r.id, date), wr = workRule(), prev = null, live2 = vs.filter(function(v){ return !v.cx; }).length;
       var cls = [date === (opt.mark || today) ? 'today' : '', why ? 'off' : ''].filter(Boolean).join(' ');
       h += '<td' + (cls ? ' class="' + cls + '"' : '') + (r.id === '_none' ? '' : ' data-sid="' + esc(r.id) + '" data-date="' + date + '"') + '>' + (why ? '<span class="ssOff">休（' + esc(why) + '）</span>' : '') +
-        ms.map(function(m){ return '<span class="ssChip meet">' + esc(m.mTime || '') + ' 会議</span>'; }).join('') +
+        ms.map(function(m){ return '<span class="ssChip meet">' + esc(m.mTime || '') + ' 会議</span>'; }).join('') + (r.id === '_none' ? '' : jyChips(r.id, date, vs)) +
         vs.map(function(v){
           var gap = '';
           if(!v.cx && prev){ var g = toMin(v.time) - (toMin(prev.time) + (+prev.min || 30)); gap = mvGapHTML(g, wr, prev, v); }
@@ -9766,6 +9785,219 @@ function myAdd(text){
       myIreta(p.rec);
     }).catch(function(e){ done(); myMsg('入れられませんでした（' + ((e && e.message) || '通信') + '）。言葉は残してあります。もう一度「入れる」を押してください。'); });
 }
+/* ===== 自分の予定（2026-12-30-25・宏史さんの承認 15:07）=====
+   予定の声入力を、別アプリ「予定を声で」からトライタイムの中へまとめる。
+   ・職員：自分の予定（会議・研修・書類作成・休みの希望など）を、右下のマイクか欄で入れる。記録（events）に type 'jibun' で残し、共有で管理者の予定表にも出す。
+     訪問の予定は動かせない（11/5の決め）。訪問と重なるときは入れる前に知らせ、「管理者に相談する」で連絡板の上申にする。
+   ・宏史さんのiPhone：入れた予定は中継（task tritime_cal）へ置く。「予定を声で」と同じ置き場所なので、野木画面とiPhoneのカレンダーにこれまでどおり届く。
+     iPhoneのときだけ（登録名に「野木」が付いていても、デモ用iPadなど職員も使う端末では出さない）。
+   ・職員の携帯：自分の予定だけを出す。患者さんは契約書番号だけ。氏名・住所・電話・経過は、画面に出さないだけでなく端末にも残さない（jyKezuru）。
+     管理者・事務局として使う携帯は、これまでどおりの画面（携帯のメッセージを送る仕事があるため） */
+var JY = { day:'', nogi:false, list:null, busy:false, set:false, last:null, lastAt:0, ag:'', reg:null, rq:0 };
+function jyTel(){ return /iPhone|iPod|Android.*Mobile/.test(navigator.userAgent || ''); }
+function jyTelOnly(){ if(!jyTel() || window.TT_LAB || !dev().share) return false; var lv = role().lv; return lv === 'staff' || lv === 'none'; }
+function jyMode(){
+  if(JY && JY.nogi) return 'nogi';
+  if(window.TT_LAB || !dev().share || zIsReg()) return '';
+  var R = role(); return R.lv !== 'none' && R.s && !R.zeus ? 'staff' : '';
+}
+/* 職員の携帯に置いてよい形に削る。null＝置かない。jyCut の付いた件は共有へ送り返さない（削った中身で、ほかの端末の記録を消さないため） */
+function jyKezuru(col, d){
+  if(!d || d.jyCut) return d;
+  var o = null;
+  if(col === 'patients'){ o = { no:d.no, status:d.status || '', jyCut:1 }; }
+  else if(col === 'records') return null;
+  else if(col === 'staff'){ o = Object.assign({}, d, { jyCut:1 }); ['tel', 'mail', 'addr'].forEach(function(k){ delete o[k]; }); return o; }
+  else if(col === 'events'){
+    if(['cancel', 'move', 'leave', 'work', 'avail', 'start', 'ack', 'jibun'].indexOf(d.type) < 0) return d.del ? d : null;
+    if(d.type === 'jibun' || d.type === 'leave') return d.staffId === dev().me ? d : null;
+    if(d.type !== 'cancel' && d.type !== 'move') return d;
+    o = Object.assign({}, d, { jyCut:1 }); ['words', 'cat', 'raw', 'memo', 'note', 'why', 'reason', 'body', 'title'].forEach(function(k){ delete o[k]; }); return o;
+  }
+  else return d;
+  ['upd', 'srv', 'del'].forEach(function(k){ if(d[k] != null) o[k] = d[k]; });
+  return o;
+}
+function jyKiru(){
+  var F = 'tritime_jycut', on = false, s = lj(SYNC_KEY, {}), dirty = s.dirty || {}; try{ on = localStorage.getItem(F) === '1'; }catch(e){}
+  if(jyTelOnly()){
+    ['patients', 'records', 'staff', 'events'].forEach(function(col){
+      var kf = KEYF[col], a = raw(col), n = 0, out = a.map(function(x){ if(!x || (dirty[col] && dirty[col][x[kf]])) return x; var y = jyKezuru(col, x); if(y !== x) n++; return y; }).filter(Boolean);
+      if(n) sj(K[col], out);
+    });
+    if(!on) try{ localStorage.setItem(F, '1'); }catch(e){}
+  } else if(on && role().lv !== 'none'){   /* 管理者・事務局の端末になった：削った分を捨てて、全部を読み直す */
+    ['patients', 'staff', 'events'].forEach(function(col){ if(col !== 'staff') sj(K[col], raw(col).filter(function(x){ return x && !x.jyCut; })); });
+    s.since = 0; sj(SYNC_KEY, s); try{ localStorage.removeItem(F); }catch(e){}
+  }
+}
+/* ---- 出すところ ---- */
+function jyApply(){
+  if(!JY) return;
+  var c = $('cardJy'), m = jyMode(), only = jyTelOnly() && role().lv === 'staff', h = document.documentElement;
+  h.classList.toggle('jyTel', only); if(!only) JY.set = false; h.classList.toggle('jySet', only && JY.set);
+  c.style.display = m ? '' : 'none';
+  if(m && !jyTel() && c.parentNode !== $('tab-plan')) $('cardToday').insertAdjacentElement('afterend', c);
+  if(m && jyTel() && c.nextElementSibling !== $('deptBar')) $('deptBar').insertAdjacentElement('beforebegin', c);   /* 携帯では、開いてすぐ見える所に置く */
+  $('jy_h').textContent = m === 'nogi' ? '私の予定' : '自分の予定';
+  $('jy_set').style.display = only ? '' : 'none'; $('jy_set').textContent = JY.set ? '設定を閉じる' : 'この端末の設定';
+  if(m && !$('jy_msg').textContent) jyMsg(jyTel() ? '右下のマイクを押して「明日10時、会議」のように話すと入ります。話し終えると自動で止まります。' : '右下のマイクを押して「明日10時、会議」と話し、もう一度押すと入ります。欄に書いても入ります。');
+  var kg = false; try{ kg = !!localStorage.getItem(EKEY); }catch(e){}
+  $('jy_kagi').style.display = only && !kg && !JY.set ? '' : 'none';
+  jyRender(); if(m === 'nogi') jyYomu();
+}
+function jyMine(sid, k){ return events().filter(function(e){ return e.type === 'jibun' && e.staffId === sid && npOnDay(e, k); }).sort(function(a, b){ return (a.appo || '').localeCompare(b.appo || ''); }); }
+function jyHoumon(sid, k){ return acrossDepts(function(){ return visitsOn(k); }).filter(function(v){ return !v.cx && (v.staffId === sid || v.withId === sid); }).sort(function(a, b){ return a.time < b.time ? -1 : 1; }); }
+function jyJi(x){ return x.appo ? x.appo + (x.end ? '〜' + x.end : '') : '時刻なし'; }
+function jyRender(){
+  if(!JY) return; var m = jyMode(), box = $('jy_list'); if(!m || !box) return;
+  var today = ymd(new Date()), k = JY.day || today, me = dev().me, h = '';
+  $('jy_date').textContent = jpDate(k) + (k === today ? ' 今日' : '') + (holidayName(k) ? ' ' + holidayName(k) : '');
+  var row = function(t, w, id){ return '<div class="myRow"><span class="t">' + esc(t) + '</span><span class="w">' + w + '</span>' + (id ? '<button type="button" class="btn sub small" data-jydel="' + esc(id) + '">消す</button>' : '') + '</div>'; }, its;
+  if(m === 'nogi'){
+    if(!JY.list){ box.innerHTML = '<div class="myNone">読み込んでいます…</div>'; return; }
+    its = JY.list.filter(function(x){ return npOnDay(x, k); });
+    h = its.map(function(x){ return row(jyJi(x), '<b>' + esc(x.title) + '</b>' + (npEndOf(x) ? '<small>' + esc(npSpanText(x)) + '</small>' : ''), /^vc[a-z0-9]{8,30}$/.test(x.id) ? x.id : ''); }).join('');
+  } else {
+    var why = offWhy(me, k); its = jyMine(me, k);
+    if(why) h += '<div class="myRow rule"><span class="t">休み</span><span class="w">' + esc(why) + '</span></div>';
+    h += jyHoumon(me, k).map(function(v){ return { a:v.time, h:row(v.time + '〜' + npHm(npMin(v.time) + (+v.min || 30)), '<span class="jyHo">訪問</span>' + esc(dn(v.no)) + (v.withId === me ? '（同行）' : '')) }; })
+      .concat(its.map(function(x){ return { a:x.appo || '', h:row(jyJi(x), (x.purpose ? '<span class="mySh">' + esc(x.purpose === '休暇' ? '休みの希望' : x.purpose) + '</span>' : '') + '<b>' + esc(x.title) + '</b>' + (x.soudan ? '<span class="jySo">管理者に相談中</span>' : '') + (npEndOf(x) ? '<small>' + esc(npSpanText(x)) + '</small>' : ''), x.id) }; }))
+      .sort(function(a, b){ return a.a < b.a ? -1 : a.a > b.a ? 1 : 0; }).map(function(x){ return x.h; }).join('');
+  }
+  box.innerHTML = h || '<div class="myNone">この日の予定は、まだありません。</div>';
+  [].forEach.call(box.querySelectorAll('[data-jydel]'), function(b){ b.onclick = function(){
+    var id = b.getAttribute('data-jydel'), x = its.filter(function(y){ return y.id === id; })[0]; if(!x || !confirm('「' + x.title + '」を消しますか？' + (npEndOf(x) ? '\n' + npSpanText(x) + 'の全部の日から消えます。' : ''))) return;
+    jyKesu(id, '消しました。'); }; });
+}
+/* 管理者の予定表の升に、その人の自分の予定を出す。題名は、本人と予定を組む人にだけ。私用は題名を出さない。訪問と重なる予定は赤 */
+function jyChips(sid, k, vs){
+  var mi = canSched() || sid === dev().me;
+  return jyMine(sid, k).map(function(x){
+    var a = npMin(x.appo), e = npMin(x.end), t = x.purpose === '私用' ? '私用' : x.purpose === '休暇' ? '休みの希望' : (x.title || ''), bad;
+    if(a != null && !(e > a)) e = a + 60;
+    bad = vs.some(function(v){ if(v.cx) return false; if(a == null) return x.purpose === '休暇'; var p = npMin(v.time); return p < e && a < p + (+v.min || 30); });
+    return '<span class="ssChip jy' + (bad ? ' warn' : '') + '" title="' + esc((mi ? jyJi(x) + ' ' + t : '予定あり') + (bad ? '（訪問と重なっています）' : '')) + '">' + esc((x.appo ? jyJi(x) + ' ' : '') + (mi ? t : '予定あり')) + '</span>'; }).join('');
+}
+function jyMsg(t, warn, btns){
+  var m = $('jy_msg'); m.classList.toggle('kasa', !!warn); m.textContent = t;
+  (btns || []).forEach(function(b){ var e = document.createElement('button'); e.type = 'button'; e.className = 'btn sub small'; e.style.marginLeft = '8px'; e.textContent = b[0]; e.onclick = b[1]; m.appendChild(e); });
+}
+/* 宏史さんの予定を中継から読む（出している日の前後） */
+function jyYomu(){
+  var k = JY.day || ymd(new Date()), d = parseYmd(k), rq = ++JY.rq;
+  return calCall('list', { from:ymd(addDays(d, -7)), to:ymd(addDays(d, 35)) }).then(function(j){ if(rq !== JY.rq) return; JY.list = (j.items || []).map(function(x){ return { id:x.id, date:x.date, endDate:x.endDate || '', appo:x.time || '', end:x.end || '', title:x.ja || '' }; }); jyRender(); },
+    function(e){ if(rq !== JY.rq) return; JY.list = JY.list || []; jyRender(); jyMsg('予定を読み込めませんでした（' + e.message + '）。', true); });
+}
+function jyKesu(id, t){
+  JY.last = null;
+  if(jyMode() === 'nogi') return calCall('del', { id:id }).then(function(){ jyMsg(t); return jyYomu(); }, function(e){ jyMsg('消せませんでした（' + e.message + '）。', true); });
+  saveEvents(events().filter(function(e){ return e.id !== id; })); jyMsg(t); refreshAll(); return Promise.resolve();
+}
+/* 重なりを見る。訪問（職員だけ）と、自分のほかの予定 */
+function jyKasanari(rec){
+  var r = { v:[], y:[] }, a = npMin(rec.appo), e = npMin(rec.end), nogi = jyMode() === 'nogi', me = dev().me, yasumi = rec.purpose === '休暇' && a == null; if(a != null && !(e > a)) e = a + 60;
+  if(a == null && !yasumi) return r;
+  for(var i = 0, k = rec.date; i < 62 && k <= (rec.endDate || rec.date); i++, k = ymd(addDays(parseYmd(rec.date), i))){
+    if(!nogi) jyHoumon(me, k).forEach(function(v){ var p = npMin(v.time); if(yasumi || (p < e && a < p + (+v.min || 30))) r.v.push(jpDate(k) + ' ' + v.time + ' ' + dn(v.no)); });
+    if(a != null) (nogi ? (JY.list || []).filter(function(x){ return npOnDay(x, k); }) : jyMine(me, k)).forEach(function(x){ var p = npMin(x.appo), q = npMin(x.end); if(p == null) return; if(!(q > p)) q = p + 60; if(p < e && a < q) r.y.push('「' + jyJi(x) + ' ' + x.title + '」'); });
+  }
+  return r;
+}
+function jyBun(x){ return jpDate(x.date) + (x.endDate ? '〜' + jpDate(x.endDate) : '') + (x.appo ? ' ' + jyJi(x) : '') + '「' + x.title + '」'; }
+function jyIreru(rec, yoi){
+  var nogi = jyMode() === 'nogi', x = { title:rec.title, date:rec.date, endDate:rec.endDate || '', appo:rec.appo || '', end:rec.end || '', purpose:rec.purpose || '' }, K0 = yoi ? { v:[], y:[] } : jyKasanari(x);
+  JY.day = x.date;
+  if(nogi && !x.appo && !x.endDate){ jyRender(); jyMsg('まだ入れていません。時刻も入れてください（例：' + jpDate(x.date).replace(/（.*/, '') + ' 10時 ' + x.title + '）。', true); return Promise.resolve(false); }
+  if(K0.v.length){
+    jyRender(); var to = withDept((myDepts(role().s)[0] || D()).k, jsTargets).filter(function(i){ return i !== dev().me; });
+    jyMsg('まだ入れていません。' + jyBun(x) + 'は、訪問と重なっています（' + K0.v.slice(0, 3).join('、') + (K0.v.length > 3 ? ' ほか' + (K0.v.length - 3) + '件' : '') + '）。訪問の予定を動かせるのは管理者です。' + (to.length ? '' : '宛先の管理者が名簿にいないため、事務局へ直接ご連絡ください。'), true,
+      to.length ? [['管理者に相談する', function(){
+        var ev = events(), id = uid(), now = nowLocal();
+        ev.push(Object.assign({ id:id, type:'jibun', staffId:dev().me, created:now, soudan:1 }, x));
+        ev.push({ id:uid(), type:'note', kind:'上申', from:dev().me, to:to, title:'【上申】自分の予定が訪問と重なっています（' + staffName(dev().me) + '）', body:jyBun({ date:x.date, endDate:x.endDate, appo:x.appo, end:x.end, title:x.purpose === '私用' ? '私用' : x.title }) + 'を入れたいのですが、次の訪問と重なっています：' + K0.v.join('、') + '。訪問の調整をお願いできますか。', patientNo:'', jsKind:'予定の重なり', dept:(myDepts(role().s)[0] || D()).k, created:now });
+        saveEvents(ev); $('jy_text').value = ''; jyMsg('管理者（' + to.map(staffName).join('・') + 'さん）に相談を送りました。予定には「管理者に相談中」と出しています。'); refreshAll();
+      }]] : []);
+    return Promise.resolve(false);
+  }
+  if(K0.y.length){ jyRender(); jyMsg('まだ入れていません。' + jyBun(x) + 'は、' + K0.y.join('') + 'と重なっています。', true, [['重なったまま入れる', function(){ jyIreru(rec, true); }]]); return Promise.resolve(false); }
+  if(nogi){
+    var id = 'vc' + [].map.call(crypto.getRandomValues(new Uint8Array(14)), function(b){ return 'abcdefghijkmnpqrstuvwxyz23456789'.charAt(b % 32); }).join('');
+    var it = { id:id, date:x.date, time:x.appo, end:x.end, ja:x.title }; if(x.endDate) it.endDate = x.endDate;
+    return calCall('add', { item:it }).then(function(j){ jyIreta(id, x, j.week > 0 ? '今週は' + j.week + '件目です。' : ''); return jyYomu(); }, function(e){ jyMsg('入れられませんでした（' + e.message + '）。', true); return false; });
+  }
+  var ev = events(), nid = uid(); ev.push(Object.assign({ id:nid, type:'jibun', staffId:dev().me, created:nowLocal() }, x)); saveEvents(ev);
+  var kagi = false; try{ kagi = !!localStorage.getItem(EKEY); }catch(e){}
+  jyIreta(nid, x, (x.purpose === '休暇' ? '休みは希望として管理者に伝わります。決まるのは、管理者が認めてからです。' : '') + (kagi ? '' : '合言葉が入っていないため、まだ管理者には届いていません。'));
+  refreshAll(); return Promise.resolve(true);
+}
+function jyIreta(id, x, soe){
+  $('jy_text').value = ''; JY.last = { id:id }; JY.lastAt = Date.now();
+  jyMsg(jyBun(x) + 'を入れました。' + (soe || ''), false, [['取り消す', function(){ jyKesu(id, '取り消しました。'); }]]);
+}
+/* 書いた（話した）言葉を、日・時刻・用件に分けて入れる。分け方は宏史さんの「私の予定」と同じ部品（myPrompt・myParse） */
+function jyAdd(text){
+  text = String(text || '').trim(); if(JY.busy) return Promise.resolve(false); if(!text){ jyMsg('予定を書くか、右下のマイクで話してください。', true); return Promise.resolve(false); }
+  var today = ymd(new Date()), day = JY.day || today, hi = myHiAri(text); $('jy_text').value = text;
+  if(!hi && !myJiAri(text)) return jyIreru({ title:text.slice(0, 100), date:day, purpose:myShurui(text) });
+  JY.busy = true; $('jy_go').disabled = true; jyMsg('入れています…');
+  var done = function(){ JY.busy = false; $('jy_go').disabled = false; };
+  return fetch('https://trisight-relay.vercel.app/api/anthropic', { method:'POST', headers:{ 'Content-Type':'application/json', 'x-trisight-code':tsCodeQuiet() }, body:JSON.stringify({ model:'claude-sonnet-4-6', max_tokens:400, messages:[{ role:'user', content:myPrompt(text) }] }) })
+    .then(function(r){ if(!r.ok) throw new Error('中継の応答 ' + r.status); return r.json(); })
+    .then(function(j){
+      done(); var p = myParse((j && j.content && j.content[0] && j.content[0].text) || '', day, myYoubi(text, today), hi);
+      if(p.err){ jyMsg('まだ入れていません。日か時刻、用件が読み取れませんでした。「1月5日 10時 会議」のように、もう一度入れてください。', true); return false; }
+      if(p.rec.date < today && p.rec.date !== day){ jyMsg('まだ入れていません。' + jpDate(p.rec.date) + 'は過ぎた日です。日を確かめて、もう一度入れてください。', true); return false; }
+      if(!p.rec.purpose) p.rec.purpose = myShurui(text);
+      return jyIreru(p.rec);
+    }).catch(function(e){ done(); jyMsg('入れられませんでした（' + ((e && e.message) || '通信') + '）。言葉は残してあります。もう一度「入れる」を押してください。', true); return false; });
+}
+/* 右下のマイクの言葉が、予定を入れる頼みか。「11月2日の看護一郎さん」「予定タブを開いて」のような画面の操作は、これまでどおり操作として扱う */
+function jyYoteiKa(t){
+  t = String(t || ''); if(/(見せて|見たい|表示|開いて|開く|出して|押して|選んで|閉じて|教えて|タブ)/.test(t)) return false;
+  var ji = myJiAri(t), hi = /(\d|[０-９]|[一二三四五六七八九十])\s*(月|日)|[月火水木金土日]曜|今日|本日|明日|あした|明後日|あさって|明朝/.test(t);
+  var yo = /会議|ミーティング|打ち?合わ?せ|研修|講習|セミナー|勉強会|面談|面接|休み|休暇|有[休給]|出張|営業|商談|挨拶|書類|記録の?整理|来客|来社|通院|私用|届|手続|作成|準備|予定を?(入れ|登録)|入れて/.test(t);
+  var nokori = t.replace(/(\d|[０-９]|[一二三四五六七八九十])+\s*(月|日|時|分|半)|半|午前|午後|から|まで|[月火水木金土日]曜日?|今日|本日|明日|あした|明後日|あさって|明朝|来週|今週|再来週|予定|[\s　、。に,.はの]/g, '');
+  return nokori.length >= 2 && ((ji && (hi || yo)) || (hi && yo));
+}
+function jyKoe(t){
+  if(JY.last && Date.now() - JY.lastAt < 120000 && /^(取り消し|取消し?|とりけし|今のは?取り消し)(して|てください|お願いします|します)*$/.test(String(t).replace(/[\s　、。]/g, '')) && jyMode()){ jyKesu(JY.last.id, '取り消しました。'); return '取り消しました。'; }
+  if(!jyYoteiKa(t)) return null;
+  if(NP_ON && zIsReg()){ window.ttIreru(t); return '「私の予定」に入れます：' + t; }
+  if(!jyMode()) return null;
+  if(!jyTel()){ var p = document.querySelector('#tabs button[data-tab="plan"]'); if(p && !p.classList.contains('on')) p.click(); }
+  jyAdd(t); $('cardJy').scrollIntoView({ block:'start' }); return '聞き取った言葉：' + t;
+}
+$('jy_form').addEventListener('submit', function(e){ e.preventDefault(); jyAdd($('jy_text').value); });
+function jyDay(n){ JY.day = n == null ? ymd(new Date()) : ymd(addDays(parseYmd(JY.day || ymd(new Date())), n)); jyRender(); if(jyMode() === 'nogi') jyYomu(); }
+$('jy_prev').onclick = function(){ jyDay(-1); }; $('jy_next').onclick = function(){ jyDay(1); }; $('jy_today').onclick = function(){ jyDay(null); };
+$('jy_set').onclick = function(){ JY.set = !JY.set; jyApply(); if(JY.set) $('cardDev').scrollIntoView({ block:'start' }); };
+/* アゴラの報告の知らせを、このiPhoneで受け取る登録（「予定を声で」から移した。中継の口は同じ）。登録が済んでいれば出さない */
+function jyAgora(p){ return fetch(GATE_URL, { method:'POST', headers:{ 'Content-Type':'application/json', 'x-trisight-code':tsCodeQuiet() }, body:JSON.stringify({ task:'agora', payload:p }) }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok || !j.ok) throw new Error(j.error || ('中継の応答 ' + r.status)); return j; }); }); }
+function jyAgoraJunbi(){
+  if(!('serviceWorker' in navigator) || !window.PushManager || !window.Notification) return;
+  navigator.serviceWorker.ready.then(function(r){ JY.reg = r; return Promise.all([jyAgora({ op:'key' }), r.pushManager.getSubscription()]); })
+    .then(function(a){ JY.ag = a[0].key; $('jy_agora').style.display = (a[0].on && a[1] && Notification.permission === 'granted') ? 'none' : ''; }, function(){});
+}
+$('jy_agora').onclick = function(){
+  var b = this; b.disabled = true;
+  Notification.requestPermission().then(function(p){
+    if(p !== 'granted') throw new Error('通知が許可されていません。iPhoneの「設定」→「通知」→「TriTime」で許可してください');
+    return JY.reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:unb64(JY.ag.replace(/-/g, '+').replace(/_/g, '/')) });
+  }).then(function(s){ return jyAgora({ op:'sub', endpoint:s.endpoint }); })
+  .then(function(j){ b.disabled = false; if(!j.sent) throw new Error('登録はできましたが、試しの知らせを送れませんでした。' + (j.why || '')); b.style.display = 'none'; jyMsg('登録しました。いま試しの知らせを1回送りました。'); })
+  .catch(function(e){ b.disabled = false; jyMsg('登録できませんでした。' + ((e && e.message) || e), true); });
+};
+/* 宏史さんのiPhoneか。中継に端末の登録名を聞く（「予定を声で」と同じ決まりに、iPhoneであることと、使う人がほかの職員でないことを足す） */
+function jyDare(){
+  if(!/iPhone/.test(navigator.userAgent || '') || !tsCodeQuiet()) return;
+  fetch(GATE_URL, { method:'POST', headers:{ 'Content-Type':'application/json', 'x-trisight-code':tsCodeQuiet() }, body:JSON.stringify({ task:'whoami', payload:{} }) }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+    var d = j && j.dev, s = meStaff(); if(!d || !(/野木/.test(d.name || '') || /^管理/.test(d.kind || '')) || /君江/.test(d.name || '') || (s && !/野木.*宏史/.test(s.name || ''))) return;
+    JY.nogi = true; jyApply(); jyAgoraJunbi();
+  }, function(){});
+}
+window.ttKoe = jyKoe; window.ttTel = jyTel;
+jyApply(); jyDare();
 /* 毎週の決まり：rules[キー] = { st:'' | 'off' | 'work', kind:'noa'|'tri', from:'06:00', to:'15:00', purpose } 。キーは '1'〜'6'・'0'（日）・'hol'（祝日） */
 var NP_RULE_ROWS = [['1','月曜日'],['2','火曜日'],['3','水曜日'],['4','木曜日'],['5','金曜日'],['6','土曜日'],['0','日曜日'],['hol','祝日']];
 var NP_RULE_DEF = { '1':{ st:'work', kind:'noa', from:'06:00', to:'13:00', purpose:'通常の社内業務' }, '2':{ st:'work', kind:'noa', from:'06:00', to:'13:00', purpose:'通常の社内業務' }, '4':{ st:'work', kind:'noa', from:'06:00', to:'13:00', purpose:'通常の社内業務' }, '5':{ st:'work', kind:'noa', from:'06:00', to:'13:00', purpose:'通常の社内業務' }, '0':{ st:'work', kind:'noa', from:'06:00', to:'13:00', purpose:'通常の社内業務' }, '3':{ st:'off' }, '6':{ st:'off' }, hol:{ st:'work', kind:'noa', from:'06:00', to:'15:00', purpose:'通常の社内業務' } };   /* 保存する前の入り口の値（宏史さんの言った公休と祝日の勤務） */
@@ -11605,7 +11837,7 @@ window.addEventListener('pageshow', function(e){ if(e.persisted) verCheck(); });
    キャンセル受付の「話して入力」（AIが各欄へ振り分ける方）はこれまでどおり。
    職員の呼び名の欄には入れない（基本情報シートの職員名簿と同じ扱い）。 */
 if(window.TriVoice && TriVoice.dictation) TriVoice.dictation({ exclude:'#st_name' });
-if(window.TriVoice && TriVoice.command) TriVoice.command({ exclude:'#st_name', mergeWithDictation:true });  /* 2026-10-27：右下のマイク1つで、欄の文字入れとボタン操作の両方 */
+if(window.TriVoice && TriVoice.command) TriVoice.command({ exclude:'#st_name', mergeWithDictation:true, before:window.ttKoe, auto:window.ttTel, sttPrompt:'予定の登録です。日付と時刻と予定を話します。例：1月5日 午後2時、会議。明日10時半、研修。来週火曜は休みの希望。' });  /* 2026-10-27：右下のマイク1つで、欄の文字入れとボタン操作の両方 */
 /* 2026-10-28：利用者登録とキャンセル受付は、文字の欄ごとに「🎤 話して入力」を付ける（宏史さんの指示）。聞き取った全文の欄（読むだけ）には付けない */
 if(window.TriVoice && TriVoice.fieldMics) TriVoice.fieldMics({ within:'#tab-pt, #tab-intake, #vmCard', exclude:'#st_name, #c_raw' });   /* 2026-11-15：音声メモの欄にも付ける */
 </script>

@@ -3,7 +3,7 @@
 ① 使う人を選ぶ画面が出ている間は待ち、閉じてから自己紹介が出る。終わると、部署 → 予定 → … と「次へ」で案内し、最後にねぎらって終わる
 ② 職員の端末に出ていないボタン（仮スケジュール表）は案内しない
 ③ あずさの絵を押すと質問の窓が開き、聞き取りが始まる。あずさに渡すのは「使い方」とタブの名前だけ（利用者の名前は渡さない）
-④ 同じ日にもう一度開いても出ない
+④ 同じ日にもう一度開いても出る。「案内なしで使う」を押した日は、もう出ない
 ⑤ iPhoneの幅でも、帯と絵が画面からはみ出さない"""
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
@@ -16,7 +16,7 @@ async def shot(pg, f):
 async def test(p):
     s = Screen(); pg = await s.open(p, 'TriTime.html', w=1300, h=850)
     try:
-        await pg.evaluate(SEED); await pg.evaluate("localStorage.setItem('tritime_banso_koe','0'); localStorage.setItem('tritime_login_test','1'); localStorage.removeItem('tribanso_tritime_day')")
+        await pg.evaluate(SEED); await pg.evaluate("localStorage.setItem('tritime_banso_koe','0'); localStorage.setItem('tritime_login_test','1'); localStorage.removeItem('tribanso_tritime_iranai')")
         await pg.reload(); await pg.wait_for_selector('#ttLogin', timeout=15000); await pg.wait_for_timeout(3000)
         assert not await pg.query_selector('#tgNavi'), '使う人を選ぶ画面の上に、ナビゲーターの画面が重なっています'
         await pg.click('#lgLater') if await pg.query_selector('#lgLater') else await pg.click('#lgOpen')
@@ -50,8 +50,10 @@ async def test(p):
         await pg.set_viewport_size({'width': 390, 'height': 780}); await pg.wait_for_timeout(500); await shot(pg, 'navi_tritime_4.png')
         assert await pg.evaluate("() => [...document.querySelectorAll('#tgBanso, #tgBansoKao, #tgBanso button')].every(e => { const r = e.getBoundingClientRect(); return !r.width || (r.left >= 0 && r.right <= 390 && r.bottom <= 780); })"), 'iPhoneの幅で帯がはみ出しています'
         await pg.evaluate("localStorage.removeItem('tritime_login_test')")
-        await pg.reload(); await pg.wait_for_timeout(5000)
-        assert not await pg.query_selector('#tgNavi') and not await pg.is_visible('#tgBanso'), '同じ日に二度出ています'
+        await pg.set_viewport_size({'width': 1300, 'height': 850}); await pg.reload()
+        await pg.wait_for_selector('#tgNavi', timeout=15000); await shot(pg, 'navi_tritime_5.png')
+        await pg.click('#tgNaviNo'); await pg.reload(); await pg.wait_for_timeout(5000)
+        assert not await pg.query_selector('#tgNavi') and not await pg.is_visible('#tgBanso'), '「案内なしで使う」を押した日に、また出ています'
         assert not s.errs, '画面の中で誤りが出ました：' + s.errs[0]
     finally:
         await s.close()

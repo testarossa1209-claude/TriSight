@@ -610,7 +610,7 @@ function tsGoBack(){
 <!-- 2026-12-15-03（宏史さんの決定「いま見ているものが何版かは知らないとならない」）：版の行と「版の一覧」（ボタンは TriVersions.js が版の横に付ける）を、
      画面のいちばん下から、上の「この画面は本体（基本）です」の帯のすぐ下へ移した。入口の画面でもワークフローの画面でも同じ場所に見える。
      2026-10-27 に入れた「開いた時点で画面のいちばん下へ移す」処理は、置き場所が入口・ワークフローの区画の外になったので外した -->
-<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-30-18</span></div>
+<div class="verline" style="background:#0d0d1e;border-bottom:1px solid #c9a84c44;text-align:center;padding:6px 12px;font-size:14px;color:#f5f0e8;font-family:'Zen Kaku Gothic New',sans-serif">版 <span id="verLabel">2026-12-30-19</span></div>
 <div id="launcher">
   <div class="launcher-header">
     <img class="launcher-logo" src="TriSight_icon_512.png" alt="TriSight®"
@@ -2672,7 +2672,7 @@ fetch('version.json', {cache:'no-store'}).then(function(r){ return r.ok ? r.json
      開くとナビゲーターの画面であずさが自己紹介し、「必要」「不必要」を聞く。「必要」のときだけ、書く欄と押すボタンを順に案内する。
      ・質問しながら起案の文を一緒に作る「起案の伴走」は TriKian.js（2026-12-30-16）
      ・アゴラへ掛けて開いたとき（#agora）は出さない -->
-<script src="TriBanso.js?v=2.6"></script>
+<script src="TriBanso.js?v=2.8"></script>
 <!-- 2026-12-30-16：起案の伴走（目的・立ち位置・インプットを、あずさが1問ずつ聞いて一緒に仕上げ、実行の前に食い違いを見せる）。作りの説明は TriKian.js の冒頭 -->
 <script src="TriKian.js?v=1.1"></script>
 <script>
@@ -2690,7 +2690,7 @@ TriBanso.setup({ busy: TriKian.busy });
   /* 2026-12-30-17（宏史さんの指示 13:25「イラストの横に横長で会話記録や回答を出す」）：絵を押したら、帯の中で質問できるようにする（前は「秘書と話す」の窓が画面にかぶっていた）。
      3人と話す「秘書と話す」とアゴラは、これまでどおり画面のボタンから開く。渡すのは案内中の文と、3つの欄が埋まっているかどうかだけ（欄の中身は渡さない） */
   var kiku = B.askBox({
-    rule: "あなたは今、トライサイト（経営や業務の問題から施策を起案する画面）の横で、起案者を案内しています。画面の操作は【いま案内している文】にあることだけで答え、書かれていない操作は推測で言わないでください。目的・立ち位置・インプットに何を書けばよいかを聞かれたら、相手の話を一つずつ聞き、例を添えて答えてください。",
+    rule: "あなたは今、トライサイト（経営や業務の問題から施策を起案する画面）の横で、起案者を案内しています。画面の操作は【いま案内している文】にあることだけで答え、書かれていない操作は推測で言わないでください（下の【あなたは画面を動かせます】にある操作は、してかまいません）。目的・立ち位置・インプットに何を書けばよいかを聞かれたら、相手の話を一つずつ聞き、例を添えて答えてください。",
     context: function(){
       var ran = [["▌達成したい目的", "purpose"], ["▌起案者の立ち位置", "situation"], ["▌起案者インプット", "input"]].map(function(x){ return x[0] + "：" + (id(x[1]).value.trim() ? "入っている" : "まだ空"); });
       return "【いま案内している文】" + B.el.msg.textContent + "\n【欄のようす】" + ran.join("／");

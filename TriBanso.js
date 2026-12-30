@@ -817,10 +817,76 @@
   var KIKU = "🔴 聞いています。そのままお話しください（話し終えると、自動で送ります）", KIKENAI = "声が聞こえなかったので、聞き取りを止めました。話すときは、🎤を押してください。";
   function kikiHyouji(btn, line, on){ if(btn) btn.classList.toggle("tgKiiteru", !!on); if(line) line.classList.toggle("tgKikuBun", !!on); }
 
+  /* ---------- ナビゲーターが画面を動かす（2026-12-30・宏史さんの指摘 14:56「自分でボタンを押さなければ出ないのであれば、なんのための音声装置なんですか」、14:59「その機能はすべてのナビゲータの機能に」） ----------
+     sousaL を渡すと、その操作だけ。渡さなければ、どの画面でも使える「押す・見せる・書く」。
+     消す・送る・申請・保存・実行などのボタンと、すでに書いてある欄の書き換えは、先に「よいですか」と聞き、「はい」と言われてから動かす。
+     AI に渡すのは、画面に出ているボタン・見出し・欄の名前だけ。欄の中身は渡さない。返すもの＝{ bun:AIに教える文, ugoku:(答え) を受けて頼みを実行し、言う文を返す, hai:(言葉) を受けて、確認への返事なら言う文を返す } */
+  var KIKU_MAE = /消|削除|送信|送る|送り|メール|LINE|申請|提出|確定|反映|保存|登録|上書|置き換|初期|リセット|解除|外す|支払|購入|契約|ログアウト|実行|作り直|やり直|取り込|読み込|発掘|印刷|書き出|ダウンロード|終了/;
+  function kumi(sousaL, kata){
+    var pend = null, moto = new Map();
+    /* kata＝会社や案件の名前を AI に渡さない画面。見出し・リンクは、画面のひな形に初めからある文字のままのものだけ。ボタンも、会社・お名前・金額らしいもの、長いものは除く */
+    if(kata) [].forEach.call(document.querySelectorAll("h1, h2, h3, h4, legend, summary, a[href]"), function(e){ moto.set(e, String(e.textContent || "").replace(/\s+/g, " ").trim()); });
+    function yoi(e, n){ return !kata || (moto.has(e) ? moto.get(e) === String(e.textContent || "").replace(/\s+/g, " ").trim() : e.tagName === "BUTTON" && n.length <= 16) && !/会社|法人|商会|様|さん|氏|[0-9０-９]{3,}|円/.test(n); }
+    function deru(e){ return !!e && e.getClientRects().length > 0 && !bar.contains(e) && !e.closest("#tgNavi,#tgKiku,#tgAzBox") && getComputedStyle(e).visibility !== "hidden"; }
+    function na1(e){ return String(e.getAttribute("aria-label") || e.innerText || e.value || e.textContent || "").replace(/\s+/g, " ").trim(); }
+    function atsume(sel, max){ var m = {}, L = []; [].forEach.call(document.querySelectorAll(sel), function(e){ if(L.length >= max || !deru(e)) return; var n = na1(e); if(!n || n.length > 40 || m[n] || !yoi(e, n)) return; m[n] = 1; L.push({ n: n, e: e }); }); return L; }
+    function botan(){ return atsume("button:not(:disabled), a[href], [role=button], summary", 70); }
+    function midashi(){ return atsume("h1, h2, h3, h4, legend", 40); }
+    function ran(){
+      var m = {}, L = [];
+      [].forEach.call(document.querySelectorAll("input, textarea, select"), function(e){
+        if(L.length >= 40 || !deru(e) || e.disabled || e.readOnly || /^(password|file|checkbox|radio|hidden|button|submit|range|color)$/.test(e.type)) return;
+        var lb = e.labels && e.labels[0], n = String(e.getAttribute("aria-label") || (lb && lb.innerText) || e.placeholder || "").replace(/\s+/g, " ").trim().slice(0, 40);
+        if(!n || m[n]) return; m[n] = 1; L.push({ n: n, e: e });
+      }); return L;
+    }
+    function sagasu(L, x){ var h = L.filter(function(y){ return y.n === x; }); if(!h.length) h = L.filter(function(y){ return y.n.indexOf(x) >= 0 || (y.n.length > 1 && x.indexOf(y.n) >= 0); }); return h[0] || null; }
+    function matsu(t, f){ pend = f; return t; }
+    var L0 = [
+      { id: "osu", t: "画面のボタンを押す・開く。中身は【ボタンの名前】の中の1つ", run: function(x){
+        var y = sagasu(botan(), x); if(!y) return "「" + x + "」というボタンは、いまの画面に見当たりません。";
+        if(KIKU_MAE.test(y.n) || (y.e.tagName === "A" && !/^#/.test(y.e.getAttribute("href") || ""))) return matsu("「" + y.n + "」を押します。よろしいですか？", function(){ y.e.click(); return "「" + y.n + "」を押しました。"; });
+        y.e.click(); return ""; } },
+      { id: "miseru", t: "その見出しの所を画面に出す。中身は【見出し】の中の1つ", run: function(x){
+        var y = sagasu(midashi(), x); if(!y) return "「" + x + "」という所は、いまの画面に見当たりません。"; y.e.scrollIntoView({ block: "start", behavior: "smooth" }); return ""; } },
+      { id: "kaku", t: "欄に書き込む・選ぶ。中身は「欄の名前＝書く言葉」。欄は【欄の名前】の中の1つ。利用者が言った言葉だけを書き、作って足さない", run: function(x){
+        var k = x.search(/[＝=]/), y = k > 0 && sagasu(ran(), x.slice(0, k).trim()), v = k > 0 ? x.slice(k + 1).trim() : ""; if(!y || !v) return "書き込む欄が見つかりませんでした。";
+        var ireru = function(){
+          if(y.e.tagName === "SELECT"){ var o = [].filter.call(y.e.options, function(p){ return p.text.trim() === v; })[0] || [].filter.call(y.e.options, function(p){ return p.text.indexOf(v) >= 0; })[0]; if(!o) return "「" + y.n + "」に「" + v + "」という選び方はありません。"; y.e.value = o.value; }
+          else { y.e.value = v; if(y.e.value !== v && y.e.type !== "textarea") return "「" + y.n + "」には、その形では書けませんでした。"; }
+          y.e.dispatchEvent(new Event("input", { bubbles: true })); y.e.dispatchEvent(new Event("change", { bubbles: true })); y.e.scrollIntoView({ block: "center", behavior: "smooth" }); return ""; };
+        if(y.e.tagName !== "SELECT" && y.e.value.trim()) return matsu("「" + y.n + "」には、もう書いてあります。書き換えてよろしいですか？", function(){ return ireru() || "「" + y.n + "」を書き換えました。"; });
+        return ireru(); } }
+    ];
+    function lis(){ return (sousaL && sousaL()) || L0; }
+    return {
+      bun: function(){
+        var L = lis(), hako = sousaL ? "" : "\n【ボタンの名前】" + botan().map(function(y){ return y.n; }).join("／") + "\n【見出し】" + midashi().map(function(y){ return y.n; }).join("／") + "\n【欄の名前】" + ran().map(function(y){ return y.n; }).join("／");
+        return "\n\n【あなたは画面を動かせます】見せて・出して・開いて・押して・入れて、と頼まれたら、押す場所を教えるのではなく、次の操作で、あなたが画面を動かしてください。「画面を操作できません」とは言わないでください。操作するときは、短い返事の最後に <<操作の名前|中身>> を1つだけ付けます（声には出ません）。頼まれていない操作はしないでください。ここに無い操作は、できないと正直に言ってください。\n"
+          + L.map(function(x){ return "・" + x.id + "：" + x.t; }).join("\n") + hako;
+      },
+      ugoku: function(a){
+        var m = /<<\s*([a-z]+)\s*\|([^>]*)>>/.exec(a), b = a.replace(/<<[^>]*>>/g, "").trim(); if(!m) return b || a;
+        var x = lis().filter(function(y){ return y.id === m[1]; })[0], e = "";
+        try{ e = x ? x.run(m[2].trim()) || "" : "その操作は、この画面ではできませんでした。"; }catch(_){ e = "画面を動かせませんでした。"; }
+        return e || b || "はい、出しました。";
+      },
+      hai: function(t){
+        if(!pend) return ""; var f = pend; pend = null;
+        if(/^(はい|うん|ええ|お願い|押して|どうぞ|いいです|いいよ|よいです|よろしく|OK|オッケー|オーケー|大丈夫)/i.test(t)){ try{ return f(); }catch(_){ return "画面を動かせませんでした。"; } }
+        return /^(いいえ|いや|やめ|だめ|ダメ|待って|ちがう|違う|しない|結構)/.test(t) ? "分かりました。押さずにおきます。" : "";
+      }
+    };
+  }
+
   /* 共通の「あずさに聞く」の窓。開く関数を返す（onAsk に渡す）。開くと、すぐ声を聞き取り始める。
      o＝{ rule:その画面での答え方の決まり, context:毎回渡す説明を返す, note:窓に出しておく断り }。
+     sugu:(言葉) を受けて、すぐ画面を動かせるときは動かし、言う文を返す（AIを待たない。返さなければ AI に聞く）。
+     sousa:その画面だけの操作の並びを返す関数（無ければ、どの画面でも使える「押す・見せる・書く」）[{ id, t:いつ使うか, run:(中身) を受けて動かし、うまくいかないときだけ言う文を返す }]。AIは答えの最後に <<id|中身>> と書いて頼む
+     （2026-12-30 14:56 の宏史さんの指摘「自分でボタンを押さなければ予定表が出ないのであれば、なんのための音声装置なんですか」）。
      画面の中身（お名前など）は渡さない。渡すのは context が返したものと、ご本人が話した言葉だけ */
   function askBox(o){
+    var ug = kumi(o.sousa, o.kata);
     var kaiwa = false;   /* 声で聞かれたら、答えを読み終えた後に続けて聞く（続けて質問するたびに🎤を押さなくてよいように） */
     function hyouji(v){ if(box) kikiHyouji(box.querySelector('[data-k="mic"]'), st, v); }
     var box = null, log, st, inp, hist = [], busy = false, gen = 0, yameru = null;
@@ -829,12 +895,18 @@
     function close(){ hush(); stop(); if(yameru){ yameru(); yameru = null; } if(box){ box.remove(); box = null; } }
     function send(t){
       t = String(t || "").trim(); if(!t || busy || !box) return;
+      var kotae = ug.hai(t) || (o.sugu ? o.sugu(t) : "");
+      if(kotae){
+        line("あなた", t); line(na("{名}"), kotae); st.textContent = ""; hist.push({ role: "user", content: t }, { role: "assistant", content: kotae }); hist = hist.slice(-20);
+        var g0 = gen; Promise.resolve(say(kotae)).then(function(){ if(kaiwa && box && g0 === gen) listen(); }); return;
+      }
       busy = true; line("あなた", t); st.textContent = na("{名}が考えています…");
       hist.push({ role: "user", content: t });
       parts().then(function(){
-        return window.TriSecretaries.ask(cfg.tantou, hist, { fast: true, extra: "\n\n【この会話の決まり】" + (o.rule || "") + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。\n\n" + (o.context ? o.context() : "") });
+        return window.TriSecretaries.ask(cfg.tantou, hist, { fast: true, extra: "\n\n【この会話の決まり】" + (o.rule || "") + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。" + ug.bun() + "\n\n" + (o.context ? o.context() : "") });
       }).then(function(a){
         a = String(a || "").replace(new RegExp("^\\s*" + na("{名}") + "[：:]\\s*"), "").trim();
+        a = ug.ugoku(a);
         hist.push({ role: "assistant", content: a }); hist = hist.slice(-20);
         if(box){ line(na("{名}"), a); st.textContent = ""; var g = gen; Promise.resolve(say(a)).then(function(){ if(kaiwa && box && g === gen) listen(); }); }
       }).catch(function(e){ hist.pop(); if(box) st.textContent = na("{名}に届きませんでした：") + (e && e.message ? e.message : e); })
@@ -896,7 +968,7 @@
   }
 
   window.TriBanso = {
-    version: "2.6",
+    version: "2.8",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,
@@ -907,7 +979,7 @@
     /* 呼び名（{ n, y }／{ no:1 }／null） */
     yobi: yobi,
     /* 案内 */
-    show: show, guide: guide, seq: seq, walk: walk, waitTalk: waitTalk, tour: tour, hello: hello, askBox: askBox, osameru: osameru, end: end,
+    show: show, guide: guide, seq: seq, walk: walk, waitTalk: waitTalk, tour: tour, hello: hello, askBox: askBox, osameru: osameru, end: end, kumi: kumi,
     glow: glow, note: note, text: text,
     /* 帯の中の部品（ボタンを足す・文字を書くため） */
     /* 聞いている間の合図 */

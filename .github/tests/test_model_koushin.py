@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """2026-12-24-01 の試験（提供終了になるOpenAIの旧モデルからの切り替え）
 ① 旧モデルの名前（gpt-4o 系・gpt-4.1 系・tts-1・gpt-4o-mini-tts）で呼び出す所が、画面と部品に残っていない
-② 3人の声はどれも gpt-4o-mini-tts を使わず、つかさは Google の Kore で声の窓口（/api/tts）へ頼む
+② 3人の声はどれも gpt-4o-mini-tts を使わず、つかさは Google の Zephyr で声の窓口（/api/tts）へ頼む
 ③ ビジネス報告書は gpt-6-sol を max_completion_tokens で呼ぶ（旧モデルの max_tokens・temperature は送らない）。答えが章に入る
 ④ トライルールの OpenAI は gpt-6-sol を呼ぶ
 ⑥ 音声入力（全画面共通の部品）は gpt-transcribe を、言語の欄 languages[] で頼む（2026-12-25）
@@ -24,11 +24,11 @@ async def test(p):
     try:
         await pg.add_script_tag(path=os.path.join(ROOT, 'TriSecretaries.js'))
         v = await pg.evaluate("(function(){var o={};Object.keys(TriSecretaries.SEC).forEach(function(k){o[k]=TriSecretaries.SEC[k].voice;});return o;})()")
-        assert v['tsukasa']['vendor'] == 'google' and v['tsukasa']['voice'] == 'Kore', 'つかさの声が変わっていません：%s' % v['tsukasa']
+        assert v['tsukasa']['vendor'] == 'google' and v['tsukasa']['voice'] == 'Zephyr', 'つかさの声が変わっていません：%s' % v['tsukasa']
         await pg.evaluate("TriVoice.speak('試験', TriSecretaries.SEC.tsukasa.voice).catch(function(){})"); await pg.wait_for_timeout(300)
-        for name in ('Kore', 'Gacrux', 'Erinome'):
+        for name in ('Zephyr', 'Leda', 'Erinome'):
             await pg.click('[data-voice="%s"]' % name); await pg.wait_for_timeout(300)
-        assert [(x['vendor'], x['voice']) for x in sent] == [('google', n) for n in ('Kore', 'Kore', 'Gacrux', 'Erinome')], '声の頼み方が違います：%s' % sent
+        assert [(x['vendor'], x['voice']) for x in sent] == [('google', n) for n in ('Zephyr', 'Zephyr', 'Leda', 'Erinome')], '声の頼み方が違います：%s' % sent
         await s.shot('.cmp', 'TriVoiceSample_kouho.png')
         assert not s.errs, '画面で誤りが出ました：' + ' / '.join(s.errs[:3])
     finally:

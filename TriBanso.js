@@ -318,7 +318,7 @@
   bar.id = "tgBanso"; bar.setAttribute("role", "status"); bar.setAttribute("aria-live", "polite"); bar.style.display = "none";
   bar.innerHTML = '<button type="button" id="tgBansoKao"><span class="tgKao" role="img"></span><span id="tgBansoKaoT"></span></button>'
     + '<div class="tgMid"><div id="tgBansoLine"><span class="who"></span><span id="tgBansoMsg"></span></div><div id="tgBansoSub" style="display:none"></div></div>'
-    + '<div class="tgSide"><span id="tgBansoNext"></span><button type="button" id="tgBansoSet" aria-expanded="false" aria-controls="tgSetBox">⚙ 設定</button><button type="button" id="tgBansoVol" aria-expanded="false" aria-controls="tgVolBox">🔊 音量</button>'
+    + '<div class="tgSide"><span id="tgBansoNext"></span><button type="button" id="tgBansoTsukai" aria-expanded="false" style="display:none">❓ 使い方</button><button type="button" id="tgBansoSet" aria-expanded="false" aria-controls="tgSetBox">⚙ 設定</button><button type="button" id="tgBansoVol" aria-expanded="false" aria-controls="tgVolBox">🔊 音量</button>'
     + '<div class="tgPop" id="tgSetBox" hidden><button type="button" data-bs="ask" id="tgBansoAsk"></button><button type="button" data-bs="again">もう一度読む</button><button type="button" id="tgBansoStop">読み上げを止める</button>'
     + '<button type="button" id="tgBansoVoice"></button><button type="button" id="tgBansoEnd">ナビはいらない</button></div>'
     + '<div class="tgPop" id="tgVolBox" hidden>' + volHtml() + '</div></div>';
@@ -370,6 +370,9 @@
     }
     if(el.scrollIntoView && !bar.contains(el)) el.scrollIntoView({ behavior: "smooth", block: "center" });
   }
+  /* 「❓ 使い方」（TriTsukai.js）でボタンの説明をしている間は、案内の続きを止めて待つ。閉じたら、続きから話す（2026-12-31） */
+  var YS = false;
+  function yasumi(v){ YS = !!v; if(!YS) ugoita(); }
   function pickEl(x){ return (typeof x === "function" ? x() : x) || null; }
   function endTour(){ if(T){ clearInterval(T.iv); if(T.kai){ T.kai = null; try{ window.TriVoice.stopListen(); }catch(_){} } naviClose(); cutTour(); T = null; } }
   /* 案内どおりに早く押したとき、済んだ段の声が後を引いて次の案内が遅れないよう、tour の声だけが鳴っている（待っている）ときは止める。
@@ -396,6 +399,7 @@
     var my = {}; SQ = my; WT = null; RP = function(){ seq(list); };
     (function go(i){
       if(SQ !== my || i >= list.length) return;
+      if(YS){ setTimeout(function(){ go(i); }, 500); return; }
       var x = list[i];
       note(""); text(x.text); nx.innerHTML = askb();
       if(x.el) glow(x.el);
@@ -421,6 +425,7 @@
     RP = function(){ var keep = W; W = w; walkStep(); if(x.last) W = keep; };
     (function go(k){
       if(w.tok !== my || k >= x.subs.length) return;
+      if(YS){ setTimeout(function(){ go(k); }, 500); return; }
       var u = x.subs[k];
       msg.textContent = dsp(u.text);
       glow(pickEl(u.el));
@@ -440,6 +445,7 @@
     line();
     (function talk(){
       if(WT !== my || o.done()) return;
+      if(YS){ setTimeout(talk, 1000); return; }
       var t = ti < o.lines.length ? o.lines[ti++] : (o.more || "まだ作っています。止まってはいませんので、このままお待ちください。");
       text(t); nx.innerHTML = askb();
       Promise.resolve(say(t)).then(function(){ setTimeout(talk, ti <= o.lines.length ? 6000 : 20000); });
@@ -745,7 +751,7 @@
       if(p) p.then(function(){ if(my.talking === p) my.talking = null; });
     }
     function look(){
-      if(T !== my) return;
+      if(T !== my || YS) return;
       var s = null;
       for(var i = 0; i < steps.length; i++){ var hit = false; try{ hit = !!steps[i].when(); }catch(_){} if(hit){ s = steps[i]; break; } }
       if(!s) return;
@@ -793,7 +799,7 @@
   ["pointerdown", "keydown", "input", "change", "wheel", "touchmove"].forEach(function(e){ document.addEventListener(e, ugoita, { capture: true, passive: true }); });
   setInterval(function(){
     var m = msg.textContent;
-    if(bar.style.display === "none" || navi){ KO.m = ""; ugoita(); return; }
+    if(bar.style.display === "none" || navi || YS){ KO.m = ""; ugoita(); return; }
     if(m !== KO.m){ koeKesu(); KO.m = m; KO.sumi = false; ugoita(); return; }
     if(!cfg.machi || KO.sumi) return;
     if(WT || part("tgBansoSet").classList.contains("tgGlow") || qWait > 0 || document.hidden || kikichu() || (T && T.unlock === false) || (cfg.busy && cfg.busy())){ ugoita(); return; }
@@ -942,7 +948,7 @@
       busy = true; line("あなた", t); st.textContent = na("{名}が考えています…"); hai();
       hist.push({ role: "user", content: t });
       parts().then(function(){
-        return window.TriSecretaries.ask(cfg.tantou, hist, { fast: true, extra: "\n\n【この会話の決まり】" + (o.rule || "") + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。" + ug.bun() + "\n\n" + (o.context ? o.context() : "") });
+        return window.TriSecretaries.ask(cfg.tantou, hist, { fast: true, extra: "\n\n【この会話の決まり】" + (o.rule || "") + (window.TriTsukai && window.TriTsukai.aru() ? window.TriTsukai.KIMARI : "") + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。" + ug.bun() + "\n\n" + (o.context ? o.context() : "") + (window.TriTsukai && window.TriTsukai.aru() ? window.TriTsukai.bun(t) : "") });
       }).then(function(a){
         a = String(a || "").replace(new RegExp("^\\s*" + na("{名}") + "[：:]\\s*"), "").trim();
         a = ug.ugoku(a);
@@ -1007,7 +1013,7 @@
   }
 
   window.TriBanso = {
-    version: "2.8",
+    version: "2.14",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,
@@ -1019,7 +1025,7 @@
     yobi: yobi,
     /* 案内 */
     show: show, guide: guide, seq: seq, walk: walk, waitTalk: waitTalk, tour: tour, hello: hello, askBox: askBox, osameru: osameru, end: end, kumi: kumi,
-    glow: glow, note: note, text: text,
+    glow: glow, note: note, text: text, yasumi: yasumi,
     /* 帯の中の部品（ボタンを足す・文字を書くため） */
     /* 聞いている間の合図 */
     KIKU: KIKU, KIKENAI: KIKENAI, kikiHyouji: kikiHyouji,

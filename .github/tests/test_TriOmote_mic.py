@@ -13,7 +13,7 @@ async def test(p):
     async def gate(r):
         if r.request.method == 'OPTIONS': await r.fulfill(status=200, headers=H); return
         q = json.loads(r.request.post_data or '{}'); pl = q.get('payload') or {}; sent.append(pl); d = [x['s'] for x in pl.get('done', [])]
-        n = {'fin': '見えない'} if 'a1' in d else {'kiku': 'a1', 'toi': [{'q': '一つ目の質問', 'rei': ['はい']}, {'q': '二つ目の質問', 'rei': ['はい']}]}
+        n = {'fin': '見えない'} if 'a1' in d else {'kiku': 'a1', 'toi': [{'q': '一つ目の質問', 'rei': ['はい']}, {'q': '二つ目の質問', 'rei': ['はい']}, {'q': '三つ目の質問', 'rei': ['はい']}]}
         await r.fulfill(status=200, content_type='application/json', headers=H, body=json.dumps({'ok': True, 'next': n, 'kimari': None}))
     try:
         c = await b.new_context(viewport={'width': 1000, 'height': 800}, service_workers='block'); await c.route('**/api/**', gate); await c.add_init_script("localStorage.setItem('trisight_access_code','TEST')")
@@ -31,9 +31,9 @@ async def test(p):
         await pg.click('button.mic'); await pg.click('button:text-is("この内容で相談する")'); assert not sent and await pg.evaluate('window.__owari') == 2, '聞き取り中の声を捨てて送っています'; await koe('困った'); assert (await pg.input_value('#hanashi')).endswith('困った'); await pg.fill('#hanashi', '利用者さんが増えない\n紹介が来ない')
         if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, 'mic_2.png'))
         await pg.click('button:text-is("この内容で相談する")'); await pg.wait_for_selector('text=一つ目の質問'); assert sent[0]['hanashi'] == '利用者さんが増えない\n紹介が来ない'
-        await pg.click('button.mic'); await koe('断ったことは無いです'); await pg.click('button.mic')
+        await pg.click('button.mic'); await koe('断ったことは無いです')
         if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, 'mic_3.png'))
-        await pg.click('button:text-is("この答えで進む")'); await pg.wait_for_selector('text=二つ目の質問'); await koe('遅れて届いた声')
+        await pg.click('button:text-is("この答えで進む")'); await pg.wait_for_selector('text=二つ目の質問'); await pg.click('button.mic'); await pg.click('button:text-is("はい")'); await pg.wait_for_selector('text=三つ目の質問'); await koe('遅れて届いた声')
         assert await pg.input_value('#toi textarea') == '', '前の質問への声が、次の質問の欄に入っています'
         await pg.click('button:text-is("はい")'); await pg.wait_for_function("() => /前の試し|確かめて|の話/.test(document.body.innerText)"); await pg.wait_for_timeout(400)
         a = json.loads([x for x in sent if any(y['s'] == 'a1' for y in x['done'])][0]['done'][-1]['t'])['答え']; assert a[0]['a'] == '断ったことは無いです' and a[1]['a'] == 'はい', a

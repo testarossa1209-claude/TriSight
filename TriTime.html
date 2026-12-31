@@ -1,6 +1,20 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<meta charset="UTF-8">
+<script>
+/* 2026-12-31-14（宏史さんの指示 21:08「やはりトライタイムは閉じるボタンが欲しいですね」）：「トライタイムを閉じる」を押した後の画面。
+   予定や利用者さんのお名前を画面に残さないよう、トライタイムの中身は読み込まずに、ここで止める（開いている人の印・共有・声も動かない）。
+   iPadのホーム画面から開いたアプリは、画面の側から終わらせられないため、「おしまい」の画面を出す */
+(function(){
+  var m = /[?&]owari=(okutta|tanmatsu|nokori)/.exec(location.search); if(!m) return;
+  window.TT_OWARI = true; try{ window.stop(); }catch(e){}
+  var T = { okutta: ["お疲れさまでした。", "記録は、ほかの端末へ送りました。"], tanmatsu: ["お疲れさまでした。", "記録は、この端末に残っています。"], nokori: ["お疲れさまでした。", "まだ送れていない記録があります。この端末に残っていますので、次に開いて、つながった時に送ります。"] }[m[1]];
+  var h = document.documentElement; h.innerHTML = '<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TriTime</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;background:#10243b;font-family:\'Hiragino Sans\',\'Yu Gothic UI\',Meiryo,sans-serif"><div id="ttOwari" style="background:#fff;color:#10243b;border-radius:18px;max-width:460px;width:100%;box-sizing:border-box;padding:32px 26px;text-align:center"><img src="TriTime_icon_192.png" alt="" width="76" height="76" style="border-radius:18px"><p style="font-size:26px;font-weight:700;margin:14px 0 8px"></p><p style="font-size:17px;line-height:1.8;margin:0 0 6px"></p><p style="font-size:17px;line-height:1.8;margin:0 0 22px">このまま置いて大丈夫です。</p><button type="button" id="ttMouichido" style="font:inherit;font-size:18px;font-weight:700;width:100%;padding:15px;border:0;border-radius:12px;background:#10243b;color:#fff;cursor:pointer">もう一度使う</button></div></body>';
+  var p = document.querySelectorAll("#ttOwari p"); p[0].textContent = T[0]; p[1].textContent = T[1];
+  document.getElementById("ttMouichido").onclick = function(){ location.replace(location.pathname); };
+})();
+</script>
 <script src="TriDevice.js"></script>
 <script>
 /* 中継へ送るときに、この画面の製品の名前（?p=）を付ける（ほかの画面と同じ）。
@@ -548,11 +562,13 @@ function tsPortalAsk(){
 
 <div class="wrap">
 
+<div id="ttCloseRow" style="text-align:right;padding:6px 34px 2px 0"><button type="button" id="ttClose" style="font-family:inherit;font-size:16px;font-weight:700;padding:10px 22px;border:2px solid #10243b;background:#fff;color:#10243b;border-radius:999px;cursor:pointer;touch-action:manipulation">トライタイムを閉じる</button></div>
+<style>@media print{#ttCloseRow{display:none!important}}#ttCloseBox{position:fixed;inset:0;z-index:100002;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,22,38,.7)}#ttCloseBox .box{background:#fff;color:#10243b;border-radius:16px;max-width:460px;width:100%;box-sizing:border-box;padding:24px;font-size:17px;line-height:1.8}#ttCloseBox button{font:inherit;font-weight:700;display:block;width:100%;margin-top:10px;padding:13px;border:2px solid #10243b;border-radius:12px;background:#fff;color:#10243b;cursor:pointer}#ttCloseBox button.go{background:#10243b;color:#fff}</style>
 <header>
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-13</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-14</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -11247,6 +11263,49 @@ function ttReload(){
   go();
 }
 $('verReload').addEventListener('click', ttReload);
+/* ---- トライタイムを閉じる（2026-12-31-14・宏史さんの指示） ----
+   ①書きかけがあれば聞く ②声とマイクを止める ③この端末の記録を中継へ送る（送れなければ知らせる） ④中身を隠して「おしまい」の画面へ。パソコンでは窓を閉じる
+   押した時刻は残さない（退勤を見張られていると感じさせないため） */
+var KAKIKAKE = [];
+function kkRan(e){ return e && e.matches && e.matches('textarea,input[type=text],input[type=tel],input[type=number],input[type=time],input:not([type])') && !e.readOnly && !/Find$/.test(e.id) && !e.closest('#tgBanso,#tgNavi,#tgKiku,#ttLogin,#ttCloseBox'); }
+document.addEventListener('input', function(ev){ var e = ev.target; if(ev.isTrusted !== false && kkRan(e) && KAKIKAKE.indexOf(e) < 0) KAKIKAKE.push(e); }, true);
+/* 同じ枠のボタンを押したら、保存したものとみなす。足りない所を知らせる窓（alert）が出た時は、まだ保存できていないので残す */
+document.addEventListener('click', function(ev){
+  var b = ev.target && ev.target.closest && ev.target.closest('button,.btn'), c = b && b.closest('.card,.ssPanel,details,form'); if(!c || b.id === 'ttClose') return;
+  var moto = window.alert, deta = false; window.alert = function(t){ deta = true; return moto.call(window, t); };
+  setTimeout(function(){ window.alert = moto; if(!deta && !/話して|🎤|声で/.test(b.textContent)) KAKIKAKE = KAKIKAKE.filter(function(e){ return !c.contains(e); }); }, 0);
+}, true);
+function kakikake(){ return KAKIKAKE.filter(function(e){ return e.isConnected && String(e.value).trim(); }); }
+function ttCloseBox(bun, btns){
+  var o = $('ttCloseBox'); if(o) o.remove(); if(!bun) return;
+  o = document.createElement('div'); o.id = 'ttCloseBox'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
+  o.innerHTML = '<div class="box"><div></div></div>'; o.firstChild.firstChild.textContent = bun;
+  (btns || []).forEach(function(x){ var b = document.createElement('button'); b.type = 'button'; b.textContent = x[0]; if(x[2]) b.className = 'go'; b.onclick = x[1]; o.firstChild.appendChild(b); });
+  document.body.appendChild(o); var g = o.querySelector('button.go') || o.querySelector('button'); if(g) g.focus();
+}
+/* まだ中継へ送れていない記録の数（この端末にだけ置くと決めているものは数えない） */
+function okuriNokori(){ return collectDirty().filter(function(it){ return it.col !== 'mgmt' && !(it.data && it.data.jyCut); }).length; }
+function ttOwari(k){
+  try{ if(dev().shared) localStorage.removeItem(SHU_KEY); }catch(e){}   /* 共用の端末は、次に使う人が名前を選び直す */
+  var go = function(){ location.replace(location.pathname + '?owari=' + k); };
+  if(/iPad|iPhone|Android/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))){ go(); return; }
+  try{ window.close(); }catch(e){} setTimeout(go, 300);   /* パソコンで窓を閉じられない時は、おしまいの画面 */
+}
+function ttOkuru(){
+  if(!dev().share){ ttOwari('tanmatsu'); return; }
+  ttCloseBox('記録を送っています。このままお待ちください…');
+  var t0 = Date.now(), owari = false;
+  var dame = function(){ if(owari) return; owari = true; ttCloseBox('記録を、まだ送れていません。通信がつながっているか、確かめてください。', [['もう一度送る', ttOkuru, 1], ['送らずに閉じる（記録はこの端末に残り、次に開いた時に送ります）', function(){ ttOwari('nokori'); }], ['閉じるのをやめる', function(){ ttCloseBox(''); }]]); };
+  setTimeout(dame, 25000);
+  (function matsu(){ if(owari) return; if(syncing && Date.now() - t0 < 24000){ setTimeout(matsu, 200); return; }
+    syncNow().then(function(){ if(owari) return; if(lj(SYNC_KEY, {}).err || okuriNokori()){ dame(); return; } owari = true; ttOwari('okutta'); }, dame); })();
+}
+function ttClose(){
+  try{ if(window.TriBanso) window.TriBanso.stop(); if(window.TriVoice) window.TriVoice.stop(); }catch(e){}
+  if(kakikake().length){ ttCloseBox('まだ保存していない所があります。閉じると、書きかけは消えます。', [['戻って保存する', function(){ var e = kakikake()[0]; ttCloseBox(''); var s = e && e.closest('section.tab'), t = s && document.querySelector('#tabs button[data-tab="' + s.id.slice(4) + '"]'); if(t && !t.classList.contains('on')) t.click(); if(e){ e.scrollIntoView({ block:'center' }); e.focus({ preventScroll:true }); } }, 1], ['このまま閉じる', ttOkuru]]); return; }
+  ttOkuru();
+}
+$('ttClose').addEventListener('click', ttClose);
 /* 2026-11-02：新しい版の確かめは、開いたときの1回だけでは足りない。
    iPadのホーム画面のアプリは開き直さずに使い続けられるため、2026-10-31-09 のまま新しい版が出ても知らせが一度も出なかった
    （開いたときにしか確かめに行かない作りだったため）。画面に戻ったとき・5分ごとにも確かめ、新しい版があれば帯を出す */
@@ -12429,7 +12488,7 @@ if('serviceWorker' in navigator){
      ・つかさには、「使い方」の中身とタブの名前だけを渡す。利用者さんのお名前・記録は渡さない -->
 <script src="TriSecretaries.js?v=1.9"></script><!-- 2026-12-30-16：つかさの声を替えた。版を付けて、古い声の設定が残らないようにする -->
 <script src="TriBanso.js?v=2.19"></script>
-<script src="TriTimeAnnai.js?v=1.9"></script><!-- 2026-12-31-09：初心者ナビ（30回目まで）。2026-12-31-07：声が出なかった説明を飛ばさない。2026-12-31-05：会社予定の案内。2026-12-31-04：手で組む表と、進めない窓のボタンの説明 -->
+<script src="TriTimeAnnai.js?v=2.0"></script><!-- 2026-12-31-09：初心者ナビ（30回目まで）。2026-12-31-07：声が出なかった説明を飛ばさない。2026-12-31-05：会社予定の案内。2026-12-31-04：手で組む表と、進めない窓のボタンの説明 -->
 <script>
 (function(){
   "use strict";

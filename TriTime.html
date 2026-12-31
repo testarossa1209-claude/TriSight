@@ -552,7 +552,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-11</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-12</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -3071,7 +3071,8 @@ function renderCourse(){
   var lastD = ev.filter(function(e){ return e.type === 'doctor'; })[0];
   var refs = ev.filter(function(e){ return e.type === 'refusal' && e.status !== '取り下げ'; });
   var p = patient(no) || {};
-  var h = '<div style="margin-top:10px">' + ptStateTag(p) + (!D().doctor ? '' :
+  var mada = ev.filter(function(e){ return e.type === 'cancel' && e.fee && e.feeSaid === false; });   /* 訪問の前に気付けるよう、いちばん上にも出す */
+  var h = '<div style="margin-top:10px">' + (mada.length ? '<span class="tag red">キャンセル料：ご案内がまだ（' + mada.map(function(e){ return esc(jpDate(e.date)); }).join('・') + '）</span>' : '') + ptStateTag(p) + (!D().doctor ? '' :
     (ds.ok ? '<span class="tag green">主治医への確認：済み（' + esc(jpDate(ds.last)) + '）</span>' : '<span class="tag amber">主治医への確認：未' + (p.instDate ? '（指示書 ' + esc(jpDate(p.instDate)) + '）' : '') + '</span>')
     ) + refs.map(function(r){ return '<span class="tag red">拒否の記録：' + esc(staffName(r.staffId)) + '</span>'; }).join('') +
     flagsFor(no, ym(ymd(new Date()))).map(function(t){ return '<span class="tag amber">' + esc(t) + '</span>'; }).join('') +

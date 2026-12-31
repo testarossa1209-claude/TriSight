@@ -25,8 +25,10 @@ async def test(p):
     if SHOTS: await pg.locator('#intakeList').screenshot(path=os.path.join(SHOTS, 'cancel_mada.png'))
     await pg.click('#tabs button[data-tab=course]'); await pg.evaluate("n => { const e = document.getElementById('k_no'); e.value = n; if(!e.value) e.selectedIndex = 1; e.dispatchEvent(new Event('change', {bubbles: true})); }", r[0]['patientNo']); await pg.wait_for_timeout(500)
     c = await pg.inner_text('#courseLine'); assert '気分が乗らない' in c and 'キャンセル料：ご案内がまだ' in c, c
-    if SHOTS: await pg.locator('#courseLine').screenshot(path=os.path.join(SHOTS, 'cancel_keika.png'))
-    await pg.click('#courseLine [data-feesaid]'); await pg.wait_for_timeout(300); c = await pg.inner_text('#courseLine'); assert 'キャンセル料：ご案内済み' in c and 'ご案内がまだ' not in c, c
+    assert 'ご案内がまだ（1月5日' in await pg.inner_text('#courseHead'), 'いちばん上に出ていません'
+    if SHOTS:
+        await pg.evaluate("TriTimeAnnai.stop(); TriBanso.end(); document.querySelector('#k_no').scrollIntoView({block: 'start'})"); await pg.set_viewport_size({'width': 820, 'height': 1000}); await pg.wait_for_timeout(500); await pg.screenshot(path=os.path.join(SHOTS, 'cancel_keika.png'))
+    await pg.click('#courseLine [data-feesaid]'); await pg.wait_for_timeout(300); c = await pg.inner_text('#courseHead') + await pg.inner_text('#courseLine'); assert 'キャンセル料：ご案内済み' in c and 'ご案内がまだ' not in c, c
     await pg.wait_for_timeout(300); t = await pg.inner_text('#intakeList'); assert 'ご案内済み' in t and 'ご案内がまだ' not in t and (await pg.evaluate(KAZU))[0]['feeSaid'] is True
     assert not pg.errs, pg.errs[:3]; await b.close()
 if __name__ == '__main__':

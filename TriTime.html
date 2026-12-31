@@ -328,13 +328,13 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   .koIre{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px;background:#fbfcfe}.koIre textarea{width:100%}.koIre h3{margin:12px 0 0;font-size:16px}
   .koFile{position:relative;overflow:hidden}.koFile input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.koFile:focus-within{outline:3px solid var(--amber)}
   .koEra{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 8px}.koEra select{width:auto}
-  .koT{width:100%;border-collapse:collapse;font-size:13.5px}.koT th{text-align:left;font-size:12.5px;background:#eef2f7;padding:6px;white-space:nowrap}.koT td{border-bottom:1px solid #e3e8ee;padding:7px 6px;vertical-align:top;overflow-wrap:anywhere}.koT small,.koK small,.koY small{display:block;color:#5b6680;font-size:12px}
-  .koT .late td{background:#fbecea}.koT .b{min-width:120px}.koT .b .btn{margin:0 4px 4px 0}.koFu{font-style:normal;color:#7a4a00;background:#fff3d6;border-radius:4px;padding:0 5px;font-weight:400}.koT .koMi,.koMi{color:var(--red) !important;font-weight:700}
+  #koBody .koT{width:100%;border-collapse:collapse;font-size:13.5px;table-layout:auto;min-width:0}#koBody .koT th{text-align:left;font-size:12.5px;background:#eef2f7;padding:6px;white-space:nowrap}#koBody .koT td{border-bottom:1px solid #e3e8ee;padding:7px 6px;vertical-align:top;overflow-wrap:anywhere}#koBody .koT small,#koBody .koK small,.koY small{display:block;color:#5b6680;font-size:12px}
+  #koBody .koT .late td{background:#fbecea}#koBody .koT .b{min-width:120px}#koBody .koT .b .btn{margin:0 4px 4px 0}.koFu{font-style:normal;white-space:nowrap;color:#7a4a00;background:#fff3d6;border-radius:4px;padding:0 5px;font-weight:400}#koBody .koT .koMi,.koMi{color:var(--red) !important;font-weight:700}
   #koSugi:not(:empty){background:#fbecea;border:2px solid var(--red);border-radius:10px;padding:8px 12px;margin:0 0 12px}#koSugi h3{margin:0;font-size:16px;color:var(--red)}
-  .koK{border-collapse:collapse;margin:8px 0;font-size:14px;min-width:min(340px,100%)}.koK th,.koK td{border:1px solid var(--line);padding:4px 10px;text-align:left}.koK .n{text-align:right}
+  #koBody .koK{border-collapse:collapse;margin:8px 0;font-size:14px;width:auto;min-width:min(340px,100%);table-layout:auto}#koBody .koK th,#koBody .koK td{border:1px solid var(--line);padding:4px 10px;text-align:left}#koBody .koK .n{text-align:right}
   .koY{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid #ecd9bd}.koY input{width:auto;margin-top:5px}
   .koHako{border:1px solid #b98a4a;background:#fff6e6;border-radius:5px;padding:2px 5px;margin:2px 4px 0 0;font:inherit;font-size:13px;line-height:1.3;cursor:pointer}.koHako b{margin-left:2px;font-size:11px}
-  @media (max-width:760px){.koT thead{display:none}.koT,.koT tbody,.koT tr,.koT td{display:block}.koT tr{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;padding:6px 10px}.koT td{border:0;padding:3px 0 3px 78px;position:relative;min-height:22px;background:none !important}.koT td[data-l]::before{content:attr(data-l);position:absolute;left:0;color:#5b6680;font-size:12px}.koT .b{padding-left:0}}
+  @media (max-width:760px){#koBody .koT thead{display:none}#koBody .koT,#koBody .koT tbody,#koBody .koT tr,#koBody .koT td{display:block;width:auto;min-width:0}#koBody .koT tr{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;padding:6px 10px}#koBody .koT td{border:0;padding:3px 0 3px 78px;position:relative;min-height:22px;background:none !important}#koBody .koT td[data-l]::before{content:attr(data-l);position:absolute;left:0;color:#5b6680;font-size:12px}#koBody .koT .b{padding-left:0}}
   .jsAzRow{border:1px solid #e3e6ea;border-radius:8px;padding:10px 12px;margin:10px 0;background:#fcfcfd}
   .jsAzRow textarea{width:100%;min-height:220px;font:inherit;font-size:13px;line-height:1.5;box-sizing:border-box}
   .jsAzRow input.jsSubj{width:100%;font:inherit;font-size:13px;box-sizing:border-box}
@@ -7851,7 +7851,10 @@ function fdFp(){
   return crypto.subtle.digest('SHA-256', new TextEncoder().encode('tritime-folder:' + c)).then(function(b){ return Array.prototype.map.call(new Uint8Array(b).slice(0, 4), function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); });
 }
 function fdMsg(t){ if($('fd_msg')) $('fd_msg').textContent = t; }
-function fdSnapshot(fp){ var d = { app:'TriTime', saved:nowLocal(), codeMark:fp }; Object.keys(K).forEach(function(k){ d[k] = lj(K[k], null); }); return d; }
+/* 2026-12-31-07：購入の記録（own:konyu）は、控えのファイルに書かない。控えを読み込んでも、この端末にある購入の記録は残す */
+function hikae(k){ var v = lj(K[k], null); return k === 'mgmt' && Array.isArray(v) ? v.filter(function(x){ return !(x && x.id === 'own:konyu'); }) : v; }
+function hikaeIre(k, v){ if(k === 'mgmt' && Array.isArray(v)) v = v.filter(function(x){ return !(x && x.id === 'own:konyu'); }).concat((lj(K[k], null) || []).filter(function(x){ return x && x.id === 'own:konyu'; })); sj(K[k], v); }
+function fdSnapshot(fp){ var d = { app:'TriTime', saved:nowLocal(), codeMark:fp }; Object.keys(K).forEach(function(k){ d[k] = hikae(k); }); return d; }
 function fdWriteFile(dir, name, text){ return dir.getFileHandle(name, { create:true }).then(function(fh){ return fh.createWritable(); }).then(function(w){ return w.write(text).then(function(){ return w.close(); }); }); }
 function fdWrite(){
   if(window.TT_LAB || !FD.on || !FD.handle) return Promise.resolve();
@@ -7906,7 +7909,7 @@ $('fd_load').addEventListener('click', function(){
         if(!d || d.app !== 'TriTime' || d.codeMark !== fp){ fdMsg('この認証コードの記録ではないため、読み込みませんでした。'); return; }
         var sv = String(d.saved || '').replace('T', ' ');
         if(!confirm('保管フォルダの記録（' + sv + ' に書き込んだもの）で、この端末の記録を置き換えます。よろしいですか？')) return;
-        Object.keys(K).forEach(function(k){ if(d[k] != null) sj(K[k], d[k]); });
+        Object.keys(K).forEach(function(k){ if(d[k] != null) hikaeIre(k, d[k]); });
         ['patients','staff','weekly','events','records'].forEach(function(c){ raw(c).forEach(function(x){ if(x && x[KEYF[c]] != null) markDirty(c, String(x[KEYF[c]])); }); });
         if(lj(K.settings, null)) markDirty('settings', 'main');
         scheduleSync(); refreshAll();
@@ -7917,7 +7920,7 @@ $('fd_load').addEventListener('click', function(){
 
 $('bk_out').addEventListener('click', function(){
   var data = { app:'TriTime', saved:nowLocal() };
-  Object.keys(K).forEach(function(k){ data[k] = lj(K[k], null); });
+  Object.keys(K).forEach(function(k){ data[k] = hikae(k); });
   var blob = new Blob([JSON.stringify(data, null, 1)], { type:'application/json' });
   var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'TriTime_記録_' + ymd(new Date()) + '.json';
   document.body.appendChild(a); a.click(); a.remove();
@@ -7931,7 +7934,7 @@ $('bk_in').addEventListener('change', function(){
       var d = JSON.parse(r.result);
       if(!d || d.app !== 'TriTime'){ $('bk_msg').textContent = 'トライタイムで書き出したファイルではありません。'; return; }
       if(!confirm('この端末の記録を、読み込んだ内容に置き換えます。よろしいですか？')) return;
-      Object.keys(K).forEach(function(k){ if(d[k] != null) sj(K[k], d[k]); });
+      Object.keys(K).forEach(function(k){ if(d[k] != null) hikaeIre(k, d[k]); });
       ['patients','staff','weekly','events','records'].forEach(function(c){ raw(c).forEach(function(x){ if(x && x[KEYF[c]] != null) markDirty(c, String(x[KEYF[c]])); }); });
       if(lj(K.settings, null)) markDirty('settings', 'main');
       scheduleSync();
@@ -9989,7 +9992,7 @@ function koNokosu(){
   var L = koData().items.slice(), id = KO_EDIT && KO_EDIT.id, i = -1; L.forEach(function(x, j){ if(x.id === id) i = j; });
   if(id && i >= 0 && JSON.stringify(L[i]) !== KO_EDIT.base && !confirm('この記録は、ほかの端末でも直されています。いまの欄の内容で置き換えますか？')) return;
   var x = Object.assign({}, i >= 0 ? L[i] : { id:uid(), created:nowLocal() }, o); if(i >= 0) L[i] = x; else L.push(x);
-  koSave({ items:L }); koTojiru(); koMsg('「' + (x.name || '品名は不明') + '」を残しました。' + (x.due && !x.got ? '届く予定の' + jpDate(x.due) + 'に、📦の印を出します。' : '')); koKawatta();
+  koSave({ items:L }); koTojiru(); koMsg('「' + (x.name || '品名は不明') + '」を残しました。' + (x.due && !x.got ? '届く予定の' + jpDate(x.due) + 'に、📦の印を出します。' : '')); koKawatta(); $('koBody').scrollTop = 0;
 }
 function koKawatta(){ koRender(); npRender(); }
 
@@ -10089,7 +10092,7 @@ function koRender(){
   s.innerHTML = '<option value="">全部</option>' + Object.keys(M).sort().reverse().map(function(k){ return '<option value="' + k + '">' + (k === '-' ? '買った日が不明' : +k.slice(0, 4) + '年' + +k.slice(5) + '月') + '</option>'; }).join(''); s.value = v; if(s.selectedIndex < 0) s.value = '';
   s = $('ko_shibo'); v = s.value; s.innerHTML = KO_SHIBO.map(function(k){ var n = !k[0] ? all.length : all.filter(function(x){ return k[0] === 'todo' ? !x.got : k[0] === 'bill' ? koMiBarai(x) : k[0] === 'rc' ? x.rc === '要る・まだ' : koFumei(x); }).length; return '<option value="' + k[0] + '">' + k[1] + '（' + n + '件）</option>'; }).join(''); s.value = v || '';
   var ok = all.filter(koOkure).sort(function(a, b){ return a.due < b.due ? -1 : 1; });
-  $('koSugi').innerHTML = ok.length ? '<h3>届く予定の日を過ぎています（' + ok.length + '件）</h3>' + ok.map(function(x){ var sen = koSen(x); return '<div class="kcRow"><span class="w"><b>' + koF(x.name) + '</b>　' + esc(jpDate(x.due)) + 'に届く予定でした<small>' + koF(x.shop) + (sen ? '<br>' + sen : '') + '</small></span><span class="kcBtn"><button type="button" class="btn sub small" data-kogot="' + esc(x.id) + '">届いた</button><button type="button" class="btn sub small" data-koed="' + esc(x.id) + '">直す</button></span></div>'; }).join('') : '';
+  $('koSugi').innerHTML = ok.length ? '<h3>届く予定の日を過ぎています（' + ok.length + '件）</h3>' + ok.map(function(x){ var sen = koSen(x); return '<div class="kcRow"><span class="w"><b>' + koF(x.name) + '</b>　' + esc(jpDate(x.due)) + 'に届く予定でした<small>購入先：' + koF(x.shop) + (sen ? '<br>' + sen : '') + '</small></span><span class="kcBtn"><button type="button" class="btn sub small" data-kogot="' + esc(x.id) + '">届いた</button><button type="button" class="btn sub small" data-koed="' + esc(x.id) + '">直す</button></span></div>'; }).join('') : '';
   var L = koErabareta();
   $('ko_hyou').innerHTML = L.length ? '<table class="koT"><thead><tr><th>買った日</th><th>品名・数量</th><th>金額</th><th>購入先</th><th>支払い</th><th>区分</th><th>領収書</th><th>届く日</th><th></th></tr></thead><tbody>' + L.map(koGyou).join('') + '</tbody></table>' : '<p class="empty">' + (all.length ? '選んだ中に、記録がありません。' : 'まだ記録がありません。上の「🎤 話して入れる」から入れてください。') + '</p>';
   $('ko_kei').innerHTML = koKei(L);
@@ -10478,6 +10481,7 @@ function jyYoteiKa(t){
 }
 function jyKoe(t){
   if(JY.last && Date.now() - JY.lastAt < 120000 && /^(取り消し|取消し?|とりけし|今のは?取り消し)(して|てください|お願いします|します)*$/.test(String(t).replace(/[\s　、。]/g, '')) && jyMode()){ jyKesu(JY.last.id, '取り消しました。'); return '取り消しました。'; }
+  if(NP_ON && document.body.classList.contains('koOpen') && /[買届円]|購入|カード|領収|注文|金額|ポイント|支払|品名|数量|現金|代引/.test(t)){ $('ko_text').value = t; koWakeru(t); return '「購入の記録」の欄に分けます：' + t; }   /* 2026-12-31-07 */
   if(!jyYoteiKa(t)) return null;
   if(NP_ON && zIsReg()){ window.ttIreru(t); return '「私の予定」に入れます：' + t; }
   if(!jyMode()) return null;

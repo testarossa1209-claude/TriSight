@@ -25,7 +25,7 @@ async def test(p):
     assert 'cardNgPlan' in shown and 'cardBoard' in shown, 'スケジュール表に予定表・連絡板が出ません：' + str(shown)
     assert set(shown) <= {'cardNgPlan', 'cardJsSoon', 'cardBoard'}, 'スケジュール表に余計な枠が出ています：' + str(shown)
     assert await pg.evaluate("document.getElementById('cardJsSoon').parentNode.id") == 'tab-mysch', '助成金・補助金の期限の枠がスケジュール表にありません'
-    assert await tabs(pg) == ['kcTab'], 'スケジュール表で、会社予定のほかの引き出しのつまみが出ています：' + str(await tabs(pg))
+    assert await tabs(pg) == ['kcTab', 'koTab'], 'スケジュール表で、会社予定と購入の記録のほかの引き出しのつまみが出ています：' + str(await tabs(pg))
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'TriTime_schedule_tab.png'), full_page=True)
     await pg.click('#tabs [data-tab="plan"]'); await pg.wait_for_timeout(500)

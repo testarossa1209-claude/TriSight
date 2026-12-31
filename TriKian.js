@@ -34,12 +34,14 @@
      えりさは外国人の秘書（2026-12-31 7:05・7:22 の宏史さんの指示。フランス人）。mi を替えれば国を替えられる。出身地や経歴は決めていないので、作らせない */
   var AITE = {
     azusa:   { kao: "url(azusa.png) 60% 0/167%" },
-    nagisa:  { kao: "url(nagisa.png) 60% 0/167%" },
+    /* この窓のなぎさは、明るく高めに、少し速く話す（2026-12-31 9:57 の宏史さんの指摘「この窓のなぎさは怖い。もう少しトーンとスピードを上げて」）。
+       本物の声で測って、高さは約218→約253ヘルツ（あずさと同じくらい）、話す長さは約15%短い。iro は端末に置いた前の声と分けるための印 */
+    nagisa:  { kao: "url(nagisa.png) 60% 0/167%", koe: { model: "gemini-3.8-flash-tts", instructions: "明るく、少し高めの声で、にこやかに、親しみやすく、軽やかなテンポで話す。", rate: 1, iro: "akaruku" } },
     tsukasa: { kao: "url(tsukasa.png) 50% 0/104%" },
     erisa:   { mi: "フランス人の秘書", maru: "え", e: "erisa.png", eKiri: "49% 0/125%", kao: "", pro: true, ai: { id: "gemini-std", model: "gemini-3.5-flash" } }
   };
   var TS = window.TriSecretaries;   /* 本体が先に読み込んでいる */
-  function hito(k){ var x = TS.SEC[k]; return { name: x.name, soe: x.role, tag: x.tag, okite: x.okite || "", voice: x.voice }; }
+  function hito(k){ var x = TS.SEC[k]; return { name: x.name, soe: x.role, tag: x.tag, okite: x.okite || "", voice: AITE[k].koe ? Object.assign({}, x.voice, AITE[k].koe) : x.voice }; }
 
   var RAN = {
     purpose:   { na: "目的", midashi: "達成したい目的" },
@@ -83,12 +85,12 @@
     + ".tkn button.go{background:#1f5aa6;color:#fff;font-weight:bold}.tkn button:disabled{opacity:.45;cursor:default}.tkn .st{min-height:1.7em;font-size:14px;color:#4a5566;margin-top:4px}"
     + ".tkn .ki{background:#fff6e0;border-left:4px solid #f0a020;padding:6px 12px;margin:8px 0;font-size:14px}.tkn h4{margin:12px 0 2px;font-size:15px;color:#1f5aa6}.tkn li{margin:4px 0}.tkn ul{margin:0;padding-left:1.3em}.tkn li button{font-size:13px;padding:2px 12px;margin-left:8px}"
     + "#kianMado{scroll-margin-top:130px}#kianMado .aite{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:8px;margin:8px 0 2px}#kianMado .aite button{display:flex;align-items:center;gap:10px;width:100%;min-width:0;box-sizing:border-box;margin:0;font:inherit;font-size:16px;line-height:1.45;border:2px solid #c9d1dc;background:#fff;color:#16213a;border-radius:14px;padding:6px 12px 6px 8px;cursor:pointer;text-align:left}#kianMado .aite button[aria-checked=true]{border-color:#c9a84c;background:#fdf3d6;font-weight:bold}#kianMado .aite button:disabled{opacity:.5;cursor:default}"
-    + "#kianMado .sho{font-size:14px;line-height:1.6;color:#f5f0e8;margin:6px 2px 0}.tknK{display:inline-flex;flex:none;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background-color:#44546a;color:#fff;font-weight:bold;font-size:18px}#kianMado .aite button>span:last-child{text-align:left;min-width:0;overflow-wrap:anywhere}#kianMado .aite i{font-style:normal}#kianMado .aite .kt{word-break:keep-all;display:block}#kianMado .aite i{display:none!important}#kianMado .aite small{font-size:12px;color:#4a5566;font-weight:normal}"
+    + "#kianMado .sho{font-size:14px;line-height:1.6;color:#f5f0e8;margin:6px 2px 0}.tknK{display:inline-flex;flex:none;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background-color:#44546a;color:#fff;font-weight:bold;font-size:18px}#kianMado .aite button>span:last-child{text-align:left;min-width:0;overflow-wrap:anywhere}#kianMado .aite i{font-style:normal}#kianMado .aite .kt{word-break:keep-all;display:block}#kianMado .aite i{display:none!important}#kianMado .aite button.yonH{border-color:#f0a020;box-shadow:0 0 0 3px rgba(240,160,32,.45)}#kianMado .yonB{font:inherit;font-size:14px;margin:8px 0 2px;padding:6px 16px;border:1px solid #c9a84c;border-radius:999px;background:transparent;color:#f5f0e8;cursor:pointer}#kianMado .aite small{font-size:12px;color:#4a5566;font-weight:normal}#kianMado .aite small.tk{font-size:13px;color:#16213a;font-weight:bold;word-break:keep-all}"
     + ".tkn textarea.hanashi{min-height:150px}.tkn .hai{display:flex;gap:10px;align-items:flex-start}.tkn .hai .q{min-width:0;overflow-wrap:anywhere}"
     + ".tkn .maiR{border:1px solid #c9d1dc;border-radius:10px;padding:8px 12px;margin:10px 0}.tkn .maiR h4{margin:0 0 4px;display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;align-items:center}.tkn .maiR h4 button{font-size:13px;padding:3px 14px}"
     + ".tkn .mb{border-left:4px solid #1f5aa6;padding:1px 0 1px 10px;margin:7px 0;overflow-wrap:anywhere}.tkn .mt1,.tkn .mt2,.tkn .mt0{display:block;font-size:13px;line-height:1.6}.tkn .mt1{color:#1f6b43}.tkn .mt2{color:#4a5566}.tkn .mt0{color:#8a4b00;background:#fff6e0;padding:0 6px}"
     + ".tkn .waka{background:#fff6e0;border-color:#f0a020}.tkn .waka li{overflow-wrap:anywhere}.tkn .hanrei{font-size:13px;color:#4a5566}.tkn .hanrei i{font-style:normal;color:#1f6b43}"
-    + "@media (max-width:640px){.tkn{padding:12px}#kianMado .aite button{padding:6px 6px;gap:6px}}"
+    + "@media (max-width:640px){.tkn{padding:12px}#kianMado .aite button{padding:6px 6px;gap:6px}#kianMado .aite small.tk{display:block;text-indent:-1em}}"
     + ".tknB{margin:2px 8px 8px 0}@media print{.tkn,.tknB{display:none!important}}";
   document.head.appendChild(css);
   function el(tag, cls, t){ var e = document.createElement(tag); if(cls) e.className = cls; if(t) e.textContent = t; return e; }
@@ -175,9 +177,10 @@
     var h = id("kianMado"), w = el("div", "aite");
     w.setAttribute("role", "radiogroup"); w.setAttribute("aria-label", "一緒に作る相手"); M.aiteE = w;
     Object.keys(AITE).forEach(function(k){ var x = hito(k), b = el("button"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("data-aite", k); b.appendChild(kao(k));
-      var s = el("span", "", x.name); if(x.soe) var ro = el("small", "", "　" + x.soe); ro.appendChild(el("i", "", "｜")); s.appendChild(ro); s.appendChild(el("small", "kt", TS.kotobaFuda(k))); b.title = "話せる言葉：" + TS.kotobaMei(k); b.appendChild(s); b.addEventListener("click", function(){ erabu(k); }); w.appendChild(b); });
+      var s = el("span", "", x.name); var ro = el("small", "tk", "　" + TOKUI[k]); ro.appendChild(el("i", "", "｜")); s.appendChild(ro); s.appendChild(el("small", "kt", TS.kotobaFuda(k))); b.title = "話せる言葉：" + TS.kotobaMei(k); b.appendChild(s); b.addEventListener("click", function(){ erabu(k); }); w.appendChild(b); });
     M.shoE = el("div", "sho"); M.shoE.id = "kianSho"; M.shoE.setAttribute("role", "status");
-    M.box = el("div", "tkn"); M.box.id = "kianBox"; h.appendChild(w); h.appendChild(M.shoE); h.appendChild(M.box); aiteE(); hajime();
+    M.yonB = btn("▶ 4人の紹介を聞く", function(){ if(kangae || M.yame) return; if(SHO4.ima) yoninOwari(); else yonin(); }, "yonB"); M.yonB.id = "kianYonin";
+    M.box = el("div", "tkn"); M.box.id = "kianBox"; h.appendChild(w); h.appendChild(M.shoE); h.appendChild(M.yonB); h.appendChild(M.box); aiteE(); hajime();
   }
   function aiteE(){ [].forEach.call(M.aiteE.children, function(b){ b.setAttribute("aria-checked", b.getAttribute("data-aite") === M.aite ? "true" : "false"); b.disabled = kangae; }); if(M.shoE.textContent !== TS.shokai(M.aite)) M.shoE.textContent = TS.shokai(M.aite); }
   /* 声での自己紹介は、同じ日に同じ相手なら1回だけ（2026-12-31 7:36 の宏史さんの指摘「誰が何語を話せるかは起案者側はわかりません」）。文字はいつも札の下に出ている */
@@ -188,7 +191,28 @@
     o.k.push(k); M.shoK = o; try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(_){}
     return TS.shokai(k);
   }
+  /* 起案作成窓に来たら、まず4人が自分の声で得意なことを話し、選べることを伝える（2026-12-31 9:57 の宏史さんの指示）。
+     声では1日1回。書き始める・話し始める・札を押す・「紹介をとばす」で、すぐ終わる。「4人の紹介を聞く」でいつでも聞ける */
+  /* 名前と、解く分野だけを短く言う（10:01 の宏史さんの指示「あずさなら未来構想が得意、なぎさなら現実再現検証、つかさは評価、えりさは国際基準」）。札にも同じ言葉を出す */
+  var TOKUI = { azusa: "未来構想", nagisa: "現実再現検証", tsukasa: "評価", erisa: "国際基準" };
+  var SHO4 = { ima: "", ban: 0, bun: "" }, YKEY = "trikian_yonin";
+  function kyou(){ var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+  function yoninZumi(){ if(SHO4.zumi === kyou()) return true; try{ return localStorage.getItem(YKEY) === kyou(); }catch(_){ return false; } }
+  function yoninHikaru(k){ [].forEach.call(M.aiteE.children, function(b){ b.classList.toggle("yonH", b.getAttribute("data-aite") === k); }); }
+  function yoninOwari(){ if(!SHO4.ima && yoninZumi()) return; SHO4.ban++; var naka = !!SHO4.ima; SHO4.ima = ""; SHO4.zumi = kyou(); try{ localStorage.setItem(YKEY, SHO4.zumi); }catch(_){} yoninHikaru(""); M.yonB.textContent = "▶ 4人の紹介を聞く"; if(naka) B.stop(); }
+  function yonin(){
+    var n = ++SHO4.ban, pro = window.tsAiPick && window.tsAiPick.isPro && window.tsAiPick.isPro(), l = [{ t: "ここは、起案作成窓です。4人の秘書が、得意な分野をお話しします。" }];
+    Object.keys(TOKUI).forEach(function(k){ var t = TOKUI[k] + "が得意です。" + (AITE[k].pro && !pro ? "プロバージョンのご契約で、お話しいただけます。" : "");
+      l.push(k === B.tantou() ? { k: k, t: hito(k).name + "です。" + t, koe: [B.nanori(), t] } : { k: k, t: hito(k).name + "です。" + t }); });   /* あずさの名前は、読み違えないよう名乗りの録音で言う */
+    l.push({ t: "いまは、" + (M.aite === "azusa" ? "私" : hito(M.aite).name) + "がお話を伺います。誰かを選ぶこともできます。選ぶときは、名前の札を押してください。" });
+    hush(); koeDe = false; B.stop(); SHO4.ima = "1"; M.yonB.textContent = "■ 紹介をとばす"; id("kianMado").scrollIntoView({ behavior: "smooth", block: "start" });
+    function mi(i){ if(n !== SHO4.ban) return; if(i >= l.length){ yoninOwari(); return; } SHO4.bun = l[i].k ? "「" + l[i].t + "」" : l[i].t; yoninHikaru(l[i].k || ""); if(B.touring()) B.el.msg.textContent = SHO4.bun; }
+    var p = null; mi(0);
+    l.forEach(function(x, i){ var q = null; (x.koe || [x.t]).forEach(function(t){ q = B.say(t, x.k && x.k !== B.tantou() ? { oku: true, koe: hito(x.k).voice } : { oku: true }) || q; }); p = q || p; if(q) q.then(function(){ mi(i + 1); }); });
+    if(!p) yoninOwari();   /* 声を切っているとき */
+  }
   function erabu(k){
+    if(!kangae && !M.yame) yoninOwari();
     if(kangae || M.yame || k === M.aite) return;
     if(AITE[k].pro && !(window.tsAiPick && window.tsAiPick.isPro())){ M.st.textContent = hito(k).name + "は、プロバージョンのご契約で使えます。この端末の認証コードでは使えないため、相手は" + hito(M.aite).name + "のままです。"; return; }
     hush(); B.stop(); M.aite = k; aiteE(); var n = hito(k).name;
@@ -204,15 +228,15 @@
     M.box.appendChild(el("div", "q", "困っていることや事情を、そのまま話してください"));
     M.box.appendChild(el("div", "rei", "順番は気にしなくて大丈夫です。何が起きているか、どうなってほしいか、あなたはどういう立場の方か、試したことや、使えるお金と人など、分かることだけで始められます。"));
     M.inp = el("textarea", "hanashi"); M.inp.id = "kianHanashi"; M.inp.value = M.hanashi; M.inp.setAttribute("aria-label", "困っていることや事情"); M.inp.placeholder = "例：訪問看護の利用者さんが半年増えていません。私は管理者です。ケアマネさんへの挨拶回りはしましたが、紹介が来ません。";
-    M.inp.addEventListener("input", function(){ M.hanashi = this.value; }); M.box.appendChild(M.inp);
+    M.inp.addEventListener("input", function(){ M.hanashi = this.value; if(SHO4.ima) yoninOwari(); }); M.box.appendChild(M.inp);
     var d = el("details"), s = el("summary", "", "📎 資料を貼る（メール・議事録・数字など）"), t = el("textarea"); d.open = !!M.shiryo; t.id = "kianShiryo"; t.value = M.shiryo; t.setAttribute("aria-label", "資料"); t.addEventListener("input", function(){ M.shiryo = t.value; });
     d.style.margin = "8px 0"; s.style.cursor = "pointer"; d.appendChild(s); d.appendChild(t); M.box.appendChild(d);
     var g = el("div", "gyo"); M.okuruB = btn(hito(M.aite).name + "に渡す", watasu, "go"); M.micN = "🎤 声で話す";
-    M.mic = btn(M.micN, function(){ if(M.yame) return; if(kiiteru) yameru(); else listen(); });
+    M.mic = btn(M.micN, function(){ if(M.yame) return; if(SHO4.ima) yoninOwari(); if(kiiteru) yameru(); else listen(); });
     g.appendChild(M.okuruB); g.appendChild(M.mic); if(M.mai) g.appendChild(btn("まとめへ戻る", function(){ hush(); mai(); })); M.box.appendChild(g); stE();
   }
   function watasu(){
-    if(kangae || M.yame) return; if(kiiteru){ yameru(watasu); return; }
+    if(kangae || M.yame) return; if(SHO4.ima) yoninOwari(); if(kiiteru){ yameru(watasu); return; }
     hush(); koeDe = false;
     if(!M.hanashi.trim() && !M.shiryo.trim()){ M.st.textContent = "話を書くか、資料を貼ってください。"; return; }
     M.kaisu = Math.min(M.kaisu, SAIDAI - 2); yomitoru();
@@ -448,7 +472,7 @@
 
   /* ---------- ナビの段（TriBanso.tour に入れる） ---------- */
   var jibun = false;       /* 4つの窓に、自分で書くことにした */
-  Object.keys(RAN).forEach(function(k){ id(k).addEventListener("focus", function(){ if(M.jotai === "hajime" && !M.hanashi.trim()) jibun = true; }); });
+  Object.keys(RAN).forEach(function(k){ id(k).addEventListener("focus", function(){ if(SHO4.ima) yoninOwari(); if(M.jotai === "hajime" && !M.hanashi.trim()) jibun = true; }); });
   function owatta(k){ return v(k) && document.activeElement !== id(k); }
   /* mado＝窓が動いている間の段（いちばん先に置く）。jido＝まだ空なら起案作成窓へ案内し、自分で書いた欄がそろったら確かめる段（最後の「実行」の前に置く） */
   function dan(){
@@ -461,8 +485,11 @@
         voice: function(){ hanasu(koeBun()); return ""; },   /* 声はここで出す。相手の声で話し、話し終わりを知って、続けて聞き取るため */
         text: function(){ var my = IMA(); return my.koeE || my.koe || M.toi.q + (M.toi.era && M.toi.era.length ? "近いものを押すか、光っている枠に、答えを書いてください。" : "光っている枠に、答えを書いてください。"); } }
     ], jido = [
+      /* まず4人の紹介。声を切っているときは札の文字で分かるので、とばす */
+      { key: "kianYonin", when: function(){ return M.jotai === "hajime" && (!!SHO4.ima || (!jibun && !Object.keys(RAN).some(v) && !yoninZumi() && B.voiceOn())); },
+        voice: function(){ if(!SHO4.ima) yonin(); return ""; }, text: function(){ return SHO4.bun || "4人の秘書を紹介します。"; } },
       { key: "kianHajime", el: function(){ return M.inp; }, when: function(){ return M.jotai === "hajime" && !jibun && !Object.keys(RAN).some(v); },
-        text: "ここは、起案作成窓です。困っていることや事情を、順番を気にせず、そのまま話してください。書いても、声でもかまいません。資料も貼れます。終わったら、「渡す」と書いてある青いボタンを押してください。目的や立ち位置に分けるのは、こちらでいたします。" }
+        text: "起案作成窓です。一緒に作る秘書は、名前の札を押して選べます。困っていることや事情を、順番を気にせず、そのまま話してください。書いても、声でもかまいません。資料も貼れます。終わったら、「渡す」と書いてある青いボタンを押してください。目的や立ち位置に分けるのは、こちらでいたします。" }
     ];
     Object.keys(RAN).forEach(function(k){
       jido.push({ key: "jibun_" + k, el: function(){ return id(k); },
@@ -479,6 +506,6 @@
   Object.keys(AITE).forEach(function(k){ var a = AITE[k]; if(!a.e) return; var i = new Image(); i.onload = function(){ a.kao = "url(" + a.e + ") " + a.eKiri; [].forEach.call(document.querySelectorAll('#kianMado .tknK[data-kao="' + k + '"]'), function(e){ e.textContent = ""; e.style.background = a.kao; }); }; i.src = a.e; });
   (function(){ var e = id("btn"), b = btn("実行の前に、3つの欄を確かめる", kakunin, "tknB"); b.setAttribute("data-kian", "kakunin"); e.parentNode.insertBefore(b, e); })();
 
-  window.TriKian = { version: "2.1", setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; }, dan: dan, kakunin: kakunin, tashita: tashita, erabu: erabu, shokika: shokika,
+  window.TriKian = { version: "2.3", setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; }, dan: dan, kakunin: kakunin, tashita: tashita, erabu: erabu, shokika: shokika,
     busy: function(){ return kiiteru || (kangae && !IMA().machi); }, hush: hush };
 })();

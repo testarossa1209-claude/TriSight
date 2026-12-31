@@ -88,7 +88,7 @@
   var ready = null;
   function parts(){
     if(!ready){
-      ready = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.15"))
+      ready = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.16"))
         .then(function(){ return window.TriSecretaries ? null : load("TriSecretaries.js?v=1.9"); });
       ready.catch(function(){ ready = null; });
     }
@@ -157,12 +157,12 @@
     try{ if(window.TriVoice) window.TriVoice.stopSpeak(); }catch(_){}
     stopBtn(false);
   }
-  function play(blob0, g){
+  function play(blob0, g, hayasa){   /* hayasa＝相手の声ごとの速さ（koe.rate） */
     return fit(blob0).then(function(blob){ return new Promise(function(res){
       if(g !== qGen) return res();
       var url = URL.createObjectURL(blob), a = new Audio(url), fin = false;
       /* 少し遅く（声の高さは変えない）。2026-12-16-08「読み上げが早い」→ 2026-12-16-09「もう少しだけ早くてよい」で 0.92 */
-      try{ a.playbackRate = 0.92; a.preservesPitch = true; }catch(_){}
+      try{ a.playbackRate = hayasa || 0.92; a.preservesPitch = true; }catch(_){}
       tune(a);
       var end = function(){ if(fin) return; fin = true; URL.revokeObjectURL(url); if(qAudio === a) qAudio = null; if(qDone === end) qDone = null; res(); };
       qAudio = a; qDone = end;
@@ -186,7 +186,7 @@
      置くのは画面に書いてある決まった言葉だけ（AIの答えやご本人の言葉は置かない）。置く所はこの端末の中だけ。
      担当の名前が入る言葉は、読み違えた声が残り続けないよう、鳴らすたびに裏で作り直して入れ替える */
   var OKU_MAX = 120;
-  function okiba(moto, koe){ return window.caches ? caches.open("tribanso-koe").then(function(c){ return { c: c, k: "koe/" + encodeURIComponent((koe && koe.voice || cfg.tantou) + "|" + voc(moto)) }; }) : Promise.resolve(null); }
+  function okiba(moto, koe){ return window.caches ? caches.open("tribanso-koe").then(function(c){ return { c: c, k: "koe/" + encodeURIComponent((koe ? koe.voice + (koe.iro || "") : cfg.tantou) + "|" + voc(moto)) }; }) : Promise.resolve(null); }
   function oite(moto, koe){ return Promise.all([okiba(moto, koe).catch(function(){ return null; }), tsukuru(moto, koe ? { koe: koe } : undefined)]).then(function(a){
     var p = a[0], x = a[1]; if(!p || !x || !x.blob || x.blob.size <= 44) return x;
     return p.c.put(p.k, new Response(x.blob)).then(function(){ return p.c.keys(); }).then(function(l){ return Promise.all(l.slice(0, Math.max(0, l.length - OKU_MAX)).map(function(r){ return p.c.delete(r); })); }).then(function(){ return x; }, function(){ return x; });
@@ -229,13 +229,13 @@
     mae[t] = okiAru(t).then(function(x){ return x || (kotei ? oite(t) : tsukuru(t)); }).catch(function(){ return null; });
   }
   function enqueue(text, o){
-    var g = qGen, m = !(o && (o.koe || o.raw)) && mae[text] || null;
+    var g = qGen, hayasa = o && o.koe && o.koe.rate, m = !(o && (o.koe || o.raw)) && mae[text] || null;
     if(m) delete mae[text];
     qWait++;
     stopBtn(true);
     var made = m ? m.then(function(x){ return x || tsukuru(text, o); }) : tsukuru(text, o);
     made.catch(function(){});
-    var mine = qChain.then(function(){ return made; }).then(function(o){ if(o && g === qGen) return play(o.blob, g); });
+    var mine = qChain.then(function(){ return made; }).then(function(o){ if(o && g === qGen) return play(o.blob, g, hayasa); });
     function done(){ if(g === qGen){ qWait--; if(qWait <= 0){ qWait = 0; stopBtn(false); } } }
     mine.then(done, done);
     qChain = mine.catch(function(){});
@@ -1012,7 +1012,7 @@
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,
     /* 声 */
-    voiceOn: on, setVoice: setVoice, enqueue: enqueue, say: say, hai: hai, stop: stop, yomi: yomi, short: short, parts: parts,
+    voiceOn: on, setVoice: setVoice, enqueue: enqueue, say: say, hai: hai, nanori: nanoriBun, stop: stop, yomi: yomi, short: short, parts: parts,
     /* 音量（tune＝鳴らす音に今の音量を付ける・fit＝iPhoneなどのために声のデータを小さくする） */
     volume: volume, setVolume: setVolume, tune: tune, fit: fit,
     /* 呼び名（{ n, y }／{ no:1 }／null） */

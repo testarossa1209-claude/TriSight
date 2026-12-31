@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<script src="TriDevice.js"></script>
+<script>
+/* 中継へ送るときに、この画面の製品の名前（?p=）を付ける（ほかの画面と同じ） */
+(function(){var P="trisight",f=window.fetch;if(!f)return;window.fetch=function(u,o){try{var s=typeof u==="string"?u:(u&&u.url)||"";if(s.indexOf("trisight-relay.vercel.app/api/")>=0&&!/[?&]p=/.test(s)){var n=s+(s.indexOf("?")>=0?"&":"?")+"p="+P;u=(typeof u==="string")?n:new Request(n,u);}}catch(e){}return f.call(this,u,o);};})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>トライサイト 表の施策づくり（試作）</title>
+<!-- 2026-12-31 新設（宏史さんの承認 19:47）。表の施策づくりの試作専用の画面。当社の管理用の端末だけで動く（止めるのは中継）。
+     進め方・指示の文は中継（lib/omoteDan.js）にあり、この画面には置かない。本体（TriSight_v5.html・TriKian.js）は変えていない。
+     ・比べ読みが済むまで、どの案を誰が作ったかを出さない。
+     ・AIの答えは、必ず文字として出す（中のタグを働かせない）。 -->
+<style>
+  :root{--ink:#1f2328;--mu:#57606a;--na:#10243b;--ki:#c9a84c;--li:#d0d7de;--ao:#1f5aa6;--mi:#1f7a4a;--aka:#b42318}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;color:var(--ink);background:#eef1f5;line-height:1.75;font-size:16px}
+  .hd{display:flex;align-items:center;gap:10px;padding:10px 18px;background:#fff;border-bottom:1px solid var(--li);flex-wrap:wrap}
+  .hd img{height:22px}.hd h1{font-size:17px;margin:0}.hd .v{margin-left:auto;font-size:12px;color:var(--mu)}
+  main{max-width:860px;margin:18px auto 60px;padding:0 16px}
+  .ca{background:#fff;border:1px solid var(--li);border-radius:10px;padding:16px 18px;margin:0 0 14px}
+  .ca h2{font-size:17px;margin:0 0 8px;color:var(--na)}.ca h3{font-size:14px;margin:14px 0 4px;color:var(--mu)}
+  .ca p{margin:4px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+  textarea{width:100%;font:inherit;padding:10px;border:1px solid #8c959f;border-radius:8px;min-height:92px;resize:vertical}
+  button{font:inherit;font-size:15px;padding:9px 16px;border-radius:8px;border:1px solid #8c959f;background:#fff;color:var(--ink);cursor:pointer;margin:6px 8px 0 0;text-align:left}
+  button.go{background:var(--na);border-color:var(--na);color:#fff;font-weight:700}
+  button:disabled{opacity:.5;cursor:default}
+  button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--ao);outline-offset:2px}
+  .ho{border-left:5px solid var(--mi)}.ji{border-left:5px solid var(--ao)}.te{border-left:5px solid var(--ki)}.iso{border-left:5px solid var(--aka);background:#fff5f4}
+  .chu{font-size:13px;color:var(--mu)}.aka{color:var(--aka)}
+  dl{margin:0}dt{font-size:13px;color:var(--mu);margin-top:10px}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}dl .ichi{font-size:19px;font-weight:700}
+  .kura{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+  .tw{overflow-x:auto}table{border-collapse:collapse;font-size:13px;width:100%}th,td{border-bottom:1px solid var(--li);padding:5px 7px;text-align:left;vertical-align:top}
+  summary{cursor:pointer}
+</style>
+</head>
+<body>
+<div id="tsBackBar" data-guard="0" style="padding:8px 16px 4px;box-sizing:border-box;text-align:left;width:100%;align-self:stretch"><button type="button" onclick="tsGoBack()" title="ひとつ前に開いていた画面へ戻ります" style="font-family:inherit;font-size:13px;line-height:1.4;color:#1f2328;background:#ffffff;border:1px solid #afb8c1;border-radius:999px;padding:4px 14px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12)">‹ 前のページに戻る</button></div>
+<style>@media print{#tsBackBar{display:none !important}}</style>
+<script>
+function tsGoBack(){
+  var b=document.getElementById("tsBackBar");
+  if(b&&b.getAttribute("data-guard")==="1"){
+    var typed=[].some.call(document.querySelectorAll("textarea,input[type=text],input:not([type])"),function(e){return e.value&&e.value.trim();});
+    if(typed&&!confirm("この画面に入力した内容は保存されていません。前のページに戻ると消えます。戻りますか？"))return;
+  }
+  var r="";try{r=document.referrer?new URL(document.referrer).origin:"";}catch(e){}
+  if(history.length>1&&r===location.origin){history.back();}else{location.href="index.html";}
+}
+/* 2026-11-06（宏史さんの指示）：前の画面が無いとき（タブレットのアイコンから直接開いたときなど）は、ボタン自体を出さない。
+   トライサイトを契約していない人には表札へ行く道は要らないため */
+(function(){
+  var r="",rp="";try{if(document.referrer){var u=new URL(document.referrer);r=u.origin;rp=u.pathname;}}catch(e){}
+  /* 自分自身を読み直したとき（前の画面が自分）も、前の画面が無いものとして扱う（戻るの判定と同じ） */
+  if(!(history.length>1&&r===location.origin)||rp===location.pathname){var b=document.getElementById("tsBackBar");if(b)b.style.display="none";}
+})();
+</script>
+
+<div class="hd"><img src="TriSight_logo_registered_trimmed.png" alt="TriSight®"><h1>表の施策づくり（試作）</h1><span class="v">版 <span id="verLabel">2026-12-31-01</span></span></div>
+<main>
+<div id="susumi"></div>
+<div class="ca" id="ima" role="status" aria-live="polite" hidden></div>
+<div class="ca" id="kirokuCa" hidden><details><summary>これまでの試しの記録</summary><div class="tw" id="kiroku"></div><button type="button" id="utsusu">記録を写し取る</button></details></div>
+</main>
+<script src="TriVersions.js"></script>
+<script>
+(function(){
+"use strict";
+var GATE = "https://trisight-relay.vercel.app/api/gate", IMA = "triomote_ima", KIR = "triomote_kiroku";
+var DAI = [["紹介が来ない", "利用者さんが増えない。挨拶回りはしたけど紹介が来ない"], ["処遇改善", "処遇改善の加算をもらっているけど、職員にどう配ったらいいか、計画書の書き方も分からない"], ["材料が足りない話", "なんか最近、うまくいかないんです"]];
+var NA = { q1: "お話を読んでいます", m1: "3つの立ち位置から、本当の問題を見ています", m2: "3つの立ち位置から、本当の問題を見ています", m3: "3つの立ち位置から、本当の問題を見ています", c1: "見立てが間違っていないか、裏から確かめています", c2: "もう一度、見立てをもみ直しています", d1: "お答えと突き合わせています", d2: "お答えと突き合わせています", s: "外の資料を調べています", p1: "3人が別々に案を作っています", p2: "3人が別々に案を作っています", p3: "3人が別々に案を作っています", z: "1枚にまとめています" };
+var KATA = ["一手", "理由", "だめなときの次の手", "誰が", "いつまでに", "費用", "人手", "やめる条件", "当たりの見分け方"];
+var DARE = { p1: "あずさの単独案", p2: "なぎさの単独案", p3: "つかさの単独案", z: "アゴラで協議した案", k: "いまのキャッチボールの案" };
+var S = null, ban = 0;
+function $(i){ return document.getElementById(i); }
+function el(t, c, x){ var e = document.createElement(t); if(c) e.className = c; if(x != null) e.textContent = x; return e; }
+function btn(x, f, c){ var b = el("button", c || "", x); b.type = "button"; b.addEventListener("click", f); return b; }
+function yomi(k, d){ try{ return JSON.parse(localStorage.getItem(k)) || d; }catch(_){ return d; } }
+function kaki(k, v){ try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); }catch(_){} }
+function hozon(){ kaki(IMA, S); }
+function ca(c, h){ var e = el("section", "ca" + (c ? " " + c : "")); if(h) e.appendChild(el("h2", "", h)); $("susumi").appendChild(e); return e; }
+function p(e, t, c){ if(t) e.appendChild(el("p", c || "", t)); }
+function sho(e, h, t){ if(!t || (Array.isArray(t) && !t.length)) return; e.appendChild(el("h3", "", h)); (Array.isArray(t) ? t : [t]).forEach(function(x){ p(e, Array.isArray(t) ? "・" + x : x); }); }
+function get(k){ var x = S && S.done.filter(function(d){ return d.s === k; })[0]; if(!x) return null; try{ return JSON.parse(x.t); }catch(_){ return null; } }
+function ima(t, mou){ var e = $("ima"); e.textContent = ""; e.hidden = !t; if(!t) return; e.appendChild(el("p", mou ? "aka" : "", t)); if(mou) e.appendChild(btn("もう一度頼む", mou, "go")); }
+
+async function tanomu(pl){
+  var code = ""; try{ code = localStorage.getItem("trisight_access_code") || ""; }catch(_){}
+  if(!code){ code = (prompt("TriSight 認証コードを入力してください") || "").trim(); if(!code) throw new Error("認証コードが未入力です。"); try{ localStorage.setItem("trisight_access_code", code); }catch(_){} }
+  var r = await fetch(GATE, { method: "POST", headers: { "Content-Type": "application/json", "x-trisight-code": code }, body: JSON.stringify({ task: "omote", payload: pl }) }), j = null;
+  try{ j = await r.json(); }catch(_){}
+  if(!r.ok || !j || !j.ok) throw new Error((j && typeof j.error === "string" && j.error) || "中継の応答 " + r.status);
+  return j;
+}
+function kazoeru(l){ (l || []).forEach(function(x){ S.kai++; S.tok += x.i + x.o; }); }
+
+/* 次へ進める。AIの段はまとめて頼み、本人に聞く所で止まる */
+async function susumu(){
+  var my = ban, n; ima("次の段を確かめています…");
+  try{
+    for(;;){
+      n = S.next; if(!n){ var a = await tanomu({ hanashi: S.hanashi, done: S.done }); if(my !== ban) return; S.next = n = a.next; S.kimari = a.kimari || S.kimari; hozon(); }
+      if(n.fin){ S.fin = n.fin; ima(""); hozon(); egaku(); return; }
+      if(n.kiku){ ima(""); egaku(); return; }
+      ima((n.fuda ? "アゴラで協議しています（" + n.fuda + "）" : NA[n.ai[0]] || "考えています") + "…　下までの内容は、待つ間にお読みいただけます。");
+      var t0 = Date.now(), l = await Promise.all(n.ai.map(function(s){ return tanomu({ hanashi: S.hanashi, done: S.done.slice(), step: s }).then(function(r){ if(my === ban && S){ S.done.push(r.step); kazoeru(r.kiroku); if(r.kimari) S.kimari = r.kimari; hozon(); } return r; }, function(e){ return { e: e }; }); }));
+      if(my !== ban) return; S.ms += Date.now() - t0;
+      var ng = l.filter(function(x){ return x.e; })[0]; S.next = l.length === 1 && !ng ? l[0].next : null; hozon(); egaku(); if(ng) throw ng.e;
+    }
+  }catch(e){ if(my === ban) ima("途中で止まりました：" + e.message + "　済んだ所は残っています。", susumu); }
+}
+function hajime(t){ ban++; S = { hanashi: t, done: [], next: null, kimari: null, fin: "", kai: 0, tok: 0, ms: 0, at: Date.now() }; hozon(); egaku(); susumu(); }
+function kotae(k, v){ S.done.push({ s: k, t: JSON.stringify(v) }); S.next = null; hozon(); egaku(); susumu(); }
+function shokika(){ if(S && !S.kioku && S.done.length && !confirm("途中の試しを消して、新しく始めますか？")) return; ban++; S = null; kaki(IMA, null); ima(""); egaku(); }
+
+/* ---- 画面 ---- */
+function egaku(){
+  $("susumi").textContent = ""; kirokuE();
+  if(!S){ iriguchi(); return; }
+  var c = ca("ho", "ご本人の話"); p(c, S.hanashi); var a = get("a1");
+  ((a && a["答え"]) || []).forEach(function(x){ p(c, "問：" + x.q + "\n答：" + (x.a || "（分からない）")); });
+  ["1", "2"].forEach(function(n){ var h = get("h" + n), k = get("c" + n); if(h) p(c, "問：" + (k && k["質問"]) + "\n答：" + (h.a || "（分からない）")); });
+  var k2 = get("c2") || get("c1"), iso = k2 && k2["急ぎ"];
+  if(iso && iso["止める手"]){ var i = ca("iso", "先に、これをしてください"); p(i, iso["止める手"]); if(iso["相談先"]) p(i, "相談先：" + iso["相談先"]); p(i, "原因は、まだ決まっていません。相談先や決まりは、AIが確かめたものではありません。", "chu"); }
+  if(S.next && S.next.kiku){ kiku(S.next.kiku, S.next.toi || []); return; }
+  var K = S.kimari; if(!K) return;
+  if(K.kekka === "決まった"){
+    var m = ca("te", "困りごとの、本当の場所"); p(m, K.mondai); sho(m, "どうなれば終わりか", K.deguchi); sho(m, "もとになった、ご本人の言葉", K.konkyo.map(function(x){ return "「" + x + "」"; })); sho(m, "ほかにもありそうな困りごと", K.hoka);
+    var s = get("s"); if(s){ var f = ca("ji", "調べた事実"); (s["事実"] || []).forEach(function(x){ p(f, "・" + x["内容"]); p(f, "出どころ：" + (x["ページ名"] || "") + "（" + (x["時点"] || "時点は不明") + "）\n" + x.url, "chu"); });
+      if(!(s["事実"] || []).length) p(f, "使える事実は見つかりませんでした。"); if(s["捨てた数"]) p(f, "検索の結果に無いページを挙げていた " + s["捨てた数"] + " 件は、使っていません。", "chu"); sho(f, "見つからなかった問い", s["見つからなかった問い"]); }
+  }
+  if(!S.fin) return;
+  if(S.fin === "子") ko(K); else if(S.fin === "経営") keiei(K); else if(S.fin === "解決策") kuraberu(); else mienai(K);
+  if(S.fin !== "解決策") hantei();
+}
+function iriguchi(){
+  var c = ca("", "何に困っていますか"); p(c, "ひと言で大丈夫です。会社の名前や、人の名前は書かないでください。", "chu");
+  var t = el("textarea"); t.id = "hanashi"; t.maxLength = 4000; t.setAttribute("aria-label", "困りごと"); c.appendChild(t);
+  c.appendChild(btn("話す", function(){ var v = t.value.trim(); if(v) hajime(v); else t.focus(); }, "go"));
+  c.appendChild(el("h3", "", "試しの題材")); DAI.forEach(function(d){ c.appendChild(btn(d[0], function(){ t.value = d[1]; t.focus(); })); });
+}
+/* 1つずつ聞く。「分からない」でも先へ進む */
+function kiku(k, l){
+  var out = []; (function tsugi(){
+    var i = out.length; if(i >= l.length){ kotae(k, k === "a1" ? { "答え": out } : { a: out[0].a }); return; }
+    var o = $("toi"); if(o) o.remove(); var c = ca("", l.length > 1 ? "お聞きします（" + (i + 1) + "つ目／" + l.length + "つ）" : "お聞きします"); c.id = "toi"; p(c, l[i].q);
+    function ko(v){ out.push({ q: l[i].q, a: v }); tsugi(); }
+    (l[i].rei || []).forEach(function(x){ c.appendChild(btn(x, function(){ ko(x); })); }); c.appendChild(btn("分からない", function(){ ko(""); }));
+    var t = el("textarea"); t.maxLength = 600; t.setAttribute("aria-label", "お答え"); t.style.marginTop = "10px"; c.appendChild(t); c.appendChild(btn("この答えで進む", function(){ var v = t.value.trim(); if(v) ko(v); else t.focus(); }, "go"));
+  })();
+}
+function mienai(K){
+  var c = ca("te", S.fin === "見つからない" ? "いま考えられる範囲では、解決策は見つかりません" : "解決策の前に、1つだけ確かめてください"); if(K.naze) p(c, K.naze, "chu"); p(c, K.riyu);
+  if(S.fin === "見つからない") sho(c, "この状況が変われば、見出せます", K.kawaru);
+  sho(c, "見ること（1つだけ）", K.itte.miru); if(K.itte.wake.length) sho(c, "答えごとの行き先", K.itte.wake.map(function(x){ return x.a + " → " + x.i; })); sho(c, "分かっていること", K.mieru); sho(c, "まだ見えないこと", K.mienai);
+}
+function ko(K){ var c = ca("te", "行き先：" + K.ko); p(c, K.riyu); p(c, "渡すもの：問題、出口、ご本人の話、調べた事実（上に出ている4つ）。試作のため、まだ実際には渡しません。", "chu"); }
+function keiei(K){ var c = ca("te", "経営で決めること"); p(c, K.riyu); p(c, "現場の工夫だけでは動きません。会社の方針として決める話です。", "chu"); }
+function katachi(e, x){ var d = el("dl"); KATA.forEach(function(k){ d.appendChild(el("dt", "", k)); d.appendChild(el("dd", k === "一手" ? "ichi" : "", (x && x[k]) || "未確認")); }); e.appendChild(d); var s = (x && x["根拠の見つからない数字"]) || []; if(s.length) p(e, "話にも調べた事実にも無い数字：" + s.join("、"), "aka"); }
+
+/* 比べ読み：先に問題の当たり外れ、次に作り手を伏せた案選び。選ぶまで、作り手を出さない */
+function kuraberu(){
+  if(!S.atari){ hantei(); return; }
+  if(!S.jun){
+    var c = ca("", "比べる前に"); p(c, "いまのキャッチボールで作った案も比べるときは、ここに貼ってください。無くても比べられます。"); var t = el("textarea"); t.setAttribute("aria-label", "いまのキャッチボールの案"); c.appendChild(t);
+    var b = btn("比べ読みを始める", async function(){
+      b.disabled = true; var v = t.value.trim(), my = ban, l = ["p1", "p2", "p3", "z"];
+      try{ if(v){ ima("貼られた案を、同じ形にそろえています…"); var r = await tanomu({ op: "katachi", text: v }); if(my !== ban) return; S.k = r.x; l.push("k"); } }catch(e){ if(my === ban){ ima("そろえられませんでした：" + e.message); b.disabled = false; } return; }
+      for(var i = l.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), x = l[i]; l[i] = l[j]; l[j] = x; }
+      S.jun = l; ima(""); hozon(); egaku();
+    }, "go"); c.appendChild(b); return;
+  }
+  var F = "ABCDE", h = ca("", S.eranda ? "結果" : "いちばん良い案を選んでください");
+  if(S.eranda){ p(h, S.eranda === "z" ? "合格：アゴラで協議した案が選ばれました。" : S.eranda === "onaji" ? "不合格：はっきり良い案はありませんでした。協議の進め方から直します。" : "不合格：" + DARE[S.eranda] + "が選ばれました。協議の進め方から直します。"); }
+  else p(h, "作り手は伏せ、順番は混ぜてあります。出口「" + S.kimari.deguchi + "」に、いちばん近づくものを選んでください。");
+  var g = el("div", "kura"); $("susumi").appendChild(g);
+  S.jun.forEach(function(k, i){ var e = el("section", "ca" + (S.eranda === k ? " te" : "")); e.setAttribute("data-an", F[i]); e.appendChild(el("h2", "", "案 " + F[i] + (S.eranda ? "　" + DARE[k] : ""))); katachi(e, k === "k" ? S.k : get(k)); if(!S.eranda) e.appendChild(btn("案 " + F[i] + " がいちばん良い", function(){ erabu(k); }, "go")); g.appendChild(e); });
+  if(!S.eranda){ var o = ca(""); o.appendChild(btn("どれも同じくらい", function(){ erabu("onaji"); })); }
+  else { var r = S.done.filter(function(d){ return d.s.slice(0, 2) === "g."; }), d = el("details", "ca"); d.appendChild(el("summary", "", "アゴラのやり取りを見る")); r.forEach(function(x){ p(d, x.t); d.appendChild(el("hr")); }); $("susumi").appendChild(d); owari(); }
+}
+function erabu(k){ S.eranda = k; hozon(); nokosu(); egaku(); }
+/* 問題を言い当てたか。解決策が出たときは、比べ読みより先に聞く */
+function hantei(){
+  if(S.atari){ owari(); return; }
+  var kai = S.fin === "解決策" || S.fin === "子" || S.fin === "経営", c = ca("", kai ? "問題を、正しく言い当てていますか" : "この返し方で、合っていますか"); p(c, kai ? "案を見る前に、「困りごとの、本当の場所」だけを見てお答えください。" : "材料が足りない話に、当てずっぽうの解決策を出さなければ合格です。", "chu");
+  [["はい", "当たり"], ["いいえ", "外れ"]].forEach(function(x){ c.appendChild(btn(x[0], function(){ S.atari = x[1]; hozon(); if(S.fin !== "解決策" || x[1] === "外れ") nokosu(); egaku(); }, x[1] === "当たり" ? "go" : "")); });
+}
+function owari(){ var c = ca(""); p(c, "AIを呼んだ回数 " + S.kai + " 回　／　AIを待った時間 " + Math.round(S.ms / 1000) + " 秒　／　使ったトークン " + S.tok.toLocaleString("ja-JP"), "chu"); c.appendChild(btn("別の困りごとを試す", shokika, "go")); }
+function nokosu(){
+  var l = yomi(KIR, []), k = get("c1") || {}, x = { at: S.at, dai: S.hanashi.slice(0, 40), ware: k["割れている"] === true, ni: !!get("c2"), kekka: S.fin + (S.fin === "子" ? "（" + S.kimari.ko + "）" : ""), atari: S.atari || "", era: S.eranda ? (DARE[S.eranda] || "どれも同じくらい") : "", kai: S.kai, byo: Math.round(S.ms / 1000), tok: S.tok };
+  l = l.filter(function(y){ return y.at !== S.at; }); l.push(x); kaki(KIR, l.slice(-100)); S.kioku = true; hozon();
+}
+var MI = [["dai", "困りごと"], ["ware", "3人の割れ"], ["ni", "もみ直し"], ["kekka", "返したもの"], ["atari", "問題の見立て"], ["era", "選ばれた案"], ["kai", "AIの回数"], ["byo", "待った秒数"], ["tok", "トークン"]];
+function mi(x, k){ return typeof x[k] === "boolean" ? (x[k] ? "あり" : "なし") : String(x[k] == null ? "" : x[k]); }
+function kirokuE(){
+  var l = yomi(KIR, []); $("kirokuCa").hidden = !l.length; var b = $("kiroku"); b.textContent = ""; if(!l.length) return;
+  var t = el("table"), r = el("tr"); MI.forEach(function(m){ r.appendChild(el("th", "", m[1])); }); t.appendChild(r); l.slice().reverse().forEach(function(x){ var q = el("tr"); MI.forEach(function(m){ q.appendChild(el("td", "", mi(x, m[0]))); }); t.appendChild(q); }); b.appendChild(t);
+}
+$("utsusu").addEventListener("click", function(){ var t = [MI.map(function(m){ return m[1]; }).join("\t")].concat(yomi(KIR, []).map(function(x){ return MI.map(function(m){ return mi(x, m[0]); }).join("\t"); })).join("\n"), b = this; navigator.clipboard.writeText(t).then(function(){ b.textContent = "写し取りました"; }, function(){ b.textContent = "写し取れませんでした"; }); });
+
+S = yomi(IMA, null); if(S && !Array.isArray(S.done)) S = null; egaku();
+if(S && !S.fin && !(S.next && S.next.kiku)) ima("前の試しが途中です。続きから始められます。", susumu);
+if(S && !S.fin) $("susumi").appendChild(btn("やめて、新しく始める", shokika));
+})();
+</script>
+</body>
+</html>

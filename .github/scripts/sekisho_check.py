@@ -79,6 +79,7 @@ VERSION_MAP = {
     'triplan': 'TriPlan.html', 'tritalk': 'TriTalk.html',
     'trijitsuen': 'TriJitsuen.html',
     'numrobo': 'TriSight_NumericParser_v3.html', 'patriot': 'HN_Patriot.html',
+    'triomote': 'TriOmote.html',   # 2026-12-31：表の施策づくりの試作
     'tritimecal': 'TriTimeCal.html',
     'tritimevoice': 'TriTimeVoice.html',   # 2026-12-16：声で予定を入れる画面
     'trikaishu': 'TriKaishu.html',   # 2026-12-30：トライタイムの改修画面

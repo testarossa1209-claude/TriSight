@@ -28,6 +28,7 @@
     triform: ['トライフォーム', 'TriForm.html'],
     trisheet: ['基本情報シート', 'TriSheet.html'],
     trijitsuen: ['トライゲイト 実演の画面', 'TriJitsuen.html'],
+    triomote: ['トライサイト 表の施策づくり（試作）', 'TriOmote.html'],   /* 2026-12-31：当社の管理用の端末だけで動く */
     triplan: ['受給計画書（トライプラン）', 'TriPlan.html'],
     trirobo: ['トライロボ（利用解説書）', 'TriRobo.html'],
     tricare_asm: ['トライケア（アセスメント）', 'TriCare_Assessment.html'],

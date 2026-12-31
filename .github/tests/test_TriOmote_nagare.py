@@ -54,7 +54,7 @@ async def test(p):
     async def osu(pg, t): await pg.click('button:text-is("%s")' % t, timeout=8000)
     haba = "document.documentElement.scrollWidth <= window.innerWidth"
     try:
-        pg = await hiraku(); await osu(pg, '紹介が来ない'); await shot(pg, 'omote_1.png'); await osu(pg, '話す')
+        pg = await hiraku(); await osu(pg, '紹介が来ない'); await shot(pg, 'omote_1.png'); await osu(pg, 'この内容で相談する')
         await osu(pg, 'ない'); await shot(pg, 'omote_2.png'); await osu(pg, '伝えていない'); await osu(pg, '無かった')
         await pg.wait_for_selector('text=途中で止まりました：試験の失敗'); await pg.reload(); await pg.wait_for_selector('text=前の試しが途中です'); await osu(pg, 'もう一度頼む')
         await pg.wait_for_selector('text=問題を、正しく言い当てていますか'); t = await pg.inner_text('body')
@@ -65,7 +65,7 @@ async def test(p):
         await shot(pg, 'omote_4.png'); await pg.click('[data-an]:has-text("%s") button' % IT['z']); await pg.wait_for_selector('text=合格：アゴラで協議した案が選ばれました。')
         t = await pg.inner_text('main'); assert 'いまのキャッチボールの案' in t and 'なぎさの単独案' in t; await shot(pg, 'omote_5.png')
         k = await pg.evaluate("JSON.parse(localStorage.getItem('triomote_kiroku'))"); assert len(k) == 1 and k[0]['atari'] == '当たり' and k[0]['ware'] is True and k[0]['era'] == 'アゴラで協議した案' and k[0]['kai'] == 13, k
-        await osu(pg, '別の困りごとを試す'); mie[0] = True; await osu(pg, '材料が足りない話'); await osu(pg, '話す'); await osu(pg, '分からない'); await osu(pg, '分からない'); await osu(pg, '分からない')
+        await osu(pg, '別の困りごとを試す'); mie[0] = True; await osu(pg, '材料が足りない話'); await osu(pg, 'この内容で相談する'); await osu(pg, '分からない'); await osu(pg, '分からない'); await osu(pg, '分からない')
         await pg.wait_for_selector('text=解決策の前に、1つだけ確かめてください'); t = await pg.inner_text('main'); assert '今週、いちばん手が止まった場面' in t and '一手' not in t and not any(x in t for x in IT.values()); await shot(pg, 'omote_6.png')
         await pg.set_viewport_size({'width': 390, 'height': 800}); assert await pg.evaluate(haba), 'iPhoneの幅ではみ出しています'
         assert not errs, errs

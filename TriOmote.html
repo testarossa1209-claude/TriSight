@@ -13,6 +13,8 @@
 <!-- 2026-12-31 新設（宏史さんの承認 19:47）。表の施策づくりの試作専用の画面。当社の管理用の端末だけで動く（止めるのは中継）。
      進め方・指示の文は中継（lib/omoteDan.js）にあり、この画面には置かない。本体（TriSight_v5.html・TriKian.js）は変えていない。
      ・比べ読みが済むまで、どの案を誰が作ったかを出さない。
+     ・2026-12-31-02（宏史さんの指摘 20:25「マイクボタンは？」）：困りごとの欄と途中の質問に、🎤 を付けた。聞き取りは共通の TriVoiceEngine.js。
+       聞き違いで見立てがずれないよう、声は欄に入れるだけにし、送るのは本人が押す。「話す」は声のボタンと紛らわしいので「この内容で相談する」に変えた。
      ・AIの答えは、必ず文字として出す（中のタグを働かせない）。 -->
 <style>
   :root{--ink:#1f2328;--mu:#57606a;--na:#10243b;--ki:#c9a84c;--li:#d0d7de;--ao:#1f5aa6;--mi:#1f7a4a;--aka:#b42318}
@@ -34,6 +36,7 @@
   dl{margin:0}dt{font-size:13px;color:var(--mu);margin-top:10px}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}dl .ichi{font-size:19px;font-weight:700}
   .kura{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
   .tw{overflow-x:auto}table{border-collapse:collapse;font-size:13px;width:100%}th,td{border-bottom:1px solid var(--li);padding:5px 7px;text-align:left;vertical-align:top}
+  button.mic{border-color:var(--ao);color:var(--ao);font-weight:700}button.mic.on{background:var(--aka);border-color:var(--aka);color:#fff}
   summary{cursor:pointer}
 </style>
 </head>
@@ -59,13 +62,14 @@ function tsGoBack(){
 })();
 </script>
 
-<div class="hd"><img src="TriSight_logo_registered_trimmed.png" alt="TriSight®"><h1>表の施策づくり（試作）</h1><span class="v">版 <span id="verLabel">2026-12-31-01</span></span></div>
+<div class="hd"><img src="TriSight_logo_registered_trimmed.png" alt="TriSight®"><h1>表の施策づくり（試作）</h1><span class="v">版 <span id="verLabel">2026-12-31-02</span></span></div>
 <main>
 <div id="susumi"></div>
 <div class="ca" id="ima" role="status" aria-live="polite" hidden></div>
 <div class="ca" id="kirokuCa" hidden><details><summary>これまでの試しの記録</summary><div class="tw" id="kiroku"></div><button type="button" id="utsusu">記録を写し取る</button></details></div>
 </main>
 <script src="TriVersions.js"></script>
+<script src="TriVoiceEngine.js"></script>
 <script>
 (function(){
 "use strict";
@@ -116,8 +120,30 @@ function hajime(t){ ban++; S = { hanashi: t, done: [], next: null, kimari: null,
 function kotae(k, v){ S.done.push({ s: k, t: JSON.stringify(v) }); S.next = null; hozon(); egaku(); susumu(); }
 function shokika(){ if(S && !S.kioku && S.done.length && !confirm("途中の試しを消して、新しく始めますか？")) return; ban++; S = null; kaki(IMA, null); ima(""); egaku(); }
 
+/* ---- 声 ---- 話した言葉を t の欄へ書き足す。話し終えるか、もう一度押すと文字になる。画面が変わったら止める */
+var kiki = 0, kiiteru = null;
+function yameru(){ kiki++; if(kiiteru){ kiiteru(""); kiiteru = null; } try{ if(window.TriVoice && window.TriVoice.stopListen) window.TriVoice.stopListen(); }catch(_){} }
+/* 聞き取りの途中で送ろうとしたとき：声を捨てず、先に欄へ入れる */
+function kikiatsume(e){ var b = e.querySelector("button.mic.on"); if(b && !b.disabled) b.click(); return !!b; }
+function mic(e, t){
+  var st = el("p", "chu"), b = btn("🎤 声で話す", function(){
+    if(b.classList.contains("on")){ b.disabled = true; try{ window.TriVoice.endListen(); }catch(_){} st.textContent = "お話を、文字にしています…"; var h = kiki; setTimeout(function(){ if(h === kiki) owari2("文字にできませんでした。もう一度🎤を押すか、文字で書いてください。"); }, 20000); return; }
+    yameru(); if(!window.TriVoice || !window.TriVoice.listen){ st.textContent = "この端末は声の聞き取りに未対応です。文字で書いてください。"; return; }
+    var g = kiki; b.textContent = "■ 話し終えた"; b.classList.add("on"); kiiteru = modosu;
+    try{ window.TriVoice.listen({ language: "ja", endSilenceMs: 3000, noSpeechMs: 30000, maxMs: 170000, listeningMessage: "🔴 聞いています。お話しください（少し黙ると、上の欄に入ります）",
+      status: function(x){ if(g !== kiki || !x) return; if(/失敗|エラー|不一致|認識できません/.test(x)) owari2(x + "　もう一度🎤を押すか、文字で書いてください。"); else st.textContent = x; },
+      onText: function(x){ if(g !== kiki) return; x = String(x || "").trim(); if(x) t.value = (t.value + (t.value.trim() ? "\n" : "") + x).slice(0, t.maxLength > 0 ? t.maxLength : 4000); owari2(x ? "欄に入りました。違う所は直せます。続けて話すときは、もう一度🎤を押してください。" : "聞き取れませんでした。もう一度🎤を押してください。"); },
+      onEnd: function(why){ if(g !== kiki) return; owari2(why === "nospeech" || why === "noise" ? "声が聞こえませんでした。もう一度🎤を押すか、文字で書いてください。" : st.textContent); } }); }
+    catch(_){ owari2("声の用意ができませんでした。文字で書いてください。"); }
+  }, "mic");
+  function modosu(x){ b.textContent = "🎤 声で話す"; b.classList.remove("on"); b.disabled = false; st.textContent = x; }
+  function owari2(x){ kiki++; kiiteru = null; modosu(x); }
+  st.setAttribute("role", "status"); e.appendChild(b); e.appendChild(st);
+}
+
 /* ---- 画面 ---- */
 function egaku(){
+  yameru();
   $("susumi").textContent = ""; kirokuE();
   if(!S){ iriguchi(); return; }
   var c = ca("ho", "ご本人の話"); p(c, S.hanashi); var a = get("a1");
@@ -137,19 +163,19 @@ function egaku(){
   if(S.fin !== "解決策") hantei();
 }
 function iriguchi(){
-  var c = ca("", "何に困っていますか"); p(c, "ひと言で大丈夫です。会社の名前や、人の名前は書かないでください。", "chu");
-  var t = el("textarea"); t.id = "hanashi"; t.maxLength = 4000; t.setAttribute("aria-label", "困りごと"); c.appendChild(t);
-  c.appendChild(btn("話す", function(){ var v = t.value.trim(); if(v) hajime(v); else t.focus(); }, "go"));
+  var c = ca("", "何に困っていますか"); p(c, "ひと言で大丈夫です。声でも、文字でもお話しいただけます。会社の名前や、人の名前は書かないでください。", "chu");
+  var t = el("textarea"); t.id = "hanashi"; t.maxLength = 4000; t.setAttribute("aria-label", "困りごと"); c.appendChild(t); mic(c, t);
+  c.appendChild(btn("この内容で相談する", function(){ if(kikiatsume(c)) return; var v = t.value.trim(); if(v) hajime(v); else t.focus(); }, "go"));
   c.appendChild(el("h3", "", "試しの題材")); DAI.forEach(function(d){ c.appendChild(btn(d[0], function(){ t.value = d[1]; t.focus(); })); });
 }
 /* 1つずつ聞く。「分からない」でも先へ進む */
 function kiku(k, l){
   var out = []; (function tsugi(){
     var i = out.length; if(i >= l.length){ kotae(k, k === "a1" ? { "答え": out } : { a: out[0].a }); return; }
-    var o = $("toi"); if(o) o.remove(); var c = ca("", l.length > 1 ? "お聞きします（" + (i + 1) + "つ目／" + l.length + "つ）" : "お聞きします"); c.id = "toi"; p(c, l[i].q);
+    var o = $("toi"); yameru(); if(o) o.remove(); var c = ca("", l.length > 1 ? "お聞きします（" + (i + 1) + "つ目／" + l.length + "つ）" : "お聞きします"); c.id = "toi"; p(c, l[i].q);
     function ko(v){ out.push({ q: l[i].q, a: v }); tsugi(); }
     (l[i].rei || []).forEach(function(x){ c.appendChild(btn(x, function(){ ko(x); })); }); c.appendChild(btn("分からない", function(){ ko(""); }));
-    var t = el("textarea"); t.maxLength = 600; t.setAttribute("aria-label", "お答え"); t.style.marginTop = "10px"; c.appendChild(t); c.appendChild(btn("この答えで進む", function(){ var v = t.value.trim(); if(v) ko(v); else t.focus(); }, "go"));
+    var t = el("textarea"); t.maxLength = 600; t.setAttribute("aria-label", "お答え"); t.style.marginTop = "10px"; c.appendChild(t); mic(c, t); c.appendChild(btn("この答えで進む", function(){ if(kikiatsume(c)) return; var v = t.value.trim(); if(v) ko(v); else t.focus(); }, "go"));
   })();
 }
 function mienai(K){

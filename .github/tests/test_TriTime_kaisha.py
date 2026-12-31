@@ -46,6 +46,7 @@ async def test(p):
     assert await pg.is_visible('#kcTab'), '野木画面に会社予定のつまみがありません'
     r = await pg.evaluate("[...document.querySelectorAll('.sideTabs .ssTab')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect()).map(q => [q.top, q.bottom])")
     assert max(x[1] for x in r) <= 900 and all(r[i][1] <= r[i + 1][0] + 1 for i in range(len(r) - 1)), 'つまみが重なるか、はみ出しています：' + str(r)
+    N = await pg.evaluate("TriTimeAnnai.ichiran(1).filter(x => x.n === '会社予定').map(x => x.t)"); assert N and N[0], '会社予定のつまみに、使い方の説明がありません'
     await pg.click('#kcTab'); await pg.wait_for_timeout(400)
     # ③ 決めるまで出ない
     t = await pg.inner_text('#kcBody'); assert '給与日' not in await pg.inner_text('#kcCal') and '給与の締め日' not in await pg.inner_text('#kcList'), '決めていない給与日が出ています'

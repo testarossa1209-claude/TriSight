@@ -90,7 +90,7 @@ async def test(p):
             # ③ 2回目は声を出さない
             await pg.evaluate("document.querySelector('.ssPanel .ssClose') && [...document.querySelectorAll('.ssClose')].forEach(x => x.click())"); await pg.wait_for_timeout(1500)
             await pg.evaluate("window.__koe.log = []"); await pg.evaluate("document.querySelector('#tabs button[data-tab=setup]').click()"); await pg.wait_for_timeout(2500)
-            assert 'もう一度読む' in await pg.evaluate(MSG) and await pg.evaluate("window.__koe.log.length") == 0, '同じ日の2回目に、また声を出しています：' + str(await pg.evaluate("window.__koe.log"))
+            assert 'もう一度読む' in await pg.evaluate(MSG) and await pg.evaluate("window.__koe.log.length") == 0, '同じ日の2回目に、また声を出しています：' + str(await pg.evaluate("[window.__koe.log, TriTimeAnnai.ima(), localStorage.getItem('tritime_annai_mita'), " + MSG + "]"))
             await osu(pg, 'mata'); await pg.wait_for_function("() => window.__koe.log.length > 0", timeout=5000)
             # ④ 書き始めたら止まり、「続きを聞く」で続く
             await pg.evaluate("() => { const e = [...document.querySelectorAll('#tab-setup input')].filter(x => x.getClientRects().length && /text|password/.test(x.type))[0] || document.querySelector('#tab-setup input'); e.dispatchEvent(new Event('input', { bubbles: true })); }")
@@ -124,6 +124,7 @@ async def mic(p):
     # ⑥ マイクが無い
     b, pg = await hiraku(p, 'office', koe=False)
     try:
+        await pg.wait_for_timeout(1500)   # 機器を調べ終わるまで
         assert '見つからないので' in ' '.join(await pg.evaluate("TriTimeAnnai.narabi('watashi').map(x => x.t)")), 'マイクの無い端末で、声の入力だけを勧めています'
         assert await pg.evaluate("navigator.mediaDevices.enumerateDevices().then(l => l.filter(d => d.kind === 'audioinput').length)") == 0
         for n, w in (('NotFoundError', 'この端末にマイクが見つかりません。マイクをつなぐか、文字で書いてください。'), ('NotAllowedError', '許可されていません'), ('NotReadableError', 'ほかのアプリ')):

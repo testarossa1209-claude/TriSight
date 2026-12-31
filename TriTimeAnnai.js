@@ -52,7 +52,7 @@
   var HIKI = [   /* [body に付く印, つまみ, ひと回りの文] */
     ["jl", "jlTab", "いま開いている画面の項目が並びます。押すと、その項目へ飛びます。"],
     ["mn", "mnTab", "この画面の使い方を調べられます。分からない言葉を打って探せます。"],
-    ["os", "osTab", "利用者さんへ、今日の予定を携帯のメッセージで知らせます。"],
+    ["os", "osTab", function(){ return document.body.classList.contains("ngMode") ? "連絡板の知らせを見て、出す所です。" : "利用者さんへ、今日の予定を携帯のメッセージで知らせます。"; }],
     ["rq", "rqTab", "ご要望と、間違いの修正のお願いを送れます。"],
     ["pl", "plTab", "その週の予定を、日ごとに並べて見ます。"],
     ["jm", "jmTab", "左の「目次」と同じものです。"],
@@ -73,7 +73,7 @@
       var b = id(h[1]); if(!seen(b)) return;
       var g = b.getBoundingClientRect().left < window.innerWidth / 2 ? "左" : "右", hajime = !saki[g]++;
       if(h[0] === "jm" && !(seen(id("jlTab")) && id("jlTab").getBoundingClientRect().left < window.innerWidth / 2)) h = [h[0], h[1], HIKI[0][2]];
-      L.push({ el: function(){ return b; }, t: (hajime ? g + "の端は、横に開く引き出しです。" : "") + "「" + (b.getAttribute("aria-label") || b.textContent).trim() + "」は、" + h[2] });
+      L.push({ el: function(){ return b; }, t: (hajime ? g + "の端は、横に開く引き出しです。" : "") + "「" + (b.getAttribute("aria-label") || b.textContent).trim() + "」は、" + val(h[2]) });
     });
     L.push({ el: null, t: "ひと回りのご紹介は以上です{呼}。どの画面も、開くと使い方をご案内します。分からないことがあったら、私の絵を押して、いつでも聞いてください。" });
     return L;
@@ -148,7 +148,7 @@
     ],
     slip: [
       ["#slp_file", "カイポケの伝票を読み込む画面です。まず、カイポケで出した伝票のファイルを選びます。"],
-      ["#slp_go", "列の対応を確かめて、「この月の伝票として保管する」を押します。"],
+      ["#slp_file", "ファイルを選ぶと、下に中身が並びます。列の対応を確かめて、「この月の伝票として保管する」を押します。"],
       ["#slp_month", "下で月を選ぶと、予定と看護記録と伝票の三つを突き合わせます。そろっていないものは赤で出ます。"]
     ],
     model: [
@@ -219,10 +219,12 @@
       ["#nvFromPt", "利用者登録に入れてある時は、「利用者登録で入れている内容で探す」を押すだけです。"]
     ],
     ev: [["#evPanel h2", "いまの予定に点数を付けて、直すとよくなる所を出します。計算が終わるまで、少しお待ちください。"],
-      ["#evApply", "よい案に印を付けて「選んだ提案を下書きに入れる」を押すと、仮スケジュール表に入ります。"]],
+      ["#evPanel h2", "組み替えの案が出たら、よいものに印を付けて「選んだ提案を下書きに入れる」を押すと、仮スケジュール表に入ります。"]],
     jm: [["#jmBody", "いま開いている画面の項目です。見たい項目を押すと、そこへ飛びます。"]],
     jl: [["#jlBody", "いま開いている画面の項目です。見たい項目を押すと、そこへ飛びます。"]],
     os: [
+      ["#osPanel #nbNew > summary", "連絡板です。知らせを出すときは「新しく出す」を開き、宛先と件名、本文を書いて「出す」を押します。"],
+      ["#osPanel #nb_mine", "自分あての知らせだけを見るときは、「自分あてのものだけ表示」に印を付けます。"],
       ["#osDate", "利用者さんへのお知らせです。まず日付を選びます。「今日」「明日」を押しても選べます。"],
       ["#osBody", "「送る」を押すと、携帯のメッセージが、宛先と文の入った形で開きます。携帯の番号が入っている方だけに送れます。"],
       ["#osTplSave", "知らせる文を直したときは「この文で保存する」を押します。"]
@@ -312,7 +314,7 @@
     if(run && !run.yasumi && run.ban && (hanashite() || mado())) yasumu();
     var k = ima(); if(!k) return;
     if(k === mae){ kawari = 0; return; }
-    if(!kawari){ kawari = Date.now(); if(run){ if(run.k && run.i) tsugi[run.k] = run.i; yameru(); } return; }
+    if(!kawari){ kawari = Date.now(); if(run){ if(run.k && run.i){ if(run.i + 1 < run.L.length) tsugi[run.k] = run.i; else { sumiNi(run.k); delete tsugi[run.k]; } } yameru(); } return; }
     if(Date.now() - kawari < 500 || saichu()) return;
     mae = k; kawari = 0; hiraita(k);
   }

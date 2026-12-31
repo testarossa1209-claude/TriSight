@@ -286,7 +286,7 @@
   function yasumu(){ if(!run) return; clearTimeout(run.tk); run.yasumi = true; run.ban++; run.p = null; B.stop(); B.el.next.innerHTML = botan(["tsuzuki", "続きを聞く", 1]); }
   /* i 番目から、いま見えている所を探す。途中で見えなくなった所は飛ばす（obi＝帯の中。帯は話す時に出るので飛ばさない） */
   function sagasu(L, i){ while(i < L.length && L[i].el && !L[i].obi && !seen(pick(L[i].el))) i++; return i; }
-  function hanasu(r, i){ return B.say(r.L[i].t, r.k && i === 0 ? { oku: true } : undefined); }   /* 画面の最初の一文は端末に置き、次に開いた時はすぐ話す */
+  function hanasu(r, i){ return B.say(r.L[i].t, r.k && i === 0 ? { oku: true, tomaru: true } : { tomaru: true }); }   /* 画面の最初の一文は端末に置き、次に開いた時はすぐ話す */
   /* 1つ案内する。次の文の声は、いまの文の間に作り始めておき、間を空けずに続ける */
   function susumu(){
     var r = run; if(!r) return;
@@ -298,12 +298,19 @@
     r.p = null; if(n < r.L.length){ r.pi = n; r.p = hanasu(r, n); }
     B.note(""); B.text(x.t); B.el.next.innerHTML = n < r.L.length ? botan(["tsugi", "次へ（" + (i + 1) + "／" + r.L.length + "）", 1]) : botan(["mata", "もう一度読む"]);
     B.glow(pick(x.el));
-    Promise.resolve(p).then(function(){
+    Promise.resolve(p).then(function(v){
       if(run !== r || r.ban !== ban) return;
+      if(v && v.dame){ tomaru(r, v.dame); return; }
       if(r.k && i === 0) sumiNi(r.k);
       /* 声が切・声が作れない時は、読める長さだけ待つ */
       r.tk = setTimeout(function(){ if(run === r && r.ban === ban){ r.i = n; susumu(); } }, Math.max(150, Math.min(7000, x.t.length * 90) - (Date.now() - t0)));
     });
+  }
+  /* やり直しても声が出なかった時：黙って次の説明へ進まず、この説明で止まって、押すのを待つ（2026-12-31 13:11 の宏史さんの指摘「説明はするのですが飛ばす説明があったり」） */
+  function tomaru(r, dame){
+    r.p = null;
+    B.note(dame === "oto" ? "この端末で、声を鳴らせませんでした。「もう一度聞く」を押すか、上の文を読んで「次へ」を押してください。" : "この説明の声を、作れませんでした。「もう一度聞く」を押すか、上の文を読んで「次へ」を押してください。");
+    B.el.next.innerHTML = botan(["tsuzuki", "もう一度聞く"]) + botan(["tsugi", "次へ（" + (r.i + 1) + "／" + r.L.length + "）", 1]);
   }
   function owari(){ var r = run; run = null; if(r.k){ sumiNi(r.k); delete tsugi[r.k]; } if(r.ato) r.ato(); }
   function hajimeru(k, L, i, ato){ yameru(); if(!L.length) return; run = { k: k, L: L, i: i || 0, ban: 0, p: null, pi: 0, ato: ato || null }; last = { k: k }; B.end(true); susumu(); }

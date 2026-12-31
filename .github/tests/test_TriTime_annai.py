@@ -17,7 +17,7 @@ STAFF = "localStorage.setItem('tritime_staff', JSON.stringify([{id:'n1', name:'�
 HITO = {
     'office': "localStorage.setItem('tritime_zreg','1');localStorage.setItem('tritime_device', JSON.stringify({share:true, me:'n1'}));localStorage.setItem('tritime_mkey','TESTKEY');localStorage.setItem('tritime_dept','office');sessionStorage.setItem('tritime_okey','TESTKEY');",
     'kanri': "localStorage.setItem('tritime_device', JSON.stringify({share:true, me:'k1'}));localStorage.setItem('tritime_mkey','TESTKEY');localStorage.setItem('tritime_dept','nurse');",
-    'shokuin': "localStorage.setItem('tritime_device', JSON.stringify({share:true, me:'k2'}));localStorage.setItem('tritime_dept','nurse');" }
+    'shokuin': "localStorage.setItem('tritime_device', JSON.stringify({share:true, me:'k2'}));localStorage.setItem('tritime_dept','nurse');localStorage.setItem('tritime_events', JSON.stringify([{id:'s1', type:'shoshin', staffId:'k2', v:'ok', n:30, date:'2026-12-01', upd:Date.now()}]));" }   # 職員は、初心者ナビを終えた人で確かめる（初心者は test_TriTime_shoshin.py）
 MSG = "document.getElementById('tgBansoMsg').innerText"
 DETERU = "() => ({ tab: [...document.querySelectorAll('#tabs button')].filter(b => b.getClientRects().length).map(b => [b.dataset.tab, b.textContent.trim()]), hiki: TriTimeAnnai.HIKI.map(h => [h[0], h[1], document.getElementById(h[1])]).filter(h => h[2] && h[2].getClientRects().length).map(h => [h[0], h[1], h[2].getAttribute('aria-label')]) })"
 NASHI = """() => { document.querySelectorAll('.ssPanel details, section.tab details').forEach(d => { if(d.getClientRects().length) d.open = true; });

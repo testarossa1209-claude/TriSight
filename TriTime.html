@@ -552,7 +552,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-08</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-09</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -9506,6 +9506,21 @@ function yobuNa(name){
   return p[1] === '宏史' ? p[1] : onaji ? p.join(' ') : p[0];
 }
 window.ttMe = function(){ var s = meStaff(); return s ? { id: s.id, name: yobuNa(s.name) } : null; };
+/* 2026-12-31-09（宏史さんの決定 20:01〜20:04）：初心者ナビ。職員が使った日を人ごとに数え、30回目までは一つずつ案内する。30回目に「まだ、不安なところはありますか？」と聞く。
+   ・使った日＝毎日の「事務所から始める／直行で始める」の記録（type "start"）。1日に何度開いても1回。今日は、押していなくても数える
+   ・聞いた答えは events（type "shoshin"）に入り、共用の端末でも人ごとに引き継ぐ。「あります」なら続け、10回後にもう一度聞く
+   ・管理者・IT導入責任者・事務局・経営企画事務職と、野木画面の端末は、初めから普通の案内 */
+window.ttShoshin = function(){
+  var s = meStaff(); if(!s || zIsReg() || D().kind === 'office' || jobOf(s) === '事務局' || isMgr(s) || isIT(s)) return null;
+  var hi = {}, n = 0, k = null; hi[stToday()] = 1;
+  events().forEach(function(e){ if(e.staffId !== s.id) return; if(e.type === 'start' && e.date) hi[e.date] = 1; if(e.type === 'shoshin' && (!k || e.v === 'ok' || (k.v !== 'ok' && e.n > k.n))) k = e; });
+  if(k && k.v === 'ok') return null;
+  n = Object.keys(hi).length; return { n: n, kiku: n >= (k ? k.n + 10 : 30) };
+};
+window.ttShoshinKotae = function(v){
+  var s = meStaff(), x = window.ttShoshin(); if(!s || !x) return;
+  var a = events(); a.push({ id:uid(), type:'shoshin', staffId:s.id, date:stToday(), v:v, n:x.n, by:s.id, created:nowLocal() }); saveEvents(a); try{ syncNow(); }catch(e){}
+};
 /* 前の版でフルネームのまま覚えた呼び名を、短い呼び名に直す。読みを分けられないときは消して、もう一度聞く */
 window.ttYobinaNaosu = function(){
   try{
@@ -12383,8 +12398,8 @@ if('serviceWorker' in navigator){
      ・案内するのは、その人の端末に出ているボタンだけ（職員に見せない所は案内しない）
      ・つかさには、「使い方」の中身とタブの名前だけを渡す。利用者さんのお名前・記録は渡さない -->
 <script src="TriSecretaries.js?v=1.9"></script><!-- 2026-12-30-16：つかさの声を替えた。版を付けて、古い声の設定が残らないようにする -->
-<script src="TriBanso.js?v=2.16"></script>
-<script src="TriTimeAnnai.js?v=1.6"></script><!-- 2026-12-31-07：声が出なかった説明を飛ばさない。2026-12-31-05：会社予定の案内。2026-12-31-04：手で組む表と、進めない窓のボタンの説明 -->
+<script src="TriBanso.js?v=2.18"></script>
+<script src="TriTimeAnnai.js?v=1.7"></script><!-- 2026-12-31-09：初心者ナビ（30回目まで）。2026-12-31-07：声が出なかった説明を飛ばさない。2026-12-31-05：会社予定の案内。2026-12-31-04：手で組む表と、進めない窓のボタンの説明 -->
 <script>
 (function(){
   "use strict";

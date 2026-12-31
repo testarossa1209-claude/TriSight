@@ -33,7 +33,7 @@ async def test(p):
         assert await pg.inner_text('#kianYonin') == '■ 紹介をとばす'
         if SHOTS: os.makedirs(SHOTS, exist_ok=True); await pg.wait_for_timeout(300); await pg.screenshot(path=os.path.join(SHOTS, 'yonin_1.png'))
         await pg.wait_for_selector('#kianHanashi.tgGlow', timeout=15000); await pg.wait_for_timeout(600); k = await log(pg); i = next(n for n, x in enumerate(k) if x.startswith('ここは、起案作成窓です'))
-        assert k[i + 1] in ('トライサイトシステムメインナビゲーターのあずさです。', k[i + 1]) and k[i + 2:i + 4] == ['未来構想が得意です。', 'なぎさです。現実再現検証が得意です。'] and k[i + 4] == 'つかさです。評価が得意です。' and k[i + 5].startswith('えりさです。国際基準が得意です。') and k[i + 6] == '誰かを選ぶこともできます。選ぶときは、名前の札を押してください。誰も選ばなければ、3人でお話を伺います。' and k[i + 7].startswith('起案作成窓です。3人でお話を伺います。'), k
+        assert k[i + 1] in ('トライサイトシステムメインナビゲーターのあずさです。', k[i + 1]) and k[i + 2:i + 4] == ['未来構想が得意です。', 'なぎさです。現実再現検証が得意です。'] and k[i + 4] == 'つかさです。評価が得意です。' and k[i + 5].startswith('えりさです。国際基準が得意です。') and k[i + 6] == '誰かを選ぶこともできます。選ぶときは、名前の札を押してください。' and k[i + 7].startswith('起案作成窓です。困っていることや事情を') and '人でお話を伺います' not in ''.join(k), k
         assert await pg.evaluate("window.__koe.max") == 1, '声が重なっています'; assert not await pg.query_selector('#kianMado .yonH'), '札が光ったままです：' + await pg.evaluate(MSG)
         # ④
         by = {d['text'][:5]: d for d in koe}; n = by['なぎさです']; r = await pg.evaluate("window.__r")

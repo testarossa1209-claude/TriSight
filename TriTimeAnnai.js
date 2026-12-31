@@ -23,6 +23,8 @@
   function seen(e){ return !!(e && e.getClientRects().length); }
   function pick(x){ var e = null; try{ e = typeof x === "function" ? x() : x && document.querySelector(x); }catch(_){} return e || null; }
   function office(){ return !!(window.ttOffice && window.ttOffice()); }
+  /* 2026-12-31（宏史さんの指摘 11:59）：経営企画事務職で「私の予定」を使う端末。自分の予定を直す所は仮スケジュール表ではない */
+  function watashiNo(){ try{ return office() && localStorage.getItem("tritime_zreg") === "1"; }catch(e){ return false; } }
   function moji(q){ var e = document.querySelector(q); return e ? e.textContent.trim() : ""; }
   function card(q){ return function(){ var e = document.querySelector(q), c = e && e.closest(".card"); return c && c.querySelector("h2") || null; }; }   /* 枠の見出し */
 
@@ -57,7 +59,7 @@
     ["rq", "rqTab", "ご要望と、間違いの修正のお願いを送れます。"],
     ["pl", "plTab", "その週の予定を、日ごとに並べて見ます。"],
     ["jm", "jmTab", "左の「目次」と同じものです。"],
-    ["ss", "ssTab", "予定を組むときと直すときは、ここを使います。"],
+    ["ss", "ssTab", function(){ return watashiNo() ? "部署の職員の予定を組む表です。ご自分の予定は、ここではなく「私の予定」で入れて、直します。" : "訪問の予定を組むときと直すときは、ここを使います。"; }],
     ["kp", "kpTab", "番号と氏名の対照表です。番号やふりがなで探せます。"],
     ["nm", "nmTab", "2名体制の方の一覧です。"],
     ["nv", "nvTab", "新しい利用者さんの希望に、空きがあるかを探します。"],
@@ -201,7 +203,7 @@
     ],
     /* 引き出し */
     ss: [
-      ["#ssTitle", "「仮スケジュール表」です。予定は、ここで組んで、ここで直します。"],
+      ["#ssTitle", function(){ return (watashiNo() ? "「仮スケジュール表」です。部署の職員の予定を組んで、直す表です。" : "「仮スケジュール表」です。訪問の予定は、ここで組んで、ここで直します。") + (watashiNo() ? "ご自分の予定は、「私の予定」で入れて、直します。" : ""); }],
       ["#ssd_remake", "「予定を組み直す」を押すと、AIが地区と出勤の日を見て組み直します。"],
       [function(){ return office() ? null : id("ssGrid"); }, "手で直すときは、今日以降の札を押さえたまま、別の人や別の日の升へ動かします。"],
       ["#ssd_commit", "よければ「この内容で予定を確定する」を押します。押すまでは、ほかの端末の予定は変わりません。"],
@@ -376,7 +378,7 @@
     ['#alBoard', "連絡板を開きます。"], ['#alGap', "キャンセルで空いた時間の、使い方の案を見ます。"], ['#alOk, #chgDone', "知らせを確かめた印を付けて閉じます。"],
     ['#avGo', "翌月に出られる日を入れる画面を開きます。"],
     /* 引き出しのつまみ */
-    ['#ssTab', "仮スケジュール表を横に開きます。予定を組む時と直す時に使います。"],
+    ['#ssTab', "仮スケジュール表を横に開きます。職員の訪問の予定を組む時と直す時に使います。営業や会議など、ご自分の予定を直す所ではありません。"],
     ['#kpTab', "番号と氏名の対照表を横に開きます。番号から、どなたかを調べる時に使います。"],
     ['#nmTab', "2名体制の方の一覧を横に開きます。"],
     ['#nvTab', "空き案内を横に開きます。新しい方の希望の曜日と時刻に、空きがあるかを探します。"],

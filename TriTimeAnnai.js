@@ -333,7 +333,7 @@
 
   /* ---------- ボタンの説明の表（2026-12-31・宏史さんの指摘 10:43「ナビゲーターがちゃんとすべてのボタンについての説明をしないとナビとはいえません」） ----------
      [探し方, 働き, 名前（画面の文字と違う呼び方をする時・同じ種類が並ぶ時だけ）]。上から順に見て、最初に当たった行がそのボタンの説明になる。
-     足りないボタンがあると、試験 test_TriTime_annai.py が落ちる。ボタンを足したら、ここにも足す */
+     足りないボタンがあると、試験 test_TriTime_annai.py と test_TriTime_tsukai_mado.py が落ちる。ボタンを足したら、ここにも足す */
   var HYO = [
     /* どの画面にもある物 */
     ['#tabs [data-tab=nogi]', "代表だけの画面を開きます。部署のようすや、職員の評価を見る時に使います。"],
@@ -528,11 +528,32 @@
     ['[data-gap]', "キャンセルで空いた時間の、使い方の案を出します。もう一度押すと閉じます。"], ['[data-move]', "ご本人の了承を得た後に押します。予定がその時刻に前倒しになります。"], ['[data-consent]', "了承を得た印を付けます。"], ['[data-unmove]', "前倒しを取り消して、元の時刻と担当に戻します。"], ['[data-decline]', "その案を断ります。押すと、断った理由を書く欄が出ます。"], ['[data-decsave]', "断った理由を残します。"],
     /* 開いた小さな窓 */
     ['#mv_once', "その日だけ動かします。"], ['#mv_week', "毎週の予定を変えます。"], ['#mv_with, #mv_with2', "同行する職員を付けるか、替えます。"], ['#js_ok', "書いた内容を、管理者の連絡板へ届けます。"],
-    ['#mv_no, #mv_close, #js_no, #pw_no', "何も変えずに、窓を閉じます。"]
+    ['#mv_no, #mv_close, #js_no', "何も変えずに、窓を閉じます。"],
+    /* 「予定表の作り方を選ぶ」と手で組む表（pw_・hb_）は、2026-11-08 の決め（完全手組みはいらない）から、どの画面にも出ていない。出ていないボタンは案内しないので、説明も置かない */
+    /* 選ぶまで先へ進めない窓（2026-12-31-04） */
+    ['#ogGo', "認証コードを確かめて、トライタイムを開きます。先に、上の欄に認証コードを入れます。この端末で一度開けば、次からは聞かれません。"],
+    ['#tsPortalGo', "認証コードを確かめて、トライサイトの入口の画面へ進みます。先に、上の欄に認証コードを入れます。"],
+    ['#tsPortalNo', "何もせずに窓を閉じて、いまの画面に戻ります。"],
+    ['#stLater, #lgLater', "始めた記録を付けずに、このまま開きます。今日はこの窓は出ません。後から始める時は、画面の上に出る帯のボタンを押します。"],
+    ['#lgOpen', "上の欄に出ている人の画面で、トライタイムを開きます。"],
+    ['#shPick .who', "今日この端末を使う方の名前です。ご自分の名前を押すと、ご自分の予定だけが出ます。選んだ名前は、今日だけ使われます。", "名前のボタン"],
+    ['#shPickClose', "名前を選ばずに、窓を閉じます。「戻る（名簿・設定へ）」と出ている時は、続けて「名簿・設定」の画面が開きます。"],
+    ['#zgSkip', "野木画面を開かずに、ふつうの画面へ戻ります。迷った時は、こちらを押してください。"],
+    ['#zgGo', "鍵を確かめて、野木画面を開きます。開けるのは、鍵を持っている方だけです。"],
+    ['#labLockGo', "合言葉を確かめて、実験機の画面を開きます。先に、上の欄に合言葉を入れます。"],
+    ['#kaishuBtn', "トライサイトシリーズの改修画面へ移ります。"],
+    ['#pc_load', "ほかの方が先に直した内容を、欄に呼び出します。この端末で入れて、まだ登録していない内容は消えます。戻せないので、要る所は先に控えてください。", "ほかの方の内容を呼び出す"],
+    ['#pc_mine', "この端末で入れた内容で登録します。ほかの方が先に直した内容は、上書きされて残りません。違う欄を表で確かめてから押してください。", "この端末の内容で直す"]
   ];
   /* いま使っている端末で、画面を開けば見えるボタンか（ほかのタブの中も、そのタブが出ていれば数える。閉じている所の中は数えない） */
   var BTN = "button, a.btn, a[href], summary, [role=button]";
-  function hoka(e){ return !!e.closest("#tgBanso, #tgNavi, #tgKiku, #ogGate, #tsPortal, #iriguchiNote, .leaflet-container, .leaflet-control"); }
+  /* 画面をふさいで、選ぶまで先へ進めない窓。開いている間は、その窓のボタンだけを「いま見えている」と数える（2026-12-31-04） */
+  var TOJI = "#openGate, #tsPortal, #ttLogin, #zeusGate, #labLock, #shPick, #stStart, #chgPop", MADO = TOJI + ", .ssMv";
+  function akiMado(){   /* 重なっている時は、いちばん手前の窓 */
+    var z = function(e){ return +getComputedStyle(e).zIndex || 0; };
+    return [].filter.call(document.querySelectorAll(MADO), seen).sort(function(a, b){ return z(a) - z(b); }).pop() || null;
+  }
+  function hoka(e){ return !!e.closest("#tgBanso, #tgNavi, #tgKiku, .ttaMado, #iriguchiNote, .leaflet-container, .leaflet-control"); }
   function akeba(e, soto){
     for(var x = e; x && x !== soto && x !== document.body; x = x.parentElement){
       if(getComputedStyle(x).display === "none") return false;
@@ -543,15 +564,21 @@
   function hako(e){ return e.closest(".ssPanel") || e.closest("section.tab"); }
   function aru(e){   /* 1＝いま見えている、2＝その画面を開けば見える、0＝この端末には出ていない */
     if(hoka(e)) return 0;
+    var w = akiMado(); if(w && w.contains(e)) return seen(e) ? 1 : 0;
+    return w ? Math.min(2, aruNaka(e) * 2) : aruNaka(e);
+  }
+  function aruNaka(e){
     var h = hako(e); if(!h) return seen(e) ? 1 : 0;
     var hiki = h.classList.contains("ssPanel"), k = h.id.replace(/Panel$|^tab-/g, "");
     if(hiki ? document.body.classList.contains(k + "Open") : h.classList.contains("on")) return seen(e) ? 1 : 0;
     var t = hiki ? id(k + "Tab") : document.querySelector('#tabs button[data-tab="' + k + '"]');
-    return (hiki ? seen(t) || document.body.classList.contains("ssOpen") : seen(t)) && akeba(e, h) ? 2 : 0;
+    return t && (seen(t) || hiki && document.body.classList.contains("ssOpen")) && akeba(e, h) ? 2 : 0;
   }
   function na(e){ return (e.getAttribute("aria-label") || e.textContent).replace(/\s+/g, " ").trim(); }
+  var MADONA = { openGate: "トライタイム", tsPortal: "トライサイトの入口へ進む", ttLogin: "トライタイム", zeusGate: "野木画面", stStart: "トライタイム" };   /* h2 の見出しが無い窓の名前（画面の文字） */
   /* どこにあるか。画面の見出しから作る */
   function basho(e){
+    var w = e.closest(MADO); if(w){ var mh = w.querySelector("h2"), mn = MADONA[w.id] || mh && mh.textContent.trim(); return "いま開いている" + (mn ? "「" + mn + "」の" : "") + "窓"; }
     if(e.closest("#tabs")) return "画面の上の、切り替えのボタンの並び";
     if(e.closest("#deptBar")) return "画面のいちばん上";
     if(e.closest(".sideTabs")) return "画面の" + (e.getBoundingClientRect().left < window.innerWidth / 2 ? "左" : "右") + "の端";
@@ -618,6 +645,32 @@
     var t = "「" + x.n + "」は、" + x.doko + "にあります。" + (x.t || "説明がまだありません。");
     B.note(""); B.text(t); B.el.next.innerHTML = botan(["ichiran", "使い方の一覧に戻る", 1]); B.glow(x.el()); B.say(t);
   }
+
+  /* ---------- 進めない窓の中の「使い方」（2026-12-31-04） ----------
+     入口や鍵の窓が出ている間は、帯の「使い方」が無いか、窓の下に隠れて押せない。窓の中に「❓ 使い方」を足し、押すと、その窓のボタンの説明を文字で出して、声でも読む。
+     帯より下に出る .ssMv の窓は、帯の「使い方」がそのまま押せるので足さない */
+  function madoTsukai(w){
+    if(!w.ttaMiru){ w.ttaMiru = new MutationObserver(function(){ madoTsukai(w); }); w.ttaMiru.observe(w, { childList: true }); }   /* 中身が書き直された窓にも付け直す */
+    if(w.querySelector(".ttaMado")) return;
+    var c = w.firstElementChild; if(!c) return;
+    var d = document.createElement("div"), b = document.createElement("button"), o = document.createElement("div");
+    d.className = "ttaMado"; d.style.cssText = "margin-top:12px;text-align:left";
+    b.type = "button"; b.textContent = "❓ 使い方"; b.setAttribute("aria-expanded", "false");
+    b.style.cssText = "font:inherit;font-size:14px;padding:6px 14px;border:1px solid #1f5aa6;border-radius:999px;background:#fff;color:#1f5aa6;cursor:pointer";
+    o.hidden = true; o.style.cssText = "margin-top:8px;max-height:34vh;overflow:auto;font-size:14px;line-height:1.7;color:#16213a";
+    d.appendChild(b); d.appendChild(o); c.appendChild(d);
+    b.addEventListener("click", function(){
+      var T = window.TriBanso; if(T) T.stop();
+      o.hidden = !o.hidden; b.setAttribute("aria-expanded", String(!o.hidden)); if(o.hidden) return;
+      var L = ichiran(1); o.textContent = "";
+      L.forEach(function(x){ var p = document.createElement("p"), n = document.createElement("b"); p.style.margin = "0 0 8px"; n.textContent = "「" + x.n + "」"; p.appendChild(n); p.appendChild(document.createElement("br")); p.appendChild(document.createTextNode(x.t)); o.appendChild(p); });
+      if(T) try{ T.say(L.map(function(x){ return "「" + x.n + "」は、" + x.t; }).join(""), { wake: true }); }catch(_){}
+    });
+    /* 窓を閉じる・進むボタンを押したら、説明の声も止める */
+    w.addEventListener("click", function(ev){ if(!o.hidden && ev.target.closest("button") && !d.contains(ev.target) && window.TriBanso) window.TriBanso.stop(); }, true);
+  }
+  function madoMiru(){ [].forEach.call(document.querySelectorAll(TOJI), madoTsukai); }
+  madoMiru(); new MutationObserver(madoMiru).observe(document.body, { childList: true });
 
   window.TriTimeAnnai = {
     /* ご挨拶が終わったら呼ぶ：ひと回り → いま開いている画面の案内 → あとは、開いた画面ごと */

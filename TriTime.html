@@ -523,7 +523,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-02</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-03</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -1922,7 +1922,7 @@ function tsPortalAsk(){
 
 </div>
 
-<script src="TriVoiceEngine.js?v=2.15"></script>
+<script src="TriVoiceEngine.js?v=2.16"></script>
 <script src="TriQR.js"></script><!-- 2026-12-16-01：iPhoneで購読するための二次元コードを、端末の中だけで作る -->
 <script>
 (function(){
@@ -11856,13 +11856,14 @@ if('serviceWorker' in navigator){
 </script>
 
 <!-- 2026-12-29-01（宏史さんの指示「トライゲイトとトライタイムは同じナビゲーターのテイストでファーストインプレッション」）：
-     ナビゲーターはつかさ（2026-12-30-09・宏史さんの指示）。開くとナビゲーターの画面で自己紹介し、よく使う所をひと回り案内する。伴走中は、帯のつかさの絵を押すと質問できる。
+     ナビゲーターはつかさ（2026-12-30-09・宏史さんの指示）。開くとナビゲーターの画面で自己紹介し、出ている画面をひと回り紹介してから、開いた画面ごとに押す所を案内する（TriTimeAnnai.js）。伴走中は、帯のつかさの絵を押すと質問できる。
      ・開くたびに出す（2026-12-30-15・宏史さんの指摘 12:05「つかさの画面すらでません」。前は1日1回で、窓が出ただけで「済み」にしていた）。「案内なしで使う」「ナビはいらない」を押した日だけ、その端末では翌日まで出さない
      ・認証コード・使う人を選ぶ画面・スタートの窓・野木画面の鍵の窓が出ている間は待つ
      ・案内するのは、その人の端末に出ているボタンだけ（職員に見せない所は案内しない）
      ・つかさには、「使い方」の中身とタブの名前だけを渡す。利用者さんのお名前・記録は渡さない -->
 <script src="TriSecretaries.js?v=1.9"></script><!-- 2026-12-30-16：つかさの声を替えた。版を付けて、古い声の設定が残らないようにする -->
 <script src="TriBanso.js?v=2.12"></script>
+<script src="TriTimeAnnai.js?v=1.0"></script><!-- 2026-12-31-03：画面ごとの案内 -->
 <script>
 (function(){
   "use strict";
@@ -11882,6 +11883,7 @@ if('serviceWorker' in navigator){
     note: "利用者さんのお名前は、言わずに聞いてください。",
     /* 見せて・出して、と頼まれたら、つかさが画面を動かす。よく使うものは AI を待たずにすぐ出す */
     sugu: function(t){
+      if(/(この|ここの|今の|いまの)(画面|ページ|引き出し)|もう一度.*(案内|説明)|(案内|説明).*もう一度/.test(t) && !/予定.*(入れて|消して)/.test(t)) return window.TriTimeAnnai.kotae();
       if(!/見せ|見たい|表示|出し|開い|開け|教え|カレンダー|どうなって/.test(t) || /入れ|登録|消し|変更|使い方|方法|どうやって/.test(t)) return "";
       var tsuki = /(一|１|1)\s*(か|カ|ヶ|ケ|ヵ|箇)?月|月間|今月|来月|先月|カレンダー/.test(t), shuu = /(一|１|1)\s*週間|週間|今週|来週|再来週/.test(t);
       if(!/予定|スケジュール|カレンダー/.test(t) || (!tsuki && !shuu && !/今日|本日|明日|あした|あさって|明後日/.test(t))) return "";
@@ -11910,22 +11912,11 @@ if('serviceWorker' in navigator){
       var d = new Date(), y = window.ttYotei ? window.ttYotei() : "";
       return "【今日】" + d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日（" + "日月火水木金土"[d.getDay()] + "）\n【いま出ているタブ】" + t.join("／") + (y ? "\n\n【宏史さんのこれから2週間の予定】（予定を聞かれたら、ここから答える）\n" + y : "") + "\n\n【使い方】\n" + window.ttGuideText();
     } }) });
-  /* 2026-12-30-18：経営企画事務職では「訪問」と言わない（宏史さんの指摘 13:36・13:37「他の職員は訪問がベースですが、私は違います」） */
-  function office(){ return !!(window.ttOffice && window.ttOffice()); }
-  function guide(){
-    var st = [], add = function(name, el, text){ if(seen(el)) st.push({ name: name, subs: [{ el: el, text: text }] }); };
-    if(document.querySelectorAll("#deptBar button, #deptBar select").length) add("使う部署", id("deptBar"), "いちばん上の「使う部署」です。ご自分の部署になっているか、確かめてください。");
-    if(office()) add("私の予定", seen(id("my_open")) ? id("my_open") : id("my_box"), id("my_open") && seen(id("my_open")) ? "営業や面談、打ち合わせ、会議など、ご自分の予定は「私の予定を開く」から見て、入れられます。" : "こちらが「私の予定」です。1日・1週間・1か月に切り替えられます。日を選び、時刻を選んで、用件を書くと、予定に入ります。");
-    else add("予定", tab("plan"), "毎日いちばん使うのが、光っている「予定」です。1日の予定は、ここで見ます。");
-    if(!office()) add("キャンセル受付", tab("intake"), "キャンセルの連絡を受けたら、「キャンセル受付」を押して入れます。");
-    if(!office()) add("仮スケジュール表", id("ssTab"), "予定を組むときは、右の端の「仮スケジュール表」を押します。");
-    add("使い方", id("mnTab"), "使い方を調べるときは、左の端の「使い方」を押します。分からない言葉を打って、探すこともできます。");
-    st.push({ name: "おわり", last: true, subs: [{ el: null, text: "ご案内は以上です{呼}。分からないことがあったら、私の絵を押して、いつでも聞いてください。" }] });
-    st[0].subs.unshift({ el: B.el.end, text: "こちらは、" + (office() ? "" : "訪問・勤務") + "スケジュール管理システム、トライタイムです。ここからは、私、{名}がナビゲートします。ナビがいらない場合は、「ナビはいらない」を押してください。それでは、今日の予定に参りましょう。" });
-    B.walk(st);
-  }
+  /* 2026-12-31-03（宏史さんの指摘 10:09「最初の部分だけ説明をしてその他の部分の説明はなにもありません」）：
+     ひと回りで出ているタブと引き出しを全部紹介し、続けて、開いた画面ごとに押す所を順に案内する。中身と進め方は TriTimeAnnai.js */
+  function guide(){ window.TriTimeAnnai.start(B); }
   try{ if(localStorage.getItem(DAY) === today) return; }catch(_){}
-  document.addEventListener("click", function(e){ var b = e.target && e.target.closest && e.target.closest("#tgNaviNo,#tgBansoEnd"); if(b){ try{ localStorage.setItem(DAY, today); }catch(_){} } }, true);
+  document.addEventListener("click", function(e){ var b = e.target && e.target.closest && e.target.closest("#tgNaviNo,#tgBansoEnd"); if(b){ try{ localStorage.setItem(DAY, today); }catch(_){} window.TriTimeAnnai.stop(); } }, true);
   var ok = 0;
   (function wait(){
     var c = document.documentElement.className;

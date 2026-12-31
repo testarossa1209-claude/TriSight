@@ -180,8 +180,17 @@
       };
       mr.start();
     }).catch(function(e){
-      say('マイクを使用できません（端末設定でマイク許可を確認）：' + e.name);
+      say(micShirase(e));
     });
+  }
+
+  /* マイクが使えない時の知らせ（2026-12-31：宏史さんのPCにマイクの機器が無く「マイクを使用できません（端末設定でマイク許可を確認）：NotFoundError」と出て、何をすればよいか分からなかった） */
+  function micShirase(e){
+    var n = String(e && e.name || '');
+    if(/NotFound|DevicesNotFound|Overconstrained/.test(n)) return 'この端末にマイクが見つかりません。マイクをつなぐか、文字で書いてください。';
+    if(/NotAllowed|PermissionDenied|Security/.test(n)) return 'マイクの使用が許可されていません。ブラウザか端末の設定でマイクを「許可」にして、もう一度押してください。文字でも書けます。';
+    if(/NotReadable|TrackStart|Abort/.test(n)) return 'マイクを使えませんでした。ほかのアプリがマイクを使っていないか確かめて、もう一度押してください。文字でも書けます。';
+    return 'マイクを使えませんでした。文字で書いてください。（' + (n || '原因は分かりません') + '）';
   }
 
   /* ---- 文字起こし（OpenAI gpt-transcribe・全モード共通） ------------------------------ */
@@ -446,7 +455,7 @@
 
     dict.owner = {
       button: btn, conf: cfg,
-      status: function(t){ dictTip(t, /失敗|エラー|できません|未対応|不一致|認識できません/.test(t) ? 'warn' : ''); },
+      status: function(t){ dictTip(t, /失敗|エラー|できません|ません。|ませんでした|未対応|不一致|認識できません/.test(t) ? 'warn' : ''); },
       recordingMessage: '録音中… 話し終えたら、もう一度マイクを押してください。',
       onText: function(txt){
         var n = dict.last;
@@ -565,7 +574,7 @@
   function autoListen(btn){
     if(lis){ stopListen(false); btn.classList.remove('listening'); return; }
     btn.classList.add('listening');
-    listen({ sttPath: cmd.owner.conf.sttPath, relay: cmd.owner.conf.relay, endSilenceMs: 2500, hint: cmd.sttPrompt || '', status: function(t){ cmdTip(t, /失敗|エラー|できません|未対応|不一致|認識できません/.test(t) ? 'warn' : ''); },
+    listen({ sttPath: cmd.owner.conf.sttPath, relay: cmd.owner.conf.relay, endSilenceMs: 2500, hint: cmd.sttPrompt || '', status: function(t){ cmdTip(t, /失敗|エラー|できません|ません。|ませんでした|未対応|不一致|認識できません/.test(t) ? 'warn' : ''); },
       listeningMessage: cmd.listeningMessage || '聞いています… 話し終えると自動で入ります。',
       onText: function(t){ btn.classList.remove('listening'); cmdText(t); },
       onEnd: function(why){ btn.classList.remove('listening'); if(why === 'nospeech' || why === 'noise') cmdTip('声が聞こえませんでした。もう一度マイクを押して話してください。', 'warn'); } });
@@ -591,7 +600,7 @@
     cmd = { btn:btn, tip:tip, exclude:opts.exclude || '', merged:merged, before:opts.before || null, auto:opts.auto || null, sttPrompt:opts.sttPrompt || '', listeningMessage:opts.listeningMessage || '' };
     if(merged) tip.style.right = '16px';
     cmd.owner = { button:btn, conf:cfg, recordingMessage:merged ? '聞いています… 押したいボタンやタブの名前を話し、もう一度マイクを押してください。（文字を入れたいときは、先に欄を押してからマイクを押します）' : '聞いています… 押したいボタンや選びたいものの名前を話し、もう一度「声で操作」を押してください。',
-      status:function(t){ cmdTip(t, /失敗|エラー|できません|未対応|不一致|認識できません/.test(t) ? 'warn' : ''); }, onText:cmdText };
+      status:function(t){ cmdTip(t, /失敗|エラー|できません|ません。|ませんでした|未対応|不一致|認識できません/.test(t) ? 'warn' : ''); }, onText:cmdText };
     btn.addEventListener('click', function(){ if(rec.owner === cmd.owner && isRecording()){ stopRec(); return; } startRec(cmd.owner); });
   }
 
@@ -628,7 +637,7 @@
       n.parentNode.insertBefore(wrap, n.nextSibling);
       var owner = { button: b, conf: cfg,
         recordingMessage: '録音中… 話し終えたら、もう一度押してください。',
-        status: function(t){ st.textContent = t || ''; st.className = 'tv-fm-st' + (/失敗|エラー|できません|未対応|不一致|認識できません/.test(t) ? ' warn' : ''); },
+        status: function(t){ st.textContent = t || ''; st.className = 'tv-fm-st' + (/失敗|エラー|できません|ません。|ませんでした|未対応|不一致|認識できません/.test(t) ? ' warn' : ''); },
         onText: function(txt){
           if(!document.body.contains(n) || n.disabled || n.readOnly){ owner.status('この欄には入れられませんでした。聞き取った文字：' + txt); return; }
           if(dict){ if(dict.last === n){ dict.selS = dict.selE = null; } dict.last = null; insertText(n, txt); }
@@ -855,7 +864,7 @@
       say(opts.listeningMessage || 'どうぞ、お話しください。話し終えると自動で送ります。');
       L.raf = requestAnimationFrame(tick);
     }).catch(function(e){
-      say('マイクを使用できません（端末設定でマイク許可を確認）：' + e.name); if(opts.onEnd) opts.onEnd('error');
+      say(micShirase(e)); if(opts.onEnd) opts.onEnd('error');
     });
   }
   var speaking = null;

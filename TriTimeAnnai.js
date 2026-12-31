@@ -84,6 +84,60 @@
     return L;
   }
 
+  /* ---------- 初心者ナビ（2026-12-31・宏史さんの決定。使った日が30回目になるまで。数え方は TriTime.html の ttShoshin） ----------
+     帯に、毎日使う3つのボタンをいつも出しておく。予定の画面では全部の説明をせず、今日の訪問 → 記録 → キャンセルだけを案内する。
+     6回目からは、ほかの画面を1回に1つずつ紹介する。手が止まったら、いつもの半分（15秒）で声をかける */
+  var SHO = null;   /* 帯のボタンの並び */
+  function shoshin(){ return window.ttShoshin ? window.ttShoshin() : null; }
+  function kirokuA(){ var c = id("cardNr"), a = c && c.querySelector('a[href^="TriCare_NursingRecord"]'); return a && getComputedStyle(c).display !== "none" ? a : null; }
+  function shoObi(s){
+    B.setup({ machi: s ? 15000 : 30000 });
+    if(SHO){ SHO.remove(); SHO = null; } if(!s) return;
+    SHO = document.createElement("div"); SHO.id = "ttaSho"; SHO.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-top:6px";
+    SHO.innerHTML = '<button type="button" class="go" data-tts="kyou">今日の訪問</button>' + (kirokuA() ? '<button type="button" class="go" data-tts="kiroku">記録を書く</button>' : "") + '<button type="button" data-tts="cancel">キャンセルになった</button>';
+    B.el.sub.parentNode.appendChild(SHO);
+  }
+  function shoB(k){ return function(){ return SHO && SHO.querySelector('[data-tts="' + k + '"]'); }; }
+  function shoMawari(s){
+    var L = [{ obi: true, el: function(){ return s.n === 1 ? B.el.end : null; }, t: s.n === 1
+      ? "こちらは、訪問・勤務スケジュール管理システム、トライタイムです。ここからは、私、{名}がナビゲートします。ナビがいらない場合は、「ナビはいらない」を押してください。はじめのうちは、毎日使う所だけを、一つずつご案内します。"
+      : "今日で、" + s.n + "回目です。今日も、一つずつご案内します。" }];
+    L.push({ el: "#td_week", t: "今日の訪問は、この表で見ます。色の付いた列が、今日です。札に、時刻と利用者さんが出ています。" });
+    L.push({ el: "#td_map", t: "地図には、今日の訪問先が番号で出ています。番号の順に回ります。" });
+    if(kirokuA()) L.push({ obi: true, el: shoB("kiroku"), t: "訪問が終わったら、「記録を書く」を押してください。看護記録の画面が開きます。" });
+    L.push({ obi: true, el: shoB("cancel"), t: "キャンセルの連絡を受けたら、「キャンセルになった」を押してください。" });
+    if(s.n > 5){
+      var x = [].filter.call(document.querySelectorAll("#tabs button"), function(b){ var k = b.getAttribute("data-tab"); return seen(b) && TAB[k] && k !== "plan" && k !== "intake"; }).map(function(b){ return [b, val(TAB[b.getAttribute("data-tab")])]; })
+        .concat(HIKI.filter(function(h){ return h[0] !== "jm" && seen(id(h[1])); }).map(function(h){ return [id(h[1]), val(h[2])]; }));
+      if(x.length){ var y = x[(s.n - 6) % x.length]; L.push({ el: function(){ return y[0]; }, t: "今日は、もう一つ覚えましょう。「" + (y[0].getAttribute("aria-label") || y[0].textContent).trim() + "」は、" + y[1] }); }
+    }
+    L.push({ obi: true, el: function(){ return id("tgBansoKao"); }, t: "分からないときは、私の絵を押して、何でも聞いてください。" });
+    return L;
+  }
+  /* 予定の画面で待っている時の一言（声は、手が止まった時だけ） */
+  function shoMachi(){ B.end(true); B.stop(); last = { k: "plan" }; B.text(kirokuA() ? "今日の訪問を見て、お出かけください。訪問が終わったら、「記録を書く」を押してください。" : "今日の訪問を見て、お出かけください。分からないときは、私の絵を押してください。");
+    B.note(""); B.el.next.innerHTML = botan(["mata", "もう一度聞く"]); }
+  /* 30回目に聞く */
+  function shoKiku(){
+    var t = "まだ、不安なところはありますか？「あります」か「大丈夫です」の、どちらかを押してください。";
+    yameru(); B.end(true); B.stop(); B.text(t); B.note(""); if(SHO) SHO.style.display = "none"; B.el.next.innerHTML = botan(["fuan", "あります", 1]) + botan(["daijobu", "大丈夫です", 1]); B.say(t);
+  }
+  function shoKotae(k){
+    window.ttShoshinKotae(k === "daijobu" ? "ok" : "mada"); B.stop();
+    if(k === "daijobu"){ shoObi(null); hajimeru("", [{ el: null, t: "ありがとうございます。今日から、いつもの案内に替わります。分からないことがあったら、私の絵を押して、いつでも聞いてください。" }], 0, function(){ mae = ima(); if(mae && !sumi(mae)) hiraita(mae); }); return; }
+    shoObi(shoshin()); B.text("分かりました。これまでどおり、一つずつご案内します。不安なところを、聞かせてください。"); B.el.next.innerHTML = botan(["mata", "もう一度聞く"]); id("tgBansoKao").click();
+  }
+  /* 案内を始める。使う人が替わった時（共用の端末）も、ここから始め直す */
+  var DARE = "";
+  function dare(){ var m = window.ttMe && window.ttMe(); return m ? m.id : ""; }
+  function kidou(){
+    var s = shoshin(); DARE = dare(); mae = ima(); shoObi(s);
+    if(!s){ hajimeru("", hitomawari(), 0, function(){ hiraita(mae = ima()); }); return; }
+    if(s.kiku){ shoKiku(); return; }
+    if(sumi("_sho" + DARE)){ hiraita(mae); return; }
+    hajimeru("", shoMawari(s), 0, function(){ sumiNi("_sho" + DARE); hiraita(mae = ima()); });
+  }
+
   /* ---------- 画面ごとの案内。[光らせる所, 文]。見えていない所は飛ばす ---------- */
   var G = {
     watashi: [
@@ -125,6 +179,7 @@
       ["#c_no", "手で入れるときは、契約書番号と、キャンセルされた日、時刻を選びます。"],
       ["#c_words", "ご本人が言った理由を、言葉のまま書きます。"],
       ["#c_cat", "理由の分類を選びます。体調によるものか、それ以外か、事業所の都合かです。"],
+      ["#c_recv", "連絡を受けた日時を確かめます。前日の締め切りを過ぎていると、キャンセル料のご案内をお願いする赤い枠が出ます。必ず、その場でご案内してください。"],
       ["#c_save", "欄を確かめたら、「この内容で記録する」を押します。空いた時間の案も出ます。"]
     ],
     course: [
@@ -330,17 +385,20 @@
     B.el.msg.textContent = "この画面の使い方は、今日はご案内しました。もう一度聞くときは「もう一度読む」を押します。";
     B.note(""); B.el.next.innerHTML = botan(["mata", "もう一度読む"]); B.el.bar.style.display = "";
   }
-  function mouichido(){ var k = ima() || (last && last.k); if(!k) return; delete tsugi[k]; kaita = 0; B.stop(); hajimeru(k, narabi(k), 0); }
+  function mouichido(){ var k = ima() || (last && last.k), s = k === "plan" ? shoshin() : null; if(!k) return; if(s){ hajimeru("", shoMawari(s), 0, shoMachi); return; } delete tsugi[k]; kaita = 0; B.stop(); hajimeru(k, narabi(k), 0); }
   function hiraita(k){
+    if(SHO) SHO.style.display = "flex";
+    if(k === "plan" && SHO){ shoMachi(); return; }
     var L = narabi(k); if(!L.length){ B.end(true); B.text("この画面で分からないことは、私の絵を押して聞いてください。"); B.el.next.innerHTML = ""; return; }
     if(sumi(k) && !tsugi[k]) shizuka(k); else hajimeru(k, L, Math.min(tsugi[k] || 0, L.length - 1));
   }
 
   /* 開いている画面が替わったかを見る。行き来の途中で話し出さないよう、替わってから少し置く */
-  var mae = "", kawari = 0;
+  var mae = "", kawari = 0, kazu = 0;
   function miru(){
     if(tomeru || !B) return;
     if(run && !run.yasumi && run.ban && (hanashite() || mado())) yasumu();
+    if(++kazu % 8 === 0 && DARE !== dare() && !saichu()){ kidou(); return; }
     var k = ima(); if(!k) return;
     if(k === mae){ kawari = 0; return; }
     if(!kawari){ kawari = Date.now(); if(run){ if(run.k && run.i){ if(run.i + 1 < run.L.length) tsugi[run.k] = run.i; else { sumiNi(run.k); delete tsugi[run.k]; } } yameru(); } return; }
@@ -348,11 +406,24 @@
     mae = k; kawari = 0; hiraita(k);
   }
   document.addEventListener("click", function(e){
+    var s = e.target && e.target.closest && e.target.closest("[data-tts]"); if(!s || !B || tomeru) return;
+    var k = s.getAttribute("data-tts"), a = kirokuA(), d = id("tdy_date"), t = document.querySelector('#tabs button[data-tab="' + (k === "cancel" ? "intake" : "plan") + '"]'); B.stop();
+    if(k === "kiroku"){ if(a) a.click(); return; }
+    if(run){ if(!run.k) sumiNi("_sho" + DARE); yameru(); }
+    [].forEach.call(document.querySelectorAll(".ssTab"), function(x){ if(HIKI.some(function(h){ return h[1] === x.id && document.body.classList.contains(h[0] + "Open"); })) x.click(); });
+    if(t) t.click(); if(k !== "kyou") return;
+    var n = new Date(), y = n.getFullYear() + "-" + ("0" + (n.getMonth() + 1)).slice(-2) + "-" + ("0" + n.getDate()).slice(-2);
+    if(d && d.value !== y){ d.value = y; d.dispatchEvent(new Event("change", { bubbles: true })); }
+    if(mae === "plan") shoMachi();
+    if(d) d.scrollIntoView({ block: "center" }); B.glow(id("td_week"));
+  });
+  document.addEventListener("click", function(e){
     var b = e.target && e.target.closest && e.target.closest("[data-tta],[data-bs=again]"); if(!b || !B || tomeru) return;
     var k = b.getAttribute("data-tta");
     if(!k){ setTimeout(mouichido, 0); return; }   /* 帯の「設定」の中の「もう一度読む」も、いまの画面の案内を最初から */
     if(k === "mata"){ mouichido(); return; }
     if(k === "ichiran"){ hirakuTsu(); return; }
+    if(k === "fuan" || k === "daijobu"){ shoKotae(k); return; }
     if(!run) return;
     B.stop(); clearTimeout(run.tk); run.ban++; run.p = null; kaita = 0;
     if(k === "tsugi") run.i++;
@@ -479,6 +550,7 @@
     /* キャンセル受付 */
     ['#micBtn', "キャンセルの内容を声で入れます。押して話し、もう一度押すと、AIが欄に下書きします。色の付いた欄を確かめてください。"],
     ['#c_rawWrap > summary', "聞き取った言葉を、そのまま見ます。下書きが違う時に開きます。"],
+    ['[data-feesaid]', "キャンセル料のご案内が済んだら押します。「ご案内がまだ」の印が消えます。"],
     ['#c_save', "この内容で、キャンセルを記録します。押すと、担当への知らせと空いた時間の案が出ます。"], ['#c_clear', "書いた内容を消して、欄を空にします。"],
     ['#af_go', "選んだ後の手続きを、まとめて済ませます。"], ['#af_skip', "後の手続きを、あとで行います。"],
     ['#intakeList [data-del]', "その受付の記録を取り消します。押すと確かめの窓が出ます。"],
@@ -732,12 +804,13 @@
     /* ご挨拶が終わったら呼ぶ：ひと回り → いま開いている画面の案内 → あとは、開いた画面ごと */
     start: function(banso){
       B = banso; mic(); tsukurikata(); try{ navigator.mediaDevices.addEventListener("devicechange", mic); }catch(_){}
-      mae = ima();
-      hajimeru("", hitomawari(), 0, function(){ hiraita(mae = ima()); });
+      kidou();
       setInterval(miru, 250);
     },
+    /* 画面の側から、その場で1つお願いする時（キャンセル料のご案内など）。いまの案内は止める */
+    shirase: function(t, q){ if(!B || tomeru) return; if(run && run.k) sumiNi(run.k); yameru(); B.stop(); B.end(true); B.text(t); B.note(""); B.el.next.innerHTML = botan(["mata", "この画面の使い方"]); B.glow(pick(q)); B.say(t); },
     /* 「ナビはいらない」を押した時 */
-    stop: function(){ tomeru = true; shimeru(); if(B) yameru(); },
+    stop: function(){ tomeru = true; if(SHO){ SHO.remove(); SHO = null; } shimeru(); if(B) yameru(); },
     /* つかさに「この画面の使い方」と聞かれた時の答え（AIを待たない） */
     kotae: function(){ var k = ima(); return k ? narabi(k).map(function(x){ return x.t; }).join("") : ""; },
     /* 1つのボタンを聞かれた時の答え（"" なら AI に聞く）と、つかさに渡すボタンの説明 */
@@ -745,6 +818,6 @@
     /* ボタンの説明の表：いまの画面の分（ほかの部品がつなぐ所）。[{ n:名前, el:要素の探し方, doko:場所, t:説明 }] */
     botanHyo: function(){ return ichiran(1); }, ichiran: ichiran, HYO: HYO,
     /* 試験が見る所 */
-    ima: ima, narabi: narabi, hitomawari: hitomawari, G: G, HIKI: HIKI
+    ima: ima, narabi: narabi, hitomawari: hitomawari, shoMawari: shoMawari, G: G, HIKI: HIKI
   };
 })();

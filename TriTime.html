@@ -552,7 +552,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-08</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-12</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -1359,6 +1359,14 @@ function tsPortalAsk(){
     <label class="f" for="c_note">その他のメモ</label>
     <textarea id="c_note" style="min-height:48px"></textarea>
     <div id="c_judge"></div>
+    <!-- 2026-12-31-10（宏史さんの指示 20:18「前日の17時以降のキャンセルは必ず、利用者にキャンセル料のご案内をお願いしてください」）：キャンセル料がかかる時だけ出る。どちらかを選ぶまで記録できない -->
+    <div id="c_feeBox" style="display:none;margin-top:10px;padding:14px;border:3px solid var(--red);border-radius:12px;background:#fff">
+      <b style="font-size:18px;color:var(--red)" data-t="{client}へ、キャンセル料のご案内をお願いします">患者さんへ、キャンセル料のご案内をお願いします</b>
+      <p style="margin:8px 0 4px">このようにお伝えください。</p>
+      <p id="c_feeSay" style="margin:0 0 10px;padding:10px 12px;background:#f4f1ea;border-radius:8px;font-size:17px"></p>
+      <label style="display:block;margin:8px 0;font-size:16px"><input type="radio" name="c_feeSaid" value="1"> ご案内しました</label>
+      <label style="display:block;margin:8px 0;font-size:16px"><input type="radio" name="c_feeSaid" value="0"> まだご案内していません（あとで必ずご案内します）</label>
+    </div>
     <div class="btns"><button class="btn" id="c_save">この内容で記録する</button><button class="btn sub" id="c_clear">入力を消す</button></div>
     <div id="c_after"></div>
   </div>
@@ -2869,7 +2877,25 @@ function intakeAutofill(){
   }
   renderJudge();
 }
-function renderJudge(){
+/* キャンセル料がかかるか（renderJudge・intakeSave と同じ決まり） */
+function feeNow(){ return isLate($('c_date').value, $('c_recv').value) === true && !($('c_waive').checked && canWaive()) && $('c_cat').value !== '事業所都合'; }
+function feeSaid(){ var e = document.querySelector('input[name=c_feeSaid]:checked'); return e ? e.value : ''; }
+/* ご案内の枠。出た時に1回だけ、つかさが声でもお願いする */
+function feeBox(){
+  var b = $('c_feeBox'), on = feeNow(), mae = b.style.display !== 'none', s = settings(), y = +String(s.fee).replace(/[^0-9]/g, '');
+  b.style.display = on ? '' : 'none';
+  if(!on){ [].forEach.call(document.querySelectorAll('input[name=c_feeSaid]'), function(r){ r.checked = false; }); return; }
+  $('c_feeSay').textContent = '「前日の' + s.cut + '時を過ぎてのご連絡ですので、ご契約のとおり、キャンセル料' + (y ? y.toLocaleString() + '円' : '') + 'をいただきます。ご了承ください。」';
+  if(!mae && window.TriTimeAnnai) window.TriTimeAnnai.shirase('前日の' + s.cut + '時を過ぎたキャンセルです。' + D().client + 'に、キャンセル料のご案内をお願いします。光っている枠の言葉を、そのままお伝えください。お伝えしたら、「ご案内しました」を押してください。', '#c_feeBox');
+}
+function renderJudge(){ judgeMain(); feeBox(); }
+/* 「ご案内した」：キャンセル受付の一覧と、利用者経過の両方にある。どちらで押しても、両方が替わる */
+function feeSaidBind(box){
+  box.querySelectorAll('[data-feesaid]').forEach(function(b){
+    b.addEventListener('click', function(){ var a = events(); a.forEach(function(e){ if(e.id === b.getAttribute('data-feesaid')){ e.feeSaid = true; e.feeSaidAt = nowLocal(); e.feeSaidBy = dev().me || ''; } }); saveEvents(a); renderIntakeList(); renderCourse(); });
+  });
+}
+function judgeMain(){
   var late = isLate($('c_date').value, $('c_recv').value);
   if(late == null){ $('c_judge').innerHTML = ''; return; }
   var cut = settings().cut;
@@ -2887,7 +2913,7 @@ function intakeClear(){
   ['c_no','c_date','c_time','c_staff','c_words','c_cat','c_by','c_fwdTo','c_note','c_waiveWhy','c_raw'].forEach(function(id){ $(id).value = ''; $(id).classList.remove('ai-filled'); });
   $('c_waive').checked = false;
   $('c_recv').value = nowLocal();
-  $('c_judge').innerHTML = '';
+  $('c_judge').innerHTML = ''; feeBox();
 }
 /* ---- キャンセルの事後処理をまとめて行う（2026-10-27 宏史さんの指示）----
    ①空いた時間の組み換え（同じ日の後の訪問の前倒し。同じ地区を先に、拒否の記録がある組み合わせは外す）
@@ -2962,13 +2988,15 @@ function intakeSave(){
   if(waive && !canWaive()){ alert('キャンセル料をいただかない扱いは、事務局だけが決められます。'); return; }
   if(late && waive && !$('c_waiveWhy').value.trim()){ alert('キャンセル料をいただかない理由を入れてください。'); $('c_waiveWhy').focus(); return; }
   var ev = events(), cxNo = selNo('c_no'), cxDate = $('c_date').value, cxTime = $('c_time').value, cxStaff = $('c_staff').value, fee = !!late && !waive && $('c_cat').value !== '事業所都合';   /* 2026-11-04：事業所の都合はキャンセル料なし */
+  if(fee && !feeSaid()){ feeBox(); $('c_feeBox').scrollIntoView({ block:'center' }); alert(D().client + 'に、キャンセル料のご案内をしましたか？\n赤い枠の「ご案内しました」か「まだご案内していません」を選んでください。'); return; }
+  var said = fee ? feeSaid() === '1' : null;
   /* 事務局へ連絡板で知らせる（担当の看護師には、共有でキャンセルの知らせが別に届く） */
   var office = DEPTS.filter(function(d){ return d.kind === 'office'; })[0], offIds = office ? deptStaff(office).map(function(s){ return s.id; }).filter(function(id){ return id !== $('c_by').value; }) : [];
   if(offIds.length) ev.push({ id:uid(), type:'note', kind:'キャンセル', from:$('c_by').value, to:offIds, title:'【キャンセル】' + jpDate(cxDate) + ' ' + cxTime + '　' + dnn(cxNo) + '（担当 ' + staffName(cxStaff) + '）' + (fee ? '　キャンセル料あり' : ''),
-    body:'理由（言葉のまま）：「' + $('c_words').value.trim() + '」／分類：' + $('c_cat').value + '／連絡を受けた日時：' + $('c_recv').value.replace('T', ' ') + '／' + (late ? '前日の締め切りを過ぎた連絡' : '前日の締め切りまでの連絡') + (fee ? '・キャンセル料を請求' : (late ? '・いただかない（' + $('c_waiveWhy').value.trim() + '）' : '')) + '／信用度：' + trustOf(cxNo).lv, mDate:'', mTime:'', created:nowLocal(), date:ymd(new Date()) });
+    body:'理由（言葉のまま）：「' + $('c_words').value.trim() + '」／分類：' + $('c_cat').value + '／連絡を受けた日時：' + $('c_recv').value.replace('T', ' ') + '／' + (late ? '前日の締め切りを過ぎた連絡' : '前日の締め切りまでの連絡') + (fee ? '・キャンセル料を請求（' + (said ? 'ご案内済み' : '★ご案内がまだです') + '）' : (late ? '・いただかない（' + $('c_waiveWhy').value.trim() + '）' : '')) + '／信用度：' + trustOf(cxNo).lv, mDate:'', mTime:'', created:nowLocal(), date:ymd(new Date()) });
   ev.push({ id:uid(), type:'cancel', patientNo:selNo('c_no'), date:$('c_date').value, time:$('c_time').value, staffId:$('c_staff').value,
     words:$('c_words').value.trim(), cat:$('c_cat').value, recv:$('c_recv').value, by:$('c_by').value,
-    fwdTo:$('c_fwdTo').value, late:!!late, fee:fee, waive:waive, waiveWhy:$('c_waiveWhy').value.trim(), note:$('c_note').value.trim(), created:nowLocal() });
+    fwdTo:$('c_fwdTo').value, late:!!late, fee:fee, feeSaid:said, waive:waive, waiveWhy:$('c_waiveWhy').value.trim(), note:$('c_note').value.trim(), created:nowLocal() });
   saveEvents(ev);
   var afterArg = { no:cxNo, date:cxDate, time:cxTime, staffId:cxStaff, fee:fee, late:!!late, words:$('c_words').value.trim(), cat:$('c_cat').value, recv:$('c_recv').value, by:$('c_by').value };
   intakeClear();
@@ -2982,9 +3010,10 @@ function renderIntakeList(){
   $('intakeList').innerHTML = '<div class="tbl-scroll"><table><tr><th>訪問</th><th>契約書番号</th><th>理由（言葉のまま）</th><th>分類</th><th>キャンセル料</th><th>受けた人</th><th></th></tr>' +
     cx.map(function(e){
       return '<tr><td>' + esc(jpDate(e.date)) + ' ' + esc(e.time || '') + '</td><td>' + esc(dnn(e.patientNo)) + '<br>' + trustTag(e.patientNo) + '</td><td>「' + esc(e.words) + '」</td><td>' + esc(e.cat) + '</td><td>' +
-        (e.fee ? '<span class="tag amber">あり</span>' : (e.late ? '<span class="tag gray">いただかない</span>' : '<span class="tag gray">なし</span>')) +
+        (e.fee ? '<span class="tag amber">あり</span>' + (e.feeSaid === true ? '<br><small>ご案内済み</small>' : e.feeSaid === false ? '<br><span class="tag red">ご案内がまだ</span><br><button class="btn small" data-feesaid="' + esc(e.id) + '">ご案内した</button>' : '') : (e.late ? '<span class="tag gray">いただかない</span>' : '<span class="tag gray">なし</span>')) +
         '</td><td>' + esc(staffName(e.by)) + (e.fwdTo ? '→' + esc(staffName(e.fwdTo)) : '') + '</td><td><button class="btn small danger" data-del="' + esc(e.id) + '">取り消す</button></td></tr>';
     }).join('') + '</table></div>';
+  feeSaidBind($('intakeList'));
   $('intakeList').querySelectorAll('[data-del]').forEach(function(b){
     b.addEventListener('click', function(){
       if(!confirm('この受付の記録を取り消しますか？')) return;
@@ -3042,7 +3071,8 @@ function renderCourse(){
   var lastD = ev.filter(function(e){ return e.type === 'doctor'; })[0];
   var refs = ev.filter(function(e){ return e.type === 'refusal' && e.status !== '取り下げ'; });
   var p = patient(no) || {};
-  var h = '<div style="margin-top:10px">' + ptStateTag(p) + (!D().doctor ? '' :
+  var mada = ev.filter(function(e){ return e.type === 'cancel' && e.fee && e.feeSaid === false; });   /* 訪問の前に気付けるよう、いちばん上にも出す */
+  var h = '<div style="margin-top:10px">' + (mada.length ? '<span class="tag red">キャンセル料：ご案内がまだ（' + mada.map(function(e){ return esc(jpDate(e.date)); }).join('・') + '）</span>' : '') + ptStateTag(p) + (!D().doctor ? '' :
     (ds.ok ? '<span class="tag green">主治医への確認：済み（' + esc(jpDate(ds.last)) + '）</span>' : '<span class="tag amber">主治医への確認：未' + (p.instDate ? '（指示書 ' + esc(jpDate(p.instDate)) + '）' : '') + '</span>')
     ) + refs.map(function(r){ return '<span class="tag red">拒否の記録：' + esc(staffName(r.staffId)) + '</span>'; }).join('') +
     flagsFor(no, ym(ymd(new Date()))).map(function(t){ return '<span class="tag amber">' + esc(t) + '</span>'; }).join('') +
@@ -3056,7 +3086,7 @@ function renderCourse(){
   var today = ymd(new Date());
   $('courseLine').innerHTML = ev.map(function(e){
     var b = '';
-    if(e.type === 'cancel') b = (e.time ? esc(e.time) + 'の訪問。' : '') + '理由「' + esc(e.words) + '」（' + esc(e.cat) + '）。' + (e.late ? '前日' + settings().cut + '時以降の連絡' : '前日までの連絡') + (e.fee ? '・キャンセル料あり' : '') + '。受けた人：' + esc(staffName(e.by)) + (e.fwdTo ? '→' + esc(staffName(e.fwdTo)) : '');
+    if(e.type === 'cancel') b = (e.time ? esc(e.time) + 'の訪問。' : '') + '理由「' + esc(e.words) + '」（' + esc(e.cat) + '）。' + (e.late ? '前日' + settings().cut + '時以降の連絡' : '前日までの連絡') + (e.fee ? '・キャンセル料あり' : '') + '。受けた人：' + esc(staffName(e.by)) + (e.fwdTo ? '→' + esc(staffName(e.fwdTo)) : '') + (e.fee && e.feeSaid === true ? ' <span class="tag green">キャンセル料：ご案内済み</span>' : e.fee && e.feeSaid === false ? ' <span class="tag red">キャンセル料：ご案内がまだ</span> <button class="btn small" data-feesaid="' + esc(e.id) + '">ご案内した</button>' : '');
     if(e.type === 'promise' || e.type === 'monitor') b = esc(staffName(e.staffId)) + '。やったこと「' + esc(e.did || '—') + '」／次回の約束「' + esc(e.next || '—') + '」';
     if(e.type === 'doctor') b = esc(staffName(e.staffId)) + 'が確認。気を付けて見ること「' + esc(e.a1 || '—') + '」／サイン「' + esc(e.a2 || '—') + '」／すぐ連絡「' + esc(e.a3 || '—') + '」／キャンセルが続いたとき「' + esc(e.a4 || '—') + '」';
     if(e.type === 'refusal'){
@@ -3075,7 +3105,7 @@ function renderCourse(){
       saveEvents(a); renderCourse();
     });
   });
-  refPlansBind($('courseLine'), renderCourse);
+  refPlansBind($('courseLine'), renderCourse); feeSaidBind($('courseLine'));
   $('courseLine').querySelectorAll('[data-wd]').forEach(function(btn){
     btn.addEventListener('click', function(){
       if(!confirm('この拒否の記録を取り下げますか？（記録は消えず、取り下げ済みとして残ります）')) return;
@@ -9506,6 +9536,21 @@ function yobuNa(name){
   return p[1] === '宏史' ? p[1] : onaji ? p.join(' ') : p[0];
 }
 window.ttMe = function(){ var s = meStaff(); return s ? { id: s.id, name: yobuNa(s.name) } : null; };
+/* 2026-12-31-09（宏史さんの決定 20:01〜20:04）：初心者ナビ。職員が使った日を人ごとに数え、30回目までは一つずつ案内する。30回目に「まだ、不安なところはありますか？」と聞く。
+   ・使った日＝毎日の「事務所から始める／直行で始める」の記録（type "start"）。1日に何度開いても1回。今日は、押していなくても数える
+   ・聞いた答えは events（type "shoshin"）に入り、共用の端末でも人ごとに引き継ぐ。「あります」なら続け、10回後にもう一度聞く
+   ・管理者・IT導入責任者・事務局・経営企画事務職と、野木画面の端末は、初めから普通の案内 */
+window.ttShoshin = function(){
+  var s = meStaff(); if(!s || zIsReg() || D().kind === 'office' || jobOf(s) === '事務局' || isMgr(s) || isIT(s)) return null;
+  var hi = {}, n = 0, k = null; hi[stToday()] = 1;
+  events().forEach(function(e){ if(e.staffId !== s.id) return; if(e.type === 'start' && e.date) hi[e.date] = 1; if(e.type === 'shoshin' && (!k || e.v === 'ok' || (k.v !== 'ok' && e.n > k.n))) k = e; });
+  if(k && k.v === 'ok') return null;
+  n = Object.keys(hi).length; return { n: n, kiku: n >= (k ? k.n + 10 : 30) };
+};
+window.ttShoshinKotae = function(v){
+  var s = meStaff(), x = window.ttShoshin(); if(!s || !x) return;
+  var a = events(); a.push({ id:uid(), type:'shoshin', staffId:s.id, date:stToday(), v:v, n:x.n, by:s.id, created:nowLocal() }); saveEvents(a); try{ syncNow(); }catch(e){}
+};
 /* 前の版でフルネームのまま覚えた呼び名を、短い呼び名に直す。読みを分けられないときは消して、もう一度聞く */
 window.ttYobinaNaosu = function(){
   try{
@@ -12383,8 +12428,8 @@ if('serviceWorker' in navigator){
      ・案内するのは、その人の端末に出ているボタンだけ（職員に見せない所は案内しない）
      ・つかさには、「使い方」の中身とタブの名前だけを渡す。利用者さんのお名前・記録は渡さない -->
 <script src="TriSecretaries.js?v=1.9"></script><!-- 2026-12-30-16：つかさの声を替えた。版を付けて、古い声の設定が残らないようにする -->
-<script src="TriBanso.js?v=2.16"></script>
-<script src="TriTimeAnnai.js?v=1.6"></script><!-- 2026-12-31-07：声が出なかった説明を飛ばさない。2026-12-31-05：会社予定の案内。2026-12-31-04：手で組む表と、進めない窓のボタンの説明 -->
+<script src="TriBanso.js?v=2.18"></script>
+<script src="TriTimeAnnai.js?v=1.8"></script><!-- 2026-12-31-09：初心者ナビ（30回目まで）。2026-12-31-07：声が出なかった説明を飛ばさない。2026-12-31-05：会社予定の案内。2026-12-31-04：手で組む表と、進めない窓のボタンの説明 -->
 <script>
 (function(){
   "use strict";

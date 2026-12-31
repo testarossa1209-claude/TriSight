@@ -8,6 +8,7 @@
 (function(){var P="tritime",f=window.fetch;if(!f)return;window.fetch=function(u,o){try{var s=typeof u==="string"?u:(u&&u.url)||"";if(s.indexOf("trisight-relay.vercel.app/api/")>=0&&!/[?&]p=/.test(s)){var n=s+(s.indexOf("?")>=0?"&":"?")+"p="+P;u=(typeof u==="string")?n:new Request(n,u);}}catch(e){}return f.call(this,u,o);};})();
 </script>
 <script src="TriTimeCal.js"></script>
+<script src="TriCareerUp.js?v=1.0"></script>
 <meta charset="UTF-8">
 <script>
 /* ---- 実験機（2026-10-29・宏史さんの指示）----
@@ -301,6 +302,7 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   .npDay.today{border:2px solid #2b4a6f}
   .npDay.over{background:#eaf2fb;outline:2px dashed #2b4a6f}
   .npDay .npD{font-size:12px;font-weight:700}
+  .jsMei{border:1px solid #c9772a;border-radius:10px;background:#fff7ec;padding:10px 12px;margin:8px 0}.jsMei>div{margin-top:6px}
   /* 2026-12-31-05：会社予定の引き出し（野木画面だけ）。つまみは、引き出しをしまう表示（野木専用・スケジュール表）でも、これだけ残す */
   body:not(.ngMode) #kcTab, body:not(.ngMode) #kcPanel{display:none !important}
   .kcD{display:inline-block;box-sizing:border-box;width:16px;height:16px;border-radius:50%;font-style:normal;font-size:11px;font-weight:700;line-height:16px;text-align:center;color:#fff;flex:none;vertical-align:-3px}
@@ -538,7 +540,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-05</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-06</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -617,6 +619,7 @@ function tsPortalAsk(){
     </details>
     <details id="kc_mBox" class="kcSet"><summary>給与日・締め日・送金手続きの日を決める（毎月）</summary>
       <p class="muted" style="margin:6px 0">会社ごとに1回決めると、毎月の会社予定に自動で出ます。「決めていない」のものは出ません。休みの日は、土日・祝日・年末年始です。</p>
+      <div id="kc_mRo" class="muted"></div>
       <div id="kc_mT"></div>
       <div class="btns"><button type="button" class="btn" id="kc_mSave">この日で毎月出す</button><span class="muted" id="kc_mMsg"></span></div>
     </details>
@@ -1704,7 +1707,10 @@ function tsPortalAsk(){
   </div>
   <div class="card">
     <h2>キャリアアップ助成金（正社員化コース）の予定</h2>
-    <p class="lead">有期で雇った職員を正社員にするまでの流れを、一人ずつ日付で持ちます。入職日と正社員にする日（転換日）を入れると、半年たつ日・計画を出す期限・転換後6か月の賃金の期間・申請できる期間を出します。転換前と転換後の6か月の賃金を入れると、3%以上上がっているかを判定します。</p>
+    <p class="lead">有期で雇った職員を正社員にするまでの流れを、一人ずつ日付で持ちます。基本情報シートの職員名簿に「入職日」と「正社員にする予定日」を入れた人は、ここに自動で出ます。半年たつ日・計画を出す期限・転換後6か月の賃金の期間・申請できる期間を出します。転換前と転換後の6か月の賃金を入れると、3%以上上がっているかを判定します。</p>
+    <p class="muted" id="js_meiNashi" style="display:none">この端末では、基本情報シートの職員名簿を読んでいません（名簿が無いか、「この端末と共有」に印がありません）。前に名簿から読んだ日付は、そのまま出ています。</p>
+    <div id="js_mei"></div>
+    <div class="btns"><a class="btn sub small" id="js_meiGo" href="TriSheet.html?focus=roster" target="_blank" rel="noopener" style="text-decoration:none">名簿を開く</a><span class="muted" id="js_meiMsg" role="status"></span></div>
     <details><summary>給与の締め日と支給日（申請期間の計算に使います）</summary>
       <div class="row">
         <div><label class="f" for="js_close">締め日</label><select id="js_close"><option value="0">末日</option><option value="10">10日</option><option value="15">15日</option><option value="20">20日</option><option value="25">25日</option></select></div>
@@ -1725,6 +1731,7 @@ function tsPortalAsk(){
       <div><label class="f" for="js_pay6">転換後6か月分の賃金の支給日（分かれば）</label><input type="date" id="js_pay6"></div>
       <div><label class="f">&nbsp;</label><label style="font-size:13px"><input type="checkbox" id="js_k2"> 第2期も申請する</label></div>
     </div>
+    <p class="muted" id="js_ro" style="display:none"><span id="js_roT"></span> <a class="btn small sub" id="js_roGo" href="TriSheet.html?focus=roster" target="_blank" rel="noopener" style="text-decoration:none">名簿で直す</a></p>
     <p class="muted">賃金は、基本給と毎月決まって出る手当の月額を入れます（賞与・残業代・通勤手当は入れません）。</p>
     <div class="tbl-scroll"><table><tr><th></th><th>1か月目</th><th>2か月目</th><th>3か月目</th><th>4か月目</th><th>5か月目</th><th>6か月目</th></tr>
       <tr><th>転換前の6か月</th><td><input type="number" class="js_w0" min="0"></td><td><input type="number" class="js_w0" min="0"></td><td><input type="number" class="js_w0" min="0"></td><td><input type="number" class="js_w0" min="0"></td><td><input type="number" class="js_w0" min="0"></td><td><input type="number" class="js_w0" min="0"></td></tr>
@@ -4899,13 +4906,13 @@ function ngRender(){
   } else if(NG.view === 'people'){
     body = '<h2>人物情報表（' + esc(depName) + '・' + ppl.length + '人）</h2><p class="muted">名前を押すと、その人のパーソナルデータを入れる欄が開きます。出勤は「出勤状況」のボタンで見ます。</p>' +
       (ppl.length ? '<div class="tbl-scroll"><table><tr><th>氏名</th><th>役職</th><th>所属</th><th>職種（資格）</th><th>雇用形態</th><th>入職日・勤続</th><th class="num">年齢</th><th>経歴・特記</th></tr>' + ppl.map(function(s){
-        var p = ngPerson(s.id), ten = ngYears(p.joined, today), age = ngYears(p.birth, today), dps = ngDeptsOf(s).map(function(d){ return d.name; });
+        var p = Object.assign({}, ngPerson(s.id)), roJ = p.joined ? '' : (jsRowOf(s.id, jsRoster()) || {}).join || ''; if(roJ) p.joined = roJ; var ten = ngYears(p.joined, today), age = ngYears(p.birth, today), dps = ngDeptsOf(s).map(function(d){ return d.name; });
         return '<tr><td class="ngNm"><button type="button" class="btn sub" data-ngp="' + esc(s.id) + '" style="padding:2px 10px;white-space:nowrap">' + esc(s.name) + '</button></td>' +
           '<td>' + esc(s.post || '') + (isMgr(s) ? (s.post ? '・' : '') + '管理者' : '') + '</td>' +
           '<td>' + esc(dps[0] || '') + (dps.length > 1 ? '<br><small class="muted">兼務：' + esc(dps.slice(1).join('・')) + '</small>' : '') + '</td>' +
           '<td>' + esc(jobOf(s)) + (p.quals ? '<br><small class="muted">' + esc(p.quals) + '</small>' : '') + '</td>' +
           '<td>' + esc(s.emp || '') + '</td>' +
-          '<td>' + (p.joined ? esc(p.joined) + '<br><small class="muted">' + ngYearsLabel(ten) + '</small>' : '<small class="muted">未入力</small>') + '</td>' +
+          '<td>' + (p.joined ? esc(p.joined) + '<br><small class="muted">' + ngYearsLabel(ten) + (roJ ? '・名簿から' : '') + '</small>' : '<small class="muted">未入力</small>') + '</td>' +
           '<td class="num">' + (age ? age.y + '歳' : '—') + '</td><td><small>' + esc(p.career || '') + '</small></td></tr>' +
           (NG.open === s.id ? '<tr><td colspan="8">' + ngCard(s, p) + '</td></tr>' : '');
       }).join('') + '</table></div>' : '<p class="empty">この部門の職員がいません。</p>');
@@ -4949,7 +4956,7 @@ function ngCard(s, p){
   var age = ngYears(p.birth);
   return '<div style="padding:8px 4px"><b>' + esc(s.name) + 'さんのパーソナルデータ</b>　<small class="muted">ここで入れた内容は、ゼウスキーで鍵をかけて保管します。</small>' +
     '<div class="row" style="margin-top:6px">' +
-    '<div><label class="f" for="ng_joined">入職日</label><input type="date" id="ng_joined" value="' + esc(p.joined || '') + '"></div>' +
+    '<div><label class="f" for="ng_joined">入職日</label><input type="date" id="ng_joined" value="' + esc(ngPerson(s.id).joined || '') + '"><small class="muted">空のときは、職員名簿の入職日を出します</small></div>' +
     '<div><label class="f" for="ng_birth">生年月日</label><input type="date" id="ng_birth" value="' + esc(p.birth || '') + '">' + (age ? '<small class="muted">　' + age.y + '歳</small>' : '') + '</div>' +
     '<div><label class="f" for="ng_quals">職種のほかの資格（読点で区切る）</label><input type="text" id="ng_quals" value="' + esc(p.quals || '') + '" placeholder="例：精神科訪問看護の研修修了、普通自動車免許"></div></div>' +
     '<div style="margin-top:6px"><label class="f" for="ng_career">経歴・特記</label><textarea id="ng_career" rows="3" style="width:100%">' + esc(p.career || '') + '</textarea></div>' +
@@ -6782,36 +6789,100 @@ function jsPerStart(d, c){
   if(!c) return new Date(d.getFullYear(), d.getMonth(), 1);
   return d.getDate() > c ? new Date(d.getFullYear(), d.getMonth(), c + 1) : new Date(d.getFullYear(), d.getMonth() - 1, c + 1);
 }
-function jsPerEnd(st, c){ return addDays(jsAddMon(st, 1), -1); }
-/* 期間の終わり（締めた日）に対する支給日 */
-function jsPayDay(end, cfg){ var m = new Date(end.getFullYear(), end.getMonth() + (+cfg.payM || 0), 1); var dd = +cfg.payD || 0; m.setDate(dd ? Math.min(dd, jsLastDay(m.getFullYear(), m.getMonth())) : jsLastDay(m.getFullYear(), m.getMonth())); return m; }
-/* 転換日から n 期間目（1から）の支給日。転換日が期間の途中なら、次の期間から数える */
-function jsNthPay(conv, n, cfg){
-  var c = +cfg.close || 0, st = jsPerStart(conv, c);
-  if(ymd(st) !== ymd(conv)) st = jsAddMon(st, 1);
-  var s2 = jsAddMon(st, n - 1);
-  return { st:st, mid:ymd(jsPerStart(conv, c)) !== ymd(conv), pay:jsPayDay(jsPerEnd(s2, c), cfg) };
-}
-function jsWin(pay){ var a = addDays(pay, 1); return { from:a, to:addDays(jsAddMon(a, 2), -1) }; }
 function jsAvg(a){ var v = (a || []).map(function(x){ return +x; }).filter(function(x){ return x > 0; }); return v.length ? v.reduce(function(p, q){ return p + q; }, 0) / v.length : 0; }
 function jsRate(w0, w1){ var a = jsAvg(w0), b = jsAvg(w1); return (a && b) ? Math.floor((b - a) / a * 10000) / 100 : null; }   /* 小数第2位までで判定（切り捨て） */
 function jsWho(r){ var s = staff().filter(function(x){ return x.id === r.sid; })[0]; return s ? s.name : (r.name || '（名前なし）'); }
+/* 期間の計算は、基本情報シートと同じ部品 TriCareerUp.js（2026-12-31-06）。ここでは、計画を出した日と賃金の上がり幅だけを足す */
 function jsCalc(r, cfg){
-  var j = parseYmd(r.join), cv = parseYmd(r.conv), o = { six: j ? jsAddMon(j, 6) : null };
-  if(cv){
-    var p1 = jsNthPay(cv, 6, cfg), p2 = jsNthPay(cv, 12, cfg);
-    o.mid = p1.mid; o.st = p1.st; o.end6 = addDays(jsAddMon(p1.st, 6), -1);
-    o.pay1 = parseYmd(r.pay6) || p1.pay; o.w1 = jsWin(o.pay1);
-    o.pay2 = p2.pay; o.w2 = jsWin(o.pay2);
-    o.planBy = addDays(cv, -1);
-    o.early = !!(o.six && cv < o.six);
-    o.planLate = !!(r.plan && r.plan >= r.conv);
-  }
+  var o = TriCareerUp.calc(r, cfg);
+  o.planLate = !!(r.conv && r.plan && r.plan >= r.conv);
   o.rate = jsRate(r.w0, r.w1);
   return o;
 }
 function jsD(d){ return d ? (d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate()) : '—'; }
 var JS_DONE1 = ['第1期を申請した', '第2期を申請した', '支給が決まった', '取り下げ・不支給'];
+/* ---- 基本情報シートの職員名簿とつなぐ（2026-12-31-06・宏史さんの指示「入れるのは名簿の1回だけ」）----
+   ・名簿の「入職日」「正社員にする予定日」「給与の締め日と支給日」を読む。読んだ日付は、キャリアアップの予定の中にも残す（名簿の無い端末でも予定が出るように）。
+     mk＝名簿から読んだ値の控え。今の値と同じなら「名簿から来た日付」と分かる。
+   ・この端末の名簿が、前に見た時から変わった時だけ、名簿の日付に替える（古い名簿を持った端末を開いただけで、元に戻さないため。JS_RO_KEY）。
+   ・トライタイムに人が入れた日付と名簿が違う時は、自動で替えず、並べて選んでもらう。名簿へ書くのは、人がボタンを押した時だけ（2026-10-27 の名簿の上書きの反省）。
+   ・トライタイムを共有しているのに基本情報シートを共有していない端末では、名簿が古いかもしれないので読まない。 */
+var JS_RO_KEY = 'tritime_cuRo', JS_PAYK = '給与の締めと支給', JS_K = { join:'入職日', conv:'正社員にする日' }, JS_MEI = { tigai:[], utsusu:[] };
+function jsRoster(){
+  var S = window.TriSheetSync; if(S && (S.held || (dev().share && !S.enabled()))) return null;
+  var o = sheetSelf(sheetDoc()), v = o && o.sheet && o.sheet.val; if(!v || !Array.isArray(v['職員名簿'])) return null;
+  var m = {}; v['職員名簿'].forEach(function(r){ if(r && r.id) m[r.id] = r; });
+  var p = v[JS_PAYK] || {}, ok = ['close', 'payM', 'payD'].every(function(k){ return p[k] !== undefined && p[k] !== ''; });
+  return { name:sheetName(o), m:m, pay:ok ? [+p.close, +p.payM, +p.payD].join(',') : '' };
+}
+function jsRowOf(sid, R){ var s = sid && staff().filter(function(x){ return x.id === sid; })[0]; return (R && s && s.sheetId && R.m[s.sheetId]) || null; }
+function jsPayTxt(p){ p = p.split(','); var n = function(x){ return +x ? x + '日' : '末日'; }; return n(p[0]) + '締め・' + ['当月', '翌月', '翌々月'][+p[1]] + n(p[2]) + '払い'; }
+function jsMeibo(){
+  var R = jsRoster(), out = { tigai:[], utsusu:[] }; if(!R) return out;
+  var A = jsAll(), cu = A.cu.map(function(r){ return Object.assign({}, r); }), cfg = Object.assign({}, A.cfg), ch = false, seen = lj(JS_RO_KEY, {}) || {}, sr = seen.rows || {}, now = { rows:{}, pay:R.pay };
+  /* a＝トライタイムの値、b＝名簿の値、mk＝名簿から読んだ控え、was＝この端末が前に見た名簿の値。true＝名簿の値に替える */
+  var kaeru = function(a, b, mk, was){ return (mk == null && !a && !!b) || (mk != null && mk === a && was != null && was !== b); };
+  cu.forEach(function(r){
+    var row = jsRowOf(r.sid, R); if(!row) return; r.mk = Object.assign({}, r.mk);
+    Object.keys(JS_K).forEach(function(k){
+      var a = r[k] || '', b = row[k] || '', mk = r.mk[k], was = sr[row.id] ? sr[row.id][k] : null;
+      if(a === b){ if(b && mk !== b){ r.mk[k] = b; ch = true; } return; }
+      if(kaeru(a, b, mk, was)){ r[k] = b; r.mk[k] = b; ch = true; }
+      else if(b) out.tigai.push({ id:r.id, rid:row.id, k:k, who:jsWho(r), t:JS_K[k], a:a, b:b });
+      else if(mk == null) out.utsusu.push({ rid:row.id, k:k, who:jsWho(r), t:JS_K[k], a:a });
+    });
+  });
+  /* 名簿に「正社員にする予定日」がある人は、入れ直さなくても予定に出す */
+  staff().forEach(function(s){
+    var row = jsRowOf(s.id, R); if(!row || !row.conv || staffOut(s) || cu.some(function(r){ return r.sid === s.id; })) return;
+    cu.push({ id:'ro-' + row.id, sid:s.id, name:'', join:row.join || '', conv:row.conv, plan:'', st:'計画中', pay6:'', k2:false, memo:'', w0:[], w1:[], mk:{ join:row.join || '', conv:row.conv } }); ch = true;
+  });
+  var n = cu.length; cu = cu.filter(function(r){ return !(String(r.id).indexOf('ro-') === 0 && !r.conv && !r.plan && !r.memo && !r.pay6 && r.st === '計画中' && !(r.w0 || []).concat(r.w1 || []).some(Boolean)); }); if(cu.length !== n) ch = true;
+  Object.keys(R.m).forEach(function(id){ now.rows[id] = { join:R.m[id].join || '', conv:R.m[id].conv || '' }; });
+  var c = [+cfg.close || 0, +cfg.payM || 0, +cfg.payD || 0].join(','), hajime = cfg.mk == null && c === '0,1,25';   /* 0,1,25＝まだ人が決めていない初めの値 */
+  if(R.pay && c === R.pay){ if(cfg.mk !== c){ cfg.mk = c; ch = true; } }
+  else if(R.pay && (hajime || (cfg.mk === c && seen.pay != null && seen.pay !== R.pay))){ var q = R.pay.split(','); cfg.close = +q[0]; cfg.payM = +q[1]; cfg.payD = +q[2]; cfg.mk = R.pay; ch = true; }
+  else if(R.pay) out.tigai.push({ k:'pay', who:'', t:'給与の締め日と支給日', a:c, b:R.pay });
+  else if(!hajime && cfg.mk == null) out.utsusu.push({ k:'pay', who:'', t:'給与の締め日と支給日', a:c });
+  if(ch) jsPut({ cu:cu, cfg:cfg });
+  try{ localStorage.setItem(JS_RO_KEY, JSON.stringify(now)); }catch(e){}
+  return out;
+}
+/* 人が押した時だけ、名簿へ書く。先に、ほかの端末で直した名簿を受け取ってから、名簿の側が空か（tigai は見せた値のままか）を確かめて書く */
+async function jsRoWrite(L, el){
+  var S = window.TriSheetSync, t0 = Date.now(); el.textContent = '名簿を確かめています…';
+  if(S && S.enabled()){ await S.syncNow(true); var i = S.info(); if(i.err || i.last < t0){ el.textContent = 'ほかの端末の名簿を受け取れなかったので、名簿には書いていません。少し待って、もう一度押してください。'; return false; } }
+  var d = sheetDoc(), o = sheetSelf(d), v = o && o.sheet && o.sheet.val, n = 0; if(!v || !Array.isArray(v['職員名簿'])){ el.textContent = 'この端末に、職員名簿がありません。'; return false; }
+  L.forEach(function(x){
+    if(x.k === 'pay'){ var p = v[JS_PAYK] || {}, ima = ['close', 'payM', 'payD'].every(function(k){ return p[k] !== undefined && p[k] !== ''; }) ? [+p.close, +p.payM, +p.payD].join(',') : ''; if(ima !== (x.b || '')) return; var q = x.a.split(','); v[JS_PAYK] = { close:q[0], payM:q[1], payD:q[2] }; o.meta = o.meta || {}; o.meta.fd = o.meta.fd || {}; o.meta.fd[JS_PAYK] = ymd(new Date()); n++; return; }
+    var r = v['職員名簿'].filter(function(y){ return y && y.id === x.rid; })[0]; if(!r || (r[x.k] || '') !== (x.b || '')) return; r[x.k] = x.a; n++;
+  });
+  if(n){ sheetWrite(d, o, null); if(S) S.soon(); }
+  jsRender(); $('js_meiMsg').textContent = n === L.length ? '名簿に入れました。' : n + '件を名簿に入れました。残りは、名簿の側が先に直されていたので、書いていません。'; return true;
+}
+function jsMeiRender(){
+  var M = JS_MEI, box = $('js_mei'), d = function(x, v){ return x.k === 'pay' ? jsPayTxt(v) : jsD(parseYmd(v)); }; if(!box) return;
+  $('js_meiNashi').style.display = jsRoster() ? 'none' : '';
+  box.innerHTML = (M.tigai.length ? '<div class="jsMei"><b>名簿の日付と違う所があります。正しい方を選んでください。</b>' + M.tigai.map(function(x, i){
+      return '<div>' + esc((x.who ? x.who + 'さんの' : '') + x.t) + '<div class="btns"><button type="button" class="btn small sub" data-jsmei="ro" data-i="' + i + '">名簿の ' + d(x, x.b) + ' にする</button>' + (x.a ? '<button type="button" class="btn small sub" data-jsmei="tt" data-i="' + i + '">トライタイムの ' + d(x, x.a) + ' にする</button>' : '') + '</div></div>'; }).join('') + '</div>' : '') +
+    (M.utsusu.length ? '<div class="jsMei"><b>名簿にまだ無い日付が、トライタイムにあります。</b><div>' + M.utsusu.map(function(x){ return esc((x.who ? x.who + 'さんの' : '') + x.t) + '：' + d(x, x.a); }).join('<br>') + '</div><div class="btns"><button type="button" class="btn small" id="js_utsusu">この日付を名簿へ写す</button></div></div>' : '');
+  box.querySelectorAll('[data-jsmei]').forEach(function(b){ b.onclick = function(){
+    var x = M.tigai[+b.getAttribute('data-i')]; if(b.getAttribute('data-jsmei') === 'tt'){ jsRoWrite([x], $('js_meiMsg')); return; }
+    var A = jsAll(); if(x.k === 'pay'){ var q = x.b.split(','); jsPut({ cfg:Object.assign(A.cfg, { close:+q[0], payM:+q[1], payD:+q[2], mk:x.b }) }); }
+    else jsPut({ cu:A.cu.map(function(r){ if(r.id !== x.id) return r; var y = Object.assign({}, r); y[x.k] = x.b; y.mk = Object.assign({}, r.mk); y.mk[x.k] = x.b; return y; }) });
+    jsRender(); $('js_meiMsg').textContent = '名簿の方にそろえました。';
+  }; });
+  var u = $('js_utsusu'); if(u) u.onclick = function(){ u.disabled = true; jsRoWrite(M.utsusu, $('js_meiMsg')).then(function(){ u.disabled = false; }); };
+}
+/* 名簿から来た日付の欄は、ここでは直せない形にする（直す所を名簿の1か所にするため） */
+function jsFormRo(kaeta){
+  var sid = $('js_staff').value, id = $('js_id').value, A = jsAll(), row = jsRowOf(sid, jsRoster()), r = A.cu.filter(function(x){ return x.id === id && x.sid === sid; })[0] || {}, n = [];
+  Object.keys(JS_K).forEach(function(k){
+    var e = $('js_' + k), mae = e.disabled, on = !!sid && !!((row && row[k]) || (r.mk && r.mk[k])); e.disabled = on;
+    if(on){ e.value = r.id ? r[k] || '' : row[k]; n.push(k === 'join' ? '入職日' : '正社員にする予定日'); } else if(kaeta && mae) e.value = '';
+  });
+  $('js_ro').style.display = n.length ? '' : 'none'; $('js_roT').textContent = '「' + n.join('」「') + '」は、基本情報シートの職員名簿から出しています。直すときは、名簿で直してください。';
+}
 /* 期限の一覧（予定タブのカードと、一覧の赤字に使う） */
 /* kaisha＝会社予定のとき。賃金の期間の始まりと終わりも出す。どの元の、どの1件かを src・oid に持たせる（丸の色と済の印を結び付けるため） */
 function jsEvents(kaisha){
@@ -7015,7 +7086,7 @@ function jsStepToggle(k){
 }
 function jsFormRead(){
   return { id:$('js_id').value || uid(), sid:$('js_staff').value || '', name:$('js_name').value.trim(), join:$('js_join').value, conv:$('js_conv').value, plan:$('js_plan').value,
-    st:$('js_st').value, pay6:$('js_pay6').value, k2:$('js_k2').checked, memo:$('js_memo').value.trim(),
+    st:$('js_st').value, pay6:$('js_pay6').value, k2:$('js_k2').checked, memo:$('js_memo').value.trim(), mk:(jsAll().cu.filter(function(x){ return x.id === $('js_id').value && x.sid === $('js_staff').value; })[0] || {}).mk || {},
     w0:[].map.call(document.querySelectorAll('.js_w0'), function(e){ return e.value; }), w1:[].map.call(document.querySelectorAll('.js_w1'), function(e){ return e.value; }) };
 }
 function jsJudge(){
@@ -7031,20 +7102,23 @@ function jsFormFill(r){
   $('js_plan').value = r.plan || ''; $('js_st').value = r.st || '計画中'; $('js_pay6').value = r.pay6 || ''; $('js_k2').checked = !!r.k2; $('js_memo').value = r.memo || '';
   document.querySelectorAll('.js_w0').forEach(function(e, i){ e.value = (r.w0 || [])[i] || ''; });
   document.querySelectorAll('.js_w1').forEach(function(e, i){ e.value = (r.w1 || [])[i] || ''; });
-  $('js_msg').textContent = ''; jsJudge();
+  $('js_msg').textContent = ''; jsJudge(); jsFormRo(true);
 }
 function jsRender(){
   if(!$('tab-josei')) return;
-  if(D().kind === 'office' && canMoney()) jsTgSync();
+  if(D().kind === 'office' && canMoney()){ jsTgSync(); JS_MEI = jsMeibo(); }
   jsSoonRender();
   jsTodoRender();   /* 2026-12-14-02：やり残しのチェックと、あずさの声かけ */
   if(!$('tab-josei').classList.contains('on')) return;
   if(typeof jcRender === 'function') jcRender();   /* 2026-11-17：クライアント別 助成金診断 */
   var A = jsAll(), cfg = A.cfg;
   if(!$('js_payD').options.length) $('js_payD').innerHTML = Array.apply(null, Array(28)).map(function(_, i){ return '<option value="' + (i + 1) + '">' + (i + 1) + '日</option>'; }).join('') + '<option value="0">末日</option>';
+  [['js_close', cfg.close], ['js_payD', cfg.payD]].forEach(function(x){ var e = $(x[0]), v = String(+x[1] || 0); if(![].some.call(e.options, function(o){ return o.value === v; })) e.add(new Option(v + '日', v)); });   /* 名簿で選べる日のうち、ここの一覧に無い日 */
   $('js_close').value = String(cfg.close || 0); $('js_payM').value = String(cfg.payM || 0); $('js_payD').value = String(cfg.payD == null ? 25 : cfg.payD); $('js_cuPay').value = cfg.cuPay === '' || cfg.cuPay == null ? '' : cfg.cuPay;
-  $('js_cfgMsg').textContent = '今の設定：' + (cfg.close ? cfg.close + '日' : '末日') + '締め・' + (+cfg.payM ? '翌月' : '当月') + (+cfg.payD ? cfg.payD + '日' : '末日') + '払い';
-  fillSelect('js_staff', staff().filter(function(s){ return !staffOut(s); }).map(function(s){ return { v:s.id, t:staffLabel(s) }; }), '名簿にいない人（右の欄に名前）');
+var cfgRo = cfg.mk != null && cfg.mk === [+cfg.close || 0, +cfg.payM || 0, +cfg.payD || 0].join(','); ['js_close','js_payM','js_payD'].forEach(function(i){ $(i).disabled = cfgRo; });
+  $('js_cfgMsg').textContent = '今の設定：' + jsPayTxt([+cfg.close || 0, +cfg.payM || 0, +cfg.payD || 0].join(',')) + (cfgRo ? '（基本情報シートの「給与の締め日と支給日」から出しています。直すときは、下の「名簿を開く」から直してください）' : '');
+  jsMeiRender();
+  fillSelect('js_staff', staff().filter(function(s){ return !staffOut(s); }).map(function(s){ return { v:s.id, t:staffLabel(s) }; }), '名簿にいない人（右の欄に名前）'); jsFormRo();
   var today = ymd(new Date());
   var red = function(d, on){ return on ? '<b style="color:var(--red)">' + d + '</b>' : d; };
   $('jsCuList').innerHTML = A.cu.length ? '<table><tr><th>職員</th><th>段階</th><th>入職日<br><small>6か月たつ日</small></th><th>転換日<br><small>計画の期限</small></th><th>転換後6か月の賃金の期間</th><th>第1期の申請期間</th><th>第2期の申請期間</th><th>入金の見込み</th><th>賃金の上がり幅</th><th></th></tr>' + A.cu.map(function(r){
@@ -7066,7 +7140,7 @@ function jsRender(){
       '<td><button class="btn small sub" data-jsed="' + esc(r.id) + '">直す</button> <button class="btn small sub" data-jsdel="' + esc(r.id) + '">消す</button></td></tr>';
   }).join('') + '</table>' : '<p class="empty">まだ入っていません。</p>';
   $('jsCuList').querySelectorAll('[data-jsed]').forEach(function(b){ b.onclick = function(){ jsFormFill(jsAll().cu.filter(function(x){ return x.id === b.getAttribute('data-jsed'); })[0]); $('tab-josei').scrollIntoView({ behavior:'smooth', block:'start' }); }; });
-  $('jsCuList').querySelectorAll('[data-jsdel]').forEach(function(b){ b.onclick = function(){ var A2 = jsAll(), r = A2.cu.filter(function(x){ return x.id === b.getAttribute('data-jsdel'); })[0]; if(!r || !confirm(jsWho(r) + 'さんの予定を消します。よろしいですか？')) return; jsPut({ cu:A2.cu.filter(function(x){ return x !== r; }) }); jsRender(); }; });
+  $('jsCuList').querySelectorAll('[data-jsdel]').forEach(function(b){ b.onclick = function(){ var A2 = jsAll(), r = A2.cu.filter(function(x){ return x.id === b.getAttribute('data-jsdel'); })[0]; if(!r) return; var ro = jsRowOf(r.sid, jsRoster()); if(ro && ro.conv){ alert(jsWho(r) + 'さんは、職員名簿に「正社員にする予定日」が入っているため、ここでは消せません。\n\n予定をやめるときは、名簿の「正社員にする予定日」を空にしてください。段階を残すなら、「直す」で「取り下げ・不支給」を選んでください。'); return; } if(!confirm(jsWho(r) + 'さんの予定を消します。よろしいですか？')) return; jsPut({ cu:A2.cu.filter(function(x){ return x !== r; }) }); jsRender(); }; });
   $('jt_docs').value = A.cfg.tgDocs; $('jt_final').value = A.cfg.tgFinal; $('jt_pre').value = A.cfg.tgPre; if(document.activeElement !== $('jt_sig')) $('jt_sig').value = A.cfg.tgSig;
   var tg = A.tg.slice().sort(function(a, b){ return (a.status === '完了') - (b.status === '完了') || ((a.due || '9') < (b.due || '9') ? -1 : 1); });
   $('jsTgList').innerHTML = tg.length ? '<table><tr><th>制度</th><th>会社</th><th>決裁</th><th>締切</th><th>書類をそろえ終える</th><th>最終確認</th><th>入金まで<br><small>締切から何か月</small></th><th>支給決定通知書を<br>受け取った日</th><th>入金の見込み</th><th>トライタスクの進み</th></tr>' + tg.map(function(g){
@@ -7104,6 +7178,7 @@ function jsRender(){
     jsPut({ cu:cu }); jsFormFill(null); $('js_msg').textContent = jsWho(r) + 'さんの予定を残しました。'; jsRender();
   };
   $('js_clear').onclick = function(){ jsFormFill(null); };
+  $('js_staff').addEventListener('change', function(){ var v = $('js_staff').value, r = !$('js_id').value && v && jsAll().cu.filter(function(x){ return x.sid === v; })[0]; if(r) jsFormFill(r); else jsFormRo(true); });   /* もう予定がある人を選んだら、その予定を出す（二重に作らない） */
   $('jt_save').onclick = function(){ var c = jsAll().cfg; c.tgDocs = Math.max(0, +$('jt_docs').value || 0); c.tgFinal = Math.max(0, +$('jt_final').value || 0); c.tgPre = Math.max(0, +$('jt_pre').value || 0); c.tgSig = $('jt_sig').value.trim() || JS_SIG_DEF; jsPut({ cfg:c }); $('jt_msg').textContent = '残しました。'; jsRender(); };
   document.querySelectorAll('.js_w0,.js_w1').forEach(function(e){ e.addEventListener('input', jsJudge); });
   $('je_save').onclick = function(){
@@ -9788,6 +9863,10 @@ function kcMonthly(){
       for(var i = 1; i <= 30; i++) o += '<option value="' + i + '"' + (v === String(i) ? ' selected' : '') + '>' + i + '日</option>';
       return '<div class="kcM"><label for="' + id + '">' + g[1] + '</label><select id="' + id + '">' + o + '<option value="0"' + (v === '0' ? ' selected' : '') + '>末日</option></select><label><input type="checkbox" id="' + id + '_mae"' + ((r.day == null ? g[3] : r.mae) ? ' checked' : '') + '> 休みの日なら前の平日へ</label></div>'; }).join('');
   }).join('');
+  /* 2026-12-31-06：名簿の「給与の締め日と支給日」を候補として出す。押した時だけ欄に入り、「この日で毎月出す」を押すまで残らない */
+  var R = jsRoster(), box = $('kc_mRo'); if(!R || !R.pay){ box.innerHTML = ''; return; } var q = R.pay.split(',');
+  box.innerHTML = '基本情報シートの「' + esc(R.name) + '」は、' + jsPayTxt(R.pay) + 'です。<div class="btns">' + Object.keys(KC_CO).map(function(co){ return '<button type="button" class="btn small sub" data-kcro="' + co + '">この日を' + KC_CO[co] + 'の欄に入れる</button>'; }).join('') + '</div>';
+  box.querySelectorAll('[data-kcro]').forEach(function(b){ b.onclick = function(){ var co = b.getAttribute('data-kcro'); $('kc_m_' + co + '_close').value = q[0]; $('kc_m_' + co + '_pay').value = q[2]; $('kc_mMsg').textContent = KC_CO[co] + 'の締め日と給与日の欄に入れました。「この日で毎月出す」を押すと残ります。'; }; });
 }
 /* 画面の上に貼り付いている帯（野木画面の帯・ナビの帯）の下から出す。帯の下に「×」が隠れて閉じられなくなるため */
 function kcTop(){
@@ -10864,7 +10943,7 @@ $('ce_print').addEventListener('click', function(){
   cePrint(html, '会社評価シート');
 });
 $('ce_listPrint').addEventListener('click', function(){ if(!evOk()) return; cePrint($('ce_list').innerHTML, '会社評価の一覧（' + $('ce_period').value + '）'); });
-window.ttSheetPull = sheetPull;   /* 下の基本情報シート共有部品から呼ぶ口（2026-10-26） */
+window.ttSheetPull = sheetPull; window.ttJosei = jsRender;   /* 下の基本情報シート共有部品から呼ぶ口（2026-10-26） */
 /* 2026-10-28：トライケアの入口を出し直す口 */
 window.ttScopeRefresh = function(){ nrRender(); tcRender(); var pv = document.querySelector('#ptView h2[data-no]'); if(pv) ptView(pv.getAttribute('data-no')); };
 fdRestore();
@@ -12049,10 +12128,10 @@ if(window.TriVoice && TriVoice.fieldMics) TriVoice.fieldMics({ within:'#tab-pt, 
 <script>
 /* 2026-10-19：基本情報シートの共有（この端末で基本情報シートの「この端末と共有」に印を付けたときだけ動く）。
    名簿が届いたら、トライタイムの職員へ自動で取り込む（2026-10-26）。帯は出さない。 */
-if(window.TriSheetSync) TriSheetSync.init({ notify:false, onPulled:function(){ if(window.ttSheetPull) window.ttSheetPull({ silent:true }); } });
+if(window.TriSheetSync) TriSheetSync.init({ notify:false, onPulled:function(){ if(window.ttSheetPull) window.ttSheetPull({ silent:true }); if(window.ttJosei) window.ttJosei(); } });
 /* 2026-10-26：同じ端末の別の画面で基本情報シートを直したときも、開いたままのトライタイムへ取り込む */
 var shTimer = null;
-window.addEventListener('storage', function(e){ if(e.key !== 'trisight_office_master_v1') return; clearTimeout(shTimer); shTimer = setTimeout(function(){ if(window.ttSheetPull) window.ttSheetPull({ silent:true }); }, 800); });
+window.addEventListener('storage', function(e){ if(e.key !== 'trisight_office_master_v1') return; clearTimeout(shTimer); shTimer = setTimeout(function(){ if(window.ttSheetPull) window.ttSheetPull({ silent:true }); if(window.ttJosei) window.ttJosei(); }, 800); });
 /* 2026-10-19：アプリとして入れられるようにする（トライゲイトと同じ sw.js。中身は素通しで、キャッシュは持たない） */
 if('serviceWorker' in navigator){
   window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').then(function(r){ r.update().catch(function(){}); }).catch(function(){}); });
@@ -12067,7 +12146,7 @@ if('serviceWorker' in navigator){
      ・つかさには、「使い方」の中身とタブの名前だけを渡す。利用者さんのお名前・記録は渡さない -->
 <script src="TriSecretaries.js?v=1.9"></script><!-- 2026-12-30-16：つかさの声を替えた。版を付けて、古い声の設定が残らないようにする -->
 <script src="TriBanso.js?v=2.14"></script>
-<script src="TriTimeAnnai.js?v=1.2"></script><!-- 2026-12-31-05：会社予定の案内。2026-12-31-04：手で組む表と、進めない窓のボタンの説明 -->
+<script src="TriTimeAnnai.js?v=1.3"></script><!-- 2026-12-31-05：会社予定の案内。2026-12-31-04：手で組む表と、進めない窓のボタンの説明 -->
 <script>
 (function(){
   "use strict";

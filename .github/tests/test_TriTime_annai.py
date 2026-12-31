@@ -67,7 +67,7 @@ async def test(p):
 
     # ⑦ 画面の元に書いてある全部のボタン（データがある時だけ出る物も）に、説明がある
     H = annai[annai.index('  var HYO = ['):annai.index('  /* いま使っている端末で')]
-    MADO = {'ogGo', 'tsPortalNo', 'tsPortalGo', 'stLater', 'lgLater', 'lgOpen', 'shPickClose', 'zgSkip', 'zgGo', 'labLockGo', 'pc_load', 'pc_mine', 'pw_mix', 'pw_ai', 'pw_hand'}   # 画面をふさいで選ばせる窓（ナビは出ない）
+    MADO = {'ogGo', 'tsPortalNo', 'tsPortalGo', 'stLater', 'lgLater', 'lgOpen', 'shPickClose', 'zgSkip', 'zgGo', 'labLockGo', 'pc_load', 'pc_mine', 'pw_mix', 'pw_ai', 'pw_hand', 'pw_no'}   # 画面をふさいで選ばせる窓（ナビは出ない）
     for at in sorted(set(m for m in re.findall(r'<button\b([^>]*)>', src))):
         d = re.search(r'\bid="([\w-]+)"', at); da = re.findall(r'\b(data-[\w-]+)=', at)
         if 'ssClose' in at or 'btn who' in at: continue   # 引き出しの×は1つの説明。使う人を選ぶ窓は、ナビが出る前

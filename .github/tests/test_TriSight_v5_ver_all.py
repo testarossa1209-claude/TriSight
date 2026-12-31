@@ -5,7 +5,7 @@
 架空の端末（試し用のブラウザ・印は付けない）で確かめる：
  1 トライサイト本体の入口の画面（「ワークフロー開始」のある画面）で、上の方（下へ送らずに見える所）に版の行と「版の一覧」ボタンが見える
  2 「ワークフロー開始」を押してワークフローの画面へ進んでも、上の方に版の行が見える
- 3 トライタイムなど、ほかの画面でも版の行と「版の一覧」ボタンが見える。表札（index.html）の版の一覧の欄も隠れていない
+ 3 トライタイムなど、ほかの画面でも版の行と「版の一覧」ボタンが見える。表札（index.html）には版の一覧を置かない（2026-12-31）
  4 「版の一覧」を押すと、全システムの版の一覧が出る
  5 画面が古いときのお知らせは出て、版の番号が入っていない（#313で外したまま）
  6 画面の中で誤りが出ない
@@ -104,8 +104,7 @@ async def test(p):
             assert s['text'].startswith(tuple(VJ.values())), '%s：版の表示が version.json の版と合いません：%s' % (f, s['text'])
             if SHOTS and f == 'TriTime.html':
                 await s_shot(pg, '.verline', 'TriTime_ver.png')
-        await go(pg, base + 'index.html')  # 表札は入口の鍵（認証）の裏にあるので、見え方ではなく隠し方（display）で見る
-        assert await pg.evaluate("getComputedStyle(document.getElementById('tvList').closest('section')).display") != 'none', '表札の版の一覧の欄が隠れています'
+        await go(pg, base + 'index.html'); assert not await pg.query_selector('#tvList'), '表紙に版の一覧が残っています'   # 2026-12-31 17:49：表紙には置かない
         assert not errs, '画面の中で誤りが出ました：%s' % errs[0]
         await pg.context.close()
         # 5 画面が古いときのお知らせ：版の番号を入れずに出す

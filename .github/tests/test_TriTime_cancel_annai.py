@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """キャンセル料のご案内（2026-12-31 20:18・宏史さんの指示「前日の17時以降のキャンセルは必ず、利用者にキャンセル料のご案内をお願いしてください」）の試験
 ① 前日17時を過ぎた連絡では赤い枠が出て、つかさが声でお願いする。17時前・事業所の都合では出ない
-② 「ご案内しました」「まだ」のどちらかを選ぶまで記録できない　③ 「まだ」は一覧に残り、事務局への知らせにも出る。「ご案内した」で消える"""
+② 「ご案内しました」「まだ」のどちらかを選ぶまで記録できない　③ 「まだ」は一覧に残り、事務局への知らせにも出る。「ご案内した」で消える
+④ 利用者経過にも「ご案内がまだ」が出て、そこで「ご案内した」を押すと、両方の画面で「ご案内済み」になる"""
 import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import run, SHOTS
@@ -22,7 +23,11 @@ async def test(p):
     n = await pg.evaluate("JSON.parse(localStorage.getItem('tritime_events')).filter(e => e.type === 'note').map(e => e.body).join()"); assert 'ご案内がまだです' in n, n
     assert 'ご案内がまだ' in await pg.inner_text('#intakeList') and not await mieru()
     if SHOTS: await pg.locator('#intakeList').screenshot(path=os.path.join(SHOTS, 'cancel_mada.png'))
-    await pg.click('[data-feesaid]'); await pg.wait_for_timeout(300); t = await pg.inner_text('#intakeList'); assert 'ご案内済み' in t and 'ご案内がまだ' not in t and (await pg.evaluate(KAZU))[0]['feeSaid'] is True
+    await pg.click('#tabs button[data-tab=course]'); await pg.evaluate("n => { const e = document.getElementById('k_no'); e.value = n; if(!e.value) e.selectedIndex = 1; e.dispatchEvent(new Event('change', {bubbles: true})); }", r[0]['patientNo']); await pg.wait_for_timeout(500)
+    c = await pg.inner_text('#courseLine'); assert '気分が乗らない' in c and 'キャンセル料：ご案内がまだ' in c, c
+    if SHOTS: await pg.locator('#courseLine').screenshot(path=os.path.join(SHOTS, 'cancel_keika.png'))
+    await pg.click('#courseLine [data-feesaid]'); await pg.wait_for_timeout(300); c = await pg.inner_text('#courseLine'); assert 'キャンセル料：ご案内済み' in c and 'ご案内がまだ' not in c, c
+    await pg.wait_for_timeout(300); t = await pg.inner_text('#intakeList'); assert 'ご案内済み' in t and 'ご案内がまだ' not in t and (await pg.evaluate(KAZU))[0]['feeSaid'] is True
     assert not pg.errs, pg.errs[:3]; await b.close()
 if __name__ == '__main__':
     sys.exit(run(test, navi=True))

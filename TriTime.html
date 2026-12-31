@@ -552,7 +552,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-10</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-11</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -2889,6 +2889,12 @@ function feeBox(){
   if(!mae && window.TriTimeAnnai) window.TriTimeAnnai.shirase('前日の' + s.cut + '時を過ぎたキャンセルです。' + D().client + 'に、キャンセル料のご案内をお願いします。光っている枠の言葉を、そのままお伝えください。お伝えしたら、「ご案内しました」を押してください。', '#c_feeBox');
 }
 function renderJudge(){ judgeMain(); feeBox(); }
+/* 「ご案内した」：キャンセル受付の一覧と、利用者経過の両方にある。どちらで押しても、両方が替わる */
+function feeSaidBind(box){
+  box.querySelectorAll('[data-feesaid]').forEach(function(b){
+    b.addEventListener('click', function(){ var a = events(); a.forEach(function(e){ if(e.id === b.getAttribute('data-feesaid')){ e.feeSaid = true; e.feeSaidAt = nowLocal(); e.feeSaidBy = dev().me || ''; } }); saveEvents(a); renderIntakeList(); renderCourse(); });
+  });
+}
 function judgeMain(){
   var late = isLate($('c_date').value, $('c_recv').value);
   if(late == null){ $('c_judge').innerHTML = ''; return; }
@@ -3007,9 +3013,7 @@ function renderIntakeList(){
         (e.fee ? '<span class="tag amber">あり</span>' + (e.feeSaid === true ? '<br><small>ご案内済み</small>' : e.feeSaid === false ? '<br><span class="tag red">ご案内がまだ</span><br><button class="btn small" data-feesaid="' + esc(e.id) + '">ご案内した</button>' : '') : (e.late ? '<span class="tag gray">いただかない</span>' : '<span class="tag gray">なし</span>')) +
         '</td><td>' + esc(staffName(e.by)) + (e.fwdTo ? '→' + esc(staffName(e.fwdTo)) : '') + '</td><td><button class="btn small danger" data-del="' + esc(e.id) + '">取り消す</button></td></tr>';
     }).join('') + '</table></div>';
-  $('intakeList').querySelectorAll('[data-feesaid]').forEach(function(b){
-    b.addEventListener('click', function(){ var a = events(); a.forEach(function(e){ if(e.id === b.getAttribute('data-feesaid')){ e.feeSaid = true; e.feeSaidAt = nowLocal(); e.feeSaidBy = dev().me || ''; } }); saveEvents(a); renderIntakeList(); });
-  });
+  feeSaidBind($('intakeList'));
   $('intakeList').querySelectorAll('[data-del]').forEach(function(b){
     b.addEventListener('click', function(){
       if(!confirm('この受付の記録を取り消しますか？')) return;
@@ -3081,7 +3085,7 @@ function renderCourse(){
   var today = ymd(new Date());
   $('courseLine').innerHTML = ev.map(function(e){
     var b = '';
-    if(e.type === 'cancel') b = (e.time ? esc(e.time) + 'の訪問。' : '') + '理由「' + esc(e.words) + '」（' + esc(e.cat) + '）。' + (e.late ? '前日' + settings().cut + '時以降の連絡' : '前日までの連絡') + (e.fee ? '・キャンセル料あり' : '') + '。受けた人：' + esc(staffName(e.by)) + (e.fwdTo ? '→' + esc(staffName(e.fwdTo)) : '');
+    if(e.type === 'cancel') b = (e.time ? esc(e.time) + 'の訪問。' : '') + '理由「' + esc(e.words) + '」（' + esc(e.cat) + '）。' + (e.late ? '前日' + settings().cut + '時以降の連絡' : '前日までの連絡') + (e.fee ? '・キャンセル料あり' : '') + '。受けた人：' + esc(staffName(e.by)) + (e.fwdTo ? '→' + esc(staffName(e.fwdTo)) : '') + (e.fee && e.feeSaid === true ? ' <span class="tag green">キャンセル料：ご案内済み</span>' : e.fee && e.feeSaid === false ? ' <span class="tag red">キャンセル料：ご案内がまだ</span> <button class="btn small" data-feesaid="' + esc(e.id) + '">ご案内した</button>' : '');
     if(e.type === 'promise' || e.type === 'monitor') b = esc(staffName(e.staffId)) + '。やったこと「' + esc(e.did || '—') + '」／次回の約束「' + esc(e.next || '—') + '」';
     if(e.type === 'doctor') b = esc(staffName(e.staffId)) + 'が確認。気を付けて見ること「' + esc(e.a1 || '—') + '」／サイン「' + esc(e.a2 || '—') + '」／すぐ連絡「' + esc(e.a3 || '—') + '」／キャンセルが続いたとき「' + esc(e.a4 || '—') + '」';
     if(e.type === 'refusal'){
@@ -3100,7 +3104,7 @@ function renderCourse(){
       saveEvents(a); renderCourse();
     });
   });
-  refPlansBind($('courseLine'), renderCourse);
+  refPlansBind($('courseLine'), renderCourse); feeSaidBind($('courseLine'));
   $('courseLine').querySelectorAll('[data-wd]').forEach(function(btn){
     btn.addEventListener('click', function(){
       if(!confirm('この拒否の記録を取り下げますか？（記録は消えず、取り下げ済みとして残ります）')) return;

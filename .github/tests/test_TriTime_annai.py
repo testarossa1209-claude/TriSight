@@ -62,7 +62,7 @@ async def test(p):
     # ② 案内の文の「」の中が、画面の文字にあるか
     G = annai[annai.index('  var G = {'):annai.index('  G.rq = G.req;')]
     tag = re.sub(r'<[^>]+>', '', src).replace('&nbsp;', ' ')
-    for n in sorted(set(re.findall(r'「([^」"+]+)」', G))): assert n in tag or n == '明日10時 会議', '画面に無い名前を案内しています：「%s」' % n
+    for n in sorted(set(re.findall(r'「([^」"+]+)」', G))): assert n in tag or n in ('明日10時 会議', '12月20日に毛がにを2杯、楽天カード、30日に届く'), '画面に無い名前を案内しています：「%s」' % n
     for s in re.findall(r'\["#([\w]+)', G): assert 'id="%s"' % s in src or "'%s'" % s in src or s.startswith('tab-'), '案内の指す所が画面にありません：#' + s
 
     # ⑦ 画面の元に書いてある全部のボタン（データがある時だけ出る物も）に、説明がある

@@ -126,7 +126,7 @@ async def test(p):
     for q in ('[data-tab=mysch]', '[data-tab=plan]'):
         await pg.evaluate("q => document.querySelector('#tabs ' + q).click()", q); await pg.wait_for_timeout(400)
         if q == '[data-tab=plan]': await pg.evaluate("document.getElementById('np_onlyBtn').click()"); await pg.wait_for_timeout(300)
-        v = await pg.evaluate("[...document.querySelectorAll('.sideTabs .ssTab')].filter(e => e.offsetParent).map(e => e.id)"); assert v == ['kcTab'], q + ' で出ているつまみ：' + str(v)
+        v = await pg.evaluate("[...document.querySelectorAll('.sideTabs .ssTab')].filter(e => e.offsetParent).map(e => e.id)"); assert v == ['kcTab', 'koTab'], q + ' で出ているつまみ：' + str(v)
         await pg.click('#kcTab'); await pg.wait_for_timeout(400); assert await pg.is_visible('#kcCal') and (await pg.evaluate("document.getElementById('kcPanel').getBoundingClientRect().right")) <= 1301, q + ' で引き出しが開きません'
         await pg.click('#kcClose'); await pg.wait_for_timeout(300)
     assert not s.errs, '画面の中で誤り：' + str(s.errs[:3])

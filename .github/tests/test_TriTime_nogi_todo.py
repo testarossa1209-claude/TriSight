@@ -23,9 +23,9 @@ async def test(p):
     assert await pg.evaluate("document.body.classList.contains('ngMode')"), '野木画面（経営企画部ページ）が開いていません'
     before = await tabs(pg); assert before, '引き出しのつまみが最初から出ていません'
     await pg.click('#np_onlyBtn'); await pg.wait_for_timeout(300)
-    assert await tabs(pg) == ['kcTab'], '野木専用の表示で、会社予定のほかの引き出しのつまみが残っています：' + str(await tabs(pg))
+    assert await tabs(pg) == ['kcTab', 'koTab'], '野木専用の表示で、会社予定と購入の記録のほかの引き出しのつまみが残っています：' + str(await tabs(pg))
     await pg.reload(); await pg.wait_for_timeout(2500)
-    assert await tabs(pg) == ['kcTab'], '開き直すと野木専用の表示が外れました'
+    assert await tabs(pg) == ['kcTab', 'koTab'], '開き直すと野木専用の表示が外れました'
     await pg.click('#np_onlyBtn'); await pg.wait_for_timeout(300)
     assert await tabs(pg) == before, '元に戻しても引き出しが戻りません：' + str(await tabs(pg))
     # やること

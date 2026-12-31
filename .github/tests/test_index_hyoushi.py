@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """表紙とご挨拶の帯の高さ（2026-12-31 17:28 の宏史さんの指摘「3分の1くらい、あずさの帯が出ています」「表紙も立て幅を使いすぎ」「説明はナビがすればいい」）
-① 表紙に説明書きと「まとめて認証する」が無い。本体・6つの子・共通の部品が、1024×768 の1画面に入る
+① 表紙に説明書き・「まとめて認証する」・版の一覧が無い（版の一覧は 17:49 の指摘）。本体・6つの子・共通の部品が、1024×768 の1画面に入る
 ② 「AI連携オプション」を押すと、ボタンが出て、あずさが声と文で説明する。もう一度押すと閉じる
 ③ 「この件だけ開く」の行き先、「固定する」→ 固定中の帯 → 「固定を外す」が、これまでどおり効く
 ④ ご契約に画面が足されていたら、表紙を開いた時に、押さなくても認証済みになる
@@ -24,7 +24,7 @@ async def test(p):
         pg = await c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(base() + 'index.html'); await pg.wait_for_timeout(1500); await shot(pg, 'hyoushi.png')
         t = await pg.inner_text('body')
-        for x in ('開きたいものを選んで', 'まとめて認証', '基本は本体', '最初のずれで', '固定は、この端末'): assert x not in t, '表紙に「%s」が残っています' % x
+        for x in ('開きたいものを選んで', 'まとめて認証', '基本は本体', '最初のずれで', '固定は、この端末', 'Versions', '最新の版'): assert x not in t, '表紙に「%s」が残っています' % x
         assert await pg.evaluate("document.querySelector('#engList').getBoundingClientRect().bottom") <= 768 and await pg.locator('.mod').count() == 6, '1画面に入っていません'
         assert not await pg.is_visible('#optRow') and not await pg.is_visible('#tgBanso')
         assert await pg.evaluate("localStorage.getItem('trisight_open_tritime')") == '1', 'ご契約の画面が、認証済みになっていません'

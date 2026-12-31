@@ -224,7 +224,7 @@
     var n = ++SHO4.ban, l = [{ t: "ここは、起案作成窓です。4人の秘書が、得意な分野をお話しします。" }];
     Object.keys(TOKUI).forEach(function(k){ var t = TOKUI[k] + "が得意です。" + (AITE[k].pro && !pro() ? "プロバージョンのご契約で、お話しいただけます。" : "");
       l.push(k === B.tantou() ? { k: k, t: hito(k).name + "です。" + t, koe: [B.nanori(), t] } : { k: k, t: hito(k).name + "です。" + t }); });   /* あずさの名前は、読み違えないよう名乗りの録音で言う */
-    l.push({ t: "誰かを選ぶこともできます。選ぶときは、名前の札を押してください。" + (zen() ? "誰も選ばなければ、" + (menba().length === 4 ? "4人全員" : menba().length + "人") + "でお話を伺います。" : "いまは、" + (M.aite === "azusa" ? "私" : hito(M.aite).name) + "がお話を伺います。") });
+    l.push({ t: "誰かを選ぶこともできます。選ぶときは、名前の札を押してください。" });
     hush(); koeDe = false; B.stop(); SHO4.ima = "1"; M.yonB.textContent = "■ 紹介をとばす"; id("kianMado").scrollIntoView({ behavior: "smooth", block: "start" });
     function mi(i){ if(n !== SHO4.ban) return; if(i >= l.length){ yoninOwari(); return; } SHO4.bun = l[i].k ? "「" + l[i].t + "」" : l[i].t; yoninHikaru(l[i].k || ""); if(B.touring()) B.el.msg.textContent = SHO4.bun; }
     var p = null; mi(0);
@@ -272,7 +272,9 @@
   function watashi(k){ k = k || yaku(); var x = hito(k); return "あなたはトライサイトの「" + x.name + "」です。" + (x.tag ? "持ち味は「" + x.tag + "」。聞くときの目の付け所に生かしてください。" : "") + (AITE[k].mi ? AITE[k].mi + "という設定です。日本語は、聞き取りやすい、自然で丁寧な日本語。片言や、なまりをまねた話し方はしない。身の上の話を作らない。" : "")
     + (x.okite ? x.okite + "起案者が言っていない海外の話を、4つに分けた文に足さない。" : "")
     + "あなたが話せる言葉は、" + TS.kotobaMei(k) + "だけです（ほかの秘書は、" + TS.kotobaHyou() + "）。" + "起案者がまとめて話したことを読み、施策を考えるAIに渡すプロンプトを、起案者に代わって作ります。\n"; }
-  function kangaeru(t, nagai){ B.stop(); hush(); kangae = true; M.machi = !!nagai; M.dan++; M.koe = M.koeE = ""; kinshi(M, true); aiteE(); M.st.textContent = t; if(B.hai) B.hai(yaku() === B.tantou() ? undefined : hito(yaku()).voice); }
+  function kangaeru(t, nagai){ B.stop(); hush(); kangae = true; M.machi = !!nagai; M.dan++; M.koe = M.koeE = ""; kinshi(M, true); aiteE(); M.st.textContent = t; }
+  /* 2026-12-31 18:30（宏史さんの指摘「必ず『はい』と答えて、同じことを何回もいいます」「いちいち、だれだれに話してを言う必要はありません」）：考えている間は声を出さない。
+     答えるたびの「はい。」と「私が、〜しています。このままお待ちください。」をやめた。質問が出来た瞬間に、この声を切っていたのが、途切れて聞こえる元でもあった。声で話すのは、質問と、結果の一言だけ。様子は画面の文字で出す */
   function todokanaiM(e, mou){ todokanai(M, e, mou); aiteE(); }
   /* ---------- 全員に相談する ---------- */
   var ME = { azusa: "未来構想（どうなれば成功か、その先まで続く姿になっているか）", nagisa: "現実再現検証（現場で本当に起きていることか、人・時間・お金から見て本当に動かせるか）",
@@ -333,7 +335,7 @@
   function yomitoru(){
     if(M.kaisu - Math.min(M.wa, 2) >= SAIDAI){ matomeru(); return; }
     var hajimete = zen() && !(M.mikata && M.mikata.shin && M.mikata.moto === M.hanashi + "\n" + M.shiryo); if(hajimete){ M.shinko = "azusa"; M.mikata = null; }
-    kangaeru((hajimete ? dare() : hito(yaku()).name) + "が、お話を読んでいます…");
+    kangaeru("お話を読んでいます…");
     if(hajimete) mikata(kiku1); else kiku1();
   }
   function kiku1(){
@@ -377,7 +379,7 @@
   }
   /* 4つに分けてまとめる。naosu＝直す欄の名前、iken＝入れて直す一言を出した秘書 */
   function matomeru(naosu, iken){
-    kangaeru(hito(yaku()).name + (iken ? "が、" + hito(iken).name + "の意見を入れて直しています…" : "が、4つに分けてまとめています…"), true);
+    kangaeru(iken ? hito(iken).name + "の意見を入れて直しています…" : naosu ? "直しています…" : "まとめています…", true); M.naotta = !!(naosu || iken);
     var mae = M.mai ? maeBun() : "";
     var sys = watashi() + ZAIRYO + IRU + "いまは、4つに分けて書き上げる段です。質問はしません。\n" + MATOME
       + (naosu ? "\n\n起案者が「" + YON.filter(function(y){ return y[0] === naosu; })[0][1] + "」の直しを頼んでいます。最後の問と答が、その頼みです。前の答えと食い違うときは、最後の答えを正しいものとする。" + (mae ? "頼まれた所と、それに合わせて変わる所だけを直し、ほかは次の「前のまとめ」と同じ文にする。\n前のまとめ：\n" + mae : "【いま窓に書いてある文】を土台にする。") : "")
@@ -427,7 +429,7 @@
   }
   /* 1枚で見せる。「これでよい」を押すまで、窓には入れない */
   function mai(){
-    kara("mai"); var n = hito(yaku()).name, x = M.mai, nashi = 0, zenbu = ""; iu("4つに分けて、1枚にまとめました。合っていますか。");
+    kara("mai"); var n = hito(yaku()).name, x = M.mai, nashi = 0, zenbu = ""; iu("1枚にまとめました。合っていますか。");
     var h = el("div", "hanrei", "青い線＝" + n + "のまとめ　／　"); h.appendChild(el("i", "", "緑の字＝もとになった、ご本人の言葉")); h.appendChild(document.createTextNode("　／　黄色＝確かめていただきたい所")); M.box.appendChild(h);
     YON.forEach(function(y){
       var k = y[0], r = el("div", "maiR"), t = el("h4"); r.setAttribute("data-mai", k); t.appendChild(el("span", "", "▌" + y[2]));
@@ -447,7 +449,8 @@
     if(M.hito){ var hi = el("div", "maiR mkW"); hi.id = "kianHito"; M.box.appendChild(hi); hitoE(); }
     var g = el("div", "gyo"); M.yoi = btn("これでよい（4つの窓に入れる）", function(){ hush(); ireru(); }, "go"); g.appendChild(M.yoi); g.appendChild(btn("話を足す・直す", function(){ hush(); koeDe = false; hajime(); })); M.box.appendChild(g); stE(); if(zen() && M.mikata) M.box.appendChild(mikataE());
     /* まとめの中身は、周りに聞かれて困ることがあるので、声では読まない */
-    M.koe = "4つに分けて、1枚にまとめました。" + (nashi || su.length ? "黄色い所は、もとの言葉が見つからない所です。合っているか、確かめてください。" : x.waka.length ? "まだ分からないことは、分からないと書いておきました。" : "") + (M.hito && !M.hito.mae ? "ほかの" + Object.keys(M.hito.l).length + "人の見方は、下に届きます。" : "") + "違う所は、「ここは違う」を押して教えてください。よろしければ、「これでよい」を押してください。";
+    /* 押し方の説明は、1つの起案で初めの1回だけ */
+    M.koe = (M.naotta ? "直しました。" : M.maiMita ? "" : "1枚にまとめました。") + (nashi || su.length ? "黄色い所は、もとの言葉が見つからない所です。合っているか、確かめてください。" : "") + (M.maiMita ? "よろしければ、「これでよい」を押してください。" : "違う所は、「ここは違う」を押して教えてください。よろしければ、「これでよい」を押してください。"); M.maiMita = true; M.naotta = false;
     kawatta(); id("kianMado").scrollIntoView({ behavior: "smooth", block: "start" });   /* 上から読んでいただく（下のボタンへは送らない） */
   }
   /* 4つの窓へ入れる。書いてある窓は、先に確かめる。ベース資料は消さずに足す（前にここから入れた分だけは入れ替える） */
@@ -471,14 +474,15 @@
     if(!B.touring()) hanasu("4つの窓に入れました。読み直して、よろしければ、いちばん下の「ワークフロー実行」を押してください。");
     id("purpose").scrollIntoView({ behavior: "smooth", block: "center" });
   }
-  function shokika(){ hush(); koeDe = false; M.hanashi = M.shiryo = ""; M.yari = []; M.kaisu = M.wa = 0; M.mai = null; M.ireta = {}; M.kari = M.wakaran = false; M.mikata = M.hito = null; M.shinko = "azusa"; hajime(); }
+  function shokika(){ hush(); koeDe = false; M.hanashi = M.shiryo = ""; M.yari = []; M.kaisu = M.wa = 0; M.mai = null; M.ireta = {}; M.kari = M.wakaran = false; M.mikata = M.hito = null; M.maiMita = M.naotta = M.oshikata = false; M.shinko = "azusa"; hajime(); }
   /* 実行前の確かめで見つかった所を直す：窓の文を土台に、1つだけ聞いて、まとめ直す */
   function naosuKara(k, q){ M.mai = M.hito = null; toi({ q: q, naosu: k }); id("kianMado").scrollIntoView({ behavior: "smooth", block: "start" }); }
   function koeBun(){
     var my = IMA(); if(my.koeE || my.koe) return my.koeE || my.koe;
     if(my !== M || M.jotai !== "toi" || kangae) return "";
     var x = M.toi; if(!/[ぁ-んァ-ヶ]/.test(x.q)) return [x.q].concat(x.era && x.era.length ? x.era : x.rei || []).join(" ");   /* 日本語でない質問に、日本語のつなぎを混ぜない */
-    return (x.hatsu ? x.hatsu + "人の見方を出しました。" : "") + x.q + (x.era && x.era.length ? x.era.map(function(t, i){ return (i + 1) + "つ目、" + t; }).join("。") + "。近いものを押すか、お答えください。" : x.rei && x.rei.length ? "例えば、" + x.rei.join("、または、") + "、などです。" : "");
+    if(!M.oshikata && x.era && x.era.length) M.oshikata = x;   /* 「近いものを押すか」は、初めの質問でだけ言う */
+    return x.q + (x.era && x.era.length ? x.era.map(function(t, i){ return (i + 1) + "つ目、" + t; }).join("。") + "。" + (M.oshikata === x ? "近いものを押すか、お答えください。" : "") : x.rei && x.rei.length ? "例えば、" + x.rei.join("、または、") + "、などです。" : "");
   }
 
   /* 起案者が言っていない数字を拾う（全角・半角、漢数字は人・年などが続くときだけ、そろえて比べる） */
@@ -567,7 +571,7 @@
     var mado = [
       { key: key, when: function(){ return !!S && !!S.machi; }, talk: ["目的と、あなたとの間柄と、頼みたいことが、合っているかを見ています。"],
         text: "実行の前に、3つの欄に食い違いや足りない所が無いかを確かめています。このままお待ちください。" },
-      { key: key, when: function(){ return !S && kangae; }, text: function(){ return (zen() && !M.machi && !(M.mikata && M.mikata.shin) ? dare() : hito(yaku()).name) + (M.machi ? "が、4つに分けてまとめています。" : "が、お話を読んでいます。") + "このままお待ちください。"; } },
+      { key: key, when: function(){ return !S && kangae; }, voice: "", shizuka: 25000, text: function(){ return M.machi ? "まとめています。このままお待ちください。" : "お話を読んでいます。このままお待ちください。"; } },
       { key: key, when: function(){ return !!S || M.jotai === "toi" || M.jotai === "mai" || !!M.koeE; }, el: function(){ var my = IMA(); return my.koeE ? my.mou : my === M && M.jotai === "mai" && !M.box.querySelector(".kakuI") ? null : my.inp || my.yoi || null; },
         voice: function(){ hanasu(koeBun()); return ""; },   /* 声はここで出す。相手の声で話し、話し終わりを知って、続けて聞き取るため */
         text: function(){ var my = IMA(); return my.koeE || my.koe || M.toi.q + (M.toi.era && M.toi.era.length ? "近いものを押すか、光っている枠に、答えを書いてください。" : "光っている枠に、答えを書いてください。"); } }
@@ -576,7 +580,7 @@
       { key: "kianYonin", when: function(){ return M.jotai === "hajime" && (!!SHO4.ima || (!jibun && !Object.keys(RAN).some(v) && !yoninZumi() && B.voiceOn())); },
         voice: function(){ if(!SHO4.ima) yonin(); return ""; }, text: function(){ return SHO4.bun || "4人の秘書を紹介します。"; } },
       { key: "kianHajime", el: function(){ return M.inp; }, when: function(){ return M.jotai === "hajime" && !jibun && !Object.keys(RAN).some(v); },
-        text: function(){ return "起案作成窓です。" + (zen() ? dare() + "でお話を伺います。1人だけに相談するときは、名前の札を押してください。" : hito(M.aite).name + "がお話を伺います。") + "困っていることや事情を、順番を気にせず、そのまま話してください。書いても、声でもかまいません。資料も貼れます。終わったら、「渡す」と書いてある青いボタンを押してください。目的や立ち位置に分けるのは、こちらでいたします。"; } }
+        text: function(){ return "起案作成窓です。困っていることや事情を、順番を気にせず、そのまま話してください。書いても、声でもかまいません。資料も貼れます。終わったら、「渡す」と書いてある青いボタンを押してください。"; } }
     ];
     Object.keys(RAN).forEach(function(k){
       jido.push({ key: "jibun_" + k, el: function(){ return id(k); },
@@ -594,6 +598,6 @@
   Object.keys(AITE).forEach(function(k){ var a = AITE[k]; if(!a.e) return; var i = new Image(); i.onload = function(){ a.kao = "url(" + a.e + ") " + a.eKiri; [].forEach.call(document.querySelectorAll('#kianMado .tknK[data-kao="' + k + '"]'), function(e){ e.textContent = ""; e.style.background = a.kao; }); }; i.src = a.e; });
   (function(){ var e = id("btn"), b = btn("実行の前に、3つの欄を確かめる", kakunin, "tknB"); b.setAttribute("data-kian", "kakunin"); e.parentNode.insertBefore(b, e); })();
 
-  window.TriKian = { version: "2.4", setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; }, dan: dan, kakunin: kakunin, tashita: tashita, erabu: erabu, shokika: shokika,
+  window.TriKian = { version: "2.5", setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; }, dan: dan, kakunin: kakunin, tashita: tashita, erabu: erabu, shokika: shokika,
     busy: function(){ return kiiteru || (kangae && !IMA().machi); }, hush: hush };
 })();

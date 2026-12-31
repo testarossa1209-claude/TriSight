@@ -335,7 +335,12 @@
     + "#tgKikuLog p{margin:6px 0}#tgKikuLog b{color:#1f5aa6;margin-right:6px}#tgKikuSt{min-height:1.6em;padding:0 14px;font-size:12.5px;color:#5f6b7a}"
     + "#tgKiku .ft{display:flex;gap:6px;padding:8px 14px 12px}#tgKiku input{flex:1;min-width:0;font:inherit;font-size:16px;padding:7px 10px;border:1px solid #c9d1dc;border-radius:8px;background:#fff;color:#16213a}"
     + "#tgKiku button{font:inherit;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:8px;padding:6px 12px;cursor:pointer}"
-    + "@media (max-width:640px){#tgBanso{flex-wrap:wrap;gap:6px 10px;padding:6px 10px;font-size:15px}#tgBanso #tgBansoKao{width:56px;font-size:0}#tgBansoKao .tgKao{width:52px;height:52px}#tgBanso .tgMid{flex:1 1 60%}#tgBanso .tgSide{flex:1 1 100%;max-width:none}#tgNavi>div{padding:10px 12px 10px 92px;min-height:88px;max-height:70vh}#tgNavi .tgKao{left:12px;top:10px;width:70px;height:70px}#tgNaviMsg{font-size:16px}}"
+    /* 2026-12-31（宏史さんの指摘 17:28「3分の1くらい、あずさの帯が出ています」）：ご挨拶の帯を詰める。名前と挨拶を続けて書き、返事の欄に「声で答える」まで、その下の1段に残りのボタンと音量を全部並べる */
+    + "#tgNavi>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 16px 8px 112px;min-height:112px}#tgNavi .tgKao{left:16px;top:8px;width:80px;height:80px}"
+    + "#tgNavi .nm{position:absolute;left:0;top:90px;width:112px;text-align:center;font-size:10px;white-space:nowrap}#tgNaviMsg{flex:1 1 100%;font-size:16px;line-height:1.5;margin:0}#tgNaviSub{flex:1 1 100%}"
+    + "#tgNaviMsg{order:-2}#tgNaviSub{order:5}#tgNavi .mid{display:contents}#tgNavi .mid #tgHenji{order:-1;flex:1 1 100%;max-width:none;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}#tgHenji .mt{flex:1 1 100%;margin:0}#tgHenji .mt:empty{display:none}#tgHenji .gyo{flex:1 1 260px;margin:0;max-width:620px}#tgHenji .gyo+button{flex:none}"
+    + "#tgNavi .mid label{flex:0 1 300px;margin:0}#tgNavi .mt,#tgNavi .toi{flex:1 1 100%;margin:0}#tgNavi button,#tgNavi .tgVol{margin:0}#tgNavi button{font-size:14px;padding:5px 16px}#tgNavi #tgHjS{padding:6px 16px}#tgHjT{padding:6px 12px}"
+    + "@media (max-width:640px){#tgBanso{flex-wrap:wrap;gap:6px 10px;padding:6px 10px;font-size:15px}#tgBanso #tgBansoKao{width:56px;font-size:0}#tgBansoKao .tgKao{width:52px;height:52px}#tgBanso .tgMid{flex:1 1 60%}#tgBanso .tgSide{flex:1 1 100%;max-width:none}#tgNavi>div{padding:8px 10px 8px 10px;min-height:0;max-height:70vh}#tgNavi .nm{display:none}#tgNavi .tgKao{left:10px;top:8px;width:56px;height:56px}#tgNaviMsg{font-size:15px;padding-left:66px;min-height:56px;box-sizing:border-box}#tgNavi button{padding:5px 11px;font-size:13px}#tgNavi .tgVol input{width:80px}#tgHenji .gyo{flex:1 1 100%}}"
     /* 聞いている間の合図（2026-12-30 11:03 の宏史さんの指摘「絵を押して、マイクボタンを押さないと声では入力できません」：聞き取りは始まっていたが、合図が小さな灰色の文字だけだった） */
     + ".tgKiiteru{background:#d62828!important;border-color:#d62828!important;color:#fff!important;animation:tgKikiA 1.1s ease-in-out infinite}@keyframes tgKikiA{0%,100%{box-shadow:0 0 0 0 rgba(214,40,40,.55)}50%{box-shadow:0 0 0 9px rgba(214,40,40,0)}}"
     + ".tgKikuBun{color:#b42318!important;font-size:15px!important;font-weight:bold}"
@@ -663,7 +668,7 @@
     function kaiwa(aisatsuBun){
       var h = cfg.henji, n = 0, busy = false, hist = [{ role: "assistant", content: aisatsuBun }], toku = {};
       my.sawatta = false;
-      q(".mid").insertAdjacentHTML("beforeend", '<div id="tgHenji"><div class="mt">よろしければ、お返事をどうぞ。何もしなくても始まります。' + (h.chui || "") + '</div><div class="gyo"><input type="text" id="tgHjT" maxlength="200" autocomplete="off" aria-label="' + na("{名}への返事") + '"><button type="button" id="tgHjS">送る</button></div><button type="button" class="mini" id="tgHjM">🎤 声で答える</button></div>');
+      q(".mid").insertAdjacentHTML("beforeend", '<div id="tgHenji"><div class="mt">' + (h.chui || "") + '</div><div class="gyo"><input type="text" id="tgHjT" maxlength="200" autocomplete="off" placeholder="お返事をどうぞ（何もしなくても始まります）" aria-label="' + na("{名}への返事") + '"><button type="button" id="tgHjS">送る</button></div><button type="button" class="mini" id="tgHjM">🎤 声で答える</button></div>');
       function ima(){ return T === my && my.kai === toku && navi; }
       my.kai = toku;
       function sawaru(){ my.sawatta = true; }
@@ -1040,7 +1045,7 @@
   }
 
   window.TriBanso = {
-    version: "2.16",
+    version: "2.17",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,

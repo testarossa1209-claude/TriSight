@@ -88,7 +88,7 @@
   var ready = null;
   function parts(){
     if(!ready){
-      ready = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.15"))
+      ready = (window.TriVoice ? Promise.resolve() : load("TriVoiceEngine.js?v=2.16"))
         .then(function(){ return window.TriSecretaries ? null : load("TriSecretaries.js?v=1.9"); });
       ready.catch(function(){ ready = null; });
     }
@@ -1013,7 +1013,7 @@
   }
 
   window.TriBanso = {
-    version: "2.14",
+    version: "2.15",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,

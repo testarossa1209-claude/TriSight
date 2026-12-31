@@ -31,6 +31,8 @@ async def test(p):
     async def open_(f, yobi, w=1300, h=900):
         c = await b.new_context(viewport={'width': w, 'height': h}, service_workers='block')
         await c.route('**/api/*', gate); await c.route('**/api/tts*', tts); await c.route('**/api/openai*', ans); await c.route('**/api/anthropic*', ans)
+        async def nashi(r): await r.fulfill(status=404, body='')
+        await c.route('**/azusa_nanori.wav', nashi)   # 2026-12-31：あずさの名乗りは録音が鳴る（#416）。この試験は、作る声の文を見るので、録音が無い時の動きで確かめる
         await c.add_init_script(FAKE_AUDIO + D % '2026, 11, 30, 9, 30' + "try{ if(!localStorage.getItem('tribanso_yobina')) localStorage.setItem('tribanso_yobina', %s); }catch(_){}" % json.dumps(json.dumps({'_': yobi})))
         pg = await c.new_page(); pg.on('pageerror', lambda e: errs.append(f + '：' + str(e))); await pg.goto(base() + f); await pg.wait_for_timeout(1000)
         if await pg.query_selector('#ogGo'): await pg.click('#ogGo')
@@ -50,7 +52,7 @@ async def test(p):
                 await pg.fill('#tgHjT', '寒いですね'); await pg.click('#tgHjS'); await pg.wait_for_function("() => /そうですね/.test(" + MSG + ")", timeout=9000)
                 assert '花子' not in ai[-1] and 'トライゲイトナビゲーターのなぎさです' in ai[-1], 'AIに渡す文が違います：' + ai[-1][-400:]
             # ⑥
-            h = open(os.path.join(ROOT, f), encoding='utf-8').read().replace('"こちらは、" + (office() ? "" : "訪問・勤務") + "', '"こちらは、訪問・勤務'); sh = 'こちらは、' + SHOKAI[f] + 'です。'; assert h.count(sh) == 1 and h.count('"こちらは、') == 1, f + ' の紹介の文が違います'
+            h = ''.join(open(os.path.join(ROOT, x), encoding='utf-8').read() for x in ([f, 'TriTimeAnnai.js'] if f == 'TriTime.html' else [f])).replace('"こちらは、" + (office() ? "" : "訪問・勤務") + "', '"こちらは、訪問・勤務'); sh = 'こちらは、' + SHOKAI[f] + 'です。'; assert h.count(sh) == 1 and h.count('"こちらは、') == 1, f + ' の紹介の文が違います'
             if f in ('TriGate.html', 'TriTime.html', 'TriSight_v5.html'):
                 await pg.evaluate("() => { const b = document.getElementById('tgNaviGo'); if(b) b.click(); }"); await pg.wait_for_timeout(600)
                 await pg.evaluate("() => { const b = document.getElementById('tgNaviGo'); if(b) b.click(); }")

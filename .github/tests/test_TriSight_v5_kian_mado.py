@@ -49,8 +49,9 @@ async def test(p):
         await pg.wait_for_selector('.launch-btn.tgGlow', timeout=8000); await pg.click('.launch-btn')
         await pg.wait_for_selector('#kianHanashi.tgGlow', timeout=8000); assert '起案作成窓' in await pg.evaluate(MSG)
         assert not await pg.query_selector('#tkn') and await pg.locator('text=あずさと一緒に書く').count() == 0, '欄ごとの質問が残っています'
-        assert await pg.locator('.aite button').count() == 4 and await pg.get_attribute('[data-aite=azusa]', 'aria-checked') == 'true' and 'えりさ' in await pg.inner_text('.aite'), '相手の札が違います'
+        assert await pg.locator('.aite button').count() == 4 and await pg.get_attribute('[data-aite=zenin]', 'aria-checked') == 'true' and 'えりさ' in await pg.inner_text('.aite'), '相手の札が違います'
         await shot('mado_1.png')
+        await pg.click('[data-aite=azusa]')   # 初めは全員（2026-12-31-06。全員の形は test_kian_zenin）。ここから先は、あずさとの1対1を見る
         await osu('あずさに渡す'); assert '話を書くか' in await pg.inner_text('#kianBox .st') and not okutta
         # ①② 話す→聞く
         await pg.fill('#kianHanashi', '訪問看護の利用者が40人のまま半年増えない。私は管理者です。挨拶回りはしたが紹介が来ない。来年こそ増やしたい。')

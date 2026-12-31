@@ -105,7 +105,7 @@ pre.out{white-space:pre-wrap;font-size:12px;font-family:var(--font-mono);backgro
     <div style="font-size:20px;font-weight:500">基本情報シート</div>
   </div>
   <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">発行：合同会社トライサイト</div>
-  <div style="font-size:11px;color:var(--text-muted);margin-top:2px"><span data-tv-row>版 <span id="verLabel">2026-12-31-05</span></span> <span id="verMsg"></span></div>
+  <div style="font-size:11px;color:var(--text-muted);margin-top:2px"><span data-tv-row>版 <span id="verLabel">2026-12-31-06</span></span> <span id="verMsg"></span></div>
   <div style="border-top:1px solid var(--border-strong);margin:8px 0 12px"></div>
   <!-- 2026-10-19：認証コードで端末どうし共有する（宏史さんの指示）。印を付けた端末だけが共有する。部品は TriSheetSync.js -->
   <div id="tssBox" style="margin:0 0 12px;padding:10px 12px;border:0.5px solid var(--border-accent);border-radius:var(--radius);background:var(--surface-1);font-size:13px">
@@ -175,6 +175,8 @@ pre.out{white-space:pre-wrap;font-size:12px;font-family:var(--font-mono);backgro
   </div>
   <pre class="out" id="out" style="display:none"></pre>
 </div>
+<script src="TriCareerUp.js?v=1.0"></script>
+<script src="TriJinji.js?v=1.0"></script>
 <script>
 const P47='北海道,青森県,岩手県,宮城県,秋田県,山形県,福島県,茨城県,栃木県,群馬県,埼玉県,千葉県,東京都,神奈川県,新潟県,富山県,石川県,福井県,山梨県,長野県,岐阜県,静岡県,愛知県,三重県,滋賀県,京都府,大阪府,兵庫県,奈良県,和歌山県,鳥取県,島根県,岡山県,広島県,山口県,徳島県,香川県,愛媛県,高知県,福岡県,佐賀県,長崎県,熊本県,大分県,宮崎県,鹿児島県,沖縄県';
 const PREFS=P47.split(',');
@@ -402,6 +404,20 @@ function roKjHTML(r){
     +RO_DEPT.split('|').map(x=>{const main=x===r.dept;return '<label'+(main?' class="off" title="所属部門です"':'')+'><input type="checkbox" data-kj="'+esc(x)+'"'+(a.indexOf(x)>=0?' checked':'')+(main?' disabled':'')+'>'+esc(x)+(main?'（所属）':'')+'</label>';}).join('')
     +'</div></details>';
 }
+/* 2026-12-31：正社員にする予定日を入れた人だけ、キャリアアップ助成金の4つの時期を1行で出す（計算は TriCareerUp.js） */
+function roPay(){return val['給与の締めと支給']||{};}
+function roCuHTML(r){
+  if(!r.conv||!window.TriCareerUp)return '';
+  const ok=window.TriJinji&&TriJinji.payOk(roPay()),c=TriCareerUp.calc(r,ok?roPay():{}),d=TriCareerUp.hi;if(!c.w1)return '';
+  return '入職から6か月たつ日：'+(c.six?d(c.six):'入職日を入れると出ます')+(c.early?' <b style="color:var(--text-danger)">予定日が、6か月たつ前です</b>':'')
+    +'　／　計画の届出の期限：<b>'+d(c.planBy)+'</b>　／　'+(ok?'正社員にした後の6か月の賃金：'+d(c.st)+'〜'+d(c.end6)+'　／　申請できる期間：<b>'+d(c.w1.from)+'〜'+d(c.w1.to)+'</b>':'賃金の期間と、申請できる期間：下の「給与の締め日と支給日」を入れると出ます');
+}
+function roPayHTML(){
+  const p=roPay(),o=(a,v)=>'<option value="">選ぶ</option>'+a.map(x=>'<option value="'+x[0]+'"'+(v!==''&&v!=null&&String(v)===String(x[0])?' selected':'')+'>'+x[1]+'</option>').join('');
+  const day=[[0,'末日']].concat(Array.from({length:30},(_,i)=>[i+1,(i+1)+'日']));
+  return '<div id="roPay" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13px"><b>給与の締め日と支給日</b>'
+    +'<label>締め日 <select data-rp="close" style="width:auto">'+o(day,p.close)+'</select></label><label>支給の月 <select data-rp="payM" style="width:auto">'+o([[0,'当月'],[1,'翌月'],[2,'翌々月']],p.payM)+'</select></label><label>支給日 <select data-rp="payD" style="width:auto">'+o(day,p.payD)+'</select></label></div>';
+}
 function rosterHTML(){
   const a=roList();
   const sel=(o,cur,ph)=>'<option value="">'+ph+'</option>'+o.split('|').map(x=>'<option'+(x===cur?' selected':'')+'>'+esc(x)+'</option>').join('')+(cur&&o.split('|').indexOf(cur)<0?'<option selected>'+esc(cur)+'</option>':'');
@@ -424,18 +440,23 @@ function rosterHTML(){
       +'<select data-rf="post" aria-label="役職">'+sel(RO_POST,r.post||'','役職：なし')+'</select>'
       +roKjHTML(r)
       +'<label><input type="checkbox" data-rf="mgr"'+(r.mgr?' checked':'')+'>管理者</label>'
+      +'<label title="雇い入れた日">入職日<input type="date" data-rf="join" value="'+esc(r.join||'')+'" aria-label="入職日"></label>'
+      +'<label title="正社員にする予定の人だけ入れます">正社員にする予定日<input type="date" data-rf="conv" value="'+esc(r.conv||'')+'" aria-label="正社員にする予定日"></label>'
       +'<label title="退職した人だけ入れます">退職日<input type="date" data-rf="out" value="'+esc(r.out||'')+'" aria-label="退職日"></label>'
       +'<input type="tel" data-rf="tel" inputmode="tel" value="'+esc(r.tel||'')+'" placeholder="携帯電話番号" aria-label="携帯電話番号" style="flex:1 1 150px;width:auto">'
       +'<input type="email" data-rf="mail" inputmode="email" value="'+esc(r.mail||'')+'" placeholder="メールアドレス" aria-label="メールアドレス" style="flex:2 1 200px;width:auto">'
-      +'<button type="button" data-rodel="1">外す</button></div>';
+      +'<button type="button" data-rojin="'+esc(r.id||'')+'">人事の記録</button>'
+      +'<button type="button" data-rodel="1">外す</button><div class="nt" data-rocu="1" style="flex:1 1 100%;margin:0">'+roCuHTML(r)+'</div></div>';
   });
   if(!a.length)h+='<div class="nt">まだ登録がありません。「職員を追加」で一人ずつ入れてください。</div>';
   h+='</div><div style="margin-top:6px"><button type="button" id="roAdd">職員を追加</button></div>';
+  h+=roPayHTML();
   h+='<div class="nt" id="roCountNote"></div>';
   const oldK=a.filter(r=>r&&r.job==='介護職').length;
   h+='<div class="nt">介護職は資格ごとに選びます（介護福祉士・実務者研修修了・初任者研修修了・資格なし）。加算の条件や処遇改善加算の分配で使います（2026-10-25）。'+(oldK?'<span style="color:var(--text-warning)">資格の入っていない「介護職」のままの人が '+oldK+'人います。資格の入った職種を選び直してください。</span>':'')+'</div>';
   h+='<div class="nt">「携帯電話番号」「メールアドレス」は、トライタイムでキャンセル・予定変更を担当の職員へ、事務局からの周知を全職員へ届けるときの連絡先です。職員の端末の名簿の画面には出ません（2026-11-02）。</div>';
   h+='<div class="nt">「管理者」は、事業所の管理者（訪問看護ステーションの管理者など）に付ける印です。</div>';
+  h+='<div class="nt">「入職日」は雇い入れた日です。「正社員にする予定日」は、正社員にする予定の人だけに入れます。入れると、キャリアアップ助成金（正社員化コース）の時期が、その人の行の下に出ます。「人事の記録」には、契約や賃金の移り変わりを、合言葉で鍵をかけて置きます（2026-12-31）。</div>';
   h+='<div class="nt">「退職日」は、退職した人だけに入れます。退職した人は「外す」を押さずに退職日を入れてください。名簿に残ったまま、退職日の翌日から従業員数に数えず、トライタイムの担当や選ぶ欄からも外れます。過去の記録は、そのまま残ります（2026-10-29）。</div>';
   h+='<div class="nt">「所属部門」は、トライタイムで部署ごとに予定を組むときの担当の分け方になります（2026-10-19）。選んでいない人は、職種から部署を当てます。</div>';
   h+='<div class="nt">「兼務する部署」は、所属部門のほかに横断して入る部署です。押すと部署の一覧が開くので、入る部署に印を付けてください。トライタイムでは、兼務先の部署の画面でも、この職員を担当として選べます（2026-10-26）。</div>';
@@ -443,6 +464,11 @@ function rosterHTML(){
 }
 function hookRoster(){
   const t=document.getElementById('roTbl');if(!t)return;
+  document.querySelectorAll('#roPay [data-rp]').forEach(e=>{e.onchange=()=>{
+    val['給与の締めと支給']=Object.assign({close:'',payM:'',payD:''},roPay(),{[e.dataset.rp]:e.value});
+    t.querySelectorAll('.ro[data-ro]').forEach(tr=>{tr.querySelector('[data-rocu]').innerHTML=roCuHTML(roList()[+tr.dataset.ro]);});save();};});
+  t.querySelectorAll('[data-rojin]').forEach(b=>{b.onclick=()=>TriJinji.hiraku(roList()[+b.closest('.ro').dataset.ro]);});
+  if(window.TriJinji)TriJinji.shirushi();
   t.querySelectorAll('.ro[data-ro]').forEach(tr=>{
     const r=roList()[+tr.dataset.ro];
     tr.querySelectorAll('[data-rf]').forEach(e=>{
@@ -451,12 +477,14 @@ function hookRoster(){
       if(f==='tel'||f==='mail')e.addEventListener('blur',()=>{const v=f==='tel'?roTelNorm(e.value):roMailNorm(e.value);if(v!==e.value){e.value=v;r[f]=v;}e.style.outline=(v&&!(f==='tel'?/^0\d{9,10}$/.test(v.replace(/-/g,'')):/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)))?'2px solid #d9534f':'';e.title=e.style.outline?(f==='tel'?'10桁か11桁の番号を入れてください':'＠の入った形で入れてください'):'';});
       e.oninput=e.onchange=()=>{r[f]=f==='mgr'?e.checked:e.value;
         if(f==='dept'){r.sub=roSub(r);tr.querySelectorAll('[data-kj]').forEach(c=>{const main=c.dataset.kj===r.dept;c.disabled=main;if(main)c.checked=false;c.parentNode.classList.toggle('off',main);c.parentNode.lastChild.textContent=c.dataset.kj+(main?'（所属）':'');});const sm=tr.querySelector('[data-kjsum]');if(sm)sm.textContent=roKjLabel(r)+' ▾';}
+        if(f==='join'||f==='conv')tr.querySelector('[data-rocu]').innerHTML=roCuHTML(r);
         roRecount();};
     });
     tr.querySelectorAll('[data-kj]').forEach(c=>{
       c.onchange=()=>{r.sub=[].slice.call(tr.querySelectorAll('[data-kj]:checked')).map(x=>x.dataset.kj).filter(x=>x!==r.dept);const sm=tr.querySelector('[data-kjsum]');if(sm)sm.textContent=roKjLabel(r)+' ▾';roRecount();};
     });
     tr.querySelector('[data-rodel]').onclick=()=>{
+      if(window.TriJinji&&TriJinji.aru(r.id)){alert('「'+r.name+'」には、鍵のかかった人事の記録があるため、外せません。\n\n退職した人は、外さずに「退職日」を入れてください。間違えて足した行なら、先に「人事の記録」を開いて「この人の記録を消す」を押してください。');return;}
       if(String(r.name||'').trim()&&!confirm('「'+r.name+'」を職員名簿から外しますか？（トライタイムで読み込むと、トライタイムの名簿からも外れます。これまでの記録は残ります）\n\n退職した人は、外さずに「退職日」を入れてください。名簿に残り、退職日の翌日から従業員数に数えず、トライタイムの担当からも外れます。'))return;
       roList().splice(+tr.dataset.ro,1);draw();
     };
@@ -1369,7 +1397,7 @@ const CHG=[
   ['職員の入退職・職種・雇用形態（職員名簿）',['職員名簿','従業員数（合計）','うち正社員','うち非常勤']]
 ];
 const CHG_ROSTER=CHG.length-1;
-const KEYLABEL={__offices:'事業所の加算区分・440万円以上の人数',__rew:'トライリワードの年度ごとの数値',職員名簿:'職員名簿'};
+const KEYLABEL={__offices:'事業所の加算区分・440万円以上の人数',__rew:'トライリワードの年度ごとの数値',職員名簿:'職員名簿','給与の締めと支給':'給与の締め日と支給日'};
 function fyStart(){const d=new Date();const y=d.getMonth()>=3?d.getFullYear():d.getFullYear()-1;return y+'-04-01';}
 function dueKeys(org){
   const fd=(org&&org.meta&&org.meta.fd)||{},fs=fyStart();
@@ -1765,7 +1793,7 @@ window.addEventListener('storage',e=>{
 </script>
 <!-- 2026-10-15：共通の音声入力（右下のマイク。押した欄へ話した文字を入れる） -->
 <script src="TriVoiceEngine.js?v=2.16"></script>
-<script>if(window.TriVoice)TriVoice.dictation({ exclude:'#r_職員名簿' });</script>
+<script>if(window.TriVoice)TriVoice.dictation({ exclude:'#r_職員名簿, #jinBox' });</script>
 <script>
 (function(){
   var KEY="trisight_open_trisheet",CKEY="trisight_open_trisheet_code",PRODUCT="trisheet",NAME="基本情報シート";
@@ -1815,7 +1843,7 @@ window.addEventListener('storage',e=>{
 <!-- 2026-12-30：声の伴走（あずさ）。この画面の案内の順番・言葉・使い方だけを書く。声・帯は TriBanso.js、始め方と守りは TriBansoHajime.js -->
 <script src="TriBanso.js?v=2.15"></script>
 <script src="TriTsukai.js?v=1.1"></script>
-<script src="TriTsukai_TriSheet.js?v=1.0"></script>
+<script src="TriTsukai_TriSheet.js?v=1.1"></script>
 <script src="TriBansoHajime.js?v=1.3"></script>
 <script>
 (function(){

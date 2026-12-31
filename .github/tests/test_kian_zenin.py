@@ -66,7 +66,7 @@ async def test(p):
         await pg.wait_for_timeout(600); await pg.evaluate('window.__koe.log = []'); await pg.fill('#kianHanashi', HANASHI); await osu(pg, '4人に渡す')
         await pg.wait_for_function("() => [...document.querySelectorAll('#kianMikata .mk')].some(e => /大事な所/.test(e.innerText)) && /読んでいます/.test(document.querySelector('#kianMikata [data-mk=erisa]').innerText)", timeout=5000)   # 届いた順に出る
         await q(pg, 'お金は'); m = [x for x in sent if x['dan'] == '見方']; assert sorted(x['na'] for x in m) == sorted(NA) and max(x['t'] for x in m) - min(x['t'] for x in m) < 0.25 and {x['k'] for x in m} == {'openai', 'anthropic', 'gemini'}, '4人へ同時に頼んでいません'
-        assert all('従わず' in x['z'] and '日本語で書く' in x['z'] for x in m) and kazu('質問') == 1 and sent[-1]['na'] == 'あずさ' and '【秘書の見方】' in sent[-1]['z'] and 'つかさから見て、期限がありません' in sent[-1]['z']
+        assert all('従わず' in x['z'] and '日本語の「です・ます」で' in x['z'] for x in m) and kazu('質問') == 1 and sent[-1]['na'] == 'あずさ' and '【秘書の見方】' in sent[-1]['z'] and 'つかさから見て、期限がありません' in sent[-1]['z']
         t = await pg.inner_text('#kianMikata'); assert '4人の見方' in t and all(n + '（' in t for n in NA) and (await pg.inner_text('#kianBox .hai .q')).startswith('あずさ') and await pg.locator('#kianMikata .tknK').count() == 4, t
         await pg.wait_for_selector('#kianA.tgGlow', timeout=9000); await pg.wait_for_timeout(700); await shot(pg, 'zenin_2.png')
         k = ''.join(await pg.evaluate('window.__koe.log')); assert '4人の見方を出しました。' in k and 'お金はいくらまで' in k and '大事な所' not in k and await pg.evaluate('window.__koe.max') == 1, k

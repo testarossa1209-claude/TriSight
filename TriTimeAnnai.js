@@ -118,8 +118,9 @@
   function shoMachi(){ B.end(true); B.stop(); last = { k: "plan" }; B.text(kirokuA() ? "今日の訪問を見て、お出かけください。訪問が終わったら、「記録を書く」を押してください。" : "今日の訪問を見て、お出かけください。分からないときは、私の絵を押してください。");
     B.note(""); B.el.next.innerHTML = botan(["mata", "もう一度聞く"]); }
   /* 30回目に聞く */
+  var KIKU30 = "まだ、不安なところはありますか？「あります」か「大丈夫です」の、どちらかを押してください。";
   function shoKiku(){
-    var t = "まだ、不安なところはありますか？「あります」か「大丈夫です」の、どちらかを押してください。";
+    var t = KIKU30;
     yameru(); B.end(true); B.stop(); B.text(t); B.note(""); if(SHO) SHO.style.display = "none"; B.el.next.innerHTML = botan(["fuan", "あります", 1]) + botan(["daijobu", "大丈夫です", 1]); B.say(t);
   }
   function shoKotae(k){
@@ -809,6 +810,8 @@
     },
     /* 画面の側から、その場で1つお願いする時（キャンセル料のご案内など）。いまの案内は止める */
     shirase: function(t, q){ if(!B || tomeru) return; if(run && run.k) sumiNi(run.k); yameru(); B.stop(); B.end(true); B.text(t); B.note(""); B.el.next.innerHTML = botan(["mata", "この画面の使い方"]); B.glow(pick(q)); B.say(t); },
+    /* ご挨拶の次に話す、初めの一文 */
+    hajime: function(){ B = B || window.TriBanso; var s = shoshin(); return !s ? hitomawari()[0].t : s.kiku ? KIKU30 : sumi("_sho" + dare()) ? "" : shoMawari(s)[0].t; },
     /* 「ナビはいらない」を押した時 */
     stop: function(){ tomeru = true; if(SHO){ SHO.remove(); SHO = null; } shimeru(); if(B) yameru(); },
     /* つかさに「この画面の使い方」と聞かれた時の答え（AIを待たない） */

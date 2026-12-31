@@ -271,8 +271,16 @@
   function say(text, o){   /* o.koe＝案内の担当とは別の声で話すとき（起案作成窓の相手・2026-12-31） */
     if(cfg.quiet || !on() || !text || (cfg.busy && cfg.busy())) return null;
     /* o.wake＝長い答えは、初めの一文だけ先に声にして、残りを作る間に話し始める（2026-12-31 8:15） */
-    if(o && o.wake){ var l = wakeru(text); if(l.length > 1){ enqueue(l[0], o); return enqueue(l[1], o).catch(damekoe); } }
+    if(o && o.wake){ var l = wakeru(text); if(l.length > 1) return minna([enqueue(l[0], o).catch(damekoe), enqueue(l[1], o).catch(damekoe)]); }
     return enqueue(text, o).catch(damekoe);
+  }
+  /* 続けて並べた声が全部終わったら解ける。1つでも出なかったら { dame:… } */
+  function minna(l){ return Promise.all(l).then(function(r){ return r.filter(function(x){ return x && x.dame; })[0]; }); }
+  /* 帯の案内で声が出なかった時（2026-12-31 21:10 の宏史さんの指摘「最初の挨拶が終わった次のアナウンスが飛ぶんですよ」）：黙って次へ進まず、止まって、押すのを待つ */
+  var TOMARI = null;
+  function tomaru(mou, tsugi){
+    TOMARI = { mou: mou, tsugi: tsugi }; note("声が出ませんでした。「もう一度聞く」を押すか、上の文を読んで「次へ進む」を押してください。");
+    nx.innerHTML = '<button type="button" data-bs="tmou">もう一度聞く</button><button type="button" class="go" data-bs="ttsugi">次へ進む</button>';
   }
   function damekoe(){ return { dame: "koe" }; }   /* 声を作れなかった、と呼んだ側に知らせる */
   function wakeru(t){
@@ -462,7 +470,10 @@
       msg.textContent = dsp(u.text);
       glow(pickEl(u.el));
       var p = say(u.text, { oku: true });
-      if(k + 1 < x.subs.length) Promise.resolve(p).then(function(){ setTimeout(function(){ go(k + 1); }, p ? 400 : Math.max(1800, Math.min(7000, u.text.length * 110))); });
+      if(k + 1 < x.subs.length) Promise.resolve(p).then(function(v){
+        if(w.tok !== my) return;
+        if(v && v.dame){ var moto = nx.innerHTML, modosu = function(i){ return function(){ if(w.tok !== my) return; note(""); nx.innerHTML = moto; go(i); }; }; tomaru(modosu(k), modosu(k + 1)); return; }
+        setTimeout(function(){ go(k + 1); }, p ? 400 : Math.max(1800, Math.min(7000, u.text.length * 110))); });
     })(0);
     if(x.last) W = null;
   }
@@ -509,7 +520,8 @@
     var my = { talking: null, iv: 0 }, t0 = Date.now(), p; T = my;
     note(""); text(cfg.nanori); nx.innerHTML = ""; glow(part("tgBansoSet"));   /* いらない方のために、押す所を光らせておく */
     p = say(cfg.nanori, { oku: true }); my.talking = p; sakini(hitotsume(steps));
-    Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null;
+    Promise.resolve(p).then(function(v){ if(my.talking === p) my.talking = null; if(T !== my) return;
+      if(v && v.dame){ tomaru(function(){ nanoru(steps); }, function(){ if(T === my) tourGo(steps); }); return; }
       setTimeout(function(){ if(T === my) tourGo(steps); }, Math.max(500, Math.min(5000, cfg.nanori.length * 90) - (Date.now() - t0))); });
   }
   function tour(steps, o){
@@ -608,16 +620,23 @@
       talk(["ご案内は、必要ですか？"]);
     }
     function no(){ end(); }
+    /* ご挨拶の声が出なかった時：黙って先へ進まない。絵を押すと、もう一度話す */
+    function koeNashi(mou){
+      my.naosu = function(){ my.naosu = null; q("#tgNaviSub").textContent = ""; mou(); };
+      var b = q("#tgNaviGo"); q("#tgNaviSub").textContent = na("声が出ませんでした。{名}の絵を押すと、もう一度お話しします。") + (b ? "先へ進むときは、「" + b.textContent + "」を押してください。" : "");
+    }
     /* 声を出す。音が止められている画面では、押していただいてから話す。終わったら next */
     function talk(list, next){
       var me = ++turn;
       function run(){
         if(wait && navi) q("#tgNaviSub").textContent = "";   /* 「絵を押すと…」の断りだけを消す（入れ直しのお願いは残す） */
-        wait = null;
-        var t0 = Date.now(), p = null; list.forEach(function(t){ p = (typeof t === "string" ? say(t) : say(t.t, { oku: true })) || p; }); my.talking = p;
+        wait = null; my.naosu = null;
+        var t0 = Date.now(), l = list.map(function(t){ return typeof t === "string" ? say(t, { tomaru: true }) : say(t.t, { oku: true, tomaru: true }); }).filter(Boolean), p = l.length ? minna(l) : null; my.talking = p;
         function junbi(){ if(my.askUi || T !== my || my.men !== "itsumo") return; if(my.tsunagi) sakini(my.tsunagi); if(my.ato) sakini("ご案内は、必要ですか？"); else if(o && o.tsugi) sakini(o.tsugi(), !!cfg.nanori); }
         if(p) setTimeout(junbi, 1500);   /* 挨拶の声を先に頼んでから、次の案内の声を作り始める */
-        Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null; if(p) junbi();
+        Promise.resolve(p).then(function(v){ if(my.talking === p) my.talking = null; if(T !== my || me !== turn) return;
+          if(v && v.dame){ koeNashi(function(){ talk(list, next); }); return; }
+          if(p) junbi();
           if(next && T === my && me === turn) next(Date.now() - t0); });
       }
       audioOk().then(function(ok){
@@ -630,7 +649,7 @@
     }
     function open(words, mid, btns){
       naviOpen(words, mid, btns);
-      q(".tgKao").addEventListener("click", function(){ if(T === my && wait) wait(); });
+      q(".tgKao").addEventListener("click", function(){ if(T !== my) return; if(wait) wait(); else if(my.naosu) my.naosu(); });
     }
     function on1(id, f){ var b = q(id); if(b) b.addEventListener("click", function(){ if(T === my) f.call(b); }); }
     var NO = '<button type="button" id="tgNaviNo">案内なしで使う</button>';
@@ -675,8 +694,8 @@
       function mimi(){ try{ if(window.TriVoice && window.TriVoice.stopListen) window.TriVoice.stopListen(); }catch(_){} }
       function st(t){ if(ima()) q("#tgNaviSub").textContent = t; }
       function owari(){ if(q("#tgHenji")) q("#tgHenji").remove(); }
-      function hanasu(t, next){ q("#tgNaviMsg").textContent = t; st(""); stop(); wait = null; turn++; var p = say(t, { wake: true }), t0 = Date.now(); my.talking = p;
-        Promise.resolve(p).then(function(){ if(next) setTimeout(function(){ if(ima()) next(); }, Math.max(700, Math.min(6000, t.length * 110) - (Date.now() - t0))); }); }
+      function hanasu(t, next){ q("#tgNaviMsg").textContent = t; st(""); stop(); wait = null; my.naosu = null; var me = ++turn, p = say(t, { wake: true, tomaru: true }), t0 = Date.now(); my.talking = p;
+        Promise.resolve(p).then(function(v){ if(!ima() || me !== turn) return; if(v && v.dame){ koeNashi(function(){ hanasu(t, next); }); return; } if(next) setTimeout(function(){ if(ima()) next(); }, Math.max(700, Math.min(6000, t.length * 110) - (Date.now() - t0))); }); }
       function tojiru(t){ owari(); hanasu(t, go); }
       /* 返事が無いとき：つなぎを一言話してから画面を変える。話している間に欄に触れたら、進まずに待つ */
       my.tsunagu = function(){ hanasu(my.tsunagi, function(){ if(!my.sawatta) go(); }); };
@@ -1039,13 +1058,14 @@
   nx.addEventListener("click", osu);
   function osu(ev){
     var k = ev.target && ev.target.getAttribute ? ev.target.getAttribute("data-bs") : "";
+    if((k === "tmou" || k === "ttsugi") && TOMARI){ var tm = TOMARI; TOMARI = null; note(""); (k === "tmou" ? tm.mou : tm.tsugi)(); return; }
     if(k === "wnext" && W){ stop(); W.i++; walkStep(); }
     else if(k === "again"){ stop(); if(RP) RP(); else say(msg.textContent); }
     else if(k === "ask" && cfg.onAsk) cfg.onAsk();
   }
 
   window.TriBanso = {
-    version: "2.18",
+    version: "2.19",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,

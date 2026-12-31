@@ -52,7 +52,7 @@ async def test(p):
                 await pg.fill('#tgHjT', '寒いですね'); await pg.click('#tgHjS'); await pg.wait_for_function("() => /そうですね/.test(" + MSG + ")", timeout=9000)
                 assert '花子' not in ai[-1] and 'トライゲイトナビゲーターのなぎさです' in ai[-1], 'AIに渡す文が違います：' + ai[-1][-400:]
             # ⑥
-            h = ''.join(open(os.path.join(ROOT, x), encoding='utf-8').read() for x in ([f, 'TriTimeAnnai.js'] if f == 'TriTime.html' else [f])).replace('"こちらは、" + (office() ? "" : "訪問・勤務") + "', '"こちらは、訪問・勤務'); sh = 'こちらは、' + SHOKAI[f] + 'です。'; assert h.count(sh) == 1 and h.count('"こちらは、') == 1, f + ' の紹介の文が違います'
+            h = ''.join(open(os.path.join(ROOT, x), encoding='utf-8').read() for x in ([f, 'TriTimeAnnai.js'] if f == 'TriTime.html' else [f])).replace('"こちらは、" + (office() ? "" : "訪問・勤務") + "', '"こちらは、訪問・勤務'); sh = 'こちらは、' + SHOKAI[f] + 'です。'; m = 2 if f == 'TriTime.html' else 1; assert h.count(sh) == m and h.count('"こちらは、') == m, f + ' の紹介の文が違います'
             if f in ('TriGate.html', 'TriTime.html', 'TriSight_v5.html'):
                 await pg.evaluate("() => { const b = document.getElementById('tgNaviGo'); if(b) b.click(); }"); await pg.wait_for_timeout(600)
                 await pg.evaluate("() => { const b = document.getElementById('tgNaviGo'); if(b) b.click(); }")

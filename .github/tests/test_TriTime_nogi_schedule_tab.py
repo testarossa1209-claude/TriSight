@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """野木画面の横の「スケジュール表」タブ（2026-12-15・宏史さんの指示）の試験
 ・野木画面を開くと、「野木画面」のタブの右に「スケジュール表」のタブが出る
-・押すと「野木の予定（1か月）」「助成金・補助金の期限」「連絡板」だけが出て、各部署のようす・1日の予定と地図などは出ない。左右の引き出しのつまみも出ない
+・押すと「野木の予定（1か月）」「助成金・補助金の期限」「連絡板」だけが出て、各部署のようす・1日の予定と地図などは出ない。左右の引き出しのつまみも出ない（2026-12-31：会社予定のつまみだけは残す）
 ・ほかのタブ（予定）を押すと、3つの枠は元の場所（予定タブ・お知らせの引き出し）へ戻り、引き出しのつまみも戻る
 ・2026-12-16-03 追加：使う部署を選び直しても（経営企画事務職＝全体、ほかの部署）「スケジュール表」のタブが消えない
   （部署ごとにタブを出し分ける applyDept の一覧に mysch が無く、選び直すと隠れていた）。押すと3つの枠が出る。野木画面を閉じるとタブが消える
@@ -25,7 +25,7 @@ async def test(p):
     assert 'cardNgPlan' in shown and 'cardBoard' in shown, 'スケジュール表に予定表・連絡板が出ません：' + str(shown)
     assert set(shown) <= {'cardNgPlan', 'cardJsSoon', 'cardBoard'}, 'スケジュール表に余計な枠が出ています：' + str(shown)
     assert await pg.evaluate("document.getElementById('cardJsSoon').parentNode.id") == 'tab-mysch', '助成金・補助金の期限の枠がスケジュール表にありません'
-    assert await tabs(pg) == [], 'スケジュール表で引き出しのつまみが出ています：' + str(await tabs(pg))
+    assert await tabs(pg) == ['kcTab'], 'スケジュール表で、会社予定のほかの引き出しのつまみが出ています：' + str(await tabs(pg))
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'TriTime_schedule_tab.png'), full_page=True)
     await pg.click('#tabs [data-tab="plan"]'); await pg.wait_for_timeout(500)

@@ -11,6 +11,10 @@
  *  ・この部品を読み込んだ画面は、開いたときと、開いている間1分ごとに共有する。
  *    他の端末で直した内容が届いたら、画面の下に「読み込み直す」の帯を出す（作業中の入力を消さないため、
  *    自動では読み込み直さない）。
+ *  ・2026-12-31：人事の記録（TriJinji.js の箱 trisheet_jinji）は、鍵のかかった文字のまま、会社とは別の件で送る。
+ *    鍵の確かめ＝jink:会社の番号:鍵の番号、1人分の記録＝jin:会社の番号:職員の番号。この部品は中身を開けない。
+ *    この件を知らない古い版の端末は、受け取っても何もしない（消しもしない）。
+ *  ・2026-12-31：名簿の「入職日」「正社員にする予定日」の欄が無い版から届いた名簿では、この端末にある日付を残し、残した名簿を送り直す。
  * ========================================================================= */
 (function(){
   'use strict';
@@ -47,6 +51,31 @@
     }
     strip(o.gateJSON);
     return o;
+  }
+  /* ---- 人事の記録（鍵のかかったまま運ぶ） ---- */
+  var JKEY = 'trisheet_jinji';
+  function readJin(){ var b = lj(JKEY, null); return (b && b.orgs) ? b : { v:1, orgs:{} }; }
+  function eachJin(b, fn){
+    Object.keys(b.orgs).forEach(function(o){
+      var x = b.orgs[o] || {};
+      Object.keys(x.ks || {}).forEach(function(k){ fn('jink:' + o + ':' + k, x.ks[k]); });
+      Object.keys(x.recs || {}).forEach(function(k){ fn('jin:' + o + ':' + k, x.recs[k]); });
+    });
+  }
+  /* 届いた1件を箱へ。この端末の方が新しければ、入れずに残す（次の回で送る） */
+  function putJin(b, id, d){
+    var m = id.match(/^(jink?):([^:]+):(.+)$/); if(!m || !d.x) return false;
+    var o = b.orgs[m[2]] = b.orgs[m[2]] || {}, t = m[1] === 'jin' ? 'recs' : 'ks', c = o[t] = o[t] || {};
+    if(c[m[3]] && (Number(c[m[3]].upd) || 0) >= (Number(d.upd) || 0)) return false;
+    c[m[3]] = d.x; return true;
+  }
+  /* 日付の欄を知らない版から届いた名簿には、この端末の日付を写す */
+  function keepDates(mine, org){
+    var ro = function(o){ var v = o && o.sheet && o.sheet.val && o.sheet.val['職員名簿']; return Array.isArray(v) ? v : []; }, by = {};
+    ro(mine).forEach(function(r){ if(r && r.id) by[r.id] = r; });
+    ro(org).forEach(function(r){ var m = r && by[r.id]; if(m) ['join', 'conv'].forEach(function(k){ if(!(k in r) && m[k]) r[k] = m[k]; }); });
+    var P = '給与の締めと支給', mv = mine && mine.sheet && mine.sheet.val, ov = org && org.sheet && org.sheet.val;
+    if(mv && ov && mv[P] && !(P in ov)) ov[P] = mv[P];
   }
   function readDoc(){ var d = lj(MKEY, null); return (d && Array.isArray(d.orgs)) ? d : null; }
   function blankDoc(){ return { version:2, activeOrg:'', orgs:[], updated:'' }; }
@@ -97,13 +126,17 @@
     });
     var self = doc ? (doc.activeOrg || '') : '';
     var hs = fp('self:' + self);
+    eachJin(readJin(), function(id, x){
+      var h = fp(JSON.stringify(x)); if(s.h[id] === h) return;
+      items.push({ col:'sheet', id:id, data:{ id:id, upd:Number(x.upd) || now, x:x }, h:h });
+    });
     if(doc && !s.pendSelf && s.h.__self !== hs) items.push({ col:'sheet', id:'__self', data:{ id:'__self', upd:now, activeOrg:self }, h:hs });
     return items;
   }
 
   /* 他の端末から届いた件を、この端末の元帳へ入れる。戻り値＝入れた件数 */
   function merge(items, s){
-    var doc = readDoc() || blankDoc(), n = 0;
+    var doc = readDoc() || blankDoc(), n = 0, jb = null, jn = 0;
     /* 2026-10-26：「自社」の印（__self）は、会社の中身より後に入れる。
        印の指す会社がまだ届いていなければ捨てずに覚えておき（s.pendSelf）、会社が届いたときに付ける。 */
     items = (items || []).slice().sort(function(a, b){ return (String(a && a.id) === '__self') - (String(b && b.id) === '__self'); });
@@ -117,6 +150,11 @@
         else s.pendSelf = d.activeOrg;
         n++; return;
       }
+      if(/^jink?:/.test(id)){
+        jb = jb || readJin(); s.u[id] = upd;
+        if(putJin(jb, id, d)){ s.h[id] = fp(JSON.stringify(d.x)); jn++; }
+        return;
+      }
       if(id.indexOf('org:') !== 0) return;
       var oid = id.slice(4), i = -1;
       doc.orgs.forEach(function(o, k){ if(o && o.id === oid) i = k; });
@@ -126,9 +164,14 @@
       }
       if(!d.org) return;
       var org = d.org; org.id = oid;
-      if(i >= 0) doc.orgs[i] = org; else doc.orgs.push(org);
-      s.h[id] = fp(JSON.stringify(clean(org))); s.u[id] = upd; n++;
+      s.h[id] = fp(JSON.stringify(clean(org)));   /* 届いたままの形で覚える。日付を写したときは、違いとして次の回に送られる */
+      if(i >= 0){ keepDates(doc.orgs[i], org); doc.orgs[i] = org; } else doc.orgs.push(org);
+      s.u[id] = upd; n++;
     });
+    if(jn){
+      if(!sj(JKEY, jb)) throw new Error('届いた人事の記録を、この端末に保存できませんでした（ブラウザの保存の容量を超えています）。');
+      try{ window.dispatchEvent(new Event('trisheet-jinji')); }catch(e){}
+    }
     if(s.pendSelf && doc.orgs.some(function(o){ return o.id === s.pendSelf; })){ doc.activeOrg = s.pendSelf; delete s.pendSelf; n++; }
     if(n){
       if(doc.activeOrg && !doc.orgs.some(function(o){ return o.id === doc.activeOrg; })) doc.activeOrg = '';
@@ -156,6 +199,7 @@
           var nid = 'o' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
           if(doc.activeOrg === o.id) doc.activeOrg = nid;
           if(doc.sheetOrg === o.id) doc.sheetOrg = nid;
+          var jb = readJin(); if(jb.orgs[o.id]){ jb.orgs[nid] = jb.orgs[o.id]; delete jb.orgs[o.id]; sj(JKEY, jb); }   /* 人事の記録も、新しい番号へ付いていく */
           o.id = nid; moved = true;
         });
         if(moved) sj(MKEY, doc);
@@ -193,7 +237,7 @@
       /* 1社ずつ送る（1件が大きいため） */
       items.forEach(function(it){
         chain = chain.then(function(){
-          return call('push', { items:[{ col:it.col, id:it.id, data:it.data }] }, ask).then(function(){ s.h[it.id] = it.h; s.u[it.id] = now; sj(STATE_KEY, s); });
+          return call('push', { items:[{ col:it.col, id:it.id, data:it.data }] }, ask).then(function(){ s.h[it.id] = it.h; s.u[it.id] = it.data.upd; sj(STATE_KEY, s); });
         });
       });
       return chain;

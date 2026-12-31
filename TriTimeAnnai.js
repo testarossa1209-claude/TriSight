@@ -61,7 +61,8 @@
     ["kp", "kpTab", "番号と氏名の対照表です。番号やふりがなで探せます。"],
     ["nm", "nmTab", "2名体制の方の一覧です。"],
     ["nv", "nvTab", "新しい利用者さんの希望に、空きがあるかを探します。"],
-    ["ev", "evTab", "いまの予定に点数を付け、組み替えの案を出します。"]
+    ["ev", "evTab", "いまの予定に点数を付け、組み替えの案を出します。"],
+    ["kc", "kcTab", "会社として済ませることや、給与の日、助成金の期限、行事をまとめた所です。"]
   ];
   function val(x){ return typeof x === "function" ? x() : x; }
   function hitomawari(){
@@ -102,7 +103,7 @@
       [function(){ return office() ? null : id("td_week"); }, "地図の下は、1週間の本スケジュール表です。札の丸い番号が、地図の番号です。"],
       [function(){ return office() ? null : id("td_geo"); }, "住所を入れたのに地図に出ない方がいるときは、「住所から位置を取る」を押します。"],
       ["#cardSummary h2", "「各部署のようす」です。部署ごとの今週の件数が並びます。中身を見るときは、上の「使う部署」で部署を選びます。"],
-      ["#cardJsSoon h2", "助成金と補助金の期限が、近い順に並びます。"],
+      ["#cardJsSoon h2", "助成金と補助金の期限が、近い順に並びます。トライゲイトで掘った制度の期限は、トライゲイトから届いたものです。キャリアアップ助成金は、入職日と正社員にする日から計算しています。そのほかの制度は、「助成金」の画面に手で入れた日付です。"],
       ["#monStaff", "「モニタリングの予定」です。担当を選ぶと、次に行う月が出ます。"],
       ["#nbNew > summary", "連絡板に出すときは「新しく出す」を開き、宛先と件名、本文を書いて「出す」を押します。"]
     ],
@@ -221,6 +222,14 @@
     ],
     ev: [["#evPanel h2", "いまの予定に点数を付けて、直すとよくなる所を出します。計算が終わるまで、少しお待ちください。"],
       ["#evPanel h2", "組み替えの案が出たら、よいものに印を付けて「選んだ提案を下書きに入れる」を押すと、仮スケジュール表に入ります。"]],
+    kc: [
+      ["#kcPanel .kcLeg", "「会社予定」です。ご自分の予定とは分けて、会社として済ませることだけをまとめています。丸の色で、急ぎ具合が分かります。赤は、重要で期限があるものです。"],
+      ["#kcSugi h3", "ここには、期限を過ぎて、まだ済んでいない赤のものが残ります。済んだら「済にする」を押してください。"],
+      ["#kcCal", "月の表です。日を押すと、その日の会社予定だけが下に並びます。"],
+      ["#kcListT", "近い順の一覧です。丸の色を替えたり、「済にする」を押したりできます。済にすると、ご自分の予定の表から丸が消えます。"],
+      ["#kc_new > summary", "行事や支払いなどを足すときは「会社予定を入れる」を開きます。毎月と毎年のくり返しも選べます。"],
+      ["#kc_mBox > summary", "給与日と締め日、送金手続きの日は、「給与日・締め日・送金手続きの日を決める（毎月）」で1回決めると、毎月自動で出ます。"]
+    ],
     jm: [["#jmBody", "いま開いている画面の項目です。見たい項目を押すと、そこへ飛びます。"]],
     jl: [["#jlBody", "いま開いている画面の項目です。見たい項目を押すと、そこへ飛びます。"]],
     os: [
@@ -333,11 +342,11 @@
 
   /* ---------- ボタンの説明の表（2026-12-31・宏史さんの指摘 10:43「ナビゲーターがちゃんとすべてのボタンについての説明をしないとナビとはいえません」） ----------
      [探し方, 働き, 名前（画面の文字と違う呼び方をする時・同じ種類が並ぶ時だけ）]。上から順に見て、最初に当たった行がそのボタンの説明になる。
-     足りないボタンがあると、試験 test_TriTime_annai.py が落ちる。ボタンを足したら、ここにも足す */
+     足りないボタンがあると、試験 test_TriTime_annai.py と test_TriTime_tsukai_mado.py が落ちる。ボタンを足したら、ここにも足す */
   var HYO = [
     /* どの画面にもある物 */
     ['#tabs [data-tab=nogi]', "代表だけの画面を開きます。部署のようすや、職員の評価を見る時に使います。"],
-    ['#tabs [data-tab=mysch]', "ご自分の予定、助成金の期限、連絡板だけを並べて出します。左右の引き出しは出ません。"],
+    ['#tabs [data-tab=mysch]', "ご自分の予定、助成金の期限、連絡板だけを並べて出します。引き出しは、会社予定だけが出ます。"],
     ['#tabs [data-tab=plan]', function(){ return office() ? "ご自分の予定と、連絡板の画面を開きます。予定を見る時、入れる時に押します。" : "1日の予定と地図、連絡板の画面を開きます。毎日いちばん使います。"; }],
     ['#tabs [data-tab=pt]', "利用者さんの登録の画面を開きます。新しい方を入れる時と、住所や希望を直す時に使います。"],
     ['#tabs [data-tab=intake]', "キャンセルの受付の画面を開きます。連絡を受けたら押して、内容を入れます。"],
@@ -392,7 +401,7 @@
     ['#my_list [data-myed]', "その予定を直します。下の欄に中身が出るので、直して保存します。"],
     ['#my_list [data-mydel]', "その予定を消します。押すと確かめの窓が出て、OKを押すと消えます。"],
     ['#my_list summary', "その日のやることを開きます。終わったら「済み」に印を付けます。", "やること"],
-    ['#np_onlyBtn', "引き出しを隠して、予定表だけの表示に替えます。もう一度押すと、元の表示に戻ります。"],
+    ['#np_onlyBtn', "会社予定のほかの引き出しを隠して、予定表だけの表示に替えます。もう一度押すと、元の表示に戻ります。"],
     ['#kt_box > summary', "決意を一言残して、続けた日数を見る所を開きます。"],
     ['#kt_save', "書いた決意を、今日の日付で残します。"], ['#kt_mic', "決意を声で入れます。話した言葉が欄に入ったら、「決意を残す」を押します。"],
     ['#td_new > summary', "やることを入れる欄を開きます。日と、かかる時間、業務を選べます。"],
@@ -522,17 +531,49 @@
     ['#kpPrint', "対照表を、印刷用の画面で開きます。"], ['[data-kpsave]', "表で直した希望の曜日や時刻を、まとめて保存します。"], ['[data-kpd]', "見る部署を切り替えます。", "部署の名前のボタン"],
     ['#nvRun', "入れた曜日と時刻に空きがあるかを探します。埋まっていれば、代わりの案が出ます。"], ['#nvFromPt', "利用者登録の画面に入れてある内容で、空きを探します。"], ['#nvOut button', "その案の続きを出します。", "空きの案のボタン"],
     ['#evApply', "印を付けた組み替えの案を、仮スケジュール表に入れます。"], ['#evBackSs', "予定の評価を閉じて、仮スケジュール表に戻ります。"], ['#evAiBtn', "AIがはじめから組んだ場合の、移動の距離を出します。参考のためで、予定は変わりません。"], ['#evPanel summary', "続きの中身を開きます。もう一度押すと閉じます。"],
+    /* 会社予定（野木画面だけ） */
+    ['#kcTab', "会社として済ませることや、給与の日、助成金の期限、行事をまとめた「会社予定」を、右に開きます。ご自分の予定とは分かれています。"],
+    ['[data-kcdot]', "その日の会社予定です。丸の色が急ぎ具合、数字が件数です。押すと、題名が小さな窓に出ます。", "会社予定の色の丸"],
+    ['#kcPopGo', "右の会社予定を開いて、その日の分を出します。色を替えたり、済にしたりできます。"], ['#kcPopNo', "何も変えずに、窓を閉じます。"],
+    ['#kcPrev', "会社予定の、前の月を出します。"], ['#kcThis', "会社予定を、今月に戻します。"], ['#kcNext', "会社予定の、次の月を出します。"],
+    ['[data-kcday]', "その日の会社予定だけを、下に並べます。もう一度押すと、近い順に戻ります。", "会社予定の月の表の日"], ['#kcAll', "日で絞るのをやめて、今日から90日分を近い順に並べます。"],
+    ['[data-kcdone]', "その会社予定を済にします。ご自分の予定の表から丸が消えます。もう一度押すと、元に戻せます。助成金の工程は、済にする基準を確かめてから付きます。", "済にする・済を外す"],
+    ['[data-kcedit]', "手で入れた会社予定の内容を、下の欄に出して直します。", "会社予定の「直す」"], ['[data-kcdel]', "手で入れた会社予定を消します。くり返しのものは、全部の回が消えます。押すと確かめの窓が出ます。消すと戻せません。", "会社予定の「消す」"],
+    ['[data-kcgo]', "助成金の画面の、その期限の元になっている一覧へ移ります。日付は、そこで直します。直すと、会社予定も変わります。"],
+    ['#kc_new > summary', "行事、支払い、届出などの会社予定を、手で入れる欄を開きます。"], ['#kc_save', "入れた内容を会社予定に残します。題名と日が要ります。"], ['#kc_cancel', "直すのをやめて、欄を空にします。元の予定は変わりません。"],
+    ['#kc_mBox > summary', "給与の締め日、送金手続きの日、給与日を、会社ごとに決める欄を開きます。"], ['#kc_mSave', "選んだ日を、毎月の会社予定に出します。「決めていない」にしたものは、出なくなります。"],
     ['.jmGo[data-i]', "その項目の所まで、画面を動かします。", "目次の項目"], ['.jmSide[data-side]', "その引き出しを開きます。"],
     ['#osToday', "今日の方を並べます。"], ['#osTomorrow', "明日の方を並べます。"], ['[data-ossend]', "その方の携帯のメッセージを開きます。文を確かめて、ご自分で送ります。"], ['#osTplSave', "直した知らせの文を保存します。次から、この文で開きます。"],
     ['#mnBody [data-mnch], #mnBody summary', "使い方の、その章を開きます。", "使い方の章"],
     ['[data-gap]', "キャンセルで空いた時間の、使い方の案を出します。もう一度押すと閉じます。"], ['[data-move]', "ご本人の了承を得た後に押します。予定がその時刻に前倒しになります。"], ['[data-consent]', "了承を得た印を付けます。"], ['[data-unmove]', "前倒しを取り消して、元の時刻と担当に戻します。"], ['[data-decline]', "その案を断ります。押すと、断った理由を書く欄が出ます。"], ['[data-decsave]', "断った理由を残します。"],
     /* 開いた小さな窓 */
     ['#mv_once', "その日だけ動かします。"], ['#mv_week', "毎週の予定を変えます。"], ['#mv_with, #mv_with2', "同行する職員を付けるか、替えます。"], ['#js_ok', "書いた内容を、管理者の連絡板へ届けます。"],
-    ['#mv_no, #mv_close, #js_no, #pw_no', "何も変えずに、窓を閉じます。"]
+    ['#mv_no, #mv_close, #js_no', "何も変えずに、窓を閉じます。"],
+    /* 「予定表の作り方を選ぶ」と手で組む表（pw_・hb_）は、2026-11-08 の決め（完全手組みはいらない）から、どの画面にも出ていない。出ていないボタンは案内しないので、説明も置かない */
+    /* 選ぶまで先へ進めない窓（2026-12-31-04） */
+    ['#ogGo', "認証コードを確かめて、トライタイムを開きます。先に、上の欄に認証コードを入れます。この端末で一度開けば、次からは聞かれません。"],
+    ['#tsPortalGo', "認証コードを確かめて、トライサイトの入口の画面へ進みます。先に、上の欄に認証コードを入れます。"],
+    ['#tsPortalNo', "何もせずに窓を閉じて、いまの画面に戻ります。"],
+    ['#stLater, #lgLater', "始めた記録を付けずに、このまま開きます。今日はこの窓は出ません。後から始める時は、画面の上に出る帯のボタンを押します。"],
+    ['#lgOpen', "上の欄に出ている人の画面で、トライタイムを開きます。"],
+    ['#shPick .who', "今日この端末を使う方の名前です。ご自分の名前を押すと、ご自分の予定だけが出ます。選んだ名前は、今日だけ使われます。", "名前のボタン"],
+    ['#shPickClose', "名前を選ばずに、窓を閉じます。「戻る（名簿・設定へ）」と出ている時は、続けて「名簿・設定」の画面が開きます。"],
+    ['#zgSkip', "野木画面を開かずに、ふつうの画面へ戻ります。迷った時は、こちらを押してください。"],
+    ['#zgGo', "鍵を確かめて、野木画面を開きます。開けるのは、鍵を持っている方だけです。"],
+    ['#labLockGo', "合言葉を確かめて、実験機の画面を開きます。先に、上の欄に合言葉を入れます。"],
+    ['#kaishuBtn', "トライサイトシリーズの改修画面へ移ります。"],
+    ['#pc_load', "ほかの方が先に直した内容を、欄に呼び出します。この端末で入れて、まだ登録していない内容は消えます。戻せないので、要る所は先に控えてください。", "ほかの方の内容を呼び出す"],
+    ['#pc_mine', "この端末で入れた内容で登録します。ほかの方が先に直した内容は、上書きされて残りません。違う欄を表で確かめてから押してください。", "この端末の内容で直す"]
   ];
   /* いま使っている端末で、画面を開けば見えるボタンか（ほかのタブの中も、そのタブが出ていれば数える。閉じている所の中は数えない） */
   var BTN = "button, a.btn, a[href], summary, [role=button]";
-  function hoka(e){ return !!e.closest("#tgBanso, #tgNavi, #tgKiku, #ogGate, #tsPortal, #iriguchiNote, .leaflet-container, .leaflet-control"); }
+  /* 画面をふさいで、選ぶまで先へ進めない窓。開いている間は、その窓のボタンだけを「いま見えている」と数える（2026-12-31-04） */
+  var TOJI = "#openGate, #tsPortal, #ttLogin, #zeusGate, #labLock, #shPick, #stStart, #chgPop", MADO = TOJI + ", .ssMv";
+  function akiMado(){   /* 重なっている時は、いちばん手前の窓 */
+    var z = function(e){ return +getComputedStyle(e).zIndex || 0; };
+    return [].filter.call(document.querySelectorAll(MADO), seen).sort(function(a, b){ return z(a) - z(b); }).pop() || null;
+  }
+  function hoka(e){ return !!e.closest("#tgBanso, #tgNavi, #tgKiku, .ttaMado, #iriguchiNote, .leaflet-container, .leaflet-control"); }
   function akeba(e, soto){
     for(var x = e; x && x !== soto && x !== document.body; x = x.parentElement){
       if(getComputedStyle(x).display === "none") return false;
@@ -543,15 +584,21 @@
   function hako(e){ return e.closest(".ssPanel") || e.closest("section.tab"); }
   function aru(e){   /* 1＝いま見えている、2＝その画面を開けば見える、0＝この端末には出ていない */
     if(hoka(e)) return 0;
+    var w = akiMado(); if(w && w.contains(e)) return seen(e) ? 1 : 0;
+    return w ? Math.min(2, aruNaka(e) * 2) : aruNaka(e);
+  }
+  function aruNaka(e){
     var h = hako(e); if(!h) return seen(e) ? 1 : 0;
     var hiki = h.classList.contains("ssPanel"), k = h.id.replace(/Panel$|^tab-/g, "");
     if(hiki ? document.body.classList.contains(k + "Open") : h.classList.contains("on")) return seen(e) ? 1 : 0;
     var t = hiki ? id(k + "Tab") : document.querySelector('#tabs button[data-tab="' + k + '"]');
-    return (hiki ? seen(t) || document.body.classList.contains("ssOpen") : seen(t)) && akeba(e, h) ? 2 : 0;
+    return t && (seen(t) || hiki && document.body.classList.contains("ssOpen")) && akeba(e, h) ? 2 : 0;
   }
   function na(e){ return (e.getAttribute("aria-label") || e.textContent).replace(/\s+/g, " ").trim(); }
+  var MADONA = { openGate: "トライタイム", tsPortal: "トライサイトの入口へ進む", ttLogin: "トライタイム", zeusGate: "野木画面", stStart: "トライタイム" };   /* h2 の見出しが無い窓の名前（画面の文字） */
   /* どこにあるか。画面の見出しから作る */
   function basho(e){
+    var w = e.closest(MADO); if(w){ var mh = w.querySelector("h2"), mn = MADONA[w.id] || mh && mh.textContent.trim(); return "いま開いている" + (mn ? "「" + mn + "」の" : "") + "窓"; }
     if(e.closest("#tabs")) return "画面の上の、切り替えのボタンの並び";
     if(e.closest("#deptBar")) return "画面のいちばん上";
     if(e.closest(".sideTabs")) return "画面の" + (e.getBoundingClientRect().left < window.innerWidth / 2 ? "左" : "右") + "の端";
@@ -618,6 +665,32 @@
     var t = "「" + x.n + "」は、" + x.doko + "にあります。" + (x.t || "説明がまだありません。");
     B.note(""); B.text(t); B.el.next.innerHTML = botan(["ichiran", "使い方の一覧に戻る", 1]); B.glow(x.el()); B.say(t);
   }
+
+  /* ---------- 進めない窓の中の「使い方」（2026-12-31-04） ----------
+     入口や鍵の窓が出ている間は、帯の「使い方」が無いか、窓の下に隠れて押せない。窓の中に「❓ 使い方」を足し、押すと、その窓のボタンの説明を文字で出して、声でも読む。
+     帯より下に出る .ssMv の窓は、帯の「使い方」がそのまま押せるので足さない */
+  function madoTsukai(w){
+    if(!w.ttaMiru){ w.ttaMiru = new MutationObserver(function(){ madoTsukai(w); }); w.ttaMiru.observe(w, { childList: true }); }   /* 中身が書き直された窓にも付け直す */
+    if(w.querySelector(".ttaMado")) return;
+    var c = w.firstElementChild; if(!c) return;
+    var d = document.createElement("div"), b = document.createElement("button"), o = document.createElement("div");
+    d.className = "ttaMado"; d.style.cssText = "margin-top:12px;text-align:left";
+    b.type = "button"; b.textContent = "❓ 使い方"; b.setAttribute("aria-expanded", "false");
+    b.style.cssText = "font:inherit;font-size:14px;padding:6px 14px;border:1px solid #1f5aa6;border-radius:999px;background:#fff;color:#1f5aa6;cursor:pointer";
+    o.hidden = true; o.style.cssText = "margin-top:8px;max-height:34vh;overflow:auto;font-size:14px;line-height:1.7;color:#16213a";
+    d.appendChild(b); d.appendChild(o); c.appendChild(d);
+    b.addEventListener("click", function(){
+      var T = window.TriBanso; if(T) T.stop();
+      o.hidden = !o.hidden; b.setAttribute("aria-expanded", String(!o.hidden)); if(o.hidden) return;
+      var L = ichiran(1); o.textContent = "";
+      L.forEach(function(x){ var p = document.createElement("p"), n = document.createElement("b"); p.style.margin = "0 0 8px"; n.textContent = "「" + x.n + "」"; p.appendChild(n); p.appendChild(document.createElement("br")); p.appendChild(document.createTextNode(x.t)); o.appendChild(p); });
+      if(T) try{ T.say(L.map(function(x){ return "「" + x.n + "」は、" + x.t; }).join(""), { wake: true }); }catch(_){}
+    });
+    /* 窓を閉じる・進むボタンを押したら、説明の声も止める */
+    w.addEventListener("click", function(ev){ if(!o.hidden && ev.target.closest("button") && !d.contains(ev.target) && window.TriBanso) window.TriBanso.stop(); }, true);
+  }
+  function madoMiru(){ [].forEach.call(document.querySelectorAll(TOJI), madoTsukai); }
+  madoMiru(); new MutationObserver(madoMiru).observe(document.body, { childList: true });
 
   window.TriTimeAnnai = {
     /* ご挨拶が終わったら呼ぶ：ひと回り → いま開いている画面の案内 → あとは、開いた画面ごと */

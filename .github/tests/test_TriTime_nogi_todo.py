@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """野木画面「野木の予定（1か月）」の改修（2026-12-15・宏史さんの指示）の試験
-・野木専用の予定表で表示する：押すと左右の引き出しのつまみが全部消え、開き直しても消えたまま。元に戻すと引き出しが戻る
+・野木専用の予定表で表示する：押すと左右の引き出しのつまみが消え（2026-12-31：会社予定のつまみだけは残す）、開き直しても消えたまま。元に戻すと引き出しが戻る
 ・カレンダーの7つの曜日は、長い札があっても同じ幅（2026-12-16-05）
 ・やること（todo）：やること・日にち・開始の時刻・時間（短・中・長・終日はどれか1つ）・業務（ノア・トライサイト・営業・会議・セミナー・情報収集は複数可）
   入れるとカレンダーの日に札が出る。直すと、その1件だけが変わる。日にちを空けると置き場に入る
@@ -23,9 +23,9 @@ async def test(p):
     assert await pg.evaluate("document.body.classList.contains('ngMode')"), '野木画面（経営企画部ページ）が開いていません'
     before = await tabs(pg); assert before, '引き出しのつまみが最初から出ていません'
     await pg.click('#np_onlyBtn'); await pg.wait_for_timeout(300)
-    assert await tabs(pg) == [], '野木専用の表示で引き出しのつまみが残っています：' + str(await tabs(pg))
+    assert await tabs(pg) == ['kcTab'], '野木専用の表示で、会社予定のほかの引き出しのつまみが残っています：' + str(await tabs(pg))
     await pg.reload(); await pg.wait_for_timeout(2500)
-    assert await tabs(pg) == [], '開き直すと野木専用の表示が外れました'
+    assert await tabs(pg) == ['kcTab'], '開き直すと野木専用の表示が外れました'
     await pg.click('#np_onlyBtn'); await pg.wait_for_timeout(300)
     assert await tabs(pg) == before, '元に戻しても引き出しが戻りません：' + str(await tabs(pg))
     # やること

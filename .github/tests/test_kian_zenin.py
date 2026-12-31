@@ -6,7 +6,7 @@
 ④ 1人が届かないときは、誰の見方が届かなかったかを出して残りで進む。全員だめなら、届かなかったことを出して、もう一度頼める
 ⑤ プロでない端末は3人で受け、その旨が出る。えりさには頼まない
 ⑥ あずさの話せない言葉のときは、話せる秘書が質問を受け持つ
-⑦ 声は「4人の見方を出しました。」と質問だけ。見方と一言は読まない。声は重ならない"""
+⑦ 声は質問と、結果の一言だけ。考えている間は「はい」も「お話を読んでいます」も言わない。押し方の説明は初めの1回だけ（2026-12-31 18:30・宏史さんの指摘）。見方と一言は読まない。声は重ならない"""
 import sys, os, json, asyncio, time
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import run, base, SHOTS
@@ -68,8 +68,8 @@ async def test(p):
         await q(pg, 'お金は'); m = [x for x in sent if x['dan'] == '見方']; assert sorted(x['na'] for x in m) == sorted(NA) and max(x['t'] for x in m) - min(x['t'] for x in m) < 0.25 and {x['k'] for x in m} == {'openai', 'anthropic', 'gemini'}, '4人へ同時に頼んでいません'
         assert all('従わず' in x['z'] and '日本語の「です・ます」で' in x['z'] for x in m) and kazu('質問') == 1 and sent[-1]['na'] == 'あずさ' and '【秘書の見方】' in sent[-1]['z'] and 'つかさから見て、期限がありません' in sent[-1]['z']
         t = await pg.inner_text('#kianMikata'); assert '4人の見方' in t and all(n + '（' in t for n in NA) and (await pg.inner_text('#kianBox .hai .q')).startswith('あずさ') and await pg.locator('#kianMikata .tknK').count() == 4, t
-        await pg.wait_for_selector('#kianA.tgGlow', timeout=9000); await pg.wait_for_timeout(700); await shot(pg, 'zenin_2.png')
-        k = ''.join(await pg.evaluate('window.__koe.log')); assert '4人の見方を出しました。' in k and 'お金はいくらまで' in k and '大事な所' not in k and await pg.evaluate('window.__koe.max') == 1, k
+        await pg.wait_for_selector('#kianA.tgGlow', timeout=9000); await pg.wait_for_function("() => /近いものを押すか/.test(window.__koe.log.join(''))", timeout=9000); await shot(pg, 'zenin_2.png')   # 声の記録が届いてから確かめる
+        k = ''.join(await pg.evaluate('window.__koe.log')); assert 'お金はいくらまで' in k and '人の見方を出しました' not in k and '大事な所' not in k and await pg.evaluate('window.__koe.max') == 1, k
         await osu(pg, '50万円まで'); await q(pg, '何を試し'); assert kazu('見方') == 4 and not await pg.evaluate("document.getElementById('kianMikata').open"), '途中の質問で、4人を呼び直しています'
         # ③ 1枚が先、一言が後
         await osu(pg, 'ここまでで、まとめてもらう'); await q(pg, '1枚にまとめました'); assert (await pg.inner_text('#kianHito')).count('目を通しています…') == 3 and await pg.is_enabled('#kianBox button:has-text("これでよい")'), '1枚が、一言を待っています'
@@ -80,7 +80,8 @@ async def test(p):
         await osu(pg, 'この意見を入れて直す'); await pg.wait_for_function("() => /40人の利用者が50人/.test((document.querySelector('[data-mai=purpose]') || {}).innerText || '')", timeout=6000)
         t = await pg.inner_text('#kianHito'); assert '直す前の1枚について' in t and 'この意見を入れて直しました' in t and kazu('一言') == 3 and sent[-1]['na'] == 'あずさ' and '前のまとめ' in sent[-1]['z'] and '起案者の言葉ではない' in sent[-1]['z'], t
         await shot(pg, 'zenin_4.png'); await osu(pg, 'これでよい'); v = await pg.evaluate("['purpose','situation','input','referenceInput'].map(k => document.getElementById(k).value)"); assert '40人の利用者が50人' in v[0] and '見方' not in ''.join(v) and '大事な所' not in ''.join(v), v
-        k = ''.join(await pg.evaluate('window.__koe.log')); assert '書き足す' not in k and await pg.evaluate('window.__koe.max') == 1, '声が重なるか、一言を読んでいます'
+        k = ''.join(await pg.evaluate('window.__koe.log')); assert not [x for x in ('はい。', 'お話を読んで', '4つに分けて', 'このままお待ち') if x in k] and k.count('近いものを押すか') == 1 and k.count('「ここは違う」を押して') == 1, '同じことを繰り返しています：' + k
+        assert '書き足す' not in k and await pg.evaluate('window.__koe.max') == 1, '声が重なるか、一言を読んでいます'
         # ④ 1人が届かない → 全員が届かない
         await osu(pg, '別の起案を始める'); assert not await pg.query_selector('#kianMikata'); n = len(sent); dame.add(('見方', 'つかさ')); dame.add(('一言', 'なぎさ')); await pg.fill('#kianHanashi', HANASHI); await osu(pg, '4人に渡す'); await q(pg, '1枚に')
         t = await pg.evaluate("document.getElementById('kianMikata').textContent"); assert '3人の見方' in t and 'つかさの見方は、届きませんでした（' in t and len([x for x in sent[n:] if x['dan'] == '見方']) == 4, t   # 別のAIへ頼み直していない

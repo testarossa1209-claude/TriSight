@@ -809,7 +809,7 @@
       if(l.length > 80) l = l.slice(0, 80) + "…";
       note((l ? l + "　" : "") + "（" + Math.round((now - w.t0) / 1000) + "秒）");
       if(!my.unlock || qWait > 0 || kikichu() || document.hidden || (cfg.busy && cfg.busy())){ w.last = now; return; }
-      if(now - w.last < (w.hoka ? 20000 : 7000)) return;
+      if(now - w.last < (w.hoka ? 20000 : s.shizuka || 7000)) return;   /* shizuka＝待つ段で、黙って待つ長さ（ミリ秒）。それを過ぎたら、止まっていないことを声で知らせる */
       try{ x = typeof s.talk === "function" ? s.talk(w.n) : (s.talk || [])[w.n]; }catch(_){}
       w.n++; w.hoka = !x; w.last = now;
       x = x || "まだ続いています。止まってはいませんので、このままお待ちください。";
@@ -1045,7 +1045,7 @@
   }
 
   window.TriBanso = {
-    version: "2.17",
+    version: "2.18",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,

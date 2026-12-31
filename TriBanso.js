@@ -157,8 +157,8 @@
     try{ if(window.TriVoice) window.TriVoice.stopSpeak(); }catch(_){}
     stopBtn(false);
   }
-  function play(blob0, g, hayasa){   /* hayasa＝相手の声ごとの速さ（koe.rate） */
-    return fit(blob0).then(function(blob){ return new Promise(function(res){
+  function play(blob0, g, hayasa, miru){   /* hayasa＝相手の声ごとの速さ（koe.rate）。miru＝窓が隠れている間は鳴らさない */
+    return fit(blob0).then(function(blob){ return miru ? deru().then(function(){ return blob; }) : blob; }).then(function(blob){ return new Promise(function(res){
       if(g !== qGen) return res();
       var url = URL.createObjectURL(blob), a = new Audio(url), fin = false;
       /* 少し遅く（声の高さは変えない）。2026-12-16-08「読み上げが早い」→ 2026-12-16-09「もう少しだけ早くてよい」で 0.92 */
@@ -174,11 +174,11 @@
         nido = true;
         setTimeout(function(){
           if(fin || g !== qGen) return end();
-          if(AU){ a.onended = a.onerror = null; a = AU; a.src = url; try{ a.playbackRate = hayasa || 0.92; a.preservesPitch = true; }catch(_){} tune(a); qAudio = a; a.onended = owaru; a.onerror = yarinaosu; }
+          if(AU){ a.onended = a.onerror = null; a = AU; a.src = url; try{ a.playbackRate = hayasa || 0.92; a.preservesPitch = true; }catch(_){} tune(a); a.__miru = !!miru; a.__tomari = false; qAudio = a; a.onended = owaru; a.onerror = yarinaosu; }
           a.play().catch(yarinaosu);
         }, 300);
       };
-      qAudio = a; qDone = owaru;
+      a.__miru = !!miru; a.__tomari = false; qAudio = a; qDone = owaru;
       a.onended = owaru; a.onerror = yarinaosu;
       a.play().catch(yarinaosu);
     }); });
@@ -260,7 +260,7 @@
     var mine = qChain.then(function(){ return made; }).catch(function(e){
       if(g !== qGen || /認証コード/.test(e && e.message)) throw e;
       return new Promise(function(r){ setTimeout(r, 800); }).then(function(){ return g === qGen ? tsukuru(text, o) : null; });
-    }).then(function(x){ if(g !== qGen) return; return x && x.blob ? play(x.blob, g, hayasa) : { dame: "koe" }; })
+    }).then(function(x){ if(g !== qGen) return; return x && x.blob ? play(x.blob, g, hayasa, o && o.miru) : { dame: "koe" }; })
       .then(function(k){ if(k && k.dame) dame(); return k; }, function(e){ dame(); throw e; });
     function done(){ if(g === qGen){ qWait--; if(qWait <= 0){ qWait = 0; stopBtn(false); } } }
     mine.then(done, done);
@@ -268,8 +268,18 @@
     return mine;
   }
   /* 声が終わったら解ける約束を返す。やり直しても声が出なかったときは { dame:"koe"（作れない）／"oto"（鳴らせない） } を渡す。声が切・読まないときは null */
+  /* 2026-12-31 22:11 の宏史さんの指摘「トライタイムの画面がでていない上に〜つかさが話まくってますよ。ちょっと怖いわ」：
+     案内の声は、窓が隠れている間（最小化・別のタブ・ほかの窓の下）は止め、出てきたら続きから話す。
+     enqueue で直接頼む知らせ（トライゲイトの「発掘が終わりました」など、離れて待つ方に知らせる声）は、隠れていても話す */
+  function deru(){ return !document.hidden ? Promise.resolve() : new Promise(function(r){ document.addEventListener("visibilitychange", function f(){ if(document.hidden) return; document.removeEventListener("visibilitychange", f); r(); }); }); }
+  document.addEventListener("visibilitychange", function(){
+    var a = qAudio; if(!a || !a.__miru) return;
+    if(document.hidden){ a.__tomari = true; try{ a.pause(); }catch(_){} return; }
+    if(a.__tomari){ a.__tomari = false; tune(a); a.play().catch(function(){ if(a.onerror) a.onerror(); }); }
+  });
   function say(text, o){   /* o.koe＝案内の担当とは別の声で話すとき（起案作成窓の相手・2026-12-31） */
     if(cfg.quiet || !on() || !text || (cfg.busy && cfg.busy())) return null;
+    o = Object.assign({}, o, { miru: true });
     /* o.wake＝長い答えは、初めの一文だけ先に声にして、残りを作る間に話し始める（2026-12-31 8:15） */
     if(o && o.wake){ var l = wakeru(text); if(l.length > 1) return minna([enqueue(l[0], o).catch(damekoe), enqueue(l[1], o).catch(damekoe)]); }
     return enqueue(text, o).catch(damekoe);
@@ -346,7 +356,7 @@
     /* 2026-12-31（宏史さんの指摘 17:28「3分の1くらい、あずさの帯が出ています」）：ご挨拶の帯を詰める。名前と挨拶を続けて書き、返事の欄に「声で答える」まで、その下の1段に残りのボタンと音量を全部並べる */
     + "#tgNavi>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 16px 8px 112px;min-height:112px}#tgNavi .tgKao{left:16px;top:8px;width:80px;height:80px}"
     + "#tgNavi .nm{position:absolute;left:0;top:90px;width:112px;text-align:center;font-size:10px;white-space:nowrap}#tgNaviMsg{flex:1 1 100%;font-size:16px;line-height:1.5;margin:0}#tgNaviSub{flex:1 1 100%}"
-    + "#tgNaviMsg{order:-2}#tgNaviSub{order:5}#tgNavi .mid{display:contents}#tgNavi .mid #tgHenji{order:-1;flex:1 1 100%;max-width:none;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}#tgHenji .mt{flex:1 1 100%;margin:0}#tgHenji .mt:empty{display:none}#tgHenji .gyo{flex:1 1 260px;margin:0;max-width:620px}#tgHenji .gyo+button{flex:none}"
+    + "#tgNavi .kikoe{order:6;flex:1 1 100%;font-size:12.5px;line-height:1.4;color:#5f6b7a}#tgNaviMsg{order:-2}#tgNaviSub{order:5}#tgNavi .mid{display:contents}#tgNavi .mid #tgHenji{order:-1;flex:1 1 100%;max-width:none;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}#tgHenji .mt{flex:1 1 100%;margin:0}#tgHenji .mt:empty{display:none}#tgHenji .gyo{flex:1 1 260px;margin:0;max-width:620px}#tgHenji .gyo+button{flex:none}"
     + "#tgNavi .mid label{flex:0 1 300px;margin:0}#tgNavi .mt,#tgNavi .toi{flex:1 1 100%;margin:0}#tgNavi button,#tgNavi .tgVol{margin:0}#tgNavi button{font-size:14px;padding:5px 16px}#tgNavi #tgHjS{padding:6px 16px}#tgHjT{padding:6px 12px}"
     + "@media (max-width:640px){#tgBanso{flex-wrap:wrap;gap:6px 10px;padding:6px 10px;font-size:15px}#tgBanso #tgBansoKao{width:56px;font-size:0}#tgBansoKao .tgKao{width:52px;height:52px}#tgBanso .tgMid{flex:1 1 60%}#tgBanso .tgSide{flex:1 1 100%;max-width:none}#tgNavi>div{padding:8px 10px 8px 10px;min-height:0;max-height:70vh}#tgNavi .nm{display:none}#tgNavi .tgKao{left:10px;top:8px;width:56px;height:56px}#tgNaviMsg{font-size:15px;padding-left:66px;min-height:56px;box-sizing:border-box}#tgNavi button{padding:5px 11px;font-size:13px}#tgNavi .tgVol input{width:80px}#tgHenji .gyo{flex:1 1 100%}}"
     /* 聞いている間の合図（2026-12-30 11:03 の宏史さんの指摘「絵を押して、マイクボタンを押さないと声では入力できません」：聞き取りは始まっていたが、合図が小さな灰色の文字だけだった） */
@@ -873,7 +883,7 @@
   function naviOpen(words, mid, btns){
     naviClose();
     navi = document.createElement("div"); navi.id = "tgNavi"; navi.setAttribute("role", "dialog"); navi.setAttribute("aria-labelledby", "tgNaviMsg");
-    navi.innerHTML = '<div><span class="tgKao" role="img" aria-label="' + na("{名}") + '"></span><div class="nm">' + na("ナビゲーター　{名}") + '</div><div id="tgNaviMsg"></div><div class="mid">' + mid + '</div><div id="tgNaviSub"></div>' + volHtml() + '<span class="ft"></span>' + btns + '</div>';
+    navi.innerHTML = '<div><span class="tgKao" role="img" aria-label="' + na("{名}") + '"></span><div class="nm">' + na("ナビゲーター　{名}") + '</div><div id="tgNaviMsg"></div><div class="mid">' + mid + '</div><div id="tgNaviSub"></div>' + volHtml() + '<span class="ft"></span><div class="kikoe">声が聞こえない時は、この端末の音量を確かめてください。</div>' + btns + '</div>';
     navi.querySelector("#tgNaviMsg").textContent = words;
     document.body.appendChild(navi); wireVol(navi);
     if(window.ResizeObserver){ naviRO = new ResizeObserver(room); naviRO.observe(navi); } room();
@@ -891,6 +901,23 @@
         (function miru(){ var ok = c.state === "running"; if(!ok && Date.now() - t0 < 300){ setTimeout(miru, 30); return; } try{ c.close(); }catch(_){} res(ok); })();
       }catch(_){ res(false); }
     });
+  }
+
+  /* ナビゲーターが、自分のこととナビの使い方を答えるための説明（2026-12-31 22:28 の宏史さんの指摘「ナビの説明はわからんになってしまうのは困るから直してね」）。
+     前は、画面のボタンの説明しか渡していなかったため、「名前を最初に呼ぶのか」と聞かれても「私には分かりません」と答えていた。
+     ナビの作りを変えたら、ここも合わせて直す（画面の文字との食い違いは test_TriBanso_jibun.py が見る） */
+  function jibun(){
+    return na("\n\n【あなた自身（{名}）と、この案内のこと】（聞かれたら、ここから自分のこととして「私は」と答える。ここに出てくるボタンの名前は、ほかの一覧に無くても言ってよい。ここに書いてあることを「分かりません」と言わない）\n")
+      + "・名前：使っている方のお名前を、画面を開いた時のご挨拶で、最初に呼ぶ。"
+      + (cfg.who ? "呼ぶのは、この端末を主に使う人として登録された職員。共用の端末では、その日に選んだ職員。使う人が替われば、その人の名前で呼ぶ。初めての時だけ、「〇〇さん、とお呼びしてよいですか」と画面で聞き、漢字の名前は、読みをひらがなで入れていただく。\n"
+        : "初めての時だけ、「何とお呼びすればよいですか」と聞く。この端末で一度決めると、ナビの付いたほかの画面でも同じ名前で呼ぶ。トライタイムだけは職員ごとに分けるので、別に聞く。\n")
+      + "・呼び名の残る所：この端末の中だけ。別の端末を使う時は、その端末でもう一度聞く。いま何というお名前で呼んでいるかは、あなたには渡っていないので、ご挨拶の画面で確かめていただく。\n"
+      + "・呼び名を変える：画面を開いた時のご挨拶に出る「呼び名を変える」を押す。名前で呼ばれたくない時は、その先の「名前は呼ばない」を押す。\n"
+      + "・声が聞こえない：まず、この端末の音量と、スピーカーが切れていないかを確かめる。次に、帯の「🔊 音量」を上げる。帯の「⚙ 設定」の中に「声を入れる」と出ていたら、声が切れているので、押すと入る。\n"
+      + "・声を止める：いま話している声だけなら「⚙ 設定」の中の「読み上げを止める」。ずっと出さない時は「声を切る」。聞き直す時は「もう一度読む」。\n"
+      + "・質問する：帯の左の絵を押すと、声でも文字でも聞ける。\n"
+      + "・ナビをやめる：「⚙ 設定」の中の「ナビはいらない」を押す。画面の仕事は、そのまま続けられる。\n"
+      + "・ナビの窓が隠れている間は、声を止めて待つ。窓を出すと、続きから話す。\n";
   }
 
   /* 質問の窓を、帯の中（絵の横・案内の下）に置く（2026-12-30 13:25 の宏史さんの指示「イラストの横に横長で会話記録や回答を出す」）。
@@ -999,7 +1026,7 @@
       busy = true; line("あなた", t); st.textContent = na("{名}が考えています…"); hai();
       hist.push({ role: "user", content: t });
       parts().then(function(){
-        return window.TriSecretaries.ask(cfg.tantou, hist, { fast: true, extra: "\n\n【この会話の決まり】" + (o.rule || "") + (window.TriTsukai && window.TriTsukai.aru() ? window.TriTsukai.KIMARI : "") + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。" + ug.bun() + "\n\n" + (o.context ? o.context() : "") + (window.TriTsukai && window.TriTsukai.aru() ? window.TriTsukai.bun(t) : "") });
+        return window.TriSecretaries.ask(cfg.tantou, hist, { fast: true, extra: "\n\n【この会話の決まり】" + (o.rule || "") + (window.TriTsukai && window.TriTsukai.aru() ? window.TriTsukai.KIMARI : "") + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。" + ug.bun() + jibun() + "\n\n" + (o.context ? o.context() : "") + (window.TriTsukai && window.TriTsukai.aru() ? window.TriTsukai.bun(t) : "") });
       }).then(function(a){
         a = String(a || "").replace(new RegExp("^\\s*" + na("{名}") + "[：:]\\s*"), "").trim();
         a = ug.ugoku(a);
@@ -1065,7 +1092,7 @@
   }
 
   window.TriBanso = {
-    version: "2.19",
+    version: "2.20",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,
@@ -1076,7 +1103,7 @@
     /* 呼び名（{ n, y }／{ no:1 }／null） */
     yobi: yobi,
     /* 案内 */
-    show: show, guide: guide, seq: seq, walk: walk, waitTalk: waitTalk, tour: tour, hello: hello, askBox: askBox, osameru: osameru, end: end, kumi: kumi,
+    show: show, guide: guide, seq: seq, walk: walk, waitTalk: waitTalk, tour: tour, hello: hello, askBox: askBox, jibun: jibun, osameru: osameru, end: end, kumi: kumi,
     glow: glow, note: note, text: text, yasumi: yasumi,
     /* 帯の中の部品（ボタンを足す・文字を書くため） */
     /* 聞いている間の合図 */

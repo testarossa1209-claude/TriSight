@@ -343,7 +343,7 @@
   document.addEventListener("click", function(e){ var b = e.target && e.target.closest && e.target.closest("button"); if(b && !b.closest("#tgBanso,#tgNavi") && (/🎤|声で残す/.test(b.textContent) || /\btv-\w+-btn\b/.test(b.className) || b.id === "micBtn")){ kaita = Date.now() + 4000; if(run && !run.yasumi) yasumu(); } }, true);
   function mado(){ return [].some.call(document.querySelectorAll("#tgKiku,#ttLogin,#zeusGate,#shPick,#stStart,#chgPop,.ttWait"), seen); }
   function hanashite(){ var V = window.TriVoice; try{ if(V && V.isRecording && V.isRecording()) return true; }catch(_){} return !!document.querySelector(".tv-dict-btn.listening,.tv-cmd-btn.listening,.tv-fm-btn.listening,.tgKiiteru,#micBtn.listening,button.listening"); }
-  function saichu(){ return Date.now() - kaita < 4000 || hanashite() || mado(); }
+  function saichu(){ return document.hidden || Date.now() - kaita < 4000 || hanashite() || mado(); }
 
   /* ---------- 進め方 ---------- */
   var B = null, run = null, last = null, tomeru = false, tsugi = {};

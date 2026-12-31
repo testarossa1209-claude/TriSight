@@ -281,7 +281,7 @@
   function hitori(k, na){ var w = el("div", "mk"), t = el("div"); w.setAttribute("data-mk", k); w.appendChild(kao(k)); t.appendChild(el("b", "", hito(k).name + (na ? "" : "（" + TOKUI[k] + "）"))); w.appendChild(t); return { w: w, t: t }; }
   /* 出ている見方。hiraku＝開いておく（初めの質問のときだけ。あとは畳んで、いつでも見られる） */
   function mikataE(hiraku){
-    var m = M.mikata, d = el("details", "mkW"); d.open = !!hiraku; d.id = "kianMikata"; d.appendChild(el("summary", "", Object.keys(m.l).filter(function(k){ return m.l[k].mi; }).length + "人の見方"));
+    var m = M.mikata, d = el("details", "mkW"); d.open = !!hiraku; d.id = "kianMikata"; d.appendChild(el("summary", "", Object.keys(m.l).filter(function(k){ return m.l[k].mi; }).length + "人の見方" + (hiraku ? "" : "（はじめに出したもの）")));
     Object.keys(m.l).forEach(function(k){ var x = m.l[k], h = hitori(k);
       if(x.mi){ h.t.appendChild(el("span", "", x.mi)); if(x.ta) h.t.appendChild(el("span", "ta", "足りない所：" + x.ta)); }
       else h.t.appendChild(el("span", "ta", x.ng ? hito(k).name + "の見方は、届きませんでした（" + x.ng + "）。" : "読んでいます…")); d.appendChild(h.w); });

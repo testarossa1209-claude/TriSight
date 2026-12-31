@@ -55,11 +55,13 @@
   /* ---- 人事の記録（鍵のかかったまま運ぶ） ---- */
   var JKEY = 'trisheet_jinji';
   function readJin(){ var b = lj(JKEY, null); return (b && b.orgs) ? b : { v:1, orgs:{} }; }
+  /* 送る順：使っている鍵 → 記録 → 消した印の鍵。途中で切れても、中継にある記録が開けなくならないようにする */
   function eachJin(b, fn){
     Object.keys(b.orgs).forEach(function(o){
-      var x = b.orgs[o] || {};
-      Object.keys(x.ks || {}).forEach(function(k){ fn('jink:' + o + ':' + k, x.ks[k]); });
+      var x = b.orgs[o] || {}, kg = function(del){ Object.keys(x.ks || {}).forEach(function(k){ if(!!x.ks[k].del === del) fn('jink:' + o + ':' + k, x.ks[k]); }); };
+      kg(false);
       Object.keys(x.recs || {}).forEach(function(k){ fn('jin:' + o + ':' + k, x.recs[k]); });
+      kg(true);
     });
   }
   /* 届いた1件を箱へ。この端末の方が新しければ、入れずに残す（次の回で送る） */

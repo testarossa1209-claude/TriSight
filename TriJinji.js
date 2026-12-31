@@ -8,6 +8,8 @@
      ・鍵は合言葉から作る（トライタイムと同じ強さ：PBKDF2 SHA-256 21万回 → AES-GCM 256）。合言葉も鍵も、端末にも中継にも残さない。
        画面を閉じる・「鍵を閉める」を押す・10分さわらない、のどれかで閉まる。
      ・ほかの端末へは、暗号のまま TriSheetSync.js が送る（種類 sheet の、jin: と jink: の件）。
+     ・合言葉を変えると（2026-12-31）、新しい鍵を1つ作り、全員分を掛け直す。新しい鍵には、前の鍵を新しい鍵で封じて添える（prev）。
+       途中で切れても、ほかの端末から前の鍵の記録が後で届いても、新しい合言葉で全部開ける。前の鍵は、掛け直しを確かめてから「消した印」（del）にする。
      ・箱の形：{ v:1, orgs:{ 会社の番号:{ ks:{ 鍵の番号:{ salt, chk, upd } }, recs:{ 職員の番号:{ k:鍵の番号, c:暗号文, upd, del } } } } }
        2台の端末で別々に合言葉を決めてしまっても、鍵の番号で見分けて、どちらの記録も開ける。
    ■ 書類の読み取り
@@ -35,17 +37,20 @@
   function unb64(t){ return Uint8Array.from(atob(t), function(c){ return c.charCodeAt(0); }); }
   function kagi(ph, salt){
     return crypto.subtle.importKey('raw', TE.encode(String(ph).normalize('NFKC')), 'PBKDF2', false, ['deriveKey'])
-      .then(function(k){ return crypto.subtle.deriveKey({ name:'PBKDF2', salt:unb64(salt), iterations:210000, hash:'SHA-256' }, k, { name:'AES-GCM', length:256 }, false, ['encrypt', 'decrypt']); });
+      .then(function(k){ return crypto.subtle.deriveKey({ name:'PBKDF2', salt:unb64(salt), iterations:210000, hash:'SHA-256' }, k, { name:'AES-GCM', length:256 }, true, ['encrypt', 'decrypt']); });   /* 取り出せる形にするのは、合言葉を変えるときに、前の鍵を新しい鍵で封じるため。どこにも書かない */
   }
   function tojiru(k, s){ var iv = crypto.getRandomValues(new Uint8Array(12)); return crypto.subtle.encrypt({ name:'AES-GCM', iv:iv }, k, TE.encode(s)).then(function(c){ return b64(iv) + '.' + b64(c); }); }
   function akeru(k, t){ var p = String(t).split('.'); return crypto.subtle.decrypt({ name:'AES-GCM', iv:unb64(p[0]) }, k, unb64(p[1])).then(function(x){ return TD.decode(x); }); }
   /* 合言葉に合う鍵を、この会社の鍵の一覧から探す。戻り値＝合った番号と鍵 */
   async function awaseru(ph){
     var ks = kaisha(box(), oid()).ks, out = {};
-    for(var id in ks){ try{ var k = await kagi(ph, ks[id].salt); if(await akeru(k, ks[id].chk) === OKTXT) out[id] = k; }catch(e){} }
+    for(var id in ks){ if(ks[id].del) continue; try{ var k = await kagi(ph, ks[id].salt); if(await akeru(k, ks[id].chk) === OKTXT) out[id] = k; }catch(e){} }
+    for(var mae = Object.keys(out); mae.length;){ var n = mae.shift(), pv = (ks[n] || {}).prev || {};   /* 添えてある前の鍵も開く */
+      for(var q in pv){ if(!out[q]){ try{ out[q] = await crypto.subtle.importKey('raw', unb64(await akeru(out[n], pv[q])), 'AES-GCM', true, ['encrypt', 'decrypt']); mae.push(q); }catch(e){} } } }
     return out;
   }
-  function atarashii(){ var ks = kaisha(box(), oid()).ks; return Object.keys(keys).filter(function(id){ return ks[id]; }).sort(function(a, b){ return ks[b].upd - ks[a].upd; })[0]; }
+  function ikiteru(ks){ return Object.keys(ks).filter(function(id){ return !ks[id].del; }); }
+  function atarashii(){ var ks = kaisha(box(), oid()).ks; return ikiteru(ks).filter(function(id){ return keys[id]; }).sort(function(a, b){ return ks[b].upd - ks[a].upd; })[0]; }
   function shimeru(){ op++; keys = {}; draft = null; dirty = false; file = null; yomi = null; }
 
   /* ---------- 書いてはいけない番号 ---------- */
@@ -66,7 +71,7 @@
     dlg.addEventListener('cancel', function(ev){ ev.preventDefault(); tojimasu(); });
     dlg.addEventListener('click', function(ev){ var b = ev.target.closest('[data-j]'); if(!b || b.disabled) return; last = Date.now(); (SOUSA[b.getAttribute('data-j')] || function(){})(b); });
     dlg.addEventListener('input', function(ev){ last = Date.now(); if(ev.target.closest('[data-d]') || ev.target.closest('[data-w]')){ hirou(); dirty = true; } });
-    dlg.addEventListener('keydown', function(ev){ last = Date.now(); if(ev.key === 'Enter' && ev.target.type === 'password'){ ev.preventDefault(); var g = $(ev.target.id === 'jinP3' ? '[data-j="tashika2"]' : '.go'); if(g) g.click(); } });
+    dlg.addEventListener('keydown', function(ev){ last = Date.now(); if(ev.key === 'Enter' && ev.target.type === 'password'){ ev.preventDefault(); var g = $(ev.target.id === 'jinP3' ? '[data-j="tashika2"]' : /^jinP[456]$/.test(ev.target.id) ? '[data-j="kaeru2"]' : '.go'); if(g) g.click(); } });
     window.addEventListener('pagehide', function(){ shimeru(); if(dlg.open) dlg.close(); dlg.innerHTML = ''; });   /* ブラウザの「戻る」で戻ってきても、中身を出さない */
     setInterval(function(){ if(Object.keys(keys).length && !dirty && !yomi && Date.now() - last > NAGASA){ shimeru(); if(dlg.open) kagiGamen('10分さわらなかったので、鍵を閉めました。'); } }, 15000);
   }
@@ -79,7 +84,7 @@
   }
 
   function kagiGamen(shirase){
-    var aru = Object.keys(kaisha(box(), oid()).ks).length, kyou = window.TriSheetSync && window.TriSheetSync.enabled();
+    var aru = ikiteru(kaisha(box(), oid()).ks).length, kyou = window.TriSheetSync && window.TriSheetSync.enabled();
     egaku(atama('給与などの大事な記録です。合言葉で鍵をかけて置きます。')
       + (aru ? '<div class="f"><label>合言葉<input type="password" id="jinP1" autocomplete="off" data-no-voice="1"></label></div>'
         : '<div class="warn"><b>はじめに、この会社の合言葉を決めてください。</b><br>・合言葉を忘れると、記録は二度と開けません。当社でも開けません。紙に書いて、鍵のかかる所に置いてください。<br>・合言葉を知っている人だけが、この記録を見られます。<br>・ブラウザが「パスワードを保存しますか」と聞いたら、「いいえ」を押してください。</div>'
@@ -106,7 +111,7 @@
       + '<div class="g">賃金の移り変わり</div><div class="n">変わるたびに、行を足してください。前の行は残します。</div><div id="jinW">' + draft.wages.map(wageHTML).join('') + '</div><div class="b"><button type="button" data-j="wadd">賃金の行を足す</button></div>'
       + '<div class="g">保険</div><div class="f">' + inp('社会保険に入った日', 'shaho', 'date') + inp('雇用保険に入った日', 'koyo', 'date') + '</div>'
       + '<div class="g">メモ</div><div class="n">マイナンバーと口座番号は、書かないでください。</div><textarea data-d="memo" rows="3" data-no-voice="1" aria-label="メモ">' + E(draft.memo) + '</textarea>'
-      + '<div class="msg" role="status">' + E(msg || '') + '</div><div class="b"><button type="button" class="go" data-j="hozon">保存する</button><button type="button" data-j="tojiru">閉じる</button><button type="button" data-j="shimeru">鍵を閉める</button><button type="button" data-j="tashika">合言葉を確かめる</button>' + (rec(r.id) ? '<button type="button" class="ng" data-j="kesu">この人の記録を消す</button>' : '') + '</div><div id="jinT"></div>');
+      + '<div class="msg" role="status">' + E(msg || '') + '</div><div class="b"><button type="button" class="go" data-j="hozon">保存する</button><button type="button" data-j="tojiru">閉じる</button><button type="button" data-j="shimeru">鍵を閉める</button><button type="button" data-j="tashika">合言葉を確かめる</button><button type="button" data-j="kaeru">合言葉を変える</button>' + (rec(r.id) ? '<button type="button" class="ng" data-j="kesu">この人の記録を消す</button>' : '') + '</div><div id="jinT"></div>');
     $('#jinFile').onchange = function(){ erabu(this.files[0]); };
   }
   function hirou(){
@@ -114,12 +119,13 @@
     dlg.querySelectorAll('[data-d]').forEach(function(e){ draft[e.getAttribute('data-d')] = e.value; });
     draft.wages = [].map.call(dlg.querySelectorAll('[data-wi]'), function(w){ var o = {}; w.querySelectorAll('[data-w]').forEach(function(e){ o[e.getAttribute('data-w')] = e.value; }); return o; });
   }
+  function kawatta(){ var ks = kaisha(box(), oid()).ks; return Object.keys(keys).some(function(id){ return ks[id] && ks[id].del; }) && !atarashii(); }   /* ほかの端末で合言葉が変わり、この端末は前の鍵しか開けていない */
   async function akeruKiroku(msg){
     var my = ++op, r = rec(cur.id), d = null;
     if(r){
-      if(!keys[r.k]){ kagiGamen(Object.keys(keys).length ? 'この方の記録は、別の合言葉で鍵がかかっています。その合言葉を入れてください。' : ''); return; }
+      if(!keys[r.k]){ kagiGamen(kawatta() ? '合言葉が変わりました。新しい合言葉を入れてください。' : Object.keys(keys).length ? 'この方の記録は、別の合言葉で鍵がかかっています。その合言葉を入れてください。' : ''); return; }
       try{ d = JSON.parse(await akeru(keys[r.k], r.c)); }catch(e){ if(my === op){ egaku(atama('') + '<div class="msg ng">この記録を開けませんでした。記録には触れていません。</div><div class="b"><button type="button" data-j="tojiru">閉じる</button></div>'); } return; }
-    }else if(!atarashii()){ kagiGamen(); return; }
+    }else if(!atarashii()){ kagiGamen(kawatta() ? '合言葉が変わりました。新しい合言葉を入れてください。' : ''); return; }
     if(my !== op) return;
     draft = Object.assign({}, KARA, d || {}); draft.wages = (draft.wages || []).slice(); dirty = false; file = null; yomi = null; draft._upd = r ? r.upd : 0;
     kirokuGamen(msg);
@@ -131,7 +137,7 @@
     if(draft.from && draft.to && draft.to < draft.from){ iu('契約の終わりが、始まりより前になっています。', 'ng'); return false; }
     var my = op, me = cur, o = oid(), old = rec(me.id);
     if((old ? old.upd : 0) !== draft._upd && !confirm('この方の記録が、ほかの端末でも直されています。いまの画面の内容で置き換えますか？\n（「キャンセル」を押して、閉じて開き直すと、届いた内容を見られます）')) return false;
-    var id = old && keys[old.k] ? old.k : atarashii(), d = Object.assign({}, draft); delete d._upd;
+    var ks = kaisha(box(), o).ks, id = old && keys[old.k] && ks[old.k] && !ks[old.k].del ? old.k : atarashii() || Object.keys(keys)[0], d = Object.assign({}, draft); delete d._upd;
     d.wages = d.wages.filter(function(w){ return w.from || w.base || w.teate || w.uchi || w.why; }).sort(function(a, b){ return a.from < b.from ? -1 : a.from > b.from ? 1 : 0; });
     var c = await tojiru(keys[id], JSON.stringify(d)); if(my !== op) return false;
     var b = box(), r = { k:id, c:c, upd:Math.max(Date.now(), draft._upd + 1, old ? old.upd + 1 : 0) }; kaisha(b, o).recs[me.id] = r;
@@ -139,6 +145,47 @@
     draft = d; draft._upd = r.upd; dirty = false; yomi = null; file = null; kirokuGamen(msg || '鍵をかけて保存しました。'); iuOk(); shirushi(); return true;
   }
   function iuOk(){ var m = $('.msg'); if(m){ m.classList.add('ok'); m.scrollIntoView({ block:'nearest' }); } }
+
+  /* ---------- 合言葉を変える ---------- */
+  /* 前の鍵のままの記録（ほかの端末から後で届いたものなど）を、いまの鍵に掛け直す。時刻は1つだけ進め、ほかの端末で直した新しい記録を負かさない */
+  async function kakenaoshi(){
+    var o = oid(), id = atarashii(), ks = kaisha(box(), o).ks, rs = kaisha(box(), o).recs, out = {}; if(!id) return;
+    for(var rid in rs){ var r = rs[rid]; if(r.del || r.k === id || !keys[r.k] || (ks[r.k] && !ks[r.k].del)) continue; try{ out[rid] = { m:r, r:{ k:id, c:await tojiru(keys[id], await akeru(keys[r.k], r.c)), upd:r.upd + 1 } }; }catch(e){} }
+    if(!Object.keys(out).length || !keys[id]) return;
+    var b = box(), now = kaisha(b, o).recs;
+    for(rid in out){ var m = out[rid].m, x = now[rid]; if(!x || x.upd !== m.upd || x.c !== m.c) continue; now[rid] = out[rid].r; if(draft && cur && cur.id === rid && draft._upd === m.upd) draft._upd = m.upd + 1; }
+    try{ oku(b); }catch(e){}
+  }
+  async function kaeru(mae, atara, iwu){
+    var S = window.TriSheetSync, my = op, tomeru = function(t){ throw new Error(t); };
+    if(S && S.enabled()){
+      if(S.held) tomeru('共有を止めて開いているので、変えられません。ふだんの開き方で開き直してください。');
+      iwu('ほかの端末の記録を、先に受け取っています…'); await S.syncNow(true); if(S.info().err) tomeru('ほかの端末の記録を受け取れなかったので、合言葉は変えていません。通信を確かめて、もう一度押してください。');
+    }
+    var o = oid(), k = await awaseru(mae); if(!Object.keys(k).length) tomeru('いまの合言葉が違います。合言葉は変わっていません。');
+    iwu('全員分を開いて、確かめています…');
+    var all = Object.assign({}, keys, k), rs = kaisha(box(), o).recs, hira = {}, dame = [], rid;
+    for(rid in rs){ if(rs[rid].del) continue; try{ hira[rid] = await akeru(all[rs[rid].k], rs[rid].c); }catch(e){ dame.push((roList().filter(function(r){ return r.id === rid; })[0] || {}).name || '名簿にいない方'); } }
+    if(dame.length) tomeru(dame.join('・') + 'さんの記録は、別の合言葉で鍵がかかっています。先にその方の記録を開いてから、もう一度変えてください。合言葉は変わっていません。');
+    iwu('新しい鍵を掛けています…');
+    var id = 'k' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), salt = b64(crypto.getRandomValues(new Uint8Array(16))), nk = await kagi(atara, salt), prev = {}, neu = {}, q;
+    for(q in all) prev[q] = await tojiru(nk, b64(await crypto.subtle.exportKey('raw', all[q])));
+    for(rid in hira) neu[rid] = { k:id, c:await tojiru(nk, hira[rid]), upd:rs[rid].upd + 1 };
+    var chk = await tojiru(nk, OKTXT);
+    /* 書く前に、新しい合言葉から鍵を作り直して、件数と中身が同じかを確かめる */
+    var tk = await kagi(atara, salt), onaji = await akeru(tk, chk) === OKTXT && Object.keys(neu).length === Object.keys(hira).length;
+    for(rid in neu) if(await akeru(tk, neu[rid].c) !== hira[rid]) onaji = false;
+    for(q in prev) if((await akeru(tk, prev[q])).length !== 44) onaji = false;
+    if(!onaji) tomeru('掛け直した中身を確かめられなかったので、止めました。合言葉は変わっていません。');
+    if(my !== op) tomeru('');
+    var b = box(), x = kaisha(b, o), n = 0, now = Date.now();
+    for(rid in neu) if(x.recs[rid] && x.recs[rid].c === rs[rid].c){ x.recs[rid] = neu[rid]; n++; }   /* この間に届いた記録は、そのまま残す（添えた前の鍵で開ける） */
+    for(q in all) if(x.ks[q] && !x.ks[q].del) x.ks[q] = { del:true, upd:Math.max(now, x.ks[q].upd + 1) };
+    x.ks[id] = { salt:salt, chk:chk, prev:prev, upd:now };
+    try{ oku(b); }catch(e){ tomeru('この端末に保存できませんでした。合言葉は変わっていません。'); }   /* 1回で書くので、途中の形は残らない */
+    all[id] = nk; keys = all; last = Date.now(); await kakenaoshi(); if(draft && cur && neu[cur.id] && draft._upd === rs[cur.id].upd) draft._upd++;
+    return n;
+  }
 
   /* ---------- 書類の読み取り ---------- */
   function erabu(f){
@@ -243,13 +290,13 @@
     hiraku: async function(b){
       var p = $('#jinP1').value; if(!p){ iu('合言葉を入れてください。', 'ng'); return; } var my = ++op; b.disabled = true; iu('確かめています…');
       var k = await awaseru(p); if(my !== op) return; b.disabled = false; $('#jinP1').value = '';
-      if(!Object.keys(k).length){ iu('合言葉が違います。', 'ng'); return; } Object.assign(keys, k); last = Date.now(); akeruKiroku();
+      if(!Object.keys(k).length){ iu('合言葉が違います。' + (Object.keys(kaisha(box(), oid()).ks).length > ikiteru(kaisha(box(), oid()).ks).length ? '合言葉は前に変わっています。新しい方を入れてください。' : ''), 'ng'); return; } Object.assign(keys, k); last = Date.now(); await kakenaoshi(); if(my === op) akeruKiroku();
     },
     kimeru: async function(b){
       var p = $('#jinP1').value; if(p.length < 8){ iu('合言葉は、8文字以上にしてください。', 'ng'); return; } if(p !== $('#jinP2').value){ iu('2つの合言葉が違っています。', 'ng'); return; }
       var my = ++op; b.disabled = true; iu('ほかの端末で、もう決めていないかを確かめています…'); var S = window.TriSheetSync;
       if(S && S.enabled() && !S.held){ await S.syncNow(true); if(my !== op) return; if(S.info().err){ b.disabled = false; iu('ほかの端末の記録を確かめられなかったので、まだ決めていません。通信を確かめて、もう一度押してください。', 'ng'); return; } }
-      if(Object.keys(kaisha(box(), oid()).ks).length){ kagiGamen('ほかの端末で、もう合言葉が決まっていました。その合言葉を入れてください。'); return; }
+      if(ikiteru(kaisha(box(), oid()).ks).length){ kagiGamen('ほかの端末で、もう合言葉が決まっていました。その合言葉を入れてください。'); return; }
       var salt = b64(crypto.getRandomValues(new Uint8Array(16))), k = await kagi(p, salt), chk = await tojiru(k, OKTXT); if(my !== op) return;
       var id = 'k' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), bx = box(); kaisha(bx, oid()).ks[id] = { salt:salt, chk:chk, upd:Date.now() };
       try{ oku(bx); }catch(e){ b.disabled = false; iu('この端末に保存できませんでした。', 'ng'); return; }
@@ -258,6 +305,18 @@
     shimeru: function(){ if(dirty && !confirm('まだ保存していない所があります。保存しないで、鍵を閉めますか？')) return; shimeru(); kagiGamen('鍵を閉めました。'); },
     tashika: function(){ $('#jinT').innerHTML = '<div class="w"><div class="n">覚えている合言葉が合っているかを確かめます。記録は変わりません。</div><div class="f"><label>確かめる合言葉<input type="password" id="jinP3" autocomplete="off" data-no-voice="1"></label></div><div class="b"><button type="button" data-j="tashika2">確かめる</button></div><div id="jinTm" role="status"></div></div>'; $('#jinP3').focus(); },
     tashika2: async function(b){ var p = $('#jinP3').value, m = $('#jinTm'), my = op; if(!p) return; b.disabled = true; m.className = ''; m.textContent = '確かめています…'; var k = await awaseru(p), r = rec(cur.id), id = r ? r.k : atarashii(); if(my !== op || !m.isConnected) return; b.disabled = false; $('#jinP3').value = ''; m.className = k[id] ? 'ok' : 'ng'; m.textContent = k[id] ? '合っています。' : '違います。記録は変わっていません。'; },
+    kaeru: function(){
+      if(dirty || yomi){ iu('まだ保存していない所があります。先に「保存する」を押してから、合言葉を変えてください。', 'ng'); return; }
+      $('#jinT').innerHTML = '<div class="w"><b>合言葉を変えます</b><div class="n">この会社の全員分の記録を、新しい合言葉で鍵をかけ直します。中身は変わりません。終わると、前の合言葉では開けなくなります。</div><div class="f"><label>いまの合言葉<input type="password" id="jinP4" autocomplete="off" data-no-voice="1"></label><label>新しい合言葉（8文字以上）<input type="password" id="jinP5" autocomplete="off" data-no-voice="1"></label><label>もう一度、新しい合言葉<input type="password" id="jinP6" autocomplete="off" data-no-voice="1"></label></div><div class="b"><button type="button" class="go" data-j="kaeru2">新しい合言葉に変える</button></div><div id="jinTm" role="status"></div></div>'; $('#jinP4').focus();
+    },
+    kaeru2: async function(b){
+      var a = $('#jinP4').value, n = $('#jinP5').value, m = $('#jinTm'), my = ++op, iwu = function(t, c){ m.className = c || ''; m.textContent = t; };
+      if(!a){ iwu('いまの合言葉を入れてください。', 'ng'); return; } if(n.length < 8){ iwu('新しい合言葉は、8文字以上にしてください。', 'ng'); return; }
+      if(n !== $('#jinP6').value){ iwu('新しい合言葉が、2つで違っています。', 'ng'); return; } if(n === a){ iwu('いまと同じ合言葉です。違うものにしてください。', 'ng'); return; }
+      b.disabled = true;
+      try{ var c = await kaeru(a, n, iwu); if(my === op) kirokuGamen('合言葉を変えました（' + c + '人分の鍵をかけ直し、中身が同じことを確かめました）。新しい合言葉を紙に書いて、鍵のかかる所に置いてください。忘れると、記録は二度と開けません。'), iuOk(); shirushi(); }
+      catch(e){ if(my === op && m.isConnected){ b.disabled = false; iwu(e.message || '変えられませんでした。', 'ng'); } }
+    },
     wadd: function(){ hirou(); draft.wages.push({ from:'', kind:'', base:'', teate:'', uchi:'', why:'' }); $('#jinW').innerHTML = draft.wages.map(wageHTML).join(''); dirty = true; $('#jinW').lastChild.querySelector('input').focus(); },
     wdel: function(b){ hirou(); var i = +b.getAttribute('data-i'), w = draft.wages[i]; if((w.base || w.from) && !confirm('この賃金の行を消しますか？（「保存する」を押すまでは、閉じれば元に戻ります）')) return; draft.wages.splice(i, 1); $('#jinW').innerHTML = draft.wages.map(wageHTML).join(''); dirty = true; },
     hozon: function(){ hozon(); },
@@ -274,7 +333,7 @@
   function payOk(p){ return !!p && ['close', 'payM', 'payD'].every(function(k){ return p[k] !== undefined && p[k] !== ''; }); }
   function shirushi(){ document.querySelectorAll('#roTbl [data-rojin]').forEach(function(b){ b.textContent = rec(b.getAttribute('data-rojin')) ? '人事の記録（あり）' : '人事の記録'; }); }
   window.TriJinji = {
-    version:'1.0', PAYK:PAYK, payOk:payOk, shirushi:shirushi,
+    version:'1.1', PAYK:PAYK, payOk:payOk, shirushi:shirushi,
     aru: function(rid){ return !!rec(rid); },
     hiraku: function(r){
       if(!r || !String(r.name || '').trim()){ alert('先に、呼び名を入れてください。'); return; }
@@ -282,5 +341,5 @@
       hako(); cur = r; draft = null; dirty = false; last = Date.now(); if(!dlg.open) dlg.showModal(); akeruKiroku();
     }
   };
-  window.addEventListener('trisheet-jinji', shirushi);
+  window.addEventListener('trisheet-jinji', function(){ shirushi(); if(Object.keys(keys).length) kakenaoshi(); });
 })();

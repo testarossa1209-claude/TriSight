@@ -102,12 +102,7 @@ async def test(p):
         await pg.click('[data-jsst="done"][data-jsk="TP-TEST-KT-a|t1"]'); await pg.wait_for_timeout(500)
         assert not await shown(pg, '#cardJsTodo'), '全部済にしても、やり残しのチェックが消えません'
         assert not await shown(pg, '#cardJsAz'), '届いた工程を済にしても、遅れの下書きが残っています'
-        # 1か月カレンダー（野木画面の経営企画部ページ）に、工程と締切の札が重なって出る。試験では野木画面の鍵を使わず、カレンダーの枠を出して「今月」を押す
-        await pg.evaluate("document.getElementById('cardNgPlan').style.display=''; document.getElementById('np_this').click()"); await pg.wait_for_timeout(600)
-        cal = await pg.evaluate("[].map.call(document.querySelectorAll('#np_cal .npJs'), function(e){ return e.innerText; }).join('/')")
-        assert '【御社】就業規則のご確認' in cal and '済' in cal, 'カレンダーに工程の札（済の印つき）が出ません：' + cal
-        if SHOTS:
-            el = await pg.query_selector('#np_cal'); await el.screenshot(path=os.path.join(SHOTS, 'TriTime_calendar.png'))
+        # 2026-12-31：1か月カレンダーに重ねていた工程と締切の札は、会社予定の引き出しへ移した（test_TriTime_kaisha.py で見る）
         assert not s.errs, 'トライタイムの画面の中で誤り：%s' % s.errs
     finally:
         await s.close()

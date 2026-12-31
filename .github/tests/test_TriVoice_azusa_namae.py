@@ -34,7 +34,7 @@ async def test(p):
         async def roku(route):
             if rec: await route.fulfill(status=200, content_type='audio/wav', body='録音' + os.path.basename(route.request.url) + '－' * 40)
             else: await route.fulfill(status=404, body='')
-        await ctx.route('**/azusa_aisatsu*.wav', roku)
+        await ctx.route('**/azusa_nanori*.wav', roku)
         await ctx.add_init_script(FAKE_AUDIO); await pg.goto(base() + path); await pg.wait_for_timeout(500)
         return pg
     SHIRO = "document.open();document.write('<!DOCTYPE html><meta charset=utf-8><body><script src=\"TriBanso.js\"></' + 'script></body>');document.close();"
@@ -49,24 +49,24 @@ async def test(p):
         assert await pg.evaluate("TriVoice.namae('あずさです。', { voice: 'Sulafat', model: 'gemini-3.1-flash-tts-preview' })") == 'はい。', '読めないモデルで名前を外していません'
         words = await pg.evaluate("[].map.call(document.querySelectorAll('#aisatsu .read'), e => e.textContent)")
         src = open(os.path.join(os.path.dirname(__file__), '..', '..', 'TriBanso.js'), encoding='utf-8').read().replace('{係}', 'トライサイトシステムメインナビゲーター').replace('{名}', 'あずさ')   # 2026-12-30-10：ご挨拶の名前は、担当の名前が入る
-        assert len(words) == 1 and all('"' + w + '"' in src for w in words), '③選ぶ画面の言葉が、TriBanso.js のご挨拶と違います：%s' % words
+        assert len(words) == 1 and words[0] in src.replace('トライサイトシステムメインナビゲーター"', 'トライサイトシステムメインナビゲーターのあずさです。"') , '③選ぶ画面の言葉が、TriBanso.js のご挨拶と違います：%s' % words
         row = '#aisatsu [data-ai="0"] '
         assert await pg.is_disabled(row + '[data-ai-do="save"]'), '③聞く前に保存できてしまいます'
         for i in range(2):
             await pg.click(row + '[data-ai-do="make"]'); await pg.wait_for_function("s => !document.querySelector(s).disabled", arg=row + '[data-ai-do="save"]', timeout=8000); await pg.wait_for_timeout(300)
-        assert '梓です' in sent[0] and 'あづさです' in sent[1], '③作り直しても名前の書き方が変わりません：%s' % sent
+        assert 'あずさです' in sent[0] and 'あづさです' in sent[1], '③作り直しても名前の書き方が変わりません：%s' % sent
         if SHOTS: os.makedirs(SHOTS, exist_ok=True); await pg.locator('#aisatsu').screenshot(path=os.path.join(SHOTS, 'azusa_namae_erabu.png'))
         async with pg.expect_download() as di: await pg.click(row + '[data-ai-do="save"]')
         d = await di.value; body = open(await d.path(), encoding='utf-8').read()
-        assert d.suggested_filename == 'azusa_aisatsu.wav' and body == await pg.evaluate("window.__koe.log[1]") and len(sent) == 2, '③聞いた声と保存した声が違います：' + body
+        assert d.suggested_filename == 'azusa_nanori.wav' and body == await pg.evaluate("window.__koe.log[1]") and len(sent) == 2, '③聞いた声と保存した声が違います：' + body
         await pg.context.close()
         # ② 録音なし・あり
         for rec in (False, True):
-            for ask, f in ((False, 'azusa_aisatsu.wav'), (True, 'azusa_aisatsu.wav')):
+            for ask, f in ((False, 'azusa_nanori.wav'), (True, 'azusa_nanori.wav')):
                 sent.clear(); pg = await page('TriVoiceSample.html', rec); await pg.evaluate(SHIRO); await pg.wait_for_function("window.TriBanso", timeout=8000)
                 await pg.evaluate("a => TriBanso.hello(function(){}, { ask: a })", ask)
-                await pg.wait_for_function("window.__koe.log.length && window.__koe.log[0] !== '?'", timeout=15000)
-                k = await pg.evaluate("window.__koe.log[0]"); assert 'ナビゲーターのあずさです' in await pg.inner_text('#tgNaviMsg'), '②画面の文字が変わっています'
+                await pg.wait_for_function("window.__koe.log.length > 1 && window.__koe.log[1] !== '?'", timeout=15000)   # 2026-12-31：挨拶と名乗りを分けて流す。2つ目が名乗り
+                k = await pg.evaluate("window.__koe.log[1]"); assert 'ナビゲーターのあずさです' in await pg.inner_text('#tgNaviMsg'), '②画面の文字が変わっています'
                 if rec: assert k.startswith('録音' + f) and not any('ナビゲーター' in x for x in sent), '②録音を鳴らしていません：' + k
                 else: assert 'ナビゲーターのあずさです。' in k and '梓' not in k and SEND[-1] == 'gemini-3.8-flash-tts', '②声で名前を言っていません：' + k + str(SEND[-1:])
                 await pg.context.close()

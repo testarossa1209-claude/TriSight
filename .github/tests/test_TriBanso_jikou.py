@@ -69,14 +69,12 @@ async def test(p):
         await pg.click('#tgNaviGo'); await pg.wait_for_selector('#tgBanso', state='visible', timeout=5000); await pg.close()
         # ⑤ 届かないとき
         pg = await open_(c); ans.clear(); await pg.fill('#tgHjT', 'こんにちは'); await pg.press('#tgHjT', 'Enter'); await msg(pg, 'お返事、ありがとうございます'); await pg.wait_for_selector('#tgBanso', state='visible', timeout=9000); await pg.close()
-        # トライサイト：挨拶 → つなぎ → 「必要」「不必要」。押すまで進まない
+        # トライサイト：挨拶 → つなぎ → そのまま案内（2026-12-31：必要かどうかは聞かない）
         c3 = await ctx('2026, 11, 30, 6, 0'); pg = await open_(c3, 'TriSight_v5.html'); t = await pg.evaluate(MSG); assert '12月30日' in t and 'ご案内は' not in t and await pg.query_selector('#tgHjT'), t; await shot(pg, 'jikou_4_trisight.png')
-        await msg(pg, '起案を始めたいと思います。'); await msg(pg, 'ご案内は、必要ですか？'); assert await pg.inner_text('#tgNaviGo') == '必要' and await pg.inner_text('#tgNaviNo') == '不必要' and not await pg.query_selector('#tgHjT'); await shot(pg, 'jikou_7_hitsuyo.png')
-        await pg.wait_for_timeout(6000); assert await pg.query_selector('#tgNavi'), '押す前に進みました'
-        await pg.click('#tgNaviGo'); await pg.wait_for_selector('#tgBanso', state='visible', timeout=5000); await pg.close()
-        # 相談ごとを書いたら、すぐ「必要」「不必要」へ。「すぐに始める」でも同じ
-        pg = await open_(c3, 'TriSight_v5.html'); await send(pg, '離職が多くて困っている', {'区分': '本題', '行き先': 'なし', '返事': 'はい'}); await msg(pg, 'はい。では、起案を始めましょう。'); await msg(pg, 'ご案内は、必要ですか？'); await pg.click('#tgNaviNo'); await pg.wait_for_timeout(800); assert not await pg.is_visible('#tgBanso'); await pg.close()
-        pg = await open_(c3, 'TriSight_v5.html'); await pg.click('#tgNaviGo'); await msg(pg, 'ご案内は、必要ですか？'); await c3.close(); await c.close()
+        await msg(pg, '起案を始めたいと思います。'); await pg.wait_for_selector('#tgBanso', state='visible', timeout=12000); await pg.close()
+        # 相談ごとを書いたら、すぐ案内へ。「すぐに始める」でも同じ
+        pg = await open_(c3, 'TriSight_v5.html'); await send(pg, '離職が多くて困っている', {'区分': '本題', '行き先': 'なし', '返事': 'はい'}); await msg(pg, 'はい。では、起案を始めましょう。'); await pg.wait_for_selector('#tgBanso', state='visible', timeout=9000); await pg.close()
+        pg = await open_(c3, 'TriSight_v5.html'); await pg.click('#tgNaviGo'); await pg.wait_for_selector('#tgBanso', state='visible', timeout=5000); await c3.close(); await c.close()
         # 夏の昼・iPhoneの幅
         c = await ctx('2027, 7, 5, 14, 0', 390); pg = await open_(c); t = await pg.evaluate(MSG); assert 'こんにちは' in t and '8月5日、木曜日' in t and '寒' not in t, t
         assert await pg.evaluate("() => [...document.querySelectorAll('#tgNavi button, #tgNavi input, #tgNavi>div')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })"), 'iPhoneの幅ではみ出しています'; await shot(pg, 'jikou_5_iphone.png'); await c.close()

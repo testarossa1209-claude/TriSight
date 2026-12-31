@@ -177,13 +177,36 @@
   /* ご挨拶は、宏史さんが耳で確かめて選んだ録音を鳴らす（作り直さないので、名前の読みが揺れない・2026-12-30）。
      録音は TriVoiceSample.html の「あずさのご挨拶の声を選ぶ」で作る。ファイルがまだ無い間と、ご挨拶の言葉を変えたときは、名前を外した声になる */
   var ROKUON = {};
-  ROKUON[na(cfg.hello)] = "azusa_aisatsu.wav";   /* あずさの録音。ほかの担当は、ご挨拶の言葉が違うので当たらず、声を作る */
+  ROKUON[nanoriBun()] = "azusa_nanori.wav";   /* あずさの録音。ほかの担当は、ご挨拶の言葉が違うので当たらず、声を作る */
   function rokuon(text){
     var f = ROKUON[na(text)]; if(!f) return Promise.resolve(null);
     return fetch(f, { cache: "no-cache" }).then(function(r){ return r.ok ? r.blob() : null; }).then(function(b){ return b && b.size > 44 ? { blob: b } : null; }).catch(function(){ return null; });
   }
-  /* 声を作る（鳴らさない）。raw＝あずさの名前を外さない */
+  /* 決まった言葉の声を、この端末に置いておき、次からはすぐ鳴らす（2026-12-31 8:10・8:15 の宏史さんの指示「挨拶を始めるのをもう少し早く」「ボタンを押した後の反応が鈍い」。声が出来るまで4〜8秒待っていた）。
+     置くのは画面に書いてある決まった言葉だけ（AIの答えやご本人の言葉は置かない）。置く所はこの端末の中だけ。
+     担当の名前が入る言葉は、読み違えた声が残り続けないよう、鳴らすたびに裏で作り直して入れ替える */
+  var OKU_MAX = 120;
+  function okiba(moto, koe){ return window.caches ? caches.open("tribanso-koe").then(function(c){ return { c: c, k: "koe/" + encodeURIComponent((koe && koe.voice || cfg.tantou) + "|" + voc(moto)) }; }) : Promise.resolve(null); }
+  function oite(moto, koe){ return Promise.all([okiba(moto, koe).catch(function(){ return null; }), tsukuru(moto, koe ? { koe: koe } : undefined)]).then(function(a){
+    var p = a[0], x = a[1]; if(!p || !x || !x.blob || x.blob.size <= 44) return x;
+    return p.c.put(p.k, new Response(x.blob)).then(function(){ return p.c.keys(); }).then(function(l){ return Promise.all(l.slice(0, Math.max(0, l.length - OKU_MAX)).map(function(r){ return p.c.delete(r); })); }).then(function(){ return x; }, function(){ return x; });
+  }); }
+  function okiAru(moto, koe){ return okiba(moto, koe).then(function(p){ return p ? p.c.match(p.k) : null; }).then(function(r){ return r ? r.blob() : null; }).then(function(b){ return b ? { blob: b } : null; }).catch(function(){ return null; }); }
+  function okiKoe(moto, koe){
+    return rokuon(moto).then(function(r){ return r || okiAru(moto, koe).then(function(x){
+      if(!x) return oite(moto, koe);
+      if(na(moto).indexOf(TANTOU[cfg.tantou].name) >= 0) setTimeout(function(){ oite(moto, koe).catch(function(){}); }, 6000);
+      return x;
+    }); });
+  }
+  /* 挨拶（ほかの時間帯も）と受け止めの「はい。」を、まだ無ければ作って置く */
+  function okuAisatsu(){ [HAI, "おはようございます{呼}。", "こんにちは{呼}。", "こんばんは{呼}。"].forEach(function(t){ okiAru(t).then(function(x){ return x || oite(t); }).catch(function(){}); }); }
+  /* ボタンを押したら、答えを考えている間に、まず受け止める */
+  var HAI = "はい。";
+  function hai(koe){ return say(HAI, koe ? { oku: true, koe: koe } : { oku: true }); }
+  /* 声を作る（鳴らさない）。raw＝あずさの名前を外さない。oku＝端末に置いた声を使う */
   function tsukuru(moto, o){
+    if(o && o.oku) return okiKoe(moto, o.koe);
     moto = na(moto);
     /* 呼び名を入れて読む文は、ご本人の呼び名があずさの名前と同じ字でも外さない（raw）。
        そのため、文の中のあずさの名乗りは、呼び名を入れる前に整えておく（2026-12-30：ご挨拶に名乗りが入ったため） */
@@ -192,6 +215,8 @@
       var sec = window.TriSecretaries && window.TriSecretaries.SEC && window.TriSecretaries.SEC[cfg.tantou];
       if(!window.TriVoice || !window.TriVoice.synth || !sec) return null;
       var bun = moto, voice = koe || sec.voice;
+      /* 「あずさ」の名前は、名乗りの一文だけで言う。ほかの文では「私」と言い、読み違いを減らす（2026-12-31 8:11 の宏史さんの指摘「あずさをあさはと言ってます」） */
+      if(!koe && cfg.tantou === "azusa" && !raw && moto !== nanoriBun() && window.TriVoice.nameOff) bun = window.TriVoice.nameOff(bun, true);
       if(yobu && !raw){ if(window.TriVoice && window.TriVoice.namae) bun = window.TriVoice.namae(bun, voice); raw = true; }
       var text = yomi(voc(bun));
       return window.TriVoice.synth(text, voice, raw ? { raw: true } : undefined);
@@ -199,16 +224,16 @@
   }
   /* 次に話す文の声を、前の話の間に作っておく（2026-12-30 6:54 の宏史さんの指摘「挨拶と説明の間が空きすぎ」）。使うのは1回だけ。作れていなければ、その場で作る */
   var mae = {};
-  function sakini(t){
+  function sakini(t, kotei){   /* kotei＝決まった言葉（端末にも置く） */
     if(cfg.quiet || !on() || !t || mae[t]) return;
-    mae[t] = tsukuru(t).catch(function(){ return null; });
+    mae[t] = okiAru(t).then(function(x){ return x || (kotei ? oite(t) : tsukuru(t)); }).catch(function(){ return null; });
   }
   function enqueue(text, o){
-    var g = qGen, m = !o && mae[text] || null;
+    var g = qGen, m = !(o && (o.koe || o.raw)) && mae[text] || null;
     if(m) delete mae[text];
     qWait++;
     stopBtn(true);
-    var made = m ? m.then(function(x){ return x || tsukuru(text); }) : tsukuru(text, o);
+    var made = m ? m.then(function(x){ return x || tsukuru(text, o); }) : tsukuru(text, o);
     made.catch(function(){});
     var mine = qChain.then(function(){ return made; }).then(function(o){ if(o && g === qGen) return play(o.blob, g); });
     function done(){ if(g === qGen){ qWait--; if(qWait <= 0){ qWait = 0; stopBtn(false); } } }
@@ -219,7 +244,15 @@
   /* 声が終わったら解ける約束を返す。声が切・読まないときは null */
   function say(text, o){   /* o.koe＝案内の担当とは別の声で話すとき（起案作成窓の相手・2026-12-31） */
     if(cfg.quiet || !on() || !text || (cfg.busy && cfg.busy())) return null;
+    /* o.wake＝長い答えは、初めの一文だけ先に声にして、残りを作る間に話し始める（2026-12-31 8:15） */
+    if(o && o.wake){ var l = wakeru(text); if(l.length > 1){ enqueue(l[0], o); return enqueue(l[1], o).catch(function(){}); } }
     return enqueue(text, o).catch(function(){});
+  }
+  function wakeru(t){
+    t = String(t); if(t.length < 26) return [t];
+    var l = t.match(/[^。！？!?]+[。！？!?]*/g) || [t], a = "";
+    while(l.length && a.length < 8) a += l.shift();
+    return l.join("").trim() ? [a, l.join("")] : [t];
   }
   /* 括弧の中身ごと読まない（2026-12-03-08「かっこ内は読まなくてもいい・途中で切れている」） */
   function short(t){
@@ -391,7 +424,7 @@
       var u = x.subs[k];
       msg.textContent = dsp(u.text);
       glow(pickEl(u.el));
-      var p = say(u.text);
+      var p = say(u.text, { oku: true });
       if(k + 1 < x.subs.length) Promise.resolve(p).then(function(){ setTimeout(function(){ go(k + 1); }, p ? 400 : Math.max(1800, Math.min(7000, u.text.length * 110))); });
     })(0);
     if(x.last) W = null;
@@ -437,7 +470,7 @@
     endTour(); SQ = null; WT = null;
     var my = { talking: null, iv: 0 }, t0 = Date.now(), p; T = my;
     note(""); text(cfg.nanori); nx.innerHTML = ""; glow(part("tgBansoSet"));   /* いらない方のために、押す所を光らせておく */
-    p = say(cfg.nanori); my.talking = p; sakini(hitotsume(steps));
+    p = say(cfg.nanori, { oku: true }); my.talking = p; sakini(hitotsume(steps));
     Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null;
       setTimeout(function(){ if(T === my) tourGo(steps); }, Math.max(500, Math.min(5000, cfg.nanori.length * 90) - (Date.now() - t0))); });
   }
@@ -543,8 +576,8 @@
       function run(){
         if(wait && navi) q("#tgNaviSub").textContent = "";   /* 「絵を押すと…」の断りだけを消す（入れ直しのお願いは残す） */
         wait = null;
-        var t0 = Date.now(), p = null; list.forEach(function(t){ p = say(t) || p; }); my.talking = p;
-        function junbi(){ if(my.askUi || T !== my || my.men !== "itsumo") return; if(my.tsunagi) sakini(my.tsunagi); if(my.ato) sakini("ご案内は、必要ですか？"); else if(o && o.tsugi) sakini(o.tsugi()); }
+        var t0 = Date.now(), p = null; list.forEach(function(t){ p = (typeof t === "string" ? say(t) : say(t.t, { oku: true })) || p; }); my.talking = p;
+        function junbi(){ if(my.askUi || T !== my || my.men !== "itsumo") return; if(my.tsunagi) sakini(my.tsunagi); if(my.ato) sakini("ご案内は、必要ですか？"); else if(o && o.tsugi) sakini(o.tsugi(), !!cfg.nanori); }
         if(p) setTimeout(junbi, 1500);   /* 挨拶の声を先に頼んでから、次の案内の声を作り始める */
         Promise.resolve(p).then(function(){ if(my.talking === p) my.talking = null; if(p) junbi();
           if(next && T === my && me === turn) next(Date.now() - t0); });
@@ -564,6 +597,7 @@
     function on1(id, f){ var b = q(id); if(b) b.addEventListener("click", function(){ if(T === my) f.call(b); }); }
     var NO = '<button type="button" id="tgNaviNo">案内なしで使う</button>';
 
+    function wakeHello(){ var h = na(cfg.hello), k = nanoriBun(), i = h.indexOf(k); return i > 0 && !/ナビゲーターの\{名\}/.test(k) ? [{ t: h.slice(0, i) }, { t: k }, { t: h.slice(i + k.length) }] : [cfg.hello]; }
     /* 自己紹介だけの画面。終わったら next へ */
     function aisatsu(next){
       my.men = "aisatsu"; my.kai = null;
@@ -571,7 +605,7 @@
       open(na(cfg.hello), "", '<button type="button" class="go" id="tgNaviGo">次へ</button>' + NO);
       function susumu(){ if(T === my && my.men === "aisatsu"){ stop(); next(); } }
       on1("#tgNaviGo", function(){ if(wait){ this.textContent = "次へ"; wait(); return; } susumu(); }); on1("#tgNaviNo", no);
-      talk([cfg.hello], function(ms){ setTimeout(susumu, Math.max(600, 5000 - ms)); });
+      talk(wakeHello(), function(ms){ setTimeout(susumu, Math.max(600, 5000 - ms)); });
     }
     /* いつものご挨拶（呼び名が決まった後もここへ来る。saki＝決めたばかりのとき） */
     function itsumo(saki, sunda){   /* sunda＝いま自己紹介を聞き直したばかり（名乗りを重ねない） */
@@ -585,7 +619,10 @@
       on1("#tgYbChigau", function(){ stop(); kiku("", ""); }); on1("#tgYbKae", function(){ stop(); kiku(v.n || "", v.y || "", true); });
       on1("#tgNaviGo", function(){ if(wait && !sugu){ this.textContent = "すぐに始める"; wait(); return; } go(); }); on1("#tgNaviNo", no);
       my.askUi = sugu; my.ato = ask && !sugu;
-      talk([y], sugu ? null : function(ms){ setTimeout(function(){ if(T !== my || my.men !== "itsumo" || my.sawatta) return; if(mado) my.tsunagu(); else go(); }, mado ? Math.max(4000, 7000 - ms) : Math.max(400, (saki ? 2500 : 5000) - ms)); });
+      /* 挨拶と名乗りは端末に置いた声ですぐ話し、その間に日付と時候の声を作る（2026-12-31） */
+      var koe = saki ? [y] : [{ t: jikan() + "{呼}。" }].concat(sunda ? [] : [{ t: nanoriBun() }], [t.slice((jikan() + "{呼}。" + (sunda ? "" : nanoriBun())).length)]);
+      if(!saki && on() && !cfg.quiet) setTimeout(okuAisatsu, 15000);
+      talk(koe, sugu ? null : function(ms){ setTimeout(function(){ if(T !== my || my.men !== "itsumo" || my.sawatta) return; if(mado) my.tsunagu(); else go(); }, mado ? Math.max(4000, 7000 - ms) : Math.max(400, (saki ? 2500 : 5000) - ms)); });
       my.men = "itsumo"; my.tsunagi = mado ? tsunagi(t) : "";
       if(mado) kaiwa(na(t).replace(/\{呼\}/g, ""));   /* AIに渡す挨拶からは、呼び名を抜く */
     }
@@ -600,7 +637,7 @@
       function mimi(){ try{ if(window.TriVoice && window.TriVoice.stopListen) window.TriVoice.stopListen(); }catch(_){} }
       function st(t){ if(ima()) q("#tgNaviSub").textContent = t; }
       function owari(){ if(q("#tgHenji")) q("#tgHenji").remove(); }
-      function hanasu(t, next){ q("#tgNaviMsg").textContent = t; st(""); stop(); wait = null; turn++; var p = say(t), t0 = Date.now(); my.talking = p;
+      function hanasu(t, next){ q("#tgNaviMsg").textContent = t; st(""); stop(); wait = null; turn++; var p = say(t, { wake: true }), t0 = Date.now(); my.talking = p;
         Promise.resolve(p).then(function(){ if(next) setTimeout(function(){ if(ima()) next(); }, Math.max(700, Math.min(6000, t.length * 110) - (Date.now() - t0))); }); }
       function tojiru(t){ owari(); hanasu(t, go); }
       /* 返事が無いとき：つなぎを一言話してから画面を変える。話している間に欄に触れたら、進まずに待つ */
@@ -609,7 +646,7 @@
         t = String(t || "").trim(); if(!t || busy || !ima()) return;
         q("#tgHenji .mt").textContent = "";
         sawaru(); mimi(); busy = true; n++; var saigo = n >= 3, kai = n;
-        q("#tgHjT").value = ""; q("#tgHjS").disabled = true; st(na("{名}が考えています…")); stop();
+        q("#tgHjT").value = ""; q("#tgHjS").disabled = true; st(na("{名}が考えています…")); stop(); hai();
         var old = q("#tgHjL"); if(old) old.remove();
         hist.push({ role: "user", content: t });
         var toki = new Promise(function(_, ng){ setTimeout(function(){ ng(new Error("時間切れ")); }, 15000); });
@@ -704,7 +741,7 @@
       if(my.said[my.cur] && !again) return;
       if(!on() || cfg.quiet) return;
       my.said[my.cur] = 1;
-      var p = say(koe(s)); my.talking = p;
+      var p = say(koe(s), s.voice === undefined && typeof s.text === "string" ? { oku: true } : undefined); my.talking = p;
       if(p) p.then(function(){ if(my.talking === p) my.talking = null; });
     }
     function look(){
@@ -793,7 +830,8 @@
       if(!AC) return res(false);
       try{
         var c = new AC();
-        setTimeout(function(){ var ok = c.state === "running"; try{ c.close(); }catch(_){} res(ok); }, 300);
+        var t0 = Date.now();
+        (function miru(){ var ok = c.state === "running"; if(!ok && Date.now() - t0 < 300){ setTimeout(miru, 30); return; } try{ c.close(); }catch(_){} res(ok); })();
       }catch(_){ res(false); }
     });
   }
@@ -901,7 +939,7 @@
         line("あなた", t); line(na("{名}"), kotae); st.textContent = ""; hist.push({ role: "user", content: t }, { role: "assistant", content: kotae }); hist = hist.slice(-20);
         var g0 = gen; Promise.resolve(say(kotae)).then(function(){ if(kaiwa && box && g0 === gen) listen(); }); return;
       }
-      busy = true; line("あなた", t); st.textContent = na("{名}が考えています…");
+      busy = true; line("あなた", t); st.textContent = na("{名}が考えています…"); hai();
       hist.push({ role: "user", content: t });
       parts().then(function(){
         return window.TriSecretaries.ask(cfg.tantou, hist, { fast: true, extra: "\n\n【この会話の決まり】" + (o.rule || "") + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。" + ug.bun() + "\n\n" + (o.context ? o.context() : "") });
@@ -909,7 +947,7 @@
         a = String(a || "").replace(new RegExp("^\\s*" + na("{名}") + "[：:]\\s*"), "").trim();
         a = ug.ugoku(a);
         hist.push({ role: "assistant", content: a }); hist = hist.slice(-20);
-        if(box){ line(na("{名}"), a); st.textContent = ""; var g = gen; Promise.resolve(say(a)).then(function(){ if(kaiwa && box && g === gen) listen(); }); }
+        if(box){ line(na("{名}"), a); st.textContent = ""; var g = gen; Promise.resolve(say(a, { wake: true })).then(function(){ if(kaiwa && box && g === gen) listen(); }); }
       }).catch(function(e){ hist.pop(); if(box) st.textContent = na("{名}に届きませんでした：") + (e && e.message ? e.message : e); })
       .then(function(){ busy = false; });
     }
@@ -974,7 +1012,7 @@
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,
     /* 声 */
-    voiceOn: on, setVoice: setVoice, enqueue: enqueue, say: say, stop: stop, yomi: yomi, short: short, parts: parts,
+    voiceOn: on, setVoice: setVoice, enqueue: enqueue, say: say, hai: hai, stop: stop, yomi: yomi, short: short, parts: parts,
     /* 音量（tune＝鳴らす音に今の音量を付ける・fit＝iPhoneなどのために声のデータを小さくする） */
     volume: volume, setVolume: setVolume, tune: tune, fit: fit,
     /* 呼び名（{ n, y }／{ no:1 }／null） */

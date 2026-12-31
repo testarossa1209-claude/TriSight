@@ -68,7 +68,7 @@ function tsGoBack(){
 
   <div class="note" style="background:#eef5ff;border-color:#9cc0e8">「💾 全場面の声を保存」は、動画に使う声のファイルを作ります。なぎさ・あずさ（Google）の声は、Vertex AI の窓口で作れたときだけ保存します（規約上、公開用に使えるのはその声だけのため）。保存したZIPは「全タク役員会資料作成」の会話に添付し、添付後はダウンロードフォルダから消してください。</div>
   <!-- 2026-12-30：あずさの名前の読み違い（あさ・あそこ・あさみ）対策。耳で確かめた声そのものを保存し、開いたときのご挨拶に使う（TriBanso.js） -->
-  <div class="cmp" id="aisatsu"><b>あずさのご挨拶の声を選ぶ</b>
+  <div class="cmp" id="aisatsu"><b>あずさの名乗りの声を選ぶ</b>
     <p style="margin:4px 0 8px;font-size:14px">「▶ 声を作って聞く」を押し、「あずさ」と正しく聞こえたら「✔ この声に決めて保存」を押してください。違って聞こえたら、もう一度「▶ 声を作って聞く」を押すと、名前の書き方を変えて作り直します。</p>
     <div data-ai="0"><p class="read"></p><div class="btns"><button class="main" data-ai-do="make">▶ 声を作って聞く</button><button data-ai-do="again" disabled>もう一度聞く</button><button data-ai-do="save" disabled>✔ この声に決めて保存</button></div></div>
     <p id="aiSt" style="margin:8px 0 0;font-size:14px;color:#5b6680;min-height:1.6em"></p>
@@ -245,8 +245,8 @@ function tsGoBack(){
   /* あずさのご挨拶の声を選ぶ（2026-12-30）。保存するのは、聞いた声そのもの（作り直さない）。言葉は TriBanso.js の hello と同じにする */
   (function(){
     var AI = [
-      { file: 'azusa_aisatsu.wav', t: 'こんにちは。トライサイトシステムメインナビゲーターのあずさです。ここからは、あずさがアテンドしていきますので、安心してついてきてくださいね。' }
-    ], KAKI = ['梓', 'あづさ', '亜寿沙', 'あずさ'], V = { vendor: 'google', voice: 'Sulafat', model: 'gemini-3.1-flash-tts-preview', instructions: '柔らかく明るい口調で、親しみを込めて話す。' };
+      { file: 'azusa_nanori.wav', t: 'トライサイトシステムメインナビゲーターのあずさです。' }
+    ], KAKI = ['あずさ', 'あづさ', 'アズサ', '梓'], V = { vendor: 'google', voice: 'Sulafat', model: 'gemini-3.8-flash-tts', instructions: '柔らかく明るい口調で、親しみを込めて話す。' };
     var ai = document.getElementById('aiSt'), au = null;
     function tell(t, w){ ai.textContent = t; ai.style.color = w ? '#b42318' : '#5b6680'; }
     function hush(){ run++; try{ TriVoice.stopSpeak(); }catch(_){} mark(-1); say(''); if(au){ au.pause(); au = null; } }
@@ -264,7 +264,7 @@ function tsGoBack(){
           if(o.route !== 'vertex') throw new Error('Vertex AI の窓口で作れていないため、使えません');
           if(!/wav/.test(o.blob.type)) throw new Error('声がWAVで返りませんでした');
           got = o.blob; b.again.disabled = b.save.disabled = false;
-          tell('名前が2回とも「あずさ」と聞こえたら、「✔ この声に決めて保存」を押してください。（書き方 ' + (k + 1) + '／' + KAKI.length + '）'); play();
+          tell('名前が「あずさ」と正しく聞こえたら、「✔ この声に決めて保存」を押してください。（書き方 ' + (k + 1) + '／' + KAKI.length + '）'); play();
         }catch(e){ tell('声にできませんでした：' + e.message, true); }
         finally{ b.make.disabled = false; }
       });

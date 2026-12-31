@@ -50,7 +50,7 @@ async def test(p):
         if SHOTS: os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'bansou_0_aisatsu.png'))
         nv = await pg.inner_text('#tgNavi'); assert '曜日です。' in nv and not await pg.is_visible('#tgBanso'), '最初のナビゲーターの画面が違います：' + nv
         assert await pg.evaluate("fetch('nagisa.png').then(r => r.ok)"), 'なぎさの絵がありません'
-        await said(pg, 'シートから読み込む'); assert '曜日です。' in await pg.evaluate("window.__koe.log[0]"), '最初の声がご挨拶ではありません'; await glow(pg, '#digSheetWrap'); await shot(pg, 'bansou_1_touroku.png')
+        await said(pg, 'シートから読み込む'); assert '曜日です。' in await pg.evaluate("window.__koe.log.slice(0, 3).join('')"), '最初の声がご挨拶ではありません'; await glow(pg, '#digSheetWrap'); await shot(pg, 'bansou_1_touroku.png')
         await pg.context.close()
         # ① 会社がある
         init = "try{localStorage.setItem('trisight_dig_company'," + json.dumps(json.dumps(CO)) + ");localStorage.setItem('trisight_dig_company_lib'," + json.dumps(json.dumps({"試験交通株式会社": CO})) + ");}catch(_){}"
@@ -133,7 +133,7 @@ async def test(p):
         assert '押すと、あずさが声で' in ti and ti.endswith('／声0'), '声が止められている画面で、その断りが出ていません：' + ti
         assert await pg.evaluate("document.getElementById('tgBansoAsk').style.display") == 'none', '受け口の無い画面に「あずさに聞く」が出ています'
         assert await pg.is_disabled('#tgBansoKao'), '受け口の無い画面で、あずさの絵が押せてしまいます'
-        await pg.click('#tgNaviGo'); await glow(pg, '#a'); await pg.wait_for_function("() => window.__koe.log.length === 2 && window.__koe.now === 0", timeout=10000)
+        await pg.click('#tgNaviGo'); await glow(pg, '#a'); await pg.wait_for_function("() => window.__koe.log.length === 4 && window.__koe.now === 0", timeout=10000)
         await pg.evaluate("window.__koe.log = []"); await pg.click('#a'); await glow(pg, '#c')
         await pg.wait_for_function("() => window.__koe.log.length && window.__koe.log[0] !== '?' && window.__koe.now === 0", timeout=10000)
         assert await pg.evaluate("window.__koe.log") == ['「つぎ」を押してください。'], '声と文字の言い分けができていません：' + str(await pg.evaluate("window.__koe.log"))

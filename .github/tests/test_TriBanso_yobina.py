@@ -4,7 +4,7 @@
 ② 「聞いてみる」と声は読みで呼び、画面は呼び名で出る。「さん」は二重に付かない。決めると案内に入る
 ③ 2回目からは時刻の挨拶と呼び名で始まり、自己紹介はしない。案内の文には名前が付かず、ねぎらいには付く
 ④ 「〇〇さんではない」「呼び名を変える」で聞き直せる。聞き直している間は進まない。「名前は呼ばない」なら名前なしの挨拶
-⑤ トライサイトの「必要」「不必要」は毎回出る。同じ端末の呼び名が引き継がれる
+⑤ トライサイトも、挨拶のあとそのまま案内に入る（2026-12-31）。同じ端末の呼び名が引き継がれる
 ⑥ 使う人が分かる画面は、氏名で「お呼びしてよいですか」と聞き、人ごとに呼び名を分ける
 ⑦ 呼び名は、声の窓口（読みだけ）のほかへは送らない。iPhoneの幅でもはみ出さない"""
 import sys, os, json
@@ -69,8 +69,7 @@ async def test(p):
         await pg.click('#tgYbNo'); await pg.wait_for_selector('#tgBanso', state='visible', timeout=8000); await pg.evaluate("() => TriBanso.show('お疲れさまでした{呼}。')"); assert await pg.evaluate(MSG) == 'お疲れさまでした。'
         await pg.evaluate("localStorage.setItem('tribanso_yobina', JSON.stringify({ _: { n: '花子', y: 'はなこ' } }))"); await pg.close()
         # ⑤
-        pg = await open_(c, 'TriSight_v5.html'); await pg.click('#tgNaviGo'); await navi(pg, 'ご案内は、必要ですか'); assert await pg.inner_text('#tgNaviGo') == '必要' and await pg.inner_text('#tgNaviNo') == '不必要'; await shot(pg, 'yobina_4_trisight.png')
-        await pg.wait_for_timeout(5500); assert await pg.query_selector('#tgNavi'), '選ぶ前に閉じました'
+        pg = await open_(c, 'TriSight_v5.html'); await shot(pg, 'yobina_4_trisight.png'); await pg.click('#tgNaviGo'); await pg.wait_for_selector('#tgBanso', state='visible', timeout=5000)
         await c.close()
         # ⑥
         c = await ctx(20, 390); pg = await open_(c, 'TriGate.html')

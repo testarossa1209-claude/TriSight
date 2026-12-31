@@ -82,13 +82,13 @@
     + ".tkn .era{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:6px 0 12px}.tkn .era button{font-size:16px;text-align:left;border-radius:10px;padding:9px 16px}.tkn .gyo{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.tkn button,.tknB{font:inherit;font-size:14px;border:1px solid #1f5aa6;background:#fff;color:#1f5aa6;border-radius:999px;padding:7px 18px;cursor:pointer}"
     + ".tkn button.go{background:#1f5aa6;color:#fff;font-weight:bold}.tkn button:disabled{opacity:.45;cursor:default}.tkn .st{min-height:1.7em;font-size:14px;color:#4a5566;margin-top:4px}"
     + ".tkn .ki{background:#fff6e0;border-left:4px solid #f0a020;padding:6px 12px;margin:8px 0;font-size:14px}.tkn h4{margin:12px 0 2px;font-size:15px;color:#1f5aa6}.tkn li{margin:4px 0}.tkn ul{margin:0;padding-left:1.3em}.tkn li button{font-size:13px;padding:2px 12px;margin-left:8px}"
-    + "#kianMado{scroll-margin-top:130px}#kianMado .aite{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px}#kianMado .aite button{display:flex;align-items:center;gap:8px;font:inherit;font-size:15px;border:2px solid #c9d1dc;background:#fff;color:#16213a;border-radius:999px;padding:4px 16px 4px 5px;cursor:pointer}#kianMado .aite button[aria-checked=true]{border-color:#c9a84c;background:#fdf3d6;font-weight:bold}#kianMado .aite button:disabled{opacity:.5;cursor:default}"
-    + "#kianMado .sho{font-size:14px;line-height:1.6;color:#f5f0e8;margin:6px 2px 0}.tknK{display:inline-flex;flex:none;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background-color:#44546a;color:#fff;font-weight:bold;font-size:18px}#kianMado .aite button>span:last-child{text-align:left;min-width:0;overflow-wrap:anywhere}#kianMado .aite i{font-style:normal}#kianMado .aite .kt{word-break:keep-all}#kianMado .aite small{font-size:12px;color:#4a5566;font-weight:normal}"
+    + "#kianMado{scroll-margin-top:130px}#kianMado .aite{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:8px;margin:8px 0 2px}#kianMado .aite button{display:flex;align-items:center;gap:10px;width:100%;min-width:0;box-sizing:border-box;margin:0;font:inherit;font-size:16px;line-height:1.45;border:2px solid #c9d1dc;background:#fff;color:#16213a;border-radius:14px;padding:6px 12px 6px 8px;cursor:pointer;text-align:left}#kianMado .aite button[aria-checked=true]{border-color:#c9a84c;background:#fdf3d6;font-weight:bold}#kianMado .aite button:disabled{opacity:.5;cursor:default}"
+    + "#kianMado .sho{font-size:14px;line-height:1.6;color:#f5f0e8;margin:6px 2px 0}.tknK{display:inline-flex;flex:none;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background-color:#44546a;color:#fff;font-weight:bold;font-size:18px}#kianMado .aite button>span:last-child{text-align:left;min-width:0;overflow-wrap:anywhere}#kianMado .aite i{font-style:normal}#kianMado .aite .kt{word-break:keep-all;display:block}#kianMado .aite i{display:none!important}#kianMado .aite small{font-size:12px;color:#4a5566;font-weight:normal}"
     + ".tkn textarea.hanashi{min-height:150px}.tkn .hai{display:flex;gap:10px;align-items:flex-start}.tkn .hai .q{min-width:0;overflow-wrap:anywhere}"
     + ".tkn .maiR{border:1px solid #c9d1dc;border-radius:10px;padding:8px 12px;margin:10px 0}.tkn .maiR h4{margin:0 0 4px;display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;align-items:center}.tkn .maiR h4 button{font-size:13px;padding:3px 14px}"
     + ".tkn .mb{border-left:4px solid #1f5aa6;padding:1px 0 1px 10px;margin:7px 0;overflow-wrap:anywhere}.tkn .mt1,.tkn .mt2,.tkn .mt0{display:block;font-size:13px;line-height:1.6}.tkn .mt1{color:#1f6b43}.tkn .mt2{color:#4a5566}.tkn .mt0{color:#8a4b00;background:#fff6e0;padding:0 6px}"
     + ".tkn .waka{background:#fff6e0;border-color:#f0a020}.tkn .waka li{overflow-wrap:anywhere}.tkn .hanrei{font-size:13px;color:#4a5566}.tkn .hanrei i{font-style:normal;color:#1f6b43}"
-    + "@media (max-width:640px){.tkn{padding:12px}#kianMado .aite button{flex:1 1 40%;min-width:0;padding-right:8px}#kianMado .aite .kt{display:block}#kianMado .aite i{display:none}}"
+    + "@media (max-width:640px){.tkn{padding:12px}#kianMado .aite button{padding:6px 6px;gap:6px}}"
     + ".tknB{margin:2px 8px 8px 0}@media print{.tkn,.tknB{display:none!important}}";
   document.head.appendChild(css);
   function el(tag, cls, t){ var e = document.createElement(tag); if(cls) e.className = cls; if(t) e.textContent = t; return e; }
@@ -103,7 +103,7 @@
   /* 話す。相手の声で話す。終わったら、声で答えている方には続けて聞き取りを始める（押し直さなくてよいように） */
   function hanasu(t){
     if(!t) return;
-    var my = IMA(), g = kiki, k = my === M ? M.aite : "azusa", p = B.say(t, k === B.tantou() ? undefined : { koe: hito(k).voice });
+    var my = IMA(), g = kiki, k = my === M ? M.aite : "azusa", p = B.say(t, k === B.tantou() ? { wake: true } : { wake: true, koe: hito(k).voice });
     if(p && my === M && my.inp) p.then(function(){ if(koeDe && IMA() === my && g === kiki && !kangae && !my.koeE && my.jotai === "toi") listen(); });
   }
   /* 窓の中身が変わったとき。ナビの帯が出ている間は、帯の段（dan）が声を出す番になったときに話す（声が重ならないように） */
@@ -227,7 +227,7 @@
   function watashi(){ var x = hito(M.aite); return "あなたはトライサイトの「" + x.name + "」です。" + (x.tag ? "持ち味は「" + x.tag + "」。聞くときの目の付け所に生かしてください。" : "") + (AITE[M.aite].mi ? AITE[M.aite].mi + "という設定です。日本語は、聞き取りやすい、自然で丁寧な日本語。片言や、なまりをまねた話し方はしない。身の上の話を作らない。" : "")
     + (x.okite ? x.okite + "起案者が言っていない海外の話を、4つに分けた文に足さない。" : "")
     + "あなたが話せる言葉は、" + TS.kotobaMei(M.aite) + "だけです（ほかの秘書は、" + TS.kotobaHyou() + "）。" + "起案者がまとめて話したことを読み、施策を考えるAIに渡すプロンプトを、起案者に代わって作ります。\n"; }
-  function kangaeru(t, nagai){ B.stop(); hush(); kangae = true; M.machi = !!nagai; M.dan++; M.koe = M.koeE = ""; kinshi(M, true); aiteE(); M.st.textContent = t; }
+  function kangaeru(t, nagai){ B.stop(); hush(); kangae = true; M.machi = !!nagai; M.dan++; M.koe = M.koeE = ""; kinshi(M, true); aiteE(); M.st.textContent = t; if(B.hai) B.hai(M.aite === B.tantou() ? undefined : hito(M.aite).voice); }
   function todokanaiM(e, mou){ todokanai(M, e, mou); aiteE(); }
   /* 読んで、足りない所を1つ聞く。無ければまとめる */
   function yomitoru(){

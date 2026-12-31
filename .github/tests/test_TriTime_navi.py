@@ -16,7 +16,8 @@ async def shot(pg, f):
 async def test(p):
     s = Screen(); pg = await s.open(p, 'TriTime.html', w=1300, h=850)
     try:
-        await pg.evaluate(SEED); await pg.evaluate("localStorage.setItem('tritime_banso_koe','0'); localStorage.setItem('tritime_login_test','1'); localStorage.removeItem('tribanso_tritime_iranai')")
+        await pg.evaluate(SEED); await pg.evaluate("() => { const e = JSON.parse(localStorage.getItem('tritime_events') || '[]'), me = JSON.parse(localStorage.getItem('tritime_device') || '{}').me; e.push({ id: 'sho', type: 'shoshin', staffId: me, v: 'ok', n: 30, date: '2026-12-01', upd: Date.now() }); localStorage.setItem('tritime_events', JSON.stringify(e)); }")   # 初心者ナビを終えた人（初心者は test_TriTime_shoshin.py）
+        await pg.evaluate("localStorage.setItem('tritime_banso_koe','0'); localStorage.setItem('tritime_login_test','1'); localStorage.removeItem('tribanso_tritime_iranai')")
         await pg.reload(); await pg.wait_for_selector('#ttLogin', timeout=15000); await pg.wait_for_timeout(3000)
         assert not await pg.query_selector('#tgNavi'), '使う人を選ぶ画面の上に、ナビゲーターの画面が重なっています'
         await pg.click('#lgLater') if await pg.query_selector('#lgLater') else await pg.click('#lgOpen')

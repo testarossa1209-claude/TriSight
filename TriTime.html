@@ -11872,6 +11872,7 @@ if('serviceWorker' in navigator){
   function seen(el){ return !!(el && el.getClientRects().length); }
   function id(x){ return document.getElementById(x); }
   function tab(k){ return document.querySelector('#tabs button[data-tab="' + k + '"]'); }
+  var office0 = !!(window.ttOffice && window.ttOffice());
   B.setup({ tantou: "tsukasa", voiceKey: "tritime_banso_koe", who: window.ttMe,
     henji: { namae: window.ttOffice && window.ttOffice() ? "予定の管理" : "訪問の予定と記録", honrai: window.ttOffice && window.ttOffice() ? "ご自分の予定（営業・面談・打ち合わせ・会議・セミナー・出張）を見る、入れる、直す" : "訪問・勤務の予定を見る、入れる、直す、キャンセルを受ける", hajime: "今日の予定を見ていきましょう。", hajimetai: "今日の予定をご案内したいと思います。", chui: "利用者さんのお名前は、入れないでください。", hoka: {
       trigate: ["トライゲイト", "TriGate.html", "補助金・助成金を探す、申請する"],
@@ -11884,6 +11885,7 @@ if('serviceWorker' in navigator){
     /* 見せて・出して、と頼まれたら、つかさが画面を動かす。よく使うものは AI を待たずにすぐ出す */
     sugu: function(t){
       if(/(この|ここの|今の|いまの)(画面|ページ|引き出し)|もう一度.*(案内|説明)|(案内|説明).*もう一度/.test(t) && !/予定.*(入れて|消して)/.test(t)) return window.TriTimeAnnai.kotae();
+      var hito = window.TriTimeAnnai.hitotsu(t); if(hito) return hito;
       if(!/見せ|見たい|表示|出し|開い|開け|教え|カレンダー|どうなって/.test(t) || /入れ|登録|消し|変更|使い方|方法|どうやって/.test(t)) return "";
       var tsuki = /(一|１|1)\s*(か|カ|ヶ|ケ|ヵ|箇)?月|月間|今月|来月|先月|カレンダー/.test(t), shuu = /(一|１|1)\s*週間|週間|今週|来週|再来週/.test(t);
       if(!/予定|スケジュール|カレンダー/.test(t) || (!tsuki && !shuu && !/今日|本日|明日|あした|あさって|明後日/.test(t))) return "";
@@ -11905,12 +11907,17 @@ if('serviceWorker' in navigator){
       L.push({ id: "hiraku", t: "画面のタブか引き出しを開く。中身は次のどれか1つ：" + tb.concat(sd).map(nm).join("、"), run: function(x){ var b = tb.concat(sd).filter(function(e){ return nm(e) === x; })[0]; if(!b) return "「" + x + "」は、いまの画面にありません。"; b.click(); } });
       return L;
     },
-    rule: "あなたは今、トライタイム（訪問の予定と記録の画面）の横で、職員の方に使い方を案内しています。下の【使い方】に書かれていることだけで答え、書かれていないことは推測で言わず、管理者か事務局に確かめるよう伝えてください。"
-      + "押す場所を案内するときは、【使い方】か【いま出ているタブ】にある名前だけを「」で示してください。病状や医療の判断には答えず、管理者か主治医に確かめるよう伝えてください。利用者さんのお名前を聞いても、答えの中で繰り返さないでください。",
+    /* 2026-12-31（宏史さんの指摘 10:43「使い方のボタンを押せと言っていますが、私の画面では使い方がありませんよ。つかさも事務局へ聞けという説明になります」）：
+       ボタンの使い方は、つかさが自分で答える。この端末に出ていない名前は言わない。画面の使い方で、ほかの人へ回さない */
+    rule: "あなたは今、トライタイム（予定と記録の画面）の横で、使っている方に使い方を案内しています。画面やボタンの使い方は、あなたが自分で答えてください。"
+      + "ボタンを聞かれたら、下の【いま見えているボタン】と【ほかの画面を開くと使えるボタン】から、どこにあるか、押すと何が起きるか、いつ使うか、押した後どうするかを話してください。「予定以外のボタンは」「全部のボタンは」のように広く聞かれたら、いま見えている切り替えのボタンと引き出しを、1つずつ短く説明してください。"
+      + "押す場所は、この2つの一覧か【いま出ているタブ】にある名前だけを「」で示してください。一覧に無いボタンや引き出しは、この端末には出ていないので、名前を出さず、押すようにも言わないでください。"
+      + "使い方のことで、ほかの人や別の窓口に聞くようには言わないでください。一覧に無く、本当に分からないときは、「それは、私には分かりません」とだけ正直に答え、推測で言わないでください。"
+      + (office0 ? "病状や医療の判断には答えないでください。" : "病状や医療の判断には答えず、管理者か主治医に確かめるよう伝えてください。") + "利用者さんのお名前を聞いても、答えの中で繰り返さないでください。",
     context: function(){
       var t = [].filter.call(document.querySelectorAll("#tabs button"), seen).map(function(b){ return b.textContent.trim(); });
       var d = new Date(), y = window.ttYotei ? window.ttYotei() : "";
-      return "【今日】" + d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日（" + "日月火水木金土"[d.getDay()] + "）\n【いま出ているタブ】" + t.join("／") + (y ? "\n\n【宏史さんのこれから2週間の予定】（予定を聞かれたら、ここから答える）\n" + y : "") + "\n\n【使い方】\n" + window.ttGuideText();
+      return "【今日】" + d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日（" + "日月火水木金土"[d.getDay()] + "）\n【いま出ているタブ】" + t.join("／") + (y ? "\n\n【宏史さんのこれから2週間の予定】（予定を聞かれたら、ここから答える）\n" + y : "") + "\n\n" + window.TriTimeAnnai.watasu() + (seen(id("mnTab")) ? "\n\n【使い方】\n" + window.ttGuideText() : "");
     } }) });
   /* 2026-12-31-03（宏史さんの指摘 10:09「最初の部分だけ説明をしてその他の部分の説明はなにもありません」）：
      ひと回りで出ているタブと引き出しを全部紹介し、続けて、開いた画面ごとに押す所を順に案内する。中身と進め方は TriTimeAnnai.js */

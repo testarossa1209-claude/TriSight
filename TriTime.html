@@ -552,7 +552,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-07</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-08</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -4976,11 +4976,12 @@ function ngRender(){
     body = '<h2>' + esc(nm) + '</h2><p class="muted">評価項目を決めてから、ここに中身を作ります。</p>';
   }
   sec.innerHTML = '<div class="card"><h2>野木画面</h2><p class="lead">職員の評価と、将来の幹部候補を選ぶための情報です。部門は上の「使う部署」で選びます（経営企画事務職を選ぶと全体）。</p>' +
-    '<div class="btns" style="margin-top:4px">' + nav + '</div>' +
+    '<div class="btns" style="margin-top:4px">' + nav + ' <button type="button" class="btn sub" id="ng_ver">版の一覧</button></div>' +
     '<div class="row" style="margin-top:8px"><div><label class="f" for="ng_month">見る月</label><input type="month" id="ng_month" value="' + esc(m) + '"></div></div></div>' +
     '<div class="card">' + body + '</div>';
   sec.querySelectorAll('[data-ngv]').forEach(function(b){ b.addEventListener('click', function(){ NG.view = b.getAttribute('data-ngv'); NG.open = ''; ngRender(); }); });
   sec.querySelectorAll('[data-ngp]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-ngp'); NG.open = NG.open === id ? '' : id; ngRender(); }); });
+  $('ng_ver').addEventListener('click', function(){ if(window.TriVersions) window.TriVersions.open(); });   /* 2026-12-31 17:56（宏史さんの指摘「野木画面のどこかにボタンとして残したんじゃなかったですか」）：全システムの版の表を出す */
   $('ng_month').addEventListener('change', function(){ NG.month = this.value || ymd(new Date()).slice(0, 7); ngRender(); });
   var slot = $('ngEvSlot'); if(slot){ evMode = NG.view; slot.appendChild($('evBody')); evRender(); }
   if($('cmp_save')){ $('cmp_save').onclick = cmpSave; cmpHistRender(); }   /* 2026-11-04 */
@@ -12382,8 +12383,8 @@ if('serviceWorker' in navigator){
      ・案内するのは、その人の端末に出ているボタンだけ（職員に見せない所は案内しない）
      ・つかさには、「使い方」の中身とタブの名前だけを渡す。利用者さんのお名前・記録は渡さない -->
 <script src="TriSecretaries.js?v=1.9"></script><!-- 2026-12-30-16：つかさの声を替えた。版を付けて、古い声の設定が残らないようにする -->
-<script src="TriBanso.js?v=2.14"></script>
-<script src="TriTimeAnnai.js?v=1.5"></script><!-- 2026-12-31-05：会社予定の案内。2026-12-31-04：手で組む表と、進めない窓のボタンの説明 -->
+<script src="TriBanso.js?v=2.16"></script>
+<script src="TriTimeAnnai.js?v=1.6"></script><!-- 2026-12-31-07：声が出なかった説明を飛ばさない。2026-12-31-05：会社予定の案内。2026-12-31-04：手で組む表と、進めない窓のボタンの説明 -->
 <script>
 (function(){
   "use strict";

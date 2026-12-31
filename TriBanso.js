@@ -164,12 +164,31 @@
       /* 少し遅く（声の高さは変えない）。2026-12-16-08「読み上げが早い」→ 2026-12-16-09「もう少しだけ早くてよい」で 0.92 */
       try{ a.playbackRate = hayasa || 0.92; a.preservesPitch = true; }catch(_){}
       tune(a);
-      var end = function(){ if(fin) return; fin = true; URL.revokeObjectURL(url); if(qAudio === a) qAudio = null; if(qDone === end) qDone = null; res(); };
-      qAudio = a; qDone = end;
-      a.onended = a.onerror = end;
-      a.play().catch(end);
+      /* dame＝鳴らせなかった。止めた時・最後まで鳴った時は付けない */
+      var end = function(dame){ if(fin) return; fin = true; URL.revokeObjectURL(url); if(qAudio === a) qAudio = null; if(qDone === owaru) qDone = null; res(dame === true ? { dame: "oto" } : undefined); };
+      var owaru = function(){ end(); }, nido = false;
+      /* 鳴らせなかったら、1回だけやり直す。iPhone・iPad では、押した時に開けておいた再生器（AU）で鳴らす（2026-12-31） */
+      var yarinaosu = function(){
+        if(fin || g !== qGen) return end();
+        if(nido) return end(true);
+        nido = true;
+        setTimeout(function(){
+          if(fin || g !== qGen) return end();
+          if(AU){ a.onended = a.onerror = null; a = AU; a.src = url; try{ a.playbackRate = hayasa || 0.92; a.preservesPitch = true; }catch(_){} tune(a); qAudio = a; a.onended = owaru; a.onerror = yarinaosu; }
+          a.play().catch(yarinaosu);
+        }, 300);
+      };
+      qAudio = a; qDone = owaru;
+      a.onended = owaru; a.onerror = yarinaosu;
+      a.play().catch(yarinaosu);
     }); });
   }
+  /* iPhone・iPad は、押した瞬間に一度鳴らした再生器でないと、後から音を出せないことがある（TriTimeVoice.html と同じ手当て）。最初に押された時に、無音を鳴らして1つ開けておく */
+  var AU = null;
+  if(!canVol) document.addEventListener("click", function aku(){
+    if(AU || qAudio) return;
+    try{ var a = new Audio("data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=="); a.play().then(function(){ AU = a; document.removeEventListener("click", aku, true); }, function(){}); }catch(_){}
+  }, true);
   /* 声で読み違える言葉を、読み方に置き換えてから声にする（画面の文字はそのまま） */
   /* 「あずさ」の名前は、声を作る側（TriVoiceEngine.js の namae）で整える。読み違える声のときだけ、名前を外す（2026-12-30） */
   var YOMI = [[/申請の素/g, "申請のもと"], [/素情報/g, "もと情報"]];
@@ -235,19 +254,27 @@
     stopBtn(true);
     var made = m ? m.then(function(x){ return x || tsukuru(text, o); }) : tsukuru(text, o);
     made.catch(function(){});
-    var mine = qChain.then(function(){ return made; }).then(function(o){ if(o && g === qGen) return play(o.blob, g, hayasa); });
+    /* 声を作れなかったら、1回だけ作り直す（2026-12-31 13:11 の宏史さんの指摘「飛ばす説明があったり」）。それでも作れなければ、これまでどおり誤りとして返す。
+       鳴らせなかったときは { dame: "oto" } を返す。o.tomaru＝だめだった時に、後ろに並んでいる声も止める */
+    function dame(){ if(g === qGen && o && o.tomaru) stop(); }
+    var mine = qChain.then(function(){ return made; }).catch(function(e){
+      if(g !== qGen || /認証コード/.test(e && e.message)) throw e;
+      return new Promise(function(r){ setTimeout(r, 800); }).then(function(){ return g === qGen ? tsukuru(text, o) : null; });
+    }).then(function(x){ if(g !== qGen) return; return x && x.blob ? play(x.blob, g, hayasa) : { dame: "koe" }; })
+      .then(function(k){ if(k && k.dame) dame(); return k; }, function(e){ dame(); throw e; });
     function done(){ if(g === qGen){ qWait--; if(qWait <= 0){ qWait = 0; stopBtn(false); } } }
     mine.then(done, done);
     qChain = mine.catch(function(){});
     return mine;
   }
-  /* 声が終わったら解ける約束を返す。声が切・読まないときは null */
+  /* 声が終わったら解ける約束を返す。やり直しても声が出なかったときは { dame:"koe"（作れない）／"oto"（鳴らせない） } を渡す。声が切・読まないときは null */
   function say(text, o){   /* o.koe＝案内の担当とは別の声で話すとき（起案作成窓の相手・2026-12-31） */
     if(cfg.quiet || !on() || !text || (cfg.busy && cfg.busy())) return null;
     /* o.wake＝長い答えは、初めの一文だけ先に声にして、残りを作る間に話し始める（2026-12-31 8:15） */
-    if(o && o.wake){ var l = wakeru(text); if(l.length > 1){ enqueue(l[0], o); return enqueue(l[1], o).catch(function(){}); } }
-    return enqueue(text, o).catch(function(){});
+    if(o && o.wake){ var l = wakeru(text); if(l.length > 1){ enqueue(l[0], o); return enqueue(l[1], o).catch(damekoe); } }
+    return enqueue(text, o).catch(damekoe);
   }
+  function damekoe(){ return { dame: "koe" }; }   /* 声を作れなかった、と呼んだ側に知らせる */
   function wakeru(t){
     t = String(t); if(t.length < 26) return [t];
     var l = t.match(/[^。！？!?]+[。！？!?]*/g) || [t], a = "";
@@ -308,7 +335,12 @@
     + "#tgKikuLog p{margin:6px 0}#tgKikuLog b{color:#1f5aa6;margin-right:6px}#tgKikuSt{min-height:1.6em;padding:0 14px;font-size:12.5px;color:#5f6b7a}"
     + "#tgKiku .ft{display:flex;gap:6px;padding:8px 14px 12px}#tgKiku input{flex:1;min-width:0;font:inherit;font-size:16px;padding:7px 10px;border:1px solid #c9d1dc;border-radius:8px;background:#fff;color:#16213a}"
     + "#tgKiku button{font:inherit;border:1px solid #c9d1dc;background:#fff;color:#16213a;border-radius:8px;padding:6px 12px;cursor:pointer}"
-    + "@media (max-width:640px){#tgBanso{flex-wrap:wrap;gap:6px 10px;padding:6px 10px;font-size:15px}#tgBanso #tgBansoKao{width:56px;font-size:0}#tgBansoKao .tgKao{width:52px;height:52px}#tgBanso .tgMid{flex:1 1 60%}#tgBanso .tgSide{flex:1 1 100%;max-width:none}#tgNavi>div{padding:10px 12px 10px 92px;min-height:88px;max-height:70vh}#tgNavi .tgKao{left:12px;top:10px;width:70px;height:70px}#tgNaviMsg{font-size:16px}}"
+    /* 2026-12-31（宏史さんの指摘 17:28「3分の1くらい、あずさの帯が出ています」）：ご挨拶の帯を詰める。名前と挨拶を続けて書き、返事の欄に「声で答える」まで、その下の1段に残りのボタンと音量を全部並べる */
+    + "#tgNavi>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 16px 8px 112px;min-height:112px}#tgNavi .tgKao{left:16px;top:8px;width:80px;height:80px}"
+    + "#tgNavi .nm{position:absolute;left:0;top:90px;width:112px;text-align:center;font-size:10px;white-space:nowrap}#tgNaviMsg{flex:1 1 100%;font-size:16px;line-height:1.5;margin:0}#tgNaviSub{flex:1 1 100%}"
+    + "#tgNaviMsg{order:-2}#tgNaviSub{order:5}#tgNavi .mid{display:contents}#tgNavi .mid #tgHenji{order:-1;flex:1 1 100%;max-width:none;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}#tgHenji .mt{flex:1 1 100%;margin:0}#tgHenji .mt:empty{display:none}#tgHenji .gyo{flex:1 1 260px;margin:0;max-width:620px}#tgHenji .gyo+button{flex:none}"
+    + "#tgNavi .mid label{flex:0 1 300px;margin:0}#tgNavi .mt,#tgNavi .toi{flex:1 1 100%;margin:0}#tgNavi button,#tgNavi .tgVol{margin:0}#tgNavi button{font-size:14px;padding:5px 16px}#tgNavi #tgHjS{padding:6px 16px}#tgHjT{padding:6px 12px}"
+    + "@media (max-width:640px){#tgBanso{flex-wrap:wrap;gap:6px 10px;padding:6px 10px;font-size:15px}#tgBanso #tgBansoKao{width:56px;font-size:0}#tgBansoKao .tgKao{width:52px;height:52px}#tgBanso .tgMid{flex:1 1 60%}#tgBanso .tgSide{flex:1 1 100%;max-width:none}#tgNavi>div{padding:8px 10px 8px 10px;min-height:0;max-height:70vh}#tgNavi .nm{display:none}#tgNavi .tgKao{left:10px;top:8px;width:56px;height:56px}#tgNaviMsg{font-size:15px;padding-left:66px;min-height:56px;box-sizing:border-box}#tgNavi button{padding:5px 11px;font-size:13px}#tgNavi .tgVol input{width:80px}#tgHenji .gyo{flex:1 1 100%}}"
     /* 聞いている間の合図（2026-12-30 11:03 の宏史さんの指摘「絵を押して、マイクボタンを押さないと声では入力できません」：聞き取りは始まっていたが、合図が小さな灰色の文字だけだった） */
     + ".tgKiiteru{background:#d62828!important;border-color:#d62828!important;color:#fff!important;animation:tgKikiA 1.1s ease-in-out infinite}@keyframes tgKikiA{0%,100%{box-shadow:0 0 0 0 rgba(214,40,40,.55)}50%{box-shadow:0 0 0 9px rgba(214,40,40,0)}}"
     + ".tgKikuBun{color:#b42318!important;font-size:15px!important;font-weight:bold}"
@@ -636,7 +668,7 @@
     function kaiwa(aisatsuBun){
       var h = cfg.henji, n = 0, busy = false, hist = [{ role: "assistant", content: aisatsuBun }], toku = {};
       my.sawatta = false;
-      q(".mid").insertAdjacentHTML("beforeend", '<div id="tgHenji"><div class="mt">よろしければ、お返事をどうぞ。何もしなくても始まります。' + (h.chui || "") + '</div><div class="gyo"><input type="text" id="tgHjT" maxlength="200" autocomplete="off" aria-label="' + na("{名}への返事") + '"><button type="button" id="tgHjS">送る</button></div><button type="button" class="mini" id="tgHjM">🎤 声で答える</button></div>');
+      q(".mid").insertAdjacentHTML("beforeend", '<div id="tgHenji"><div class="mt">' + (h.chui || "") + '</div><div class="gyo"><input type="text" id="tgHjT" maxlength="200" autocomplete="off" placeholder="お返事をどうぞ（何もしなくても始まります）" aria-label="' + na("{名}への返事") + '"><button type="button" id="tgHjS">送る</button></div><button type="button" class="mini" id="tgHjM">🎤 声で答える</button></div>');
       function ima(){ return T === my && my.kai === toku && navi; }
       my.kai = toku;
       function sawaru(){ my.sawatta = true; }
@@ -1013,7 +1045,7 @@
   }
 
   window.TriBanso = {
-    version: "2.15",
+    version: "2.17",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,

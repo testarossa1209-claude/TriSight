@@ -5,7 +5,8 @@
 ③ カードの番号のような並びは、送らない・残さない。電話番号と普通の注文番号は止めない
 ④ 届く予定の日を過ぎた物は一番上に赤で出る。届く予定は、予定表に📦だけで出て、届いた印で消える
 ⑤ 絞り込み・合計・直す・消す・CSV。書類は、押すまで送らず、押すまで入らない
-⑥ 外へ出す物に買い物が入らない。出ている全部のボタンに説明がある。iPhoneの幅ではみ出さない"""
+⑥ 外へ出す物に買い物が入らない。出ている全部のボタンに説明がある。iPhoneの幅ではみ出さない
+⑦ 野木画面のボタンの並びの「版の一覧」で、全システムの版の表が出て、閉じられる。職員の画面には出ない（17:56 の指摘）"""
 import sys, os, json, datetime
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import run, SHOTS
@@ -15,6 +16,7 @@ KO = "(" + MGMT % 'own:konyu' + ".items || [])"
 async def test(p):
     s, pg = await hiraku(p, False)
     assert not await pg.is_visible('#koTab') and not await pg.is_visible('#koPanel') and '購入の記録' not in await pg.evaluate("document.body.innerText"), '職員の画面に購入の記録が出ています'
+    assert not await pg.query_selector('#ng_ver'), '職員の画面に、野木画面の版のボタンが出ています'
     await s.close()
 
     s, pg = await hiraku(p, True); await hai(pg)
@@ -27,6 +29,13 @@ async def test(p):
         kotae.clear(); kotae.update(k); await pg.fill('#ko_text', t); await pg.click('#ko_wake'); await pg.wait_for_timeout(500)
     r = await pg.evaluate("[...document.querySelectorAll('.sideTabs .ssTab')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect()).map(q => [q.top, q.bottom])")
     assert max(x[1] for x in r) <= 900 and all(r[i][1] <= r[i + 1][0] + 1 for i in range(len(r) - 1)), 'つまみが重なるか、はみ出しています：' + str(r)
+    # ⑦ 版の一覧
+    moto = await pg.evaluate("document.querySelector('#tabs button.on').dataset.tab"); await pg.evaluate("document.querySelector('#tabs [data-tab=nogi]').click()"); await pg.wait_for_timeout(400); await pg.click('#ng_ver'); await pg.wait_for_timeout(900)
+    t = await pg.inner_text('#tvPop'); vj = json.load(open(os.path.join(os.path.dirname(__file__), '..', '..', 'version.json'), encoding='utf-8')); assert 'トライゲイト' in t and '基本情報シート' in t and vj['tritime'] in t, '版の表が出ません：' + t[:200]
+    if SHOTS: os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=os.path.join(SHOTS, 'nogi_ver_hyou.png'))
+    await pg.click('#tvClose'); await pg.wait_for_timeout(200); assert not await pg.is_visible('#tvPop')
+    if SHOTS: await pg.evaluate("scrollTo(0,0)"); await pg.wait_for_timeout(500); await pg.screenshot(path=os.path.join(SHOTS, 'nogi_ver.png'))
+    await pg.evaluate("t => document.querySelector('#tabs [data-tab=' + t + ']').click()", moto); await pg.wait_for_timeout(300)
     await pg.click('#koTab'); await pg.wait_for_timeout(400)
     # ② 言葉 → 欄 → 残す
     await hanasu('見本商店で毛がにを2杯、1万2千円、楽天カード、届くのは%s' % d(3), {'name': '毛がに', 'qty': '2杯', 'price': '12,000', 'shop': '見本商店', 'pay': '楽天カード', 'due': d(3), 'pt': 'abc', 'rc': '要るかも'})

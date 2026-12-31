@@ -296,7 +296,7 @@
   function yasumu(){ if(!run) return; clearTimeout(run.tk); run.yasumi = true; run.ban++; run.p = null; B.stop(); B.el.next.innerHTML = botan(["tsuzuki", "続きを聞く", 1]); }
   /* i 番目から、いま見えている所を探す。途中で見えなくなった所は飛ばす（obi＝帯の中。帯は話す時に出るので飛ばさない） */
   function sagasu(L, i){ while(i < L.length && L[i].el && !L[i].obi && !seen(pick(L[i].el))) i++; return i; }
-  function hanasu(r, i){ return B.say(r.L[i].t, r.k && i === 0 ? { oku: true } : undefined); }   /* 画面の最初の一文は端末に置き、次に開いた時はすぐ話す */
+  function hanasu(r, i){ return B.say(r.L[i].t, r.k && i === 0 ? { oku: true, tomaru: true } : { tomaru: true }); }   /* 画面の最初の一文は端末に置き、次に開いた時はすぐ話す */
   /* 1つ案内する。次の文の声は、いまの文の間に作り始めておき、間を空けずに続ける */
   function susumu(){
     var r = run; if(!r) return;
@@ -308,12 +308,19 @@
     r.p = null; if(n < r.L.length){ r.pi = n; r.p = hanasu(r, n); }
     B.note(""); B.text(x.t); B.el.next.innerHTML = n < r.L.length ? botan(["tsugi", "次へ（" + (i + 1) + "／" + r.L.length + "）", 1]) : botan(["mata", "もう一度読む"]);
     B.glow(pick(x.el));
-    Promise.resolve(p).then(function(){
+    Promise.resolve(p).then(function(v){
       if(run !== r || r.ban !== ban) return;
+      if(v && v.dame){ tomaru(r, v.dame); return; }
       if(r.k && i === 0) sumiNi(r.k);
       /* 声が切・声が作れない時は、読める長さだけ待つ */
       r.tk = setTimeout(function(){ if(run === r && r.ban === ban){ r.i = n; susumu(); } }, Math.max(150, Math.min(7000, x.t.length * 90) - (Date.now() - t0)));
     });
+  }
+  /* やり直しても声が出なかった時：黙って次の説明へ進まず、この説明で止まって、押すのを待つ（2026-12-31 13:11 の宏史さんの指摘「説明はするのですが飛ばす説明があったり」） */
+  function tomaru(r, dame){
+    r.p = null;
+    B.note(dame === "oto" ? "この端末で、声を鳴らせませんでした。「もう一度聞く」を押すか、上の文を読んで「次へ」を押してください。" : "この説明の声を、作れませんでした。「もう一度聞く」を押すか、上の文を読んで「次へ」を押してください。");
+    B.el.next.innerHTML = botan(["tsuzuki", "もう一度聞く"]) + botan(["tsugi", "次へ（" + (r.i + 1) + "／" + r.L.length + "）", 1]);
   }
   function owari(){ var r = run; run = null; if(r.k){ sumiNi(r.k); delete tsugi[r.k]; } if(r.ato) r.ato(); }
   function hajimeru(k, L, i, ato){ yameru(); if(!L.length) return; run = { k: k, L: L, i: i || 0, ban: 0, p: null, pi: 0, ato: ato || null }; last = { k: k }; B.end(true); susumu(); }
@@ -532,7 +539,7 @@
     ['#fd_pick', "記録の控えを置くフォルダを選びます。選ぶと、記録が自動でそこにも残ります。"], ['#fd_now', "いまの記録を、選んだフォルダに書き込みます。"], ['#fd_load', "フォルダの記録を、この端末に読み込みます。押すと確かめの窓が出ます。"],
     ['#tab-setup summary', "細かい欄や一覧を開きます。もう一度押すと閉じます。"],
     /* 野木画面 */
-    ['[data-ngv=summary]', "部門のその月のようすを、数字で出します。"], ['[data-ngv=people]', "職員の一覧を出します。お名前を押すと、その方の内容が開きます。"], ['[data-ngv=attend]', "職員ごとの、その月の出勤のようすを出します。"], ['[data-ngv=cmp]', "管理者が組んだ予定と、AIが組んだ予定を並べて比べます。"], ['[data-ngv=rules]', "予定を確かめる時の、許せる範囲の決まりを出します。ここで直せます。"], ['[data-ngv=seval]', "管理者ではない職員の評価を付ける画面を出します。"], ['[data-ngv=meval]', "管理者の評価を付ける画面を出します。"], ['[data-ngv=cand]', "幹部候補を見る画面を出します。"],
+    ['#ng_ver', "全部のシステムの、いまの版の番号を表で出します。「閉じる」で元に戻ります。"], ['[data-ngv=summary]', "部門のその月のようすを、数字で出します。"], ['[data-ngv=people]', "職員の一覧を出します。お名前を押すと、その方の内容が開きます。"], ['[data-ngv=attend]', "職員ごとの、その月の出勤のようすを出します。"], ['[data-ngv=cmp]', "管理者が組んだ予定と、AIが組んだ予定を並べて比べます。"], ['[data-ngv=rules]', "予定を確かめる時の、許せる範囲の決まりを出します。ここで直せます。"], ['[data-ngv=seval]', "管理者ではない職員の評価を付ける画面を出します。"], ['[data-ngv=meval]', "管理者の評価を付ける画面を出します。"], ['[data-ngv=cand]', "幹部候補を見る画面を出します。"],
     ['[data-ngp]', "その職員の、入職日や資格などの内容を開きます。もう一度押すと閉じます。", "職員のお名前のボタン"], ['#ng_save', "その職員の入職日や資格、経歴を保存します。"],
     ['.rl_del', "その決まりの行を外します。「保存する」を押すまでは、元のままです。"], ['#rl_add', "決まりの行を1つ足します。"], ['#rl_save', "直した決まりを保存します。全部の端末に伝わります。"], ['#rl_reset', "決まりを最初の内容に戻します。押すと確かめの窓が出ます。"],
     ['#ce_save', "付けた評価を保存します。先に、職員と評価の期間を選びます。"], ['#ce_print', "選んだ職員の会社評価を、印刷用の画面で開きます。"], ['#ce_listPrint', "評価の一覧を、印刷用の画面で開きます。"], ['#cc_addItem', "評価の項目を1つ足します。"], ['#cc_addCls', "評価のクラスを1つ足します。"], ['#cc_save', "評価の項目とクラスの線を保存します。"], ['[data-ccdel], [data-cldel]', "その行を外します。「基準を保存する」を押すまでは、元のままです。"],

@@ -120,7 +120,7 @@
     + "#tgTk .se{padding:8px 14px 12px;overflow:auto}#tgTk .se .na{font-size:18px;font-weight:bold;overflow-wrap:anywhere}#tgTk .se .do{font-size:14px;color:#1f5aa6}#tgTk .se .tx{margin:4px 0 10px;font-size:16px;line-height:1.8}#tgTk .se .bt{display:flex;flex-wrap:wrap;gap:6px}#tgTk .se .bt .go{background:#1f5aa6;border-color:#1f5aa6;color:#fff;font-weight:bold}"
     + "#tgTkB{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:9996;font:bold 14px/1.6 'Noto Sans JP','Hiragino Sans','Yu Gothic UI',Meiryo,sans-serif;color:#1f5aa6;background:#fff;border:2px solid #1f5aa6;border-radius:999px;padding:5px 16px;margin:0;width:auto;cursor:pointer;box-shadow:0 3px 10px rgba(22,33,58,.2)}#tgTkB[hidden]{display:none!important}"
     + ".tgTkD{float:right;font:bold 13px/1.6 inherit;color:#1f5aa6;background:#fff;border:1px solid #1f5aa6;border-radius:999px;padding:3px 12px;margin:0 0 6px 8px;cursor:pointer}"
-    + "@media (max-width:640px){#tgTkB{left:auto;right:64px;transform:none}#tgTk{right:6px;width:calc(100vw - 12px)}#tgTk .se .tx{font-size:15px}}"
+    + "@media (max-width:640px){#tgTkB{left:161px;transform:none}#tgTk{right:6px;width:calc(100vw - 12px)}#tgTk .se .tx{font-size:15px}}"
     + "body.presenMode #tgTkB{display:none!important}@media print{#tgTk,#tgTkB,.tgTkD{display:none!important}}";
   document.head.appendChild(css);
 
@@ -207,7 +207,7 @@
     var b = id("tgBansoTsukai"); b.style.display = ""; if(!b._tk){ b._tk = 1; b.addEventListener("click", function(){ box ? tojiru() : hiraku(); }); setInterval(miseru, 500); }
     miseru();
   };
-  Object.assign(window.TriTsukai, { version: "1.0", KIMARI: KIMARI, bun: bun, mieru: mieru, hyou: zenbu, sagasu: sagasu, hiraku: hiraku, tojiru: tojiru,
+  Object.assign(window.TriTsukai, { version: "1.1", KIMARI: KIMARI, bun: bun, mieru: mieru, hyou: zenbu, sagasu: sagasu, hiraku: hiraku, tojiru: tojiru,
     aru: function(){ return L.length > 0; },
     /* 試験用：その要素を説明している行（無ければ null） */
     dare: function(e){ var h = zenbu().filter(function(x){ return sagasu(x).some(function(m){ return m === e || (x.matome && m.contains(e)) || e.contains(m) && e.tagName === "LABEL"; }); }); return h[0] || null; } });

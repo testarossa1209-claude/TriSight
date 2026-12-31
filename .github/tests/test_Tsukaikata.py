@@ -4,11 +4,12 @@
 ② 説明にあるのに、画面のどこにも無いボタンを落とす（見えた状態で確かめ、開ききれない状態のものは、画面の作りの中に名前と要素があるかで確かめる）
 ③ 一覧から押すと、その場所が光り、声と文字で説明する。iPhoneの幅390ではみ出さない
 使い方：python3 -B test_Tsukaikata.py [画面の名前 …]（無ければ、表のある画面を全部）"""
-import sys, os, re, json
+import sys, os, re, json, base64
 sys.path.insert(0, os.path.dirname(__file__))
 from tt_helper import run, base, ROOT, SHOTS
 from test_TriGate_koe_junban import FAKE_AUDIO
 from test_TriPlan_kessai import PLAN
+import test_TriGate_web_shinsei as WS
 # 説明を求めないもの（名前と理由）
 REIGAI = {
     '#openGate *': '認証コードの入口。確かめるまでナビも出ない',
@@ -28,6 +29,7 @@ GAMEN = {
     'TriSheet': ('TriSheet.html', {}, [('開いた所', []), ('契約を選ぶ', ["JS:document.querySelector('input[name=orgRole][value=self]').click(); const p = document.getElementById('plan'); p.value = 'S'; p.dispatchEvent(new Event('change')); document.getElementById('useRew').click()"]), ('見本', ['#smpS']), ('全部開く', ["JS:for(let i = 0; i < 12; i++){ const s = [...document.querySelectorAll('#form [data-sec]')].filter(x => x.innerText.indexOf('▶') >= 0)[0]; if(!s) break; s.click(); }", '#addOfc']), ('兼務', ['#roAdd', '#roTbl summary']), ('更新', ['#btnUpd'])]),
     'TriPlan': ('TriPlan.html', {'triplan_last': json.dumps(PLAN, ensure_ascii=False), 'trisight_open_trigate': '1'}, [('開いた所', []), ('判断', ['#out td.dec [data-v="go"]', '#out .dtb'])]),
     'TriReward': ('TriReward.html', {}, [('開いた所', [])]),
+    'TriGate': ('TriGate.html', {'tritask_inbox': KIJI.replace('試験の会社', WS.COMPANY['会社']['名称']), 'trisight_portal_ok': '1', 'trisight_open_tritask': '1', 'trisight_dig_company': json.dumps(WS.COMPANY, ensure_ascii=False)}, [('開いた所', []), ('目的と探し方', ['#digTeikyou', '#digShinchi', 'input[name=tgSrc][value=both]', 'input[name=tgWho][value=many]']), ('実績を入れる枠', ['#rcAddBtn']), ('獲得スケジュール', ['#tgSchTab']), ('決めた後', ['#tgSch [data-ks="go"]']), ('申請の素', ['#tgSchClose', '#tgMotoTab', '#tgMoto [data-act="sample"]']), ('その他の機能', ['#tgMotoClose', '#tgYzTab']), ('質問の窓', ['#tgYzClose', '#tgAzBtn']), ('いまの状況', ['#tgAzBox .x', '#tsBoard .tsbHd']), ('一覧の窓', ['#tsBoard .tsbHit']), ('制度の詳細', ['body > div:not([id]) button =~ 閉じる', "JS:document.getElementById('digOut').innerHTML = '<table><tbody><tr data-id=\"mlit-webtest\"><td>試験の補助金</td><td></td><td></td><td></td><td><button class=\"rbtn\" data-act=\"detail\">詳細</button></td></tr></tbody></table>'", '#digOut [data-act="detail"]']), ('申請書を作る', ['#digOut .digdetail button =~ どうやって使うか', '#digOut [data-act="appform"]', 'MATSU:#digOut .tsAppGo']), ('Web申請の一覧', ['#digOut .tsAppGo', 'MATSU:#digOut .tsAppWebPrint']), ('申請書をすぐ出す', ['#tgSuguBtn'])]),
     'TriSight': ('TriSight_v5.html', {}, [('はじめの画面', []), ('依頼の窓', ['#tsAskPicks button']), ('起案', ['#tsAskBox .x', '.launch-btn']), ('起案基礎情報', ['#kbToggleBtn']), ('業界マップ', ['.kb-mapbtn =~ 業界マップ']), ('資料と出力', ['#kbMapModal .kb-mapbtn', '#kbToggleBtn', '#kianMado details:not(.mkW) > summary', '#referenceToggleBtn', '[onclick="toggleOptions()"]', "JS:tsHandoff('x','A','N','あずさ','なぎさ'); document.getElementById('sesakuBtn').style.display = ''"]), ('欄の確かめ', ['.tknB']), ('秘書と話す', ['#tkOpen']), ('アゴラ', ['#agEnter']), ('報告と記録', ['#agBar .ag-btn =~ 報告と記録']), ('確認する議題', ['#agTodo'])]),
 }
 MIRU = """rei => { const T = window.TriTsukai, nai = [], ari = {}, W = innerWidth; const S = 'button,a[href],summary,select,[role=button],[onclick],input[type=file],input[type=checkbox],input[type=radio],input[type=button],input[type=submit]';
@@ -46,7 +48,13 @@ async def test(p):
     who = [x for x in sys.argv[1:]] or [k for k in GAMEN if os.path.exists(os.path.join(ROOT, 'TriTsukai_%s.js' % k))]
     b = await p.chromium.launch(channel='chrome', args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required']); dame = []
     H = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS'}
-    async def gate(r): await r.fulfill(status=200, content_type='application/json', headers=H, body=json.dumps({'portal': True, 'ok': True, 'items': [], 'records': []}))
+    async def gate(r):
+        q = json.loads(r.request.post_data or '{}') if r.request.method != 'OPTIONS' else {}; t = q.get('task'); u = q.get('url', '')
+        o = {'portal': True, 'ok': True, 'items': [], 'records': []}
+        if t in ('app_plan', 'app_web'): o = dict(WS.META, text=json.dumps(WS.PLAN if t == 'app_plan' else WS.WEB, ensure_ascii=False))
+        elif '/api/mlit' in r.request.url: o = {'result': [WS.DETAIL]}
+        elif '/api/fetchdoc' in r.request.url: o = {'base64': base64.b64encode(WS.make_pdf() if u.endswith('.pdf') else WS.PAGES[WS.MODE['page']].encode('utf-8')).decode(), 'name': u.split('/')[-1]}
+        await r.fulfill(status=200, content_type='application/json', headers=H, body=json.dumps(o, ensure_ascii=False))
     async def tts(r): await r.fulfill(status=200, content_type='audio/wav', headers=H, body=(json.loads(r.request.post_data or '{}').get('text', '') if r.request.method != 'OPTIONS' else '') + ' ' * 60)
     async def ai(r): await r.fulfill(status=200, content_type='application/json', headers=H, body=json.dumps({'content': [{'type': 'text', 'text': json.dumps({'items': [{'q': '確かめる点', 'basis': '第1条', 'found': True}, {'q': '分解ステップ1 は要るか', 'basis': '', 'found': False}], 'steps': [{'i': 0, 'kind': 'human'}, {'i': 1, 'kind': 'human'}], 'note': ''}, ensure_ascii=False)}]}))
     for k in who:
@@ -61,6 +69,7 @@ async def test(p):
         await pg.wait_for_selector('#tgTkB:not([hidden])', timeout=20000)   # 案内を切っていても「使い方」だけは開ける
         for na, sousa in joutai:
             for s in sousa:
+                if s.startswith('MATSU:'): await pg.wait_for_selector(s[6:], timeout=20000); continue
                 await pg.evaluate(s[3:] if s.startswith('JS:') else '([f, q]) => (eval(f))(q)', None if s.startswith('JS:') else [OSU, s]); await pg.wait_for_timeout(500)
             await pg.wait_for_timeout(900)
             r = await pg.evaluate(MIRU, ','.join(REIGAI)); mita |= set(r['ari'])
@@ -81,17 +90,17 @@ async def test(p):
         await pg.wait_for_selector('#tgTkB:not([hidden])', timeout=20000); await pg.click('#tgTkB'); await pg.wait_for_selector('#tgTk .ls button')
         haba = "() => { const r = document.getElementById('tgTk').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1; }"
         assert await pg.evaluate(haba), k + '：iPhoneの幅で、一覧がはみ出しています'
-        if SHOTS and k == 'TriSight': await pg.screenshot(path=os.path.join(SHOTS, 'tsukai_1.png'))
+        if SHOTS and k in ('TriSight', 'TriGate'): await pg.screenshot(path=os.path.join(SHOTS, 'tsukai_%s_1.png' % k))
         n = await pg.evaluate("() => { const v = TriTsukai.mieru().findIndex(v => !v.e.closest('#tgBanso')); window.__v = TriTsukai.mieru()[v].e; return v; }")
         await pg.evaluate("window.__koe.log.length = 0"); await pg.click('#tgTk .ls [data-tk="%d"]' % n); await pg.wait_for_timeout(1800)
         r = await pg.evaluate("() => { const e = window.__v, q = e.getBoundingClientRect(), t = document.getElementById('tgTk').getBoundingClientRect(); return { hikaru: e.classList.contains('tgGlow'), kasanari: q.left < t.right && q.right > t.left && q.top < t.bottom && q.bottom > t.top, bun: document.querySelector('#tgTk .tx').innerText, koe: window.__koe.log.map(x => x.t || x).join(''), max: window.__koe.max }; }")
         assert r['hikaru'] and not r['kasanari'], k + '：押した場所が光らないか、説明の窓に隠れています：' + str(r)
         assert len(r['bun']) > 15 and 'にあります' in str(r['koe']), k + '：説明を話していません：' + str(r)
         assert await pg.evaluate(haba), k + '：iPhoneの幅で、説明がはみ出しています'
-        if SHOTS and k == 'TriSight': await pg.screenshot(path=os.path.join(SHOTS, 'tsukai_2.png'))
+        if SHOTS and k in ('TriSight', 'TriGate'): await pg.screenshot(path=os.path.join(SHOTS, 'tsukai_%s_2.png' % k))
         await pg.click('#tgTk [data-tk="x"]'); assert not await pg.query_selector('.tgGlow'), k + '：閉じた後も光が残っています'
         if errs: dame.append(k + '：画面の中で誤り ' + ' ／ '.join(errs[:3]))
         await c.close()
     await b.close()
     assert not dame, '\n  ' + '\n  '.join(dame)
-if __name__ == '__main__': sys.exit(run(test, navi=True, tsuzuki=False))
+if __name__ == '__main__': sys.exit(run(test, navi=True))

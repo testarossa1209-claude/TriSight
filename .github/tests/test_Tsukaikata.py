@@ -29,6 +29,7 @@ GAMEN = {
     'TriSheet': ('TriSheet.html', {}, [('開いた所', []), ('契約を選ぶ', ["JS:document.querySelector('input[name=orgRole][value=self]').click(); const p = document.getElementById('plan'); p.value = 'S'; p.dispatchEvent(new Event('change')); document.getElementById('useRew').click()"]), ('見本', ['#smpS']), ('全部開く', ["JS:for(let i = 0; i < 12; i++){ const s = [...document.querySelectorAll('#form [data-sec]')].filter(x => x.innerText.indexOf('▶') >= 0)[0]; if(!s) break; s.click(); }", '#addOfc']), ('兼務', ['#roAdd', '#roTbl summary']),
         ('人事の記録：合言葉', ["JS:(() => { const e = document.querySelector('#roTbl .ro:last-child [data-rf=name]'); e.value = '試験 花子'; e.dispatchEvent(new Event('input', { bubbles: true })); })()", '#roTbl .ro:last-child [data-rojin]']),
         ('人事の記録：中身', ["JS:(() => { document.getElementById('jinP1').value = document.getElementById('jinP2').value = 'shiken-aikotoba'; document.querySelector('#jinBox .go').click(); return new Promise(r => setTimeout(r, 1500)); })()", '#jinBox [data-j=wadd]', '#jinBox [data-j=hozon]', '#jinBox [data-j=tashika]']),
+        ('人事の記録：合言葉を変える', ['#jinBox [data-j=kaeru]']),
         ('人事の記録：閉じた後', ['#jinBox [data-j=shimeru]']), ('更新', ['#jinBox [data-j=tojiru]', '#btnUpd'])]),
     'TriPlan': ('TriPlan.html', {'triplan_last': json.dumps(PLAN, ensure_ascii=False), 'trisight_open_trigate': '1'}, [('開いた所', []), ('判断', ['#out td.dec [data-v="go"]', '#out .dtb'])]),
     'TriReward': ('TriReward.html', {}, [('開いた所', [])]),

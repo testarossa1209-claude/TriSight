@@ -45,6 +45,7 @@ async def test(p):
         for k, f in FUDA.items(): assert (await pg.inner_text('[data-aite=%s]' % k)).endswith(f), k
         assert 'えりさ' in await pg.inner_text('[data-aite=erisa]') and '国際' in await pg.inner_text('[data-aite=erisa]') and 'Gemini' not in await pg.inner_text('.aite')
         await pg.wait_for_function("() => /erisa.png/.test(document.querySelector('[data-aite=erisa] .tknK').style.background)"); assert await pg.inner_text('[data-aite=erisa] .tknK') == ''   # 絵
+        assert (await pg.inner_text('#kianSho')).startswith('4人で、日本語・英語のほか、中国語・'); await pg.click('[data-aite=azusa]')   # 初めは全員（2026-12-31-06）
         assert 'あずさです。日本語のほか、英語・中国語でも' in await pg.inner_text('#kianSho')
         await pg.evaluate("() => { window.__K = []; TriBanso.say = t => { window.__K.push(t); return null; }; }")
         for k in ('erisa', 'nagisa', 'erisa'): await pg.click('[data-aite=%s]' % k)

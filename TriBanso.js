@@ -249,7 +249,7 @@
     mae[t] = okiAru(t).then(function(x){ return x || (kotei ? oite(t) : tsukuru(t)); }).catch(function(){ return null; });
   }
   function enqueue(text, o){
-    var g = qGen, hayasa = o && o.koe && o.koe.rate, m = !(o && (o.koe || o.raw)) && mae[text] || null;
+    var g = qGen, hayasa = o && (o.koe && o.koe.rate || o.hayasa), m = !(o && (o.koe || o.raw)) && mae[text] || null;
     if(m) delete mae[text];
     qWait++;
     stopBtn(true);
@@ -1094,7 +1094,7 @@
   }
 
   window.TriBanso = {
-    version: "2.21",
+    version: "2.22",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,

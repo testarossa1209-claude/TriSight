@@ -68,19 +68,30 @@
     ["ko", "koTab", "買った物と支払い、届く日、領収書のことを残す所です。"]
   ];
   function val(x){ return typeof x === "function" ? x() : x; }
+  /* 言語（TriTimeKotoba.js・2027-01-02）。案内の段に en があり、英語が選ばれている時だけ、英語で出して英語で読む */
+  var K = window.TriTimeKotoba || null, E = K ? K.BUN : {};
+  function eigo(){ return !!(K && K.ima() === "en"); }
+  function tabEn(k, na){ return K ? K.shokai(K.TAB[k], na, office()) : ""; }
+  function hikiEn(k, na){ return K ? K.shokai(K.HIKI[k], na, k === "os" ? document.body.classList.contains("ngMode") : k === "ss" && watashiNo()) : ""; }
+  function dasu(t, en){   /* 帯の文字：英語の時は、上に英語・下にもとの日本語 */
+    var e = eigo(); B.el.bar.classList.toggle("ttkEn", e && !!en);
+    B.text(e && en ? en : t);
+    if(e) { if(en){ B.note("x"); B.el.sub.textContent = moto(t); } else B.note("この説明の英語は、まだ準備中です。"); } else B.note("");
+  }
+  function moto(t){ var v = B.na(t); return v.replace(/\{呼\}/g, ""); }
   function hitomawari(){
-    var L = [{ obi: true, el: function(){ return window.TriBanso.el.end; }, t: "こちらは、" + (office() ? "" : "訪問・勤務") + "スケジュール管理システム、トライタイムです。ここからは、私、{名}がナビゲートします。ナビがいらない場合は、「ナビはいらない」を押してください。それでは、画面をひと回りご紹介します。" }];
-    if(document.querySelectorAll("#deptBar button, #deptBar select").length && seen(id("deptBar"))) L.push({ el: "#deptBar", t: "いちばん上の「使う部署」です。ご自分の部署になっているか、確かめてください。" });
+    var L = [{ obi: true, el: function(){ return window.TriBanso.el.end; }, t: "こちらは、" + (office() ? "" : "訪問・勤務") + "スケジュール管理システム、トライタイムです。ここからは、私、{名}がナビゲートします。ナビがいらない場合は、「ナビはいらない」を押してください。それでは、画面をひと回りご紹介します。", en: (office() ? E.hajimeOffice : E.hajimeVisit) + E.iranai + E.mawari }];
+    if(document.querySelectorAll("#deptBar button, #deptBar select").length && seen(id("deptBar"))) L.push({ el: "#deptBar", t: "いちばん上の「使う部署」です。ご自分の部署になっているか、確かめてください。", en: E.busho });
     var tb = [].filter.call(document.querySelectorAll("#tabs button"), seen);
-    tb.forEach(function(b, i){ var k = b.getAttribute("data-tab"); if(TAB[k]) L.push({ el: function(){ return b; }, t: (i ? "" : "上に並んでいるのは、画面を切り替えるボタンです。") + "「" + b.textContent.trim() + "」は、" + val(TAB[k]) }); });
+    tb.forEach(function(b, i){ var k = b.getAttribute("data-tab"); if(TAB[k]) L.push({ el: function(){ return b; }, t: (i ? "" : "上に並んでいるのは、画面を切り替えるボタンです。") + "「" + b.textContent.trim() + "」は、" + val(TAB[k]), en: (i ? "" : E.tabs) + tabEn(k, b.textContent.trim()) }); });
     var saki = { "左": 0, "右": 0 };
     HIKI.forEach(function(h){
       var b = id(h[1]); if(!seen(b)) return;
       var g = b.getBoundingClientRect().left < window.innerWidth / 2 ? "左" : "右", hajime = !saki[g]++;
       if(h[0] === "jm" && !(seen(id("jlTab")) && id("jlTab").getBoundingClientRect().left < window.innerWidth / 2)) h = [h[0], h[1], HIKI[0][2]];
-      L.push({ el: function(){ return b; }, t: (hajime ? g + "の端は、横に開く引き出しです。" : "") + "「" + (b.getAttribute("aria-label") || b.textContent).trim() + "」は、" + val(h[2]) });
+      L.push({ el: function(){ return b; }, t: (hajime ? g + "の端は、横に開く引き出しです。" : "") + "「" + (b.getAttribute("aria-label") || b.textContent).trim() + "」は、" + val(h[2]), en: (hajime ? (g === "左" ? E.hidari : E.migi) : "") + hikiEn(h[0], (b.getAttribute("aria-label") || b.textContent).trim()) });
     });
-    L.push({ el: null, t: "ひと回りのご紹介は以上です{呼}。どの画面も、開くと使い方をご案内します。分からないことがあったら、私の絵を押して、いつでも聞いてください。" });
+    L.push({ el: null, t: "ひと回りのご紹介は以上です{呼}。どの画面も、開くと使い方をご案内します。分からないことがあったら、私の絵を押して、いつでも聞いてください。", en: E.owari });
     return L;
   }
 
@@ -101,23 +112,23 @@
   function shoMawari(s){
     var L = [{ obi: true, el: function(){ return s.n === 1 ? B.el.end : null; }, t: s.n === 1
       ? "こちらは、訪問・勤務スケジュール管理システム、トライタイムです。ここからは、私、{名}がナビゲートします。ナビがいらない場合は、「ナビはいらない」を押してください。はじめのうちは、毎日使う所だけを、一つずつご案内します。"
-      : "今日で、" + s.n + "回目です。今日も、一つずつご案内します。" }];
-    L.push({ el: "#td_week", t: "今日の訪問は、この表で見ます。色の付いた列が、今日です。札に、時刻と利用者さんが出ています。" });
-    L.push({ el: "#td_map", t: "地図には、今日の訪問先が番号で出ています。番号の順に回ります。" });
-    if(kirokuA()) L.push({ obi: true, el: shoB("kiroku"), t: "訪問が終わったら、「記録を書く」を押してください。看護記録の画面が開きます。" });
-    L.push({ obi: true, el: shoB("cancel"), t: "キャンセルの連絡を受けたら、「キャンセルになった」を押してください。" });
+      : "今日で、" + s.n + "回目です。今日も、一つずつご案内します。", en: s.n === 1 ? E.hajimeVisit + E.iranai + E.mainichi : E.kai && E.kai(s.n) }];
+    L.push({ el: "#td_week", t: "今日の訪問は、この表で見ます。色の付いた列が、今日です。札に、時刻と利用者さんが出ています。", en: E.hyou });
+    L.push({ el: "#td_map", t: "地図には、今日の訪問先が番号で出ています。番号の順に回ります。", en: E.chizu });
+    if(kirokuA()) L.push({ obi: true, el: shoB("kiroku"), t: "訪問が終わったら、「記録を書く」を押してください。看護記録の画面が開きます。", en: E.kiroku });
+    L.push({ obi: true, el: shoB("cancel"), t: "キャンセルの連絡を受けたら、「キャンセルになった」を押してください。", en: E.cancel });
     if(s.n > 5){
-      var x = [].filter.call(document.querySelectorAll("#tabs button"), function(b){ var k = b.getAttribute("data-tab"); return seen(b) && TAB[k] && k !== "plan" && k !== "intake"; }).map(function(b){ return [b, val(TAB[b.getAttribute("data-tab")])]; })
-        .concat(HIKI.filter(function(h){ return h[0] !== "jm" && seen(id(h[1])); }).map(function(h){ return [id(h[1]), val(h[2])]; }));
-      if(x.length){ var y = x[(s.n - 6) % x.length]; L.push({ el: function(){ return y[0]; }, t: "今日は、もう一つ覚えましょう。「" + (y[0].getAttribute("aria-label") || y[0].textContent).trim() + "」は、" + y[1] }); }
+      var x = [].filter.call(document.querySelectorAll("#tabs button"), function(b){ var k = b.getAttribute("data-tab"); return seen(b) && TAB[k] && k !== "plan" && k !== "intake"; }).map(function(b){ return [b, val(TAB[b.getAttribute("data-tab")]), tabEn(b.getAttribute("data-tab"), b.textContent.trim())]; })
+        .concat(HIKI.filter(function(h){ return h[0] !== "jm" && seen(id(h[1])); }).map(function(h){ var b = id(h[1]); return [b, val(h[2]), hikiEn(h[0], (b.getAttribute("aria-label") || b.textContent).trim())]; }));
+      if(x.length){ var y = x[(s.n - 6) % x.length]; L.push({ el: function(){ return y[0]; }, t: "今日は、もう一つ覚えましょう。「" + (y[0].getAttribute("aria-label") || y[0].textContent).trim() + "」は、" + y[1], en: (E.mouhitotsu || "") + y[2] }); }
     }
-    L.push({ el: "#ttClose", t: "使い終わったら、いちばん上の「トライタイムを閉じる」を押してください。" });
-    L.push({ obi: true, el: function(){ return id("tgBansoKao"); }, t: "分からないときは、私の絵を押して、何でも聞いてください。" });
+    L.push({ el: "#ttClose", t: "使い終わったら、いちばん上の「トライタイムを閉じる」を押してください。", en: E.tojiru });
+    L.push({ obi: true, el: function(){ return id("tgBansoKao"); }, t: "分からないときは、私の絵を押して、何でも聞いてください。", en: E.kiku });
     return L;
   }
   /* 予定の画面で待っている時の一言（声は、手が止まった時だけ） */
-  function shoMachi(){ B.end(true); B.stop(); last = { k: "plan" }; B.text(kirokuA() ? "今日の訪問を見て、お出かけください。訪問が終わったら、「記録を書く」を押してください。" : "今日の訪問を見て、お出かけください。分からないときは、私の絵を押してください。");
-    B.note(""); B.el.next.innerHTML = botan(["mata", "もう一度聞く"]); }
+  function shoMachi(){ B.end(true); B.stop(); last = { k: "plan" }; dasu(kirokuA() ? "今日の訪問を見て、お出かけください。訪問が終わったら、「記録を書く」を押してください。" : "今日の訪問を見て、お出かけください。分からないときは、私の絵を押してください。", kirokuA() ? E.matsuKiroku : E.matsu);
+    B.el.next.innerHTML = botan(["mata", "もう一度聞く"]); }
   /* 30回目に聞く */
   var KIKU30 = "まだ、不安なところはありますか？「あります」か「大丈夫です」の、どちらかを押してください。";
   function shoKiku(){
@@ -353,7 +364,8 @@
   function yasumu(){ if(!run) return; clearTimeout(run.tk); run.yasumi = true; run.ban++; run.p = null; B.stop(); B.el.next.innerHTML = botan(["tsuzuki", "続きを聞く", 1]); }
   /* i 番目から、いま見えている所を探す。途中で見えなくなった所は飛ばす（obi＝帯の中。帯は話す時に出るので飛ばさない） */
   function sagasu(L, i){ while(i < L.length && L[i].el && !L[i].obi && !seen(pick(L[i].el))) i++; return i; }
-  function hanasu(r, i){ return B.say(r.L[i].t, r.k && i === 0 ? { oku: true, tomaru: true } : { tomaru: true }); }   /* 画面の最初の一文は端末に置き、次に開いた時はすぐ話す */
+  function hanasu(r, i){ if(eigo() && r.L[i].en) return B.say(K.koe(r.L[i].en), { oku: true, tomaru: true, hayasa: 0.8 });   /* 英語は、ゆっくり読む */
+    return B.say(r.L[i].t, r.k && i === 0 ? { oku: true, tomaru: true } : { tomaru: true }); }   /* 画面の最初の一文は端末に置き、次に開いた時はすぐ話す */
   /* 1つ案内する。次の文の声は、いまの文の間に作り始めておき、間を空けずに続ける */
   function susumu(){
     var r = run; if(!r) return;
@@ -363,14 +375,14 @@
     var i = r.i, x = r.L[i], ban = ++r.ban, t0 = Date.now(), n = sagasu(r.L, i + 1), p = r.p && r.pi === i ? r.p : null;
     if(!p){ B.stop(); p = hanasu(r, i); }
     r.p = null; if(n < r.L.length){ r.pi = n; r.p = hanasu(r, n); }
-    B.note(""); B.text(x.t); B.el.next.innerHTML = n < r.L.length ? botan(["tsugi", "次へ（" + (i + 1) + "／" + r.L.length + "）", 1]) : botan(["mata", "もう一度読む"]);
+    dasu(x.t, x.en); B.el.next.innerHTML = n < r.L.length ? botan(["tsugi", "次へ（" + (i + 1) + "／" + r.L.length + "）", 1]) : botan(["mata", "もう一度読む"]);
     B.glow(pick(x.el));
     Promise.resolve(p).then(function(v){
       if(run !== r || r.ban !== ban) return;
       if(v && v.dame){ tomaru(r, v.dame); return; }
       if(r.k && i === 0) sumiNi(r.k);
       /* 声が切・声が作れない時は、読める長さだけ待つ */
-      r.tk = setTimeout(function(){ if(run === r && r.ban === ban){ r.i = n; susumu(); } }, Math.max(150, Math.min(7000, x.t.length * 90) - (Date.now() - t0)));
+      r.tk = setTimeout(function(){ if(run === r && r.ban === ban){ r.i = n; susumu(); } }, Math.max(150, Math.min(eigo() && x.en ? 12000 : 7000, x.t.length * 90) - (Date.now() - t0)));
     });
   }
   /* やり直しても声が出なかった時：黙って次の説明へ進まず、この説明で止まって、押すのを待つ（2026-12-31 13:11 の宏史さんの指摘「説明はするのですが飛ばす説明があったり」） */
@@ -381,6 +393,15 @@
   }
   function owari(){ var r = run; run = null; if(r.k){ sumiNi(r.k); delete tsugi[r.k]; } if(r.ato) r.ato(); }
   function hajimeru(k, L, i, ato){ yameru(); if(!L.length) return; run = { k: k, L: L, i: i || 0, ban: 0, p: null, pi: 0, ato: ato || null }; last = { k: k }; B.end(true); susumu(); }
+  /* 言語を替えた時：ひと続きの案内の途中なら、いまの文からその言語で言い直す。途中でなければ、英語を選んだ時だけ、ひと続きの案内を始めから話す */
+  function kotobaKae(){
+    if(!B || tomeru) return;
+    if(run && !run.k){ B.stop(); clearTimeout(run.tk); run.ban++; run.p = null; run.yasumi = false; kaita = 0; susumu(); return; }
+    if(eigo()){ var s = shoshin(); kaita = 0; if(run) yameru(); hajimeru("", s ? shoMawari(s) : hitomawari(), 0, function(){ hiraita(mae = ima()); }); return; }
+    B.el.bar.classList.remove("ttkEn");
+    if(run){ B.stop(); clearTimeout(run.tk); run.ban++; run.p = null; kaita = 0; susumu(); return; }
+    B.note(""); if(ima() === "plan" && SHO) shoMachi();
+  }
   /* 今日もう聞いた画面：声は出さず、聞き直すボタンだけを帯に出す */
   function shizuka(k){
     B.end(true); B.stop(); last = { k: k };
@@ -807,13 +828,14 @@
     /* ご挨拶が終わったら呼ぶ：ひと回り → いま開いている画面の案内 → あとは、開いた画面ごと */
     start: function(banso){
       B = banso; mic(); tsukurikata(); try{ navigator.mediaDevices.addEventListener("devicechange", mic); }catch(_){}
+      if(K) K.tsukeru(B, kotobaKae);
       kidou();
       setInterval(miru, 250);
     },
     /* 画面の側から、その場で1つお願いする時（キャンセル料のご案内など）。いまの案内は止める */
     shirase: function(t, q){ if(!B || tomeru) return; if(run && run.k) sumiNi(run.k); yameru(); B.stop(); B.end(true); B.text(t); B.note(""); B.el.next.innerHTML = botan(["mata", "この画面の使い方"]); B.glow(pick(q)); B.say(t); },
     /* ご挨拶の次に話す、初めの一文 */
-    hajime: function(){ B = B || window.TriBanso; var s = shoshin(); return !s ? hitomawari()[0].t : s.kiku ? KIKU30 : sumi("_sho" + dare()) ? "" : shoMawari(s)[0].t; },
+    hajime: function(){ B = B || window.TriBanso; var s = shoshin(); if(eigo()) return ""; return !s ? hitomawari()[0].t : s.kiku ? KIKU30 : sumi("_sho" + dare()) ? "" : shoMawari(s)[0].t; },
     /* 「ナビはいらない」を押した時 */
     stop: function(){ tomeru = true; if(SHO){ SHO.remove(); SHO = null; } shimeru(); if(B) yameru(); },
     /* つかさに「この画面の使い方」と聞かれた時の答え（AIを待たない） */

@@ -233,6 +233,7 @@ if(v!=="1")document.documentElement.className+=" openLocked";})();
   .ssChip.warn{background:#fbecea;color:var(--red);outline:1.5px solid var(--red)}
   /* 2026-11-03：仮スケジュール表で札を引っぱって動かす・待機者リスト・翌月の申告（宏史さんの指示） */
   .ssBody .ssChip.dg{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+  html:has(#zeusBar){scroll-padding-top:60px}html.tgUe:has(#zeusBar){scroll-padding-top:calc(var(--tgH,0px) + 60px)}   /* 2027-01-01-01：画面を送った先が、野木画面の青い帯の裏に隠れないように */
   .ssGhost{position:fixed;z-index:9500;pointer-events:none;opacity:.88;transform:translate(-50%,-60%);box-shadow:0 6px 18px rgba(16,36,59,.3);border-radius:6px;background:#fff;padding:3px 6px;font-size:12px}
   .ssBody td.ssOver{outline:3px dashed var(--amber);outline-offset:-3px;background:#fff6e5}
   .ssBody tr.sb th.who{background:#f1f5ef}
@@ -568,7 +569,7 @@ function tsPortalAsk(){
   <img src="TriSight_icon_512.png" alt="TriSight®">
   <h1>TriTime（トライタイム）<small id="hdSub">訪問の予定・キャンセルの記録・患者さんの経過を、時間の流れで持つ</small></h1>
 </header>
-<div class="verline"><span data-tv-row>版 <span id="verLabel">2026-12-31-15</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
+<div class="verline"><span data-tv-row>版 <span id="verLabel">2027-01-01-01</span></span><button type="button" id="verReload" style="margin-left:10px;font-family:inherit;font-size:12px;padding:2px 12px;border:1px solid #0f1d3a;background:#0f1d3a;color:#fff;border-radius:999px;cursor:pointer">最新の版に更新</button></div>
 <!-- 2026-10-19：部署ごとに予定と記録を分ける（宏史さんの指示）。いまの画面は訪問看護部用。端末ごとに選んだ部署を覚える -->
 <div class="deptbar" id="deptBar"><b>使う部署</b></div>
 <!-- 2026-10-26：仮スケジュール表（右に立ち上がるサブ画面） -->
@@ -2065,6 +2066,8 @@ var MEMO = null;
   P.setItem = function(){ if(MEMO) MEMO = {}; return s0.apply(this, arguments); };
   P.removeItem = function(){ if(MEMO) MEMO = {}; return r0.apply(this, arguments); };
   P.clear = function(){ if(MEMO) MEMO = {}; return c0.apply(this, arguments); }; })();
+/* 2027-01-01-01：続けて描く間だけ、読んだ記録の控えを使い回す（終わったら捨てる。途中で記録を書いたら、その時点で捨てる） */
+function memoDe(f){ if(MEMO) return f(); MEMO = {}; try{ return f(); } finally { MEMO = null; } }
 function memo(k, f){ if(!MEMO) return f(); if(!Object.prototype.hasOwnProperty.call(MEMO, k)) MEMO[k] = f(); return MEMO[k]; }
 function sj(k, v){ localStorage.setItem(k, JSON.stringify(v)); }
 function uid(){ return 'TT-' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
@@ -4818,13 +4821,14 @@ function zRender(){
   var on = hasOwnKey() && hasMgrKey();
   zEntry(on);
   var bar = $('zeusBar');
-  if(!on){ if(bar) bar.remove(); var c0 = $('cardZeusDev'); if(c0) c0.remove(); var c1 = $('cardZeusKey'); if(c1) c1.remove(); ngTab(false); return; }
+  if(!on){ if(bar){ bar.remove(); window.dispatchEvent(new Event('resize')); } var c0 = $('cardZeusDev'); if(c0) c0.remove(); var c1 = $('cardZeusKey'); if(c1) c1.remove(); ngTab(false); return; }
   if(!bar){
     bar = document.createElement('div'); bar.id = 'zeusBar';
     bar.setAttribute('style', 'position:sticky;top:0;z-index:9000;background:#0f1d3a;color:#fff;padding:8px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px');
     bar.innerHTML = '<b>野木画面</b><span style="opacity:.8">職員の評価と幹部候補を選ぶための、代表だけの画面です</span><span style="flex:1"></span><button type="button" id="zeusClose" style="font-family:inherit;font-size:13px;padding:5px 14px;border:1px solid #fff;background:transparent;color:#fff;border-radius:999px;cursor:pointer">野木画面を閉じる</button>';
     document.body.insertBefore(bar, document.body.firstChild);
     $('zeusClose').addEventListener('click', function(){ zClose(false); });
+    window.dispatchEvent(new Event('resize'));   /* 2027-01-01-01：帯の高さの分、左右のつまみを下げ直す */
   }
   ngTab(true);
   var host = $('tab-setup'); if(!host) return;
@@ -5717,9 +5721,11 @@ function roleNote(R){
   el.innerHTML = t; el.style.display = t ? '' : 'none';
   if($('shPickBtn')) $('shPickBtn').onclick = function(){ sharedPick(true); };
 }
+/* 2027-01-01-01：部署を一時的に替えて数える間、端末の記憶（localStorage）を書き換えない。書き換えるたびに、読み終えた記録の控え（MEMO）が捨てられ、
+   同じ記録を何百回も読み直していた（「予定」を押すたびに、実際の記録で4.7秒止まっていた） */
 function withDept(k, fn){
-  var o = null; try{ o = localStorage.getItem(DEPT_KEY); localStorage.setItem(DEPT_KEY, k); }catch(e){}
-  try{ return fn(); } finally { try{ if(o == null) localStorage.removeItem(DEPT_KEY); else localStorage.setItem(DEPT_KEY, o); }catch(e){} }
+  var keep = DEPT_OV, d = DEPTS.filter(function(x){ return x.k === k; })[0];
+  try{ DEPT_OV = d || keep; return fn(); } finally { DEPT_OV = keep; }
 }
 /* 職員の端末：予定のタブの上に、自分の今月の稼働率だけを出す（売上は出さない） */
 /* 2026-11-08（宏史さんの指示「一般画面で見れるものは、必ず私も確認できるようにしてください」）：
@@ -7608,7 +7614,7 @@ document.querySelectorAll('#tabs button').forEach(function(b){
     document.querySelectorAll('section.tab').forEach(function(s){ s.classList.toggle('on', s.id === 'tab-' + b.getAttribute('data-tab')); });
     var t = b.getAttribute('data-tab');
     if(t === 'intake') initVoice();
-    if(t === 'plan'){ renderPlan(); renderToday(); renderAuto(); renderMonitor(); renderSummary(); }
+    if(t === 'plan') memoDe(function(){ renderPlan(); renderToday(); renderAuto(); renderMonitor(); renderSummary(); });   /* 2027-01-01-01 */
     if(t === 'course') renderCourse();
     if(t === 'report'){ renderReport(); renderPlanDoc(); }
     if(t === 'admin') renderAdmin();
@@ -9724,7 +9730,7 @@ function npApply(R, d){
   var rf = $('rqFormCard'); if(rf) rf.style.display = on ? 'none' : '';
   osBadge(); rqBadge();
   npOnlyApply();
-  if(hajimete) setTimeout(function(){ var m = $('my_box'); if(m && m.offsetParent && window.scrollY < 60) m.scrollIntoView({ block:'start' }); }, 400);   /* 2026-12-30-17：野木画面を開いたら「私の1日」から見える */
+  if(hajimete) setTimeout(function(){ var m = $('my_box'); if(m && m.offsetParent && window.scrollY < 60) ($('tabs') || m).scrollIntoView({ block:'start' }); }, 400);   /* 2026-12-30-17：野木画面を開いたら「私の1日」から見える。2027-01-01-01：「スケジュール表」「予定」などのボタンが青い帯の裏に隠れて押せなかったため、ボタンの並びから見せる */
   if(!on){ kcShimau(); koShimau(); }
   if(on){ npRender(); calFirst(0); calPutSoon(); ktRender(); }
 }
@@ -12495,7 +12501,7 @@ if('serviceWorker' in navigator){
      ・案内するのは、その人の端末に出ているボタンだけ（職員に見せない所は案内しない）
      ・つかさには、「使い方」の中身とタブの名前だけを渡す。利用者さんのお名前・記録は渡さない -->
 <script src="TriSecretaries.js?v=1.9"></script><!-- 2026-12-30-16：つかさの声を替えた。版を付けて、古い声の設定が残らないようにする -->
-<script src="TriBanso.js?v=2.20"></script>
+<script src="TriBanso.js?v=2.21"></script>
 <script src="TriTimeAnnai.js?v=2.1"></script><!-- 2026-12-31-09：初心者ナビ（30回目まで）。2026-12-31-07：声が出なかった説明を飛ばさない。2026-12-31-05：会社予定の案内。2026-12-31-04：手で組む表と、進めない窓のボタンの説明 -->
 <script>
 (function(){

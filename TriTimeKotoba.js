@@ -1,6 +1,7 @@
 /* =====================================================================
    TriTimeKotoba.js — トライタイムの案内（つかさ）の「言語」ボタンと、英語の文（2027-01-02）
    宏史さんの指示（1/2 8:34〜8:38）「このつかさの説明に英訳ボタンをつけられますか？」「イングリッシュを出すのではなく『言語』のボタンで」。
+   ・出すのは、野木画面を登録した端末だけ。職員の端末には出さない（1/2 8:48 の指示）。
    ・帯の「🌐 言語」を押すと、言語と話す秘書が並ぶ。選ぶと、上に選んだ言語の文、下にもとの日本語が出て、上の文を声で読む。
    ・誰が何語を話すかは TriSecretaries.js の HANASU と同じ（食い違いは test_TriTime_kotoba.py が見る）。
    ・訳は、その場でAIに作らせず、ここに書いてある文を使う（待たない・毎回同じ）。まだ訳の無い言語は「準備中」。
@@ -57,21 +58,10 @@
     hajimeOffice: "Welcome to TriTime, the schedule system. I'm Tsukasa, and I'll be your guide.",
     iranai: " If you don't need a guide, open 「設定」(Settings) and press 「ナビはいらない」(No guide).",
     mawari: " Now, let's look around the screen.",
-    mainichi: " At first, I'll show you only the parts you use every day, one by one.",
-    kai: function(n){ return "This is day " + n + ". Let's go step by step again today."; },
     busho: "At the top is 「使う部署」(Your department). Please check that it shows your own department.",
     tabs: "The buttons along the top change the screen. ",
     hidari: "On the left edge, there are drawers that slide open. ", migi: "On the right edge, there are drawers that slide open. ",
-    owari: "That's the end of the tour. When you open a screen, I'll show you how to use it. If you have a question, press my picture and ask me anytime.",
-    hyou: "You can see today's visits in this table. The colored column is today. Each card shows the time and the client.",
-    chizu: "The map shows today's visits with numbers. Please visit them in number order.",
-    kiroku: "After each visit, press 「記録を書く」(Write a record). The nursing record screen will open.",
-    cancel: "When you get a cancellation call, press 「キャンセルになった」(Cancelled).",
-    mouhitotsu: "Let's learn one more thing today. ",
-    tojiru: "When you finish, press 「トライタイムを閉じる」(Close TriTime) at the very top.",
-    kiku: "If you're not sure, press my picture and ask me anything.",
-    matsuKiroku: "Check today's visits, and have a safe trip. After each visit, press 「記録を書く」(Write a record).",
-    matsu: "Check today's visits, and have a safe trip. If you're not sure, press my picture."
+    owari: "That's the end of the tour. When you open a screen, I'll show you how to use it. If you have a question, press my picture and ask me anytime."
   };
   /* 「画面の文字」(英語) is/… の一文。na＝画面に出ている名前 */
   function shokai(x, na, b){ return x ? "「" + na + "」(" + x[0] + "): " + (b && x[2] ? x[2] : x[1]) : ""; }

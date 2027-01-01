@@ -186,7 +186,7 @@
   /* iPhone・iPad は、押した瞬間に一度鳴らした再生器でないと、後から音を出せないことがある（TriTimeVoice.html と同じ手当て）。最初に押された時に、無音を鳴らして1つ開けておく */
   var AU = null;
   if(!canVol) document.addEventListener("click", function aku(){
-    if(AU || qAudio) return;
+    if(AU || qAudio || !on()) return;   /* 声を切ってある時は鳴らさない（聞いている音楽を止めないため・2027-01-02） */
     try{ var a = new Audio("data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=="); a.play().then(function(){ AU = a; document.removeEventListener("click", aku, true); }, function(){}); }catch(_){}
   }, true);
   /* 声で読み違える言葉を、読み方に置き換えてから声にする（画面の文字はそのまま） */

@@ -186,7 +186,7 @@
   /* iPhone・iPad は、押した瞬間に一度鳴らした再生器でないと、後から音を出せないことがある（TriTimeVoice.html と同じ手当て）。最初に押された時に、無音を鳴らして1つ開けておく */
   var AU = null;
   if(!canVol) document.addEventListener("click", function aku(){
-    if(AU || qAudio) return;
+    if(AU || qAudio || !on()) return;   /* 声を切ってある時は鳴らさない（聞いている音楽を止めないため・2027-01-02） */
     try{ var a = new Audio("data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=="); a.play().then(function(){ AU = a; document.removeEventListener("click", aku, true); }, function(){}); }catch(_){}
   }, true);
   /* 声で読み違える言葉を、読み方に置き換えてから声にする（画面の文字はそのまま） */
@@ -249,7 +249,7 @@
     mae[t] = okiAru(t).then(function(x){ return x || (kotei ? oite(t) : tsukuru(t)); }).catch(function(){ return null; });
   }
   function enqueue(text, o){
-    var g = qGen, hayasa = o && o.koe && o.koe.rate, m = !(o && (o.koe || o.raw)) && mae[text] || null;
+    var g = qGen, hayasa = o && (o.koe && o.koe.rate || o.hayasa), m = !(o && (o.koe || o.raw)) && mae[text] || null;
     if(m) delete mae[text];
     qWait++;
     stopBtn(true);
@@ -1094,7 +1094,7 @@
   }
 
   window.TriBanso = {
-    version: "2.21",
+    version: "2.22",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,

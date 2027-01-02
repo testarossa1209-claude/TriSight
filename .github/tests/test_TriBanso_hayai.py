@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """話し始めと、ボタンを押した後の反応を早くする（2026-12-31 8:10〜8:17・宏史さんの指示）の試験。声を作るのに3秒かかるものとして見る
 ① 2回目に開いたときは、端末に置いた声で、声を作るのを待たずに挨拶と名乗りを話す（1.2秒以内）
-② 質問を送ると、答えを考えている間に「はい。」とすぐ受け止める。長い答えは、初めの一文を先に話す。AIの答えは端末に置かない
+② 質問を送ると、答えを考えている間に「はい、わかりました。」とすぐ受け止める。長い答えは、初めの一文を先に話す。AIの答えは端末に置かない
 ③ 「あずさ」の名前を声で言うのは名乗りの一文だけ。名乗りの録音があれば、それを鳴らす
 ④ 名乗りを選ぶ画面の言葉が、実際の名乗りと同じ
 ⑤ 起案作成窓の4人の札は、パソコンの幅でもiPhoneの幅でも同じ大きさ"""
@@ -43,7 +43,7 @@ async def test(p):
         await pg.click('#tgNaviGo'); await pg.wait_for_selector('#tgBanso', state='visible', timeout=8000); await pg.wait_for_timeout(600)
         await pg.evaluate("() => { TriBanso.stop(); window.__koe.log = []; window.__p = []; }"); await pg.click('#tgBansoKao'); await pg.wait_for_selector('#tgKiku input'); await pg.fill('#tgKiku input', '何を書けばいいですか'); await pg.evaluate("window.__t0 = performance.now()"); await pg.click('#tgKiku [data-k=send]')
         k = await koes(pg, 3); ms = await pg.evaluate("window.__p.map(x => Math.round(x - window.__t0))"); print('質問を送ってから', ms, k)
-        assert k[0] == 'はい。' and ms[0] < 700 and k[1] == '目的の欄に書きます。' and k[2].startswith('続けて'), '受け止めか、答えの分け方が違います：%s %s' % (ms, k)
+        assert k[0] == 'はい、わかりました。' and ms[0] < 700 and k[1] == '目的の欄に書きます。' and k[2].startswith('続けて'), '受け止めか、答えの分け方が違います：%s %s' % (ms, k)
         aru = await pg.evaluate("async () => { const c = await caches.open('tribanso-koe'); return (await c.keys()).map(r => decodeURIComponent(r.url)); }"); assert not [x for x in aru if '目的の欄に書きます' in x] and len(aru) <= 120, 'AIの答えを端末に置いています'
         # ③
         assert [x for x in koe if 'あずさ' in x] in ([], [NANORI]) or set(x for x in koe if 'あずさ' in x) == {NANORI}, '名乗りのほかで名前を言っています：%s' % koe

@@ -218,11 +218,12 @@
       return x;
     }); });
   }
-  /* 挨拶（ほかの時間帯も）と受け止めの「はい。」を、まだ無ければ作って置く */
-  function okuAisatsu(){ [HAI, "おはようございます{呼}。", "こんにちは{呼}。", "こんばんは{呼}。"].forEach(function(t){ okiAru(t).then(function(x){ return x || oite(t); }).catch(function(){}); }); }
+  /* 挨拶（ほかの時間帯も）と受け止めの「はい、わかりました。」を、まだ無ければ作って置く */
+  function okuAisatsu(){ [HAI, HAI_KOE, "おはようございます{呼}。", "こんにちは{呼}。", "こんばんは{呼}。"].forEach(function(t){ okiAru(t).then(function(x){ return x || oite(t); }).catch(function(){}); }); }
   /* ボタンを押したら、答えを考えている間に、まず受け止める */
-  var HAI = "はい。";
-  function hai(koe){ return say(HAI, koe ? { oku: true, koe: koe } : { oku: true }); }
+  /* 2027-01-01（宏史さんの指摘 17:22「『はい』の一言ですが、もうすこし『はい、わかりました。』とか『聞き取りました。』などを言ってほしい」）：文字で送った時と、声で話した時で言い分ける */
+  var HAI = "はい、わかりました。", HAI_KOE = "はい、聞き取りました。";
+  function hai(koe, kikitori){ return say(kikitori === true ? HAI_KOE : HAI, koe ? { oku: true, koe: koe } : { oku: true }); }
   /* 声を作る（鳴らさない）。raw＝あずさの名前を外さない。oku＝端末に置いた声を使う */
   function tsukuru(moto, o){
     if(o && o.oku) return okiKoe(moto, o.koe);
@@ -397,6 +398,7 @@
   }
   /* 左右の端のつまみが帯に隠れるときは、同じ側のつまみをまとめて帯の下へずらす（並びは変えない） */
   function tsumami(h){
+    var zb = document.getElementById("zeusBar"); if(h && zb) h += zb.offsetHeight;   /* 2027-01-01：トライタイムの野木画面の青い帯にも隠れないように */
     var all = [].slice.call(document.querySelectorAll(".sideTabs,.gkTabs,#tgSchTab,#tgMotoTab,#tgYzTab")); all.forEach(function(e){ e.style.translate = ""; });
     if(h) [true, false].forEach(function(hidari){
       var L = all.filter(function(e){ var r = e.getBoundingClientRect(); return r.height && (r.left < window.innerWidth / 2) === hidari; });
@@ -709,11 +711,11 @@
       function tojiru(t){ owari(); hanasu(t, go); }
       /* 返事が無いとき：つなぎを一言話してから画面を変える。話している間に欄に触れたら、進まずに待つ */
       my.tsunagu = function(){ hanasu(my.tsunagi, function(){ if(!my.sawatta) go(); }); };
-      function send(t){
+      function send(t, koeDe){
         t = String(t || "").trim(); if(!t || busy || !ima()) return;
         q("#tgHenji .mt").textContent = "";
         sawaru(); mimi(); busy = true; n++; var saigo = n >= 3, kai = n;
-        q("#tgHjT").value = ""; q("#tgHjS").disabled = true; st(na("{名}が考えています…")); stop(); hai();
+        q("#tgHjT").value = ""; q("#tgHjS").disabled = true; st(na("{名}が考えています…")); stop(); hai(null, koeDe);
         var old = q("#tgHjL"); if(old) old.remove();
         hist.push({ role: "user", content: t });
         var toki = new Promise(function(_, ng){ setTimeout(function(){ ng(new Error("時間切れ")); }, 15000); });
@@ -746,7 +748,7 @@
         parts().then(function(){
           if(!ima()) return;
           if(!window.TriVoice || !window.TriVoice.listen){ st("この端末は声の会話に未対応です。文字で入れてください。"); return; }
-          window.TriVoice.listen({ language: "ja", endSilenceMs: 1300, listeningMessage: "聞いています…（話し終えると自動で送ります）", status: function(x){ if(x && !busy) st(x); }, onText: function(x){ if(ima()) send(x); },
+          window.TriVoice.listen({ language: "ja", endSilenceMs: 1300, listeningMessage: "聞いています…（話し終えると自動で送ります）", status: function(x){ if(x && !busy) st(x); }, onText: function(x){ if(ima()) send(x, true); },
             onEnd: function(why){ if(why === "nospeech") st("声が聞こえませんでした。もう一度押すか、文字で入れてください。"); } });
         }).catch(function(){ st("声の用意ができませんでした。文字で入れてください。"); });
       });
@@ -992,7 +994,7 @@
         var m = /<<\s*([a-z]+)\s*\|([^>]*)>>/.exec(a), b = a.replace(/<<[^>]*>>/g, "").trim(); if(!m) return b || a;
         var x = lis().filter(function(y){ return y.id === m[1]; })[0], e = "";
         try{ e = x ? x.run(m[2].trim()) || "" : "その操作は、この画面ではできませんでした。"; }catch(_){ e = "画面を動かせませんでした。"; }
-        return e || b || "はい、出しました。";
+        return e || (/^はい[。、．.！!]?$/.test(b) ? "" : b) || "はい、わかりました。画面を動かしました。";
       },
       hai: function(t){
         if(!pend) return ""; var f = pend; pend = null;
@@ -1016,14 +1018,14 @@
     function line(who, t){ var p = document.createElement("p"), b = document.createElement("b"); b.textContent = who; p.appendChild(b); p.appendChild(document.createTextNode(t)); log.appendChild(p); log.scrollTop = log.scrollHeight; }
     function hush(){ gen++; hyouji(false); try{ if(window.TriVoice && window.TriVoice.stopListen) window.TriVoice.stopListen(); }catch(_){} }
     function close(){ hush(); stop(); if(yameru){ yameru(); yameru = null; } if(box){ box.remove(); box = null; } }
-    function send(t){
+    function send(t, koeDe){
       t = String(t || "").trim(); if(!t || busy || !box) return;
       var kotae = ug.hai(t) || (o.sugu ? o.sugu(t) : "");
       if(kotae){
         line("あなた", t); line(na("{名}"), kotae); st.textContent = ""; hist.push({ role: "user", content: t }, { role: "assistant", content: kotae }); hist = hist.slice(-20);
         var g0 = gen; Promise.resolve(say(kotae)).then(function(){ if(kaiwa && box && g0 === gen) listen(); }); return;
       }
-      busy = true; line("あなた", t); st.textContent = na("{名}が考えています…"); hai();
+      busy = true; line("あなた", t); st.textContent = na("{名}が考えています…"); hai(null, koeDe);
       hist.push({ role: "user", content: t });
       parts().then(function(){
         return window.TriSecretaries.ask(cfg.tantou, hist, { fast: true, extra: "\n\n【この会話の決まり】" + (o.rule || "") + (window.TriTsukai && window.TriTsukai.aru() ? window.TriTsukai.KIMARI : "") + "答えは話し言葉で、2〜4文にしてください。記号の箇条書きは使わないでください。" + ug.bun() + jibun() + "\n\n" + (o.context ? o.context() : "") + (window.TriTsukai && window.TriTsukai.aru() ? window.TriTsukai.bun(t) : "") });
@@ -1042,7 +1044,7 @@
         if(!window.TriVoice || !window.TriVoice.listen){ st.textContent = "この端末は声の会話に未対応です（文字で入力してください）。"; return; }
         window.TriVoice.listen({ language: window.TriSecretaries.kikitori ? window.TriSecretaries.kikitori(cfg.tantou) : "ja", endSilenceMs: 1300, noSpeechMs: 30000, listeningMessage: KIKU,
           status: function(t){ if(g === gen && t && box){ st.textContent = t; hyouji(t === KIKU); } },
-          onText: function(t){ if(g !== gen) return; gen++; hyouji(false); if(box) st.textContent = ""; kaiwa = true; send(t); },
+          onText: function(t){ if(g !== gen) return; gen++; hyouji(false); if(box) st.textContent = ""; kaiwa = true; send(t, true); },
           onEnd: function(why){ if(g !== gen || !box) return; hyouji(false); if(why === "nospeech"){ kaiwa = false; st.textContent = KIKENAI; } } });
       }).catch(function(e){ if(box) st.textContent = String(e && e.message || e); });
     }
@@ -1092,7 +1094,7 @@
   }
 
   window.TriBanso = {
-    version: "2.20",
+    version: "2.21",
     setup: function(o){ for(var k in (o || {})) if(k in cfg) cfg[k] = o[k]; if(!TANTOU[cfg.tantou]) cfg.tantou = "azusa"; if(cfg.stopButton) cfg.stopButton.addEventListener("click", stop); drawTantou(); drawVoice(); drawVol(); },
     /* 担当（tantou()＝"azusa" 等・na("{名}に聞く")＝名前を入れた文） */
     tantou: function(){ return cfg.tantou; }, na: na,
